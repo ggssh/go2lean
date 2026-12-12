@@ -116,4 +116,11 @@ theorem Describe.correct : Describe.spec := by
   go_verify [Describe]
 go_spec Describe.correct
 
+-- Check the unit limits, a fraction with leading zeros, and both Int64 limits.
+#guard decide (
+    ([0, 999, 1000, 1001, -999999, 1000000, 1000010, 999999999, 1000000000,
+      60000000000, 3600000000000, Int64.minValue, Int64.maxValue] : List Int64).map durationText =
+    ["0s", "999ns", "1µs", "1.001µs", "-999.999µs", "1ms", "1.00001ms", "999.999999ms", "1s",
+      "1m0s", "1h0m0s", "-2562047h47m16.854775808s", "2562047h47m16.854775807s"].map GoString.ofString)
+
 end examples.clock

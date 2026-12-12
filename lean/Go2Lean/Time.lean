@@ -20,7 +20,7 @@ has a new tick (`World`), so a proof cannot equate two calls (issue #138).
 |---|---|
 | `d.Nanoseconds()`, `d.Microseconds()`, `d.Milliseconds()` | `Std.durationNanoseconds`, `durationMicroseconds`, `durationMilliseconds` |
 | `d.Seconds()`, `d.Minutes()`, `d.Hours()` | `Std.durationSeconds`, `durationMinutes`, `durationHours` (the same float operations as Go) |
-| `d.Abs()`, `d.Truncate(m)`, `d.String()` | `Std.durationAbs`, `durationTruncate`, `durationString` (the text is `opaque`) |
+| `d.Abs()`, `d.Truncate(m)`, `d.String()` | `Std.durationAbs`, `durationTruncate`, `durationString` |
 | `t.Sub(u)`, `t.Add(d)` | `Std.timeSub` (saturates at the limits of `Duration`, as Go does), `Std.timeAdd` |
 | `t.Before(u)`, `t.After(u)`, `t.Equal(u)`, `t.IsZero()` | `Std.timeBefore`, `timeAfter`, `timeEqual`, `timeIsZero` |
 | `t.Unix()`, `t.UnixMilli()`, `t.UnixNano()` | `Std.timeUnix`, `timeUnixMilli`, `timeUnixNano` |
@@ -51,9 +51,6 @@ def timeLimit : Int := 4611686018427387904 * 1000000000
 
 /-- A `time.Duration`: nanoseconds. -/
 abbrev Duration := Int64
-
-/-- The text of `d.String()`, such as "1m30s". -/
-opaque durationText : Int64 → GoString := fun _ => placeholder "durationText" fun _ => unknownText
 
 /-- `x` as a `Duration`, at the limits if it is out of range. -/
 def clampDuration (n : Int) : Int64 :=
@@ -267,6 +264,32 @@ def run (y mo d h mi s ns wd yd : Int) : Nat → List UInt8 → List UInt8
     else lit ()
 
 end TimeFmt
+
+/-- Format the whole part and omit trailing zeros from the fraction. -/
+private def durationDecimal (whole remainder : Int) (precision : Nat) : List UInt8 :=
+  let digits := TimeFmt.appendInt remainder precision
+  let fraction := (digits.reverse.dropWhile (· == 48)).reverse
+  TimeFmt.appendInt whole 1 ++ (if fraction.isEmpty then [] else 46 :: fraction)
+
+/-- The text of `d.String()`, such as "1m30s". -/
+def durationText (d : Int64) : GoString :=
+  let ns : Int := d.toInt.natAbs
+  let sign := if d < 0 then [45] else []
+  let body :=
+    if ns == 0 then TimeFmt.str "0s"
+    else if ns < 1000 then TimeFmt.appendInt ns 1 ++ TimeFmt.str "ns"
+    else if ns < 1000000 then
+      durationDecimal (ns / 1000) (ns % 1000) 3 ++ TimeFmt.str "µs"
+    else if ns < 1000000000 then
+      durationDecimal (ns / 1000000) (ns % 1000000) 6 ++ TimeFmt.str "ms"
+    else
+      let seconds := ns / 1000000000
+      let minutes := seconds / 60
+      let hours := minutes / 60
+      let h := if hours == 0 then [] else TimeFmt.appendInt hours 1 ++ TimeFmt.str "h"
+      let m := if minutes == 0 then [] else TimeFmt.appendInt (minutes % 60) 1 ++ TimeFmt.str "m"
+      h ++ m ++ durationDecimal (seconds % 60) (ns % 1000000000) 9 ++ TimeFmt.str "s"
+  GoString.ofBytes (sign ++ body)
 
 
 /-- The text of `t.Format(layout)` (see `TimeFmt.run`). -/

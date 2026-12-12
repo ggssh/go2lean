@@ -198,7 +198,7 @@ func Measure(work func() int) time.Duration {
 	return time.Since(start)
 }
 
-// Describe gives the text of d, such as "1m30s". The model does not know it.
+// Describe gives the text of d, such as "1m30s".
 //
 //lean:ensures true
 func Describe(d time.Duration) string {
