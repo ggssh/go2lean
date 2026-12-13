@@ -23,8 +23,8 @@ has a new tick (`World`), so a proof cannot equate two calls (issue #138).
 | `d.Abs()`, `d.Truncate(m)`, `d.String()` | `Std.durationAbs`, `durationTruncate`, `durationString` |
 | `t.Sub(u)`, `t.Add(d)` | `Std.timeSub` (saturates at the limits of `Duration`, as Go does), `Std.timeAdd` |
 | `t.Before(u)`, `t.After(u)`, `t.Equal(u)`, `t.IsZero()` | `Std.timeBefore`, `timeAfter`, `timeEqual`, `timeIsZero` |
-| `t.Unix()`, `t.UnixMilli()`, `t.UnixNano()` | `Std.timeUnix`, `timeUnixMilli`, `timeUnixNano` |
-| `time.Unix(sec, nsec)` | `Std.timeFromUnix` |
+| `t.Unix()`, `t.UnixMilli()`, `t.UnixMicro()`, `t.UnixNano()` | `Std.timeUnix`, `timeUnixMilli`, `timeUnixMicro`, `timeUnixNano` |
+| `time.Unix`, `time.UnixMilli`, `time.UnixMicro` | `Std.timeFromUnix`, `timeFromUnixMilli`, `timeFromUnixMicro` |
 | `time.Since(t)`, `time.Until(t)`, `time.Sleep(d)` | `Std.timeSince`, `Std.timeUntil`, `Std.timeSleep` |
 | `t.Year()`, `t.Month()`, `t.Day()`, `t.Hour()`, `t.Minute()`, `t.Second()`, `t.Nanosecond()`, `t.Weekday()`, `t.YearDay()`, `t.Date()`, `t.Clock()` | `Std.timeYear`, `timeMonth`, `timeDay`, `timeHour`, `timeMinute`, `timeSecond`, `timeNanosecond`, `timeWeekday`, `timeYearDay`, `timeDate`, `timeClock` (UTC) |
 | `time.Date(y, m, d, h, min, s, ns, loc)`, `t.AddDate(y, m, d)` | `Std.timeDateNew`, `Std.timeAddDate` (`dateNs`: a field out of range goes into the next) |
@@ -477,6 +477,13 @@ def timeUnixMilli (t : Time) : GoM Int64 := pure (Int64.ofInt (t.ns / 1000000))
     ⦃ True ⦄ timeUnixMilli t ⦃ fun r => r = Int64.ofInt (t.ns / 1000000) ⦄ := by
   vcgen [timeUnixMilli]
 
+/-- Go `t.UnixMicro()`: microseconds since the epoch, rounded down. -/
+def timeUnixMicro (t : Time) : GoM Int64 := pure (Int64.ofInt (t.ns / 1000))
+
+@[spec] theorem timeUnixMicro_spec (t : Time) :
+    ⦃ True ⦄ timeUnixMicro t ⦃ fun r => r = Int64.ofInt (t.ns / 1000) ⦄ := by
+  vcgen [timeUnixMicro]
+
 /-- Go `t.UnixNano()`: wraps around for an instant that `int64` nanoseconds cannot hold, as Go does. -/
 def timeUnixNano (t : Time) : GoM Int64 := pure (Int64.ofInt t.ns)
 
@@ -497,6 +504,20 @@ def timeFromUnix (sec nsec : Int64) : GoM Time :=
   all_goals first
     | contradiction
     | (simp_all; done)
+
+/-- Go `time.UnixMilli(msec)`. Every `int64` millisecond count fits the model's range. -/
+def timeFromUnixMilli (msec : Int64) : GoM Time := pure { ns := msec.toInt * 1000000 }
+
+@[spec] theorem timeFromUnixMilli_spec (msec : Int64) :
+    ⦃ True ⦄ timeFromUnixMilli msec ⦃ fun r => r.ns = msec.toInt * 1000000 ⦄ := by
+  vcgen [timeFromUnixMilli]
+
+/-- Go `time.UnixMicro(usec)`. Every `int64` microsecond count fits the model's range. -/
+def timeFromUnixMicro (usec : Int64) : GoM Time := pure { ns := usec.toInt * 1000 }
+
+@[spec] theorem timeFromUnixMicro_spec (usec : Int64) :
+    ⦃ True ⦄ timeFromUnixMicro usec ⦃ fun r => r.ns = usec.toInt * 1000 ⦄ := by
+  vcgen [timeFromUnixMicro]
 
 /-- The value of `time.Since(t)` at a tick. The model does not know it. -/
 opaque sinceValue : Nat → Time → Int64 := fun _ _ => placeholder "sinceValue" fun _ => 0

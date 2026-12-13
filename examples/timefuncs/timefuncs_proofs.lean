@@ -104,4 +104,19 @@ theorem EpochSeconds.correct : EpochSeconds.spec := by
   go_verify [EpochSeconds]
 go_spec EpochSeconds.correct
 
+theorem UnixMilliRoundTrip.correct : UnixMilliRoundTrip.spec := by
+  intro ms
+  go_verify [UnixMilliRoundTrip]
+go_spec UnixMilliRoundTrip.correct
+
+theorem UnixMicroRoundTrip.correct : UnixMicroRoundTrip.spec := by
+  intro us
+  go_verify [UnixMicroRoundTrip]
+go_spec UnixMicroRoundTrip.correct
+
+theorem UnixUnits.correct : UnixUnits.spec := by
+  intro t
+  go_verify [UnixUnits]
+go_spec UnixUnits.correct
+
 end examples.timefuncs

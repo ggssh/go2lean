@@ -382,8 +382,12 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 			return "Std.time" + name + " " + atom(f.value(c.Args[0])), sysValue, true
 		case "time.Sleep":
 			return "Std.timeSleep " + atom(f.value(c.Args[0])), sysStmt, true
-		case "time.Unix":
-			return "Std.timeFromUnix " + atom(f.value(c.Args[0])) + " " + atom(f.value(c.Args[1])), sysValue, true
+		case "time.Unix", "time.UnixMilli", "time.UnixMicro":
+			term := "Std.timeFrom" + name
+			for i, a := range c.Args {
+				term += " " + atom(f.valueAs(a, sig.Params().At(i).Type()))
+			}
+			return term, sysValue, true
 		}
 		return "", 0, false
 	}
@@ -429,7 +433,7 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 		"time.Time.AddDate", "time.Time.Truncate", "time.Time.Round", "time.Time.UTC", "time.Time.Local", "time.Time.In",
 		"time.Time.Compare", "time.Time.Format",
 		"time.Time.Sub", "time.Time.Add", "time.Time.Before", "time.Time.After", "time.Time.Equal",
-		"time.Time.IsZero", "time.Time.Unix", "time.Time.UnixMilli", "time.Time.UnixNano":
+		"time.Time.IsZero", "time.Time.Unix", "time.Time.UnixMilli", "time.Time.UnixMicro", "time.Time.UnixNano":
 		if s := t.info.Selections[sel]; s != nil && len(s.Index()) > 1 {
 			return t.unsupported(c, "a promoted "+name+" method"), sysValue, true
 		}

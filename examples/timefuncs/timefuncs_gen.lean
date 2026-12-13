@@ -191,4 +191,31 @@ def EpochSeconds : GoM Int64 := do
 abbrev EpochSeconds.spec : Prop :=
   ⦃ True ⦄ EpochSeconds ⦃ fun result => result.toInt = 0 ⦄
 
+/-- `func UnixMilliRoundTrip(ms int64) int64` (timefuncs.go:165) -/
+def UnixMilliRoundTrip (ms : Int64) : GoM Int64 := do
+  return (← Std.timeUnixMilli (← Std.timeFromUnixMilli ms))
+
+/-- The contract of `UnixMilliRoundTrip`. -/
+abbrev UnixMilliRoundTrip.spec : Prop :=
+  ∀ (ms : Int64),
+    ⦃ True ⦄ UnixMilliRoundTrip ms ⦃ fun result => result.toInt = ms.toInt ⦄
+
+/-- `func UnixMicroRoundTrip(us int64) int64` (timefuncs.go:172) -/
+def UnixMicroRoundTrip (us : Int64) : GoM Int64 := do
+  return (← Std.timeUnixMicro (← Std.timeFromUnixMicro us))
+
+/-- The contract of `UnixMicroRoundTrip`. -/
+abbrev UnixMicroRoundTrip.spec : Prop :=
+  ∀ (us : Int64),
+    ⦃ True ⦄ UnixMicroRoundTrip us ⦃ fun result => result.toInt = us.toInt ⦄
+
+/-- `func UnixUnits(t time.Time) (int64, int64)` (timefuncs.go:179) -/
+def UnixUnits (t : Go2Lean.Time) : GoM (Int64 × Int64) := do
+  return ((← Std.timeUnixMilli t), (← Std.timeUnixMicro t))
+
+/-- The contract of `UnixUnits`. -/
+abbrev UnixUnits.spec : Prop :=
+  ∀ (t : Go2Lean.Time),
+    ⦃ True ⦄ UnixUnits t ⦃ fun _ => True ⦄
+
 end examples.timefuncs

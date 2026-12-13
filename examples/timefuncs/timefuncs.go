@@ -158,3 +158,24 @@ func Zones(t time.Time, loc *time.Location) (time.Time, time.Time, time.Time) {
 func EpochSeconds() int64 {
 	return time.Date(1970, time.January, 1, 0, 0, 0, 0, time.UTC).Unix()
 }
+
+// UnixMilliRoundTrip converts milliseconds to a time and back.
+//
+//lean:ensures result == ms
+func UnixMilliRoundTrip(ms int64) int64 {
+	return time.UnixMilli(ms).UnixMilli()
+}
+
+// UnixMicroRoundTrip converts microseconds to a time and back.
+//
+//lean:ensures result == us
+func UnixMicroRoundTrip(us int64) int64 {
+	return time.UnixMicro(us).UnixMicro()
+}
+
+// UnixUnits gives the milliseconds and microseconds since the Unix epoch.
+//
+//lean:ensures true
+func UnixUnits(t time.Time) (int64, int64) {
+	return t.UnixMilli(), t.UnixMicro()
+}
