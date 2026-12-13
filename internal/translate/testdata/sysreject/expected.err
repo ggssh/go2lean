@@ -17,9 +17,8 @@ input.go:44:2: unsupported: a promoted Unlock method (an embedded mutex)
 input.go:47:39: sync.Mutex.TryLock has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=sync.Mutex.TryLock, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+sync.Mutex.TryLock
-input.go:49:43: time.Time.String has no model in go2lean dev
-    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=time.Time.String, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+time.Time.String
+input.go:49:43: unsupported: time.Time.String requires t.UTC().String()
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:52:7: fmt.Sprintln has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=fmt.Sprintln, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+fmt.Sprintln

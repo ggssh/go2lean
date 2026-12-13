@@ -31,6 +31,7 @@ has a new tick (`World`), so a proof cannot equate two calls (issue #138).
 | `t.Truncate(d)`, `t.Round(d)`, `d.Round(m)` | `Std.timeTruncate`, `timeRound`, `durationRound` |
 | `t.UTC()`, `t.Local()`, `t.In(loc)`, `t.Compare(u)`, `time.UTC`, `time.Local` | `Std.timeUTC`, `timeLocal`, `timeIn`, `timeCompare`, `Location.utc`, `Location.localZone` (the model has no time zones) |
 | `t.Format(layout)` | `Std.timeFormat` (`Time.format`: the same scan of the layout as Go, for UTC) |
+| `t.UTC().String()` | `Std.timeString` (Go’s layout for a UTC time without a monotonic reading) |
 | `time.Parse(layout, value)`, `time.ParseDuration(s)` | `Std.timeParse`, `Std.timeParseDuration` (`opaque` values and errors) |
 | `m.String()` of a `time.Month`, `d.String()` of a `time.Weekday` | `Std.monthString`, `Std.weekdayString` |
 -/
@@ -752,6 +753,15 @@ def timeFormat (t : Time) (layout : GoString) : GoM GoString := pure (t.format l
 @[spec] theorem timeFormat_spec (t : Time) (layout : GoString) :
     ⦃ True ⦄ timeFormat t layout ⦃ fun r => r = t.format layout ⦄ := by
   vcgen [timeFormat]
+
+/-- Go `t.UTC().String()`. UTC clears the monotonic clock reading. -/
+def timeString (t : Time) : GoM GoString :=
+  timeFormat t (GoString.ofString "2006-01-02 15:04:05.999999999 -0700 MST")
+
+@[spec] theorem timeString_spec (t : Time) :
+    ⦃ True ⦄ timeString t
+    ⦃ fun r => r = t.format (GoString.ofString "2006-01-02 15:04:05.999999999 -0700 MST") ⦄ := by
+  vcgen [timeString, timeFormat]
 
 /-- Go `time.Parse(layout, value)`. The model does not parse: the value and the error are
 `opaque` functions of the layout and the text. -/

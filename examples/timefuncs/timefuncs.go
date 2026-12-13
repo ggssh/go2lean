@@ -32,6 +32,13 @@ func Layouts(t time.Time) []string {
 	}
 }
 
+// UTCString gives the debug text of t in UTC.
+//
+//lean:ensures true
+func UTCString(t time.Time) string {
+	return t.UTC().String()
+}
+
 // Custom gives t with a layout that is not a constant.
 //
 //lean:ensures true

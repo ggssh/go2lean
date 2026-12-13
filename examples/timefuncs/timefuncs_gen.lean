@@ -25,7 +25,16 @@ abbrev Layouts.spec : Prop :=
   ∀ (t : Go2Lean.Time),
     ⦃ True ⦄ Layouts t ⦃ fun _ => True ⦄
 
-/-- `func Custom(t time.Time, layout string) string` (timefuncs.go:38) -/
+/-- `func UTCString(t time.Time) string` (timefuncs.go:38) -/
+def UTCString (t : Go2Lean.Time) : GoM GoString := do
+  return (← Std.timeString (← Std.timeUTC t))
+
+/-- The contract of `UTCString`. -/
+abbrev UTCString.spec : Prop :=
+  ∀ (t : Go2Lean.Time),
+    ⦃ True ⦄ UTCString t ⦃ fun _ => True ⦄
+
+/-- `func Custom(t time.Time, layout string) string` (timefuncs.go:45) -/
 def Custom (t : Go2Lean.Time) (layout : GoString) : GoM GoString := do
   return (← Std.timeFormat t layout)
 
@@ -34,7 +43,7 @@ abbrev Custom.spec : Prop :=
   ∀ (t : Go2Lean.Time) (layout : GoString),
     ⦃ True ⦄ Custom t layout ⦃ fun _ => True ⦄
 
-/-- `func Fields(t time.Time) (int, int, int, int, int, int, int, int)` (timefuncs.go:45) -/
+/-- `func Fields(t time.Time) (int, int, int, int, int, int, int, int)` (timefuncs.go:52) -/
 def Fields (t : Go2Lean.Time) : GoM (Int64 × Int64 × Int64 × Int64 × Int64 × Int64 × Int64 × Int64) := do
   return ((← Std.timeYear t), (← Std.timeMonth t), (← Std.timeDay t), (← Std.timeHour t), (← Std.timeMinute t), (← Std.timeSecond t), (← Std.timeNanosecond t), (← Std.timeWeekday t))
 
@@ -43,7 +52,7 @@ abbrev Fields.spec : Prop :=
   ∀ (t : Go2Lean.Time),
     ⦃ True ⦄ Fields t ⦃ fun _ => True ⦄
 
-/-- `func Ranges(t time.Time) bool` (timefuncs.go:52) -/
+/-- `func Ranges(t time.Time) bool` (timefuncs.go:59) -/
 def Ranges (t : Go2Lean.Time) : GoM Bool := do
   let m : Int64 := (← Std.timeMonth t)
   let d : Int64 := (← Std.timeDay t)
@@ -59,7 +68,7 @@ abbrev Ranges.spec : Prop :=
   ∀ (t : Go2Lean.Time),
     ⦃ True ⦄ Ranges t ⦃ fun result => result = true ⦄
 
-/-- `func MonthDate(year int16, month int8, day int8) time.Time` (timefuncs.go:62) -/
+/-- `func MonthDate(year int16, month int8, day int8) time.Time` (timefuncs.go:69) -/
 def MonthDate (year : Int16) (month : Int8) (day : Int8) : GoM Go2Lean.Time := do
   return (← Std.timeDateNew (conv year : Int64) (conv month : Int64) (conv day : Int64) 0 0 0 0 Go2Lean.Location.utc)
 
@@ -68,7 +77,7 @@ abbrev MonthDate.spec : Prop :=
   ∀ (year : Int16) (month : Int8) (day : Int8),
     ⦃ True ⦄ MonthDate year month day ⦃ fun _ => True ⦄
 
-/-- `func DateParts(t time.Time) (int, int, int)` (timefuncs.go:69) -/
+/-- `func DateParts(t time.Time) (int, int, int)` (timefuncs.go:76) -/
 def DateParts (t : Go2Lean.Time) : GoM (Int64 × Int64 × Int64) := do
   let r ← Std.timeDate t
   let y : Int64 := r.1
@@ -81,7 +90,7 @@ abbrev DateParts.spec : Prop :=
   ∀ (t : Go2Lean.Time),
     ⦃ True ⦄ DateParts t ⦃ fun (result0, result1, result2) => (((result1.toInt ≥ 1) ∧ (result1.toInt ≤ 12)) ∧ (result2.toInt ≥ 1)) ∧ (result2.toInt ≤ 31) ⦄
 
-/-- `func ClockParts(t time.Time) (int, int, int)` (timefuncs.go:77) -/
+/-- `func ClockParts(t time.Time) (int, int, int)` (timefuncs.go:84) -/
 def ClockParts (t : Go2Lean.Time) : GoM (Int64 × Int64 × Int64) := do
   return (← Std.timeClock t)
 
@@ -90,7 +99,7 @@ abbrev ClockParts.spec : Prop :=
   ∀ (t : Go2Lean.Time),
     ⦃ True ⦄ ClockParts t ⦃ fun (result0, result1, result2) => (((((result0.toInt ≥ 0) ∧ (result0.toInt < 24)) ∧ (result1.toInt ≥ 0)) ∧ (result1.toInt < 60)) ∧ (result2.toInt ≥ 0)) ∧ (result2.toInt < 60) ⦄
 
-/-- `func NextMonth(t time.Time) time.Time` (timefuncs.go:84) -/
+/-- `func NextMonth(t time.Time) time.Time` (timefuncs.go:91) -/
 def NextMonth (t : Go2Lean.Time) : GoM Go2Lean.Time := do
   return (← Std.timeAddDate t 0 1 0)
 
@@ -99,7 +108,7 @@ abbrev NextMonth.spec : Prop :=
   ∀ (t : Go2Lean.Time),
     ⦃ True ⦄ NextMonth t ⦃ fun _ => True ⦄
 
-/-- `func AddDays(t time.Time, n int16) time.Time` (timefuncs.go:91) -/
+/-- `func AddDays(t time.Time, n int16) time.Time` (timefuncs.go:98) -/
 def AddDays (t : Go2Lean.Time) (n : Int16) : GoM Go2Lean.Time := do
   return (← Std.timeAddDate t 0 0 (conv n : Int64))
 
@@ -108,7 +117,7 @@ abbrev AddDays.spec : Prop :=
   ∀ (t : Go2Lean.Time) (n : Int16),
     ⦃ True ⦄ AddDays t n ⦃ fun _ => True ⦄
 
-/-- `func StartOfDay(t time.Time) time.Time` (timefuncs.go:98) -/
+/-- `func StartOfDay(t time.Time) time.Time` (timefuncs.go:105) -/
 def StartOfDay (t : Go2Lean.Time) : GoM Go2Lean.Time := do
   return (← Std.timeTruncate t 86400000000000)
 
@@ -117,7 +126,7 @@ abbrev StartOfDay.spec : Prop :=
   ∀ (t : Go2Lean.Time),
     ⦃ True ⦄ StartOfDay t ⦃ fun _ => True ⦄
 
-/-- `func Nearest(t time.Time, d time.Duration) time.Time` (timefuncs.go:105) -/
+/-- `func Nearest(t time.Time, d time.Duration) time.Time` (timefuncs.go:112) -/
 def Nearest (t : Go2Lean.Time) (d : Go2Lean.Duration) : GoM Go2Lean.Time := do
   return (← Std.timeRound t d)
 
@@ -126,7 +135,7 @@ abbrev Nearest.spec : Prop :=
   ∀ (t : Go2Lean.Time) (d : Go2Lean.Duration),
     ⦃ True ⦄ Nearest t d ⦃ fun _ => True ⦄
 
-/-- `func Quantize(d time.Duration, m time.Duration) time.Duration` (timefuncs.go:112) -/
+/-- `func Quantize(d time.Duration, m time.Duration) time.Duration` (timefuncs.go:119) -/
 def Quantize (d : Go2Lean.Duration) (m : Go2Lean.Duration) : GoM Go2Lean.Duration := do
   return (← Std.durationRound d m)
 
@@ -135,7 +144,7 @@ abbrev Quantize.spec : Prop :=
   ∀ (d : Go2Lean.Duration) (m : Go2Lean.Duration),
     ⦃ True ⦄ Quantize d m ⦃ fun result => (m.toInt ≤ 0) → (result.toInt = d.toInt) ⦄
 
-/-- `func IsWeekend(t time.Time) bool` (timefuncs.go:119) -/
+/-- `func IsWeekend(t time.Time) bool` (timefuncs.go:126) -/
 def IsWeekend (t : Go2Lean.Time) : GoM Bool := do
   let tag := (← Std.timeWeekday t)
   if (tag = 6) ∨ (tag = 0) then
@@ -147,7 +156,7 @@ abbrev IsWeekend.spec : Prop :=
   ∀ (t : Go2Lean.Time),
     ⦃ True ⦄ IsWeekend t ⦃ fun _ => True ⦄
 
-/-- `func IsLeapDay(t time.Time) bool` (timefuncs.go:130) -/
+/-- `func IsLeapDay(t time.Time) bool` (timefuncs.go:137) -/
 def IsLeapDay (t : Go2Lean.Time) : GoM Bool := do
   return (← if ((← Std.timeMonth t) = 2) then (do return decide ((← Std.timeDay t) = 29)) else pure false)
 
@@ -156,7 +165,7 @@ abbrev IsLeapDay.spec : Prop :=
   ∀ (t : Go2Lean.Time),
     ⦃ True ⦄ IsLeapDay t ⦃ fun _ => True ⦄
 
-/-- `func Names(t time.Time) (string, string)` (timefuncs.go:137) -/
+/-- `func Names(t time.Time) (string, string)` (timefuncs.go:144) -/
 def Names (t : Go2Lean.Time) : GoM (GoString × GoString) := do
   return ((← Std.monthString (← Std.timeMonth t)), (← Std.weekdayString (← Std.timeWeekday t)))
 
@@ -165,7 +174,7 @@ abbrev Names.spec : Prop :=
   ∀ (t : Go2Lean.Time),
     ⦃ True ⦄ Names t ⦃ fun _ => True ⦄
 
-/-- `func Order(t time.Time, u time.Time) int` (timefuncs.go:144) -/
+/-- `func Order(t time.Time, u time.Time) int` (timefuncs.go:151) -/
 def Order (t : Go2Lean.Time) (u : Go2Lean.Time) : GoM Int64 := do
   return (← Std.timeCompare t u)
 
@@ -174,7 +183,7 @@ abbrev Order.spec : Prop :=
   ∀ (t : Go2Lean.Time) (u : Go2Lean.Time),
     ⦃ True ⦄ Order t u ⦃ fun result => (result.toInt ≥ (-1)) ∧ (result.toInt ≤ 1) ⦄
 
-/-- `func Zones(t time.Time, loc *time.Location) (time.Time, time.Time, time.Time)` (timefuncs.go:151) -/
+/-- `func Zones(t time.Time, loc *time.Location) (time.Time, time.Time, time.Time)` (timefuncs.go:158) -/
 def Zones (t : Go2Lean.Time) (loc : Go2Lean.Location) : GoM (Go2Lean.Time × Go2Lean.Time × Go2Lean.Time) := do
   return ((← Std.timeUTC t), (← Std.timeLocal t), (← Std.timeIn t loc))
 
@@ -183,7 +192,7 @@ abbrev Zones.spec : Prop :=
   ∀ (t : Go2Lean.Time) (loc : Go2Lean.Location),
     ⦃ True ⦄ Zones t loc ⦃ fun _ => True ⦄
 
-/-- `func EpochSeconds() int64` (timefuncs.go:158) -/
+/-- `func EpochSeconds() int64` (timefuncs.go:165) -/
 def EpochSeconds : GoM Int64 := do
   return (← Std.timeUnix (← Std.timeDateNew 1970 1 1 0 0 0 0 Go2Lean.Location.utc))
 
@@ -191,7 +200,7 @@ def EpochSeconds : GoM Int64 := do
 abbrev EpochSeconds.spec : Prop :=
   ⦃ True ⦄ EpochSeconds ⦃ fun result => result.toInt = 0 ⦄
 
-/-- `func UnixMilliRoundTrip(ms int64) int64` (timefuncs.go:165) -/
+/-- `func UnixMilliRoundTrip(ms int64) int64` (timefuncs.go:172) -/
 def UnixMilliRoundTrip (ms : Int64) : GoM Int64 := do
   return (← Std.timeUnixMilli (← Std.timeFromUnixMilli ms))
 
@@ -200,7 +209,7 @@ abbrev UnixMilliRoundTrip.spec : Prop :=
   ∀ (ms : Int64),
     ⦃ True ⦄ UnixMilliRoundTrip ms ⦃ fun result => result.toInt = ms.toInt ⦄
 
-/-- `func UnixMicroRoundTrip(us int64) int64` (timefuncs.go:172) -/
+/-- `func UnixMicroRoundTrip(us int64) int64` (timefuncs.go:179) -/
 def UnixMicroRoundTrip (us : Int64) : GoM Int64 := do
   return (← Std.timeUnixMicro (← Std.timeFromUnixMicro us))
 
@@ -209,7 +218,7 @@ abbrev UnixMicroRoundTrip.spec : Prop :=
   ∀ (us : Int64),
     ⦃ True ⦄ UnixMicroRoundTrip us ⦃ fun result => result.toInt = us.toInt ⦄
 
-/-- `func UnixUnits(t time.Time) (int64, int64)` (timefuncs.go:179) -/
+/-- `func UnixUnits(t time.Time) (int64, int64)` (timefuncs.go:186) -/
 def UnixUnits (t : Go2Lean.Time) : GoM (Int64 × Int64) := do
   return ((← Std.timeUnixMilli t), (← Std.timeUnixMicro t))
 

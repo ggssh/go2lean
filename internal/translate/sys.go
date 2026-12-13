@@ -424,6 +424,19 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 		return "Std.logger" + name + " " + atom(f.value(sel.X)) + " " + atom(f.valueAs(c.Args[0], sig.Params().At(0).Type())), sysStmt, true
 	case "log.Logger.SetOutput":
 		return "Std.loggerSetOutput " + atom(f.value(sel.X)) + " " + atom(f.asSink(c.Args[0], "Writer")), sysStmt, true
+	case "time.Time.String":
+		// UTC fixes the zone and strips the monotonic clock reading in Go.
+		if utc, ok := ast.Unparen(sel.X).(*ast.CallExpr); ok {
+			if fn := t.callee(utc); fn != nil && fn.Name() == "UTC" {
+				if recv := fn.Type().(*types.Signature).Recv(); recv != nil {
+					path, name, _ := sysNamed(recv.Type())
+					if path == "time" && name == "Time" {
+						return "Std.timeString " + atom(f.valueRecv(sel)), sysValue, true
+					}
+				}
+			}
+		}
+		return t.unsupported(c, "time.Time.String requires t.UTC().String()"), sysValue, true
 	case "time.Duration.Nanoseconds", "time.Duration.Microseconds", "time.Duration.Milliseconds",
 		"time.Duration.Seconds", "time.Duration.Minutes", "time.Duration.Hours", "time.Duration.Abs",
 		"time.Duration.Truncate", "time.Duration.String", "time.Duration.Round",

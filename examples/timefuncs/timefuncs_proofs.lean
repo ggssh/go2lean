@@ -119,4 +119,9 @@ theorem UnixUnits.correct : UnixUnits.spec := by
   go_verify [UnixUnits]
 go_spec UnixUnits.correct
 
+theorem UTCString.correct : UTCString.spec := by
+  intro t
+  go_verify [UTCString]
+go_spec UTCString.correct
+
 end examples.timefuncs
