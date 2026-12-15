@@ -120,4 +120,24 @@ theorem Big.correct : Big.spec := by
   go_verify [Big]
 go_spec Big.correct
 
+theorem Bits.correct : Bits.spec := by
+  intro x
+  go_verify [Bits]
+go_spec Bits.correct
+
+theorem FromBits.correct : FromBits.spec := by
+  intro b
+  go_verify [FromBits]
+go_spec FromBits.correct
+
+theorem Bits32.correct : Bits32.spec := by
+  intro x
+  go_verify [Bits32]
+go_spec Bits32.correct
+
+theorem FromBits32.correct : FromBits32.spec := by
+  intro b
+  go_verify [FromBits32]
+go_spec FromBits32.correct
+
 end examples.floats

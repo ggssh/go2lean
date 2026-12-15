@@ -233,3 +233,31 @@ func ClampInt(n int64) int64 {
 func Big(n int64) bool {
 	return n == math.MaxInt64
 }
+
+// Bits gives the IEEE 754 bit pattern of x.
+//
+//lean:ensures true
+func Bits(x float64) uint64 {
+	return math.Float64bits(x)
+}
+
+// FromBits gives the float64 with the IEEE 754 bit pattern b.
+//
+//lean:ensures true
+func FromBits(b uint64) float64 {
+	return math.Float64frombits(b)
+}
+
+// Bits32 gives the IEEE 754 bit pattern of x.
+//
+//lean:ensures true
+func Bits32(x float32) uint32 {
+	return math.Float32bits(x)
+}
+
+// FromBits32 gives the float32 with the IEEE 754 bit pattern b.
+//
+//lean:ensures true
+func FromBits32(b uint32) float32 {
+	return math.Float32frombits(b)
+}

@@ -28,6 +28,7 @@ are `opaque` functions of their arguments, as `sprintfText` is.
 | `math.IsNaN(f)`, `math.IsInf(f, sign)`, `math.Inf(sign)`, `math.NaN()` | `Std.mathIsNaN`, `Std.mathIsInf`, `Std.mathInf`, `Std.mathNaN` |
 | `math.Abs(f)`, `math.Floor(f)`, `math.Ceil(f)`, `math.Sqrt(f)` | `Std.mathAbs`, `Std.mathFloor`, `Std.mathCeil`, `Std.mathSqrt` |
 | `math.Trunc(f)`, `math.Round(f)`, `math.Mod(x, y)`, `math.Max(x, y)`, `math.Min(x, y)` | `Std.mathTrunc`, `Std.mathRound`, `Std.mathMod`, `Std.mathMax`, `Std.mathMin` (exact: the same value as Go) |
+| `math.Float64bits(f)`, `math.Float64frombits(b)`, `math.Float32bits(f)`, `math.Float32frombits(b)` | `Std.mathFloat64bits`, `Std.mathFloat64frombits`, `Std.mathFloat32bits`, `Std.mathFloat32frombits` (exact: the IEEE 754 bits) |
 | `math.Sin(x)`, `math.Cos(x)` | `Std.mathSin`, `Std.mathCos` (opaque values) |
 | `math.Pow(x, y)`, `math.Exp(x)`, `math.Log(x)`, `math.Log2(x)`, `math.Log10(x)` | `Std.mathPow`, `Std.mathExp`, `Std.mathLog`, `Std.mathLog2`, `Std.mathLog10` (`opaque` values: see below) |
 | `strconv.FormatFloat(f, fmt, prec, bitSize)` | `Std.strconvFormatFloat` |
@@ -232,6 +233,30 @@ def mathMin (x y : Float) : GoM Float := pure (floatMin x y)
 
 @[spec] theorem mathMin_spec (x y : Float) : ⦃ True ⦄ mathMin x y ⦃ fun r => r = floatMin x y ⦄ := by
   vcgen [mathMin]
+
+/-- Go `math.Float64bits(x)`: the IEEE 754 bit pattern of `x`. -/
+def mathFloat64bits (x : Float) : GoM UInt64 := pure x.toBits
+
+@[spec] theorem mathFloat64bits_spec (x : Float) : ⦃ True ⦄ mathFloat64bits x ⦃ fun r => r = x.toBits ⦄ := by
+  vcgen [mathFloat64bits]
+
+/-- Go `math.Float64frombits(b)`. -/
+def mathFloat64frombits (b : UInt64) : GoM Float := pure (Float.ofBits b)
+
+@[spec] theorem mathFloat64frombits_spec (b : UInt64) : ⦃ True ⦄ mathFloat64frombits b ⦃ fun r => r = Float.ofBits b ⦄ := by
+  vcgen [mathFloat64frombits]
+
+/-- Go `math.Float32bits(x)`. -/
+def mathFloat32bits (x : Float32) : GoM UInt32 := pure x.toBits
+
+@[spec] theorem mathFloat32bits_spec (x : Float32) : ⦃ True ⦄ mathFloat32bits x ⦃ fun r => r = x.toBits ⦄ := by
+  vcgen [mathFloat32bits]
+
+/-- Go `math.Float32frombits(b)`. -/
+def mathFloat32frombits (b : UInt32) : GoM Float32 := pure (Float32.ofBits b)
+
+@[spec] theorem mathFloat32frombits_spec (b : UInt32) : ⦃ True ⦄ mathFloat32frombits b ⦃ fun r => r = Float32.ofBits b ⦄ := by
+  vcgen [mathFloat32frombits]
 
 /-- Go `math.Pow(x, y)`. -/
 def mathPow (x y : Float) : GoM Float := pure (powValue x y)

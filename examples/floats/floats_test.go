@@ -101,4 +101,13 @@ func TestMathFunctions(t *testing.T) {
 	if !Big(math.MaxInt64) || Big(0) {
 		t.Error("Big")
 	}
+	if Bits(1) != 0x3ff0000000000000 || FromBits(0x3ff0000000000000) != 1 {
+		t.Error("Bits")
+	}
+	if Bits(math.Copysign(0, -1)) != 0x8000000000000000 {
+		t.Error("Bits(-0)")
+	}
+	if Bits32(1) != 0x3f800000 || FromBits32(0x3f800000) != 1 {
+		t.Error("Bits32")
+	}
 }

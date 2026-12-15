@@ -270,4 +270,40 @@ abbrev Big.spec : Prop :=
   ∀ (n : Int64),
     ⦃ True ⦄ Big n ⦃ fun result => (result = true) ↔ (n.toInt = 9223372036854775807) ⦄
 
+/-- `func Bits(x float64) uint64` (floats.go:240) -/
+def Bits (x : Float) : GoM UInt64 := do
+  return (← Std.mathFloat64bits x)
+
+/-- The contract of `Bits`. -/
+abbrev Bits.spec : Prop :=
+  ∀ (x : Float),
+    ⦃ True ⦄ Bits x ⦃ fun _ => True ⦄
+
+/-- `func FromBits(b uint64) float64` (floats.go:247) -/
+def FromBits (b : UInt64) : GoM Float := do
+  return (← Std.mathFloat64frombits b)
+
+/-- The contract of `FromBits`. -/
+abbrev FromBits.spec : Prop :=
+  ∀ (b : UInt64),
+    ⦃ True ⦄ FromBits b ⦃ fun _ => True ⦄
+
+/-- `func Bits32(x float32) uint32` (floats.go:254) -/
+def Bits32 (x : Float32) : GoM UInt32 := do
+  return (← Std.mathFloat32bits x)
+
+/-- The contract of `Bits32`. -/
+abbrev Bits32.spec : Prop :=
+  ∀ (x : Float32),
+    ⦃ True ⦄ Bits32 x ⦃ fun _ => True ⦄
+
+/-- `func FromBits32(b uint32) float32` (floats.go:261) -/
+def FromBits32 (b : UInt32) : GoM Float32 := do
+  return (← Std.mathFloat32frombits b)
+
+/-- The contract of `FromBits32`. -/
+abbrev FromBits32.spec : Prop :=
+  ∀ (b : UInt32),
+    ⦃ True ⦄ FromBits32 b ⦃ fun _ => True ⦄
+
 end examples.floats
