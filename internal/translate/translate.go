@@ -696,6 +696,8 @@ var stdModels = map[string]stdModel{
 	"math.Log2":             {lean: "Std.mathLog2"},
 	"math.Sin":              {lean: "Std.mathSin"},
 	"math.Cos":              {lean: "Std.mathCos"},
+	"math.Cbrt":             {lean: "Std.mathCbrt"},
+	"math.Hypot":            {lean: "Std.mathHypot"},
 	"math.Log10":            {lean: "Std.mathLog10"},
 	"strconv.FormatFloat":   {lean: "Std.strconvFormatFloat"},
 	"strconv.ParseFloat":    {lean: "Std.strconvParseFloat"},

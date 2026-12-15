@@ -1,7 +1,8 @@
 // Package mathfuncs has the functions of package math whose values the model does
-// not know (go2lean issue #60): Pow, Exp, Log, Log2, Log10, Sin and Cos. Go computes them in
-// its own code, and the result can differ from the C library in the last bit, so a
-// proof knows no value and the differential test does not run this package.
+// not know (go2lean issue #60): Pow, Exp, Log, Log2, Log10, Sin, Cos, Cbrt and Hypot.
+// Go computes them in its own code, and the result can differ from the C library in
+// the last bit, so a proof knows no value and the differential test does not run
+// this package.
 package mathfuncs
 
 import "math"
@@ -45,4 +46,18 @@ func Growth(x float64) (float64, float64) {
 //lean:ensures true
 func UnitPoint(x float64) (float64, float64) {
 	return math.Cos(x), math.Sin(x)
+}
+
+// CubeRoot gives the cube root of x.
+//
+//lean:ensures true
+func CubeRoot(x float64) float64 {
+	return math.Cbrt(x)
+}
+
+// Distance gives the distance from the origin to (x, y).
+//
+//lean:ensures true
+func Distance(x, y float64) float64 {
+	return math.Hypot(x, y)
 }

@@ -35,4 +35,14 @@ theorem UnitPoint.correct : UnitPoint.spec := by
   go_verify [UnitPoint]
 go_spec UnitPoint.correct
 
+theorem CubeRoot.correct : CubeRoot.spec := by
+  intro x
+  go_verify [CubeRoot]
+go_spec CubeRoot.correct
+
+theorem Distance.correct : Distance.spec := by
+  intro x y
+  go_verify [Distance]
+go_spec Distance.correct
+
 end examples.mathfuncs

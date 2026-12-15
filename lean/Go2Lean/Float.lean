@@ -29,7 +29,7 @@ are `opaque` functions of their arguments, as `sprintfText` is.
 | `math.Abs(f)`, `math.Floor(f)`, `math.Ceil(f)`, `math.Sqrt(f)` | `Std.mathAbs`, `Std.mathFloor`, `Std.mathCeil`, `Std.mathSqrt` |
 | `math.Trunc(f)`, `math.Round(f)`, `math.Mod(x, y)`, `math.Max(x, y)`, `math.Min(x, y)` | `Std.mathTrunc`, `Std.mathRound`, `Std.mathMod`, `Std.mathMax`, `Std.mathMin` (exact: the same value as Go) |
 | `math.Float64bits(f)`, `math.Float64frombits(b)`, `math.Float32bits(f)`, `math.Float32frombits(b)` | `Std.mathFloat64bits`, `Std.mathFloat64frombits`, `Std.mathFloat32bits`, `Std.mathFloat32frombits` (exact: the IEEE 754 bits) |
-| `math.Sin(x)`, `math.Cos(x)` | `Std.mathSin`, `Std.mathCos` (opaque values) |
+| `math.Sin(x)`, `math.Cos(x)`, `math.Cbrt(x)`, `math.Hypot(x, y)` | `Std.mathSin`, `Std.mathCos`, `Std.mathCbrt`, `Std.mathHypot` (opaque values) |
 | `math.Pow(x, y)`, `math.Exp(x)`, `math.Log(x)`, `math.Log2(x)`, `math.Log10(x)` | `Std.mathPow`, `Std.mathExp`, `Std.mathLog`, `Std.mathLog2`, `Std.mathLog10` (`opaque` values: see below) |
 | `strconv.FormatFloat(f, fmt, prec, bitSize)` | `Std.strconvFormatFloat` |
 | `strconv.ParseFloat(s, bitSize)` | `Std.strconvParseFloat` |
@@ -160,6 +160,13 @@ opaque sinValue : Float → Float := fun x => placeholder "sinValue" fun _ => x.
 
 /-- The value of `math.Cos(x)`: `opaque`, see `powValue`. -/
 opaque cosValue : Float → Float := fun x => placeholder "cosValue" fun _ => x.cos
+
+/-- The value of `math.Cbrt(x)`: `opaque`, see `powValue`. -/
+opaque cbrtValue : Float → Float := fun x => placeholder "cbrtValue" fun _ => x.cbrt
+
+/-- The value of `math.Hypot(x, y)`: `opaque`, see `powValue`. Lean has no `hypot`,
+so the compiled stand-in is a square root of the sum of squares. -/
+opaque hypotValue : Float → Float → Float := fun x y => placeholder "hypotValue" fun _ => (x * x + y * y).sqrt
 
 /-- The value of `math.Log10(x)`: `opaque`, see `powValue`. -/
 opaque log10Value : Float → Float := fun x => placeholder "log10Value" fun _ => x.log10
@@ -293,6 +300,18 @@ def mathCos (x : Float) : GoM Float := pure (cosValue x)
 
 @[spec] theorem mathCos_spec (x : Float) : ⦃ True ⦄ mathCos x ⦃ fun r => r = cosValue x ⦄ := by
   vcgen [mathCos]
+
+/-- Go `math.Cbrt(x)`. -/
+def mathCbrt (x : Float) : GoM Float := pure (cbrtValue x)
+
+@[spec] theorem mathCbrt_spec (x : Float) : ⦃ True ⦄ mathCbrt x ⦃ fun r => r = cbrtValue x ⦄ := by
+  vcgen [mathCbrt]
+
+/-- Go `math.Hypot(x, y)`. -/
+def mathHypot (x y : Float) : GoM Float := pure (hypotValue x y)
+
+@[spec] theorem mathHypot_spec (x y : Float) : ⦃ True ⦄ mathHypot x y ⦃ fun r => r = hypotValue x y ⦄ := by
+  vcgen [mathHypot]
 
 /-- Go `math.Log10(x)`. -/
 def mathLog10 (x : Float) : GoM Float := pure (log10Value x)

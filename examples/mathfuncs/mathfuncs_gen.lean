@@ -7,7 +7,7 @@ set_option linter.unusedVariables false
 
 namespace examples.mathfuncs
 
-/-- `func Compound(principal float64, rate float64, years int) float64` (mathfuncs.go:12) -/
+/-- `func Compound(principal float64, rate float64, years int) float64` (mathfuncs.go:13) -/
 def Compound (principal : Float) (rate : Float) (years : Int64) : GoM Float := do
   return principal * (← Std.mathPow ((Float.ofBits 0x3ff0000000000000) + rate) (Int64.toFloat years))
 
@@ -16,7 +16,7 @@ abbrev Compound.spec : Prop :=
   ∀ (principal : Float) (rate : Float) (years : Int64),
     ⦃ True ⦄ Compound principal rate years ⦃ fun _ => True ⦄
 
-/-- `func Decibels(ratio float64) float64` (mathfuncs.go:19) -/
+/-- `func Decibels(ratio float64) float64` (mathfuncs.go:20) -/
 def Decibels (ratio : Float) : GoM Float := do
   if ¬ (ratio > (Float.ofBits 0x0000000000000000)) then
     return Float.ofBits 0x0000000000000000
@@ -27,7 +27,7 @@ abbrev Decibels.spec : Prop :=
   ∀ (ratio : Float),
     ⦃ True ⦄ Decibels ratio ⦃ fun _ => True ⦄
 
-/-- `func Bits(n int) int` (mathfuncs.go:29) -/
+/-- `func Bits(n int) int` (mathfuncs.go:30) -/
 def Bits (n : Int64) : GoM Int64 := do
   if n ≤ 0 then
     return 0
@@ -38,7 +38,7 @@ abbrev Bits.spec : Prop :=
   ∀ (n : Int64),
     ⦃ True ⦄ Bits n ⦃ fun _ => True ⦄
 
-/-- `func Growth(x float64) (float64, float64)` (mathfuncs.go:39) -/
+/-- `func Growth(x float64) (float64, float64)` (mathfuncs.go:40) -/
 def Growth (x : Float) : GoM (Float × Float) := do
   return (((← Std.mathExp x) - (Float.ofBits 0x3ff0000000000000)), (← Std.mathLog ((Float.ofBits 0x3ff0000000000000) + x)))
 
@@ -47,7 +47,7 @@ abbrev Growth.spec : Prop :=
   ∀ (x : Float),
     ⦃ True ⦄ Growth x ⦃ fun _ => True ⦄
 
-/-- `func UnitPoint(x float64) (float64, float64)` (mathfuncs.go:46) -/
+/-- `func UnitPoint(x float64) (float64, float64)` (mathfuncs.go:47) -/
 def UnitPoint (x : Float) : GoM (Float × Float) := do
   return ((← Std.mathCos x), (← Std.mathSin x))
 
@@ -55,5 +55,23 @@ def UnitPoint (x : Float) : GoM (Float × Float) := do
 abbrev UnitPoint.spec : Prop :=
   ∀ (x : Float),
     ⦃ True ⦄ UnitPoint x ⦃ fun _ => True ⦄
+
+/-- `func CubeRoot(x float64) float64` (mathfuncs.go:54) -/
+def CubeRoot (x : Float) : GoM Float := do
+  return (← Std.mathCbrt x)
+
+/-- The contract of `CubeRoot`. -/
+abbrev CubeRoot.spec : Prop :=
+  ∀ (x : Float),
+    ⦃ True ⦄ CubeRoot x ⦃ fun _ => True ⦄
+
+/-- `func Distance(x float64, y float64) float64` (mathfuncs.go:61) -/
+def Distance (x : Float) (y : Float) : GoM Float := do
+  return (← Std.mathHypot x y)
+
+/-- The contract of `Distance`. -/
+abbrev Distance.spec : Prop :=
+  ∀ (x : Float) (y : Float),
+    ⦃ True ⦄ Distance x y ⦃ fun _ => True ⦄
 
 end examples.mathfuncs
