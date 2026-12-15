@@ -30,4 +30,9 @@ theorem Growth.correct : Growth.spec := by
   go_verify [Growth]
 go_spec Growth.correct
 
+theorem UnitPoint.correct : UnitPoint.spec := by
+  intro x
+  go_verify [UnitPoint]
+go_spec UnitPoint.correct
+
 end examples.mathfuncs

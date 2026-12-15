@@ -47,4 +47,13 @@ abbrev Growth.spec : Prop :=
   ∀ (x : Float),
     ⦃ True ⦄ Growth x ⦃ fun _ => True ⦄
 
+/-- `func UnitPoint(x float64) (float64, float64)` (mathfuncs.go:46) -/
+def UnitPoint (x : Float) : GoM (Float × Float) := do
+  return ((← Std.mathCos x), (← Std.mathSin x))
+
+/-- The contract of `UnitPoint`. -/
+abbrev UnitPoint.spec : Prop :=
+  ∀ (x : Float),
+    ⦃ True ⦄ UnitPoint x ⦃ fun _ => True ⦄
+
 end examples.mathfuncs

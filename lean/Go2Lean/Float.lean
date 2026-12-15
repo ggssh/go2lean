@@ -28,6 +28,7 @@ are `opaque` functions of their arguments, as `sprintfText` is.
 | `math.IsNaN(f)`, `math.IsInf(f, sign)`, `math.Inf(sign)`, `math.NaN()` | `Std.mathIsNaN`, `Std.mathIsInf`, `Std.mathInf`, `Std.mathNaN` |
 | `math.Abs(f)`, `math.Floor(f)`, `math.Ceil(f)`, `math.Sqrt(f)` | `Std.mathAbs`, `Std.mathFloor`, `Std.mathCeil`, `Std.mathSqrt` |
 | `math.Trunc(f)`, `math.Round(f)`, `math.Mod(x, y)`, `math.Max(x, y)`, `math.Min(x, y)` | `Std.mathTrunc`, `Std.mathRound`, `Std.mathMod`, `Std.mathMax`, `Std.mathMin` (exact: the same value as Go) |
+| `math.Sin(x)`, `math.Cos(x)` | `Std.mathSin`, `Std.mathCos` (opaque values) |
 | `math.Pow(x, y)`, `math.Exp(x)`, `math.Log(x)`, `math.Log2(x)`, `math.Log10(x)` | `Std.mathPow`, `Std.mathExp`, `Std.mathLog`, `Std.mathLog2`, `Std.mathLog10` (`opaque` values: see below) |
 | `strconv.FormatFloat(f, fmt, prec, bitSize)` | `Std.strconvFormatFloat` |
 | `strconv.ParseFloat(s, bitSize)` | `Std.strconvParseFloat` |
@@ -153,6 +154,12 @@ opaque logValue : Float → Float := fun x => placeholder "logValue" fun _ => x.
 /-- The value of `math.Log2(x)`: `opaque`, see `powValue`. -/
 opaque log2Value : Float → Float := fun x => placeholder "log2Value" fun _ => x.log2
 
+/-- The value of `math.Sin(x)`: `opaque`, see `powValue`. -/
+opaque sinValue : Float → Float := fun x => placeholder "sinValue" fun _ => x.sin
+
+/-- The value of `math.Cos(x)`: `opaque`, see `powValue`. -/
+opaque cosValue : Float → Float := fun x => placeholder "cosValue" fun _ => x.cos
+
 /-- The value of `math.Log10(x)`: `opaque`, see `powValue`. -/
 opaque log10Value : Float → Float := fun x => placeholder "log10Value" fun _ => x.log10
 
@@ -249,6 +256,18 @@ def mathLog2 (x : Float) : GoM Float := pure (log2Value x)
 
 @[spec] theorem mathLog2_spec (x : Float) : ⦃ True ⦄ mathLog2 x ⦃ fun r => r = log2Value x ⦄ := by
   vcgen [mathLog2]
+
+/-- Go `math.Sin(x)`. -/
+def mathSin (x : Float) : GoM Float := pure (sinValue x)
+
+@[spec] theorem mathSin_spec (x : Float) : ⦃ True ⦄ mathSin x ⦃ fun r => r = sinValue x ⦄ := by
+  vcgen [mathSin]
+
+/-- Go `math.Cos(x)`. -/
+def mathCos (x : Float) : GoM Float := pure (cosValue x)
+
+@[spec] theorem mathCos_spec (x : Float) : ⦃ True ⦄ mathCos x ⦃ fun r => r = cosValue x ⦄ := by
+  vcgen [mathCos]
 
 /-- Go `math.Log10(x)`. -/
 def mathLog10 (x : Float) : GoM Float := pure (log10Value x)

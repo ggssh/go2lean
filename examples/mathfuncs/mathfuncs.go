@@ -1,5 +1,5 @@
 // Package mathfuncs has the functions of package math whose values the model does
-// not know (go2lean issue #60): Pow, Exp, Log, Log2 and Log10. Go computes them in
+// not know (go2lean issue #60): Pow, Exp, Log, Log2, Log10, Sin and Cos. Go computes them in
 // its own code, and the result can differ from the C library in the last bit, so a
 // proof knows no value and the differential test does not run this package.
 package mathfuncs
@@ -38,4 +38,11 @@ func Bits(n int) int {
 //lean:ensures true
 func Growth(x float64) (float64, float64) {
 	return math.Exp(x) - 1, math.Log(1 + x)
+}
+
+// UnitPoint gives the coordinates on the unit circle at angle x in radians.
+//
+//lean:ensures true
+func UnitPoint(x float64) (float64, float64) {
+	return math.Cos(x), math.Sin(x)
 }
