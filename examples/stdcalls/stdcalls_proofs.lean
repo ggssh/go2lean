@@ -279,4 +279,71 @@ theorem Slashes.correct : Slashes.spec := by
   go_verify [Slashes]
 go_spec Slashes.correct
 
+theorem RoundTrip16.correct : RoundTrip16.spec := by
+  intro v
+  -- The bytes that Put writes give back v.
+  vcgen [RoundTrip16]
+  case vc4 =>
+    rename_i b0 hb0 b1 hput r hr
+    rw [hput.2, Binary.valueOf_take_bytesOf] at hr
+    have := UInt16.toNat_lt v
+    simp only [Nat.reducePow] at hr this
+    have e : r = v := UInt16.toNat_inj.1 (by omega)
+    subst e
+    rfl
+  all_goals go_auto
+go_spec RoundTrip16.correct
+
+theorem RoundTrip32.correct : RoundTrip32.spec := by
+  intro v
+  -- The bytes that Put writes give back v.
+  vcgen [RoundTrip32]
+  case vc4 =>
+    rename_i b0 hb0 b1 hput r hr
+    rw [hput.2, Binary.valueOf_take_bytesOf] at hr
+    have := UInt32.toNat_lt v
+    simp only [Nat.reducePow] at hr this
+    have e : r = v := UInt32.toNat_inj.1 (by omega)
+    subst e
+    rfl
+  all_goals go_auto
+go_spec RoundTrip32.correct
+
+theorem RoundTrip64.correct : RoundTrip64.spec := by
+  intro v
+  -- The bytes that Put writes give back v.
+  vcgen [RoundTrip64]
+  case vc4 =>
+    rename_i b0 hb0 b1 hput r hr
+    rw [hput.2, Binary.valueOf_take_bytesOf] at hr
+    have := UInt64.toNat_lt v
+    simp only [Nat.reducePow] at hr this
+    have e : r = v := UInt64.toNat_inj.1 (by omega)
+    subst e
+    rfl
+  all_goals go_auto
+go_spec RoundTrip64.correct
+
+theorem Frame.correct : Frame.spec := by
+  intro payload
+  go_verify [Frame]
+go_spec Frame.correct
+
+theorem FrameLen.correct : FrameLen.spec := by
+  intro b
+  go_verify [FrameLen]
+go_spec FrameLen.correct
+
+theorem Read16.correct : Read16.spec := by
+  intro b
+  -- A short slice panics, which the contract permits.
+  exact GoM.triple_true _
+go_spec Read16.correct
+
+theorem Write64.correct : Write64.spec := by
+  intro b v
+  -- A short slice panics, which the contract permits.
+  exact GoM.triple_true _
+go_spec Write64.correct
+
 end examples.stdcalls

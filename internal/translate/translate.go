@@ -893,6 +893,27 @@ var stdModels = map[string]stdModel{
 	"path.Dir":              {lean: "Std.pathDir", contract: "Path.dir"},
 	"path.Ext":              {lean: "Std.pathExt", contract: "Path.ext"},
 	"path.IsAbs":            {lean: "Std.pathIsAbs", contract: "Path.isAbs"},
+	// The methods of binary.BigEndian and binary.LittleEndian: the receiver
+	// has no fields, and the model does not take it. The receiver is
+	// argument 0 of inout.
+	"encoding/binary.bigEndian.Uint16":          {lean: "Std.binaryBigUint16"},
+	"encoding/binary.bigEndian.PutUint16":       {lean: "Std.binaryBigPutUint16", inout: []int{1}},
+	"encoding/binary.bigEndian.AppendUint16":    {lean: "Std.binaryBigAppendUint16", appendArg: true},
+	"encoding/binary.bigEndian.Uint32":          {lean: "Std.binaryBigUint32"},
+	"encoding/binary.bigEndian.PutUint32":       {lean: "Std.binaryBigPutUint32", inout: []int{1}},
+	"encoding/binary.bigEndian.AppendUint32":    {lean: "Std.binaryBigAppendUint32", appendArg: true},
+	"encoding/binary.bigEndian.Uint64":          {lean: "Std.binaryBigUint64"},
+	"encoding/binary.bigEndian.PutUint64":       {lean: "Std.binaryBigPutUint64", inout: []int{1}},
+	"encoding/binary.bigEndian.AppendUint64":    {lean: "Std.binaryBigAppendUint64", appendArg: true},
+	"encoding/binary.littleEndian.Uint16":       {lean: "Std.binaryLittleUint16"},
+	"encoding/binary.littleEndian.PutUint16":    {lean: "Std.binaryLittlePutUint16", inout: []int{1}},
+	"encoding/binary.littleEndian.AppendUint16": {lean: "Std.binaryLittleAppendUint16", appendArg: true},
+	"encoding/binary.littleEndian.Uint32":       {lean: "Std.binaryLittleUint32"},
+	"encoding/binary.littleEndian.PutUint32":    {lean: "Std.binaryLittlePutUint32", inout: []int{1}},
+	"encoding/binary.littleEndian.AppendUint32": {lean: "Std.binaryLittleAppendUint32", appendArg: true},
+	"encoding/binary.littleEndian.Uint64":       {lean: "Std.binaryLittleUint64"},
+	"encoding/binary.littleEndian.PutUint64":    {lean: "Std.binaryLittlePutUint64", inout: []int{1}},
+	"encoding/binary.littleEndian.AppendUint64": {lean: "Std.binaryLittleAppendUint64", appendArg: true},
 	// path/filepath where the separator is / (the platforms of go2lean):
 	// the path functions, and ToSlash and FromSlash give the path.
 	"path/filepath.Clean":     {lean: "Std.pathClean", contract: "Path.clean"},
@@ -909,6 +930,18 @@ var stdModels = map[string]stdModel{
 func (t *translator) stdModel(fn *types.Func) (stdModel, bool) {
 	if fn.Pkg() == nil || fn.Pkg() == t.pkg {
 		return stdModel{}, false
+	}
+	if recv := fn.Type().(*types.Signature).Recv(); recv != nil {
+		// A method: the key has the name of the type of the receiver.
+		rt := recv.Type()
+		if p, ok := rt.(*types.Pointer); ok {
+			rt = p.Elem()
+		}
+		if n, ok := types.Unalias(rt).(*types.Named); ok {
+			if m, ok := stdModels[fn.Pkg().Path()+"."+n.Obj().Name()+"."+fn.Name()]; ok {
+				return m, true
+			}
+		}
 	}
 	if m, ok := stdModels[fn.Pkg().Path()+"."+fn.Name()]; ok {
 		return m, true

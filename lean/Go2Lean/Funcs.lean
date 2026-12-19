@@ -56,6 +56,14 @@ function with function parameters has it (`go_fn_spec`). -/
 theorem GoM.triple_returns {β : Type} (x : GoM β) : ⦃ x.Returns ⦄ x ⦃ fun r => x = pure r ⦄ :=
   Std.triple_of (fun ⟨v, h⟩ => ⟨v, h, h⟩)
 
+/-- Each function meets the contract `//lean:may_panic` with no other
+clause: for example a function that calls function values that can be nil
+(issue #135). -/
+theorem GoM.triple_true {α : Type} (x : GoM α) : ⦃ True ⦄ x ⦃ fun _ => True; fun _ => True ⦄ := by
+  cases x with
+  | ok a => exact (by vcgen : ⦃ True ⦄ (pure a : GoM α) ⦃ fun _ => True; fun _ => True ⦄)
+  | error e => exact (by vcgen : ⦃ True ⦄ (throw e : GoM α) ⦃ fun _ => True; fun _ => True ⦄)
+
 /-- The name of the hypothesis of a function parameter, for a proof by hand. -/
 theorem GoM.valueD_eq_of {β : Type} {x : GoM β} {v d : β} (h : x = pure v) :
     GoM.valueD x d = v := by

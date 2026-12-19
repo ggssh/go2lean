@@ -19,6 +19,7 @@ import Go2Lean.Unquote
 import Go2Lean.Quote
 import Go2Lean.StringsFunc
 import Go2Lean.Runes
+import Go2Lean.Binary
 import Go2Lean.Errors
 import Go2Lean.Sys
 import Go2Lean.Os
