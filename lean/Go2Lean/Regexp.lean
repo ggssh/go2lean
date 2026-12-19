@@ -2,7 +2,7 @@
 Models of `regexp` (issue #70): `regexp.Compile`, `regexp.MustCompile`,
 `regexp.MatchString`, `regexp.QuoteMeta` and the methods `MatchString`,
 `FindString`, `FindStringIndex`, `FindStringSubmatch`, `FindStringSubmatchIndex`,
-`FindAllString`, `ReplaceAllString`, `ReplaceAllLiteralString`, `NumSubexp`
+`FindAllString`, `Split`, `ReplaceAllString`, `ReplaceAllLiteralString`, `NumSubexp`
 and `String` of a `*regexp.Regexp`.
 
 A `Regexp` is the pattern and its syntax tree (`Re`). The functions are
@@ -34,6 +34,7 @@ of a compile error has the message of Go and not its fragment.
 | `re.FindStringIndex(s)`, `re.FindStringSubmatchIndex(s)` | `Std.regexpFindStringIndex`, `Std.regexpFindStringSubmatchIndex` |
 | `re.FindStringSubmatch(s)`, `re.FindAllString(s, n)` | `Std.regexpFindStringSubmatch`, `Std.regexpFindAllString` |
 | `re.ReplaceAllString(s, r)`, `re.ReplaceAllLiteralString(s, r)` | `Std.regexpReplaceAllString`, `Std.regexpReplaceAllLiteralString` |
+| `re.Split(s, n)` | `Std.regexpSplit` |
 | `re.NumSubexp()`, `re.String()` | `Std.regexpNumSubexp`, `Std.regexpString` |
 -/
 import Go2Lean.Monad
@@ -692,6 +693,53 @@ theorem compile_src (p : GoString) (r : Regexp) (h : compile p = .ok r) : r.src 
   simp only [] at h
   repeat (first | (split at h) | (cases h; rfl) | cases h)
 
+/-- Consume separators while there is room for another field. Go skips a
+match ending at zero and suppresses the suffix if the last match starts at EOF. -/
+def splitFields (s : GoString) (beg lastStart remaining : Nat) : List Caps → List GoString
+  | [] => if lastStart = s.data.size then [] else [sub s.data beg s.data.size]
+  | c :: cs =>
+    if remaining = 0 then
+      if lastStart = s.data.size then [] else [sub s.data beg s.data.size]
+    else
+      let (a, b) := (span c 0).getD (0, 0)
+      if b = 0 then splitFields s b a remaining cs
+      else sub s.data beg a :: splitFields s b a (remaining - 1) cs
+
+theorem splitFields_length (s : GoString) (beg lastStart remaining : Nat) (cs : List Caps) :
+    (splitFields s beg lastStart remaining cs).length ≤ remaining + 1 := by
+  induction cs generalizing beg lastStart remaining with
+  | nil => simp [splitFields]; split <;> simp
+  | cons c cs ih =>
+    rw [splitFields]
+    split
+    · split <;> simp
+    · dsimp
+      split
+      · apply ih
+      · rw [List.length_cons]
+        apply Nat.succ_le_succ
+        exact Nat.le_trans (ih _ _ (remaining - 1)) (by omega)
+
+/-- The maximum number of fields representable by the requested limit. -/
+def splitLimit (n : Int64) : Nat := if n.toInt < 0 then 2 ^ 63 - 1 else n.toInt.toNat
+
+def split (r : Regexp) (s : GoString) (n : Int64) : List GoString :=
+  if n.toInt = 0 then []
+  else if r.src.data.size > 0 ∧ s.data.size = 0 then [default]
+  else
+    let limit := if n.toInt < 0 then s.data.size + 1 else n.toInt.toNat
+    splitFields s 0 0 (splitLimit n - 1) (allMatches r s.data limit)
+
+theorem split_length (r : Regexp) (s : GoString) (n : Int64) :
+    (split r s n).length ≤ splitLimit n := by
+  unfold split
+  split
+  · simp
+  · have h : 0 < splitLimit n := by unfold splitLimit; split <;> omega
+    split
+    · exact h
+    · exact Nat.le_trans (splitFields_length _ _ _ (splitLimit n - 1) _) (by omega)
+
 end Re
 
 namespace Std
@@ -881,6 +929,22 @@ def regexpFindAllString (re : Option Regexp) (s : GoString) (n : Int64) : GoM (S
     | (simp; done)
     | (simp_all; done)
     | exact take_length_lt _
+
+/-- Go `re.Split(s, n)` checks the zero limit before inspecting the receiver. -/
+def regexpSplit (re : Option Regexp) (s : GoString) (n : Int64) : GoM (Slice GoString) := do
+  if n = 0 then return default
+  let r ← reOrPanic re
+  mkSlice (Re.split r s n)
+
+@[spec] theorem regexpSplit_spec (re : Option Regexp) (s : GoString) (n : Int64) :
+    ⦃ re ≠ none ∨ n = 0 ⦄ regexpSplit re s n
+    ⦃ fun xs => xs.size ≤ Re.splitLimit n ⦄ := by
+  vcgen [regexpSplit, reOrPanic]
+  all_goals first
+    | (simp; done)
+    | (simp_all; done)
+    | (apply Nat.lt_of_le_of_lt (Re.split_length _ _ _); unfold Re.splitLimit; split <;> have := n.toInt_lt <;> omega)
+    | (rename_i xs hx; have h := Re.split_length ‹Regexp› s n; rw [← hx, Array.length_toList] at h; exact h)
 
 /-- Go `re.ReplaceAllString(src, repl)`: `$1` and `${name}` in `repl` are the groups. -/
 def regexpReplaceAllString (re : Option Regexp) (src repl : GoString) : GoM GoString := do

@@ -404,3 +404,21 @@ func Limits() []bool {
 	}
 	return out
 }
+
+// Split gives at most n fields for a nonnegative limit.
+//
+//lean:ensures n >= 0 ==> len(result) <= n
+func Split(pattern, s string, n int) []string {
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		return nil
+	}
+	return re.Split(s, n)
+}
+
+// SplitEmpty separates runes, including invalid UTF-8 bytes.
+//
+//lean:ensures true
+func SplitEmpty(s string, n int) []string {
+	return regexp.MustCompile("").Split(s, n)
+}

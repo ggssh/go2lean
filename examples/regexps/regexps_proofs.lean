@@ -141,4 +141,20 @@ theorem Limits.correct : Limits.spec := by
   go_verify [Limits]
 go_spec Limits.correct
 
+theorem Split.correct : Split.spec := by
+  intro pattern_1 s n
+  vcgen [Split]
+  all_goals first | (simp_all; done) | omega | skip
+  rename_i h hn
+  rw [Re.splitLimit, ite_eq_right (by omega)] at h
+  have bound := Int.ofNat_le.mpr h
+  rw [Int.toNat_of_nonneg hn] at bound
+  exact bound
+go_spec Split.correct
+
+theorem SplitEmpty.correct : SplitEmpty.spec := by
+  intro s n
+  vcgen [SplitEmpty] <;> first | decide +kernel | simp_all
+go_spec SplitEmpty.correct
+
 end examples.regexps

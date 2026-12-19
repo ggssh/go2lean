@@ -459,4 +459,27 @@ def Limits : GoM (Slice Bool) := do
 abbrev Limits.spec : Prop :=
   ⦃ True ⦄ Limits ⦃ fun _ => True ⦄
 
+/-- `func Split(pattern string, s string, n int) []string` (regexps.go:411) -/
+def Split (pattern_1 : GoString) (s : GoString) (n : Int64) : GoM (Slice GoString) := do
+  let r ← Std.regexpCompile pattern_1
+  let re : (Option Go2Lean.Regexp) := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return (default : (Slice GoString))
+  return (← Std.regexpSplit re s n)
+
+/-- The contract of `Split`. -/
+abbrev Split.spec : Prop :=
+  ∀ (pattern_1 : GoString) (s : GoString) (n : Int64),
+    ⦃ True ⦄ Split pattern_1 s n ⦃ fun result => (n.toInt ≥ 0) → ((result.size : Int) ≤ n.toInt) ⦄
+
+/-- `func SplitEmpty(s string, n int) []string` (regexps.go:422) -/
+def SplitEmpty (s : GoString) (n : Int64) : GoM (Slice GoString) := do
+  return (← Std.regexpSplit (← Std.regexpMustCompile (default : GoString)) s n)
+
+/-- The contract of `SplitEmpty`. -/
+abbrev SplitEmpty.spec : Prop :=
+  ∀ (s : GoString) (n : Int64),
+    ⦃ True ⦄ SplitEmpty s n ⦃ fun _ => True ⦄
+
 end examples.regexps

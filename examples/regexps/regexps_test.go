@@ -59,3 +59,24 @@ func TestLimits(t *testing.T) {
 		t.Errorf("SameName %q", got)
 	}
 }
+
+func TestSplit(t *testing.T) {
+	for _, tc := range []struct {
+		pattern, s string
+		n          int
+		want       []string
+	}{
+		{",", "a,b", 0, nil},
+		{",", "a,b", 1, []string{"a,b"}},
+		{",", "a,b,c", 2, []string{"a", "b,c"}},
+		{",", ",a,,", -1, []string{"", "a", "", ""}},
+		{"a*", "", -1, []string{""}},
+		{"^|$", "abc", -1, []string{"abc"}},
+		{"", "", -1, []string{}},
+		{"", "éa\xff", -1, []string{"é", "a", "\xff"}},
+	} {
+		if got := Split(tc.pattern, tc.s, tc.n); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("Split(%q, %q, %d) = %q, want %q", tc.pattern, tc.s, tc.n, got, tc.want)
+		}
+	}
+}
