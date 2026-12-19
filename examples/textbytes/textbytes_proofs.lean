@@ -242,6 +242,11 @@ theorem ScanRune.correct : ScanRune.spec := by
   go_verify [ScanRune]
 go_spec ScanRune.correct
 
+theorem ScanWord.correct : ScanWord.spec := by
+  intro data eof
+  go_verify [ScanWord]
+go_spec ScanWord.correct
+
 end examples.textbytes
 
 -- Missing continuation bytes can still complete the maximum Unicode scalar.

@@ -34,3 +34,12 @@ func ScanRune(data []byte, eof bool) (int, string, bool) {
 	n, token, err := bufio.ScanRunes(data, eof)
 	return n, string(token), err == nil
 }
+
+// ScanWord reports the first complete word and the byte count to discard.
+//
+//lean:ensures 0 <= result0 && result0 <= len(data)
+//lean:ensures len(result1) <= result0 && result2
+func ScanWord(data []byte, eof bool) (int, string, bool) {
+	n, token, err := bufio.ScanWords(data, eof)
+	return n, string(token), err == nil
+}

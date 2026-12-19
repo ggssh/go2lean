@@ -101,4 +101,74 @@ def bufioScanRunes (data : Slice UInt8) (eof : Bool) : GoM (Int64 × Slice UInt8
     rw [Int64.toInt_ofNat', Int64.size, Int.bmod_eq_of_le (by omega) (by omega)]
     omega
 
+/-- The word length and advance relative to the first non-space byte.
+A whitespace encoding cannot start inside a multibyte UTF-8 rune. -/
+def wordBoundary (offset : Nat) : List UInt8 → Option (Nat × Nat)
+  | [] => none
+  | b :: bs =>
+    match Strings.spaceEncs.find? (·.isPrefixOf (b :: bs)) with
+    | some e => some (offset, offset + e.length)
+    | none => wordBoundary (offset + 1) bs
+
+theorem wordBoundary_bounds (offset : Nat) (l : List UInt8) (n a : Nat)
+    (h : wordBoundary offset l = some (n, a)) : n < a ∧ a ≤ offset + l.length := by
+  induction l generalizing offset with
+  | nil => simp [wordBoundary] at h
+  | cons b bs ih =>
+    rw [wordBoundary] at h
+    split at h
+    · rename_i e he
+      have hp := List.find?_some he
+      obtain ⟨t, ht⟩ := List.isPrefixOf_iff_prefix.mp hp
+      have := Strings.one_le_length_of_space e (List.mem_of_find?_eq_some he)
+      have hl := congrArg List.length ht
+      simp at h hl ⊢
+      omega
+    · have := ih (offset + 1) h
+      simp only [List.length_cons]
+      omega
+
+/-- A partial word before EOF stays in the input. Only the leading
+whitespace is consumed in that case. -/
+def wordSplit (l : List UInt8) (eof : Bool) : Nat × List UInt8 :=
+  let rest := Strings.trimLeftAux l.length l
+  let start := l.length - rest.length
+  match wordBoundary 0 rest with
+  | some (n, a) => (start + a, rest.take n)
+  | none => if eof then (l.length, rest) else (start, [])
+
+theorem wordSplit_bounds (l : List UInt8) (eof : Bool) :
+    (wordSplit l eof).2.length ≤ (wordSplit l eof).1 ∧ (wordSplit l eof).1 ≤ l.length := by
+  obtain ⟨pre, _, hp⟩ := Strings.trimLeftAux_spec l.length l
+  have hl := congrArg List.length hp
+  rw [List.length_append] at hl
+  simp only [wordSplit]
+  split
+  · rename_i n a h
+    have := wordBoundary_bounds 0 _ n a h
+    simp only [List.length_take]
+    omega
+  · split <;> simp <;> omega
+
+def bufioScanWords (data : Slice UInt8) (eof : Bool) : GoM (Int64 × Slice UInt8 × Option Err) :=
+  let pair := wordSplit data.data.toList eof
+  pure (Int64.ofNat pair.1, Slice.ofList pair.2 (by
+    have := wordSplit_bounds data.data.toList eof
+    have := data.size_lt
+    unfold pair
+    simp only [Array.length_toList] at *
+    omega), none)
+
+@[spec] theorem bufioScanWords_spec (data : Slice UInt8) (eof : Bool) :
+    ⦃ True ⦄ bufioScanWords data eof
+    ⦃ fun r => splitResult data r ∧ (r.2.1.size : Int) ≤ r.1.toInt ⦄ := by
+  have h := wordSplit_bounds data.data.toList eof
+  rw [Array.length_toList] at h
+  have hs := data.size_lt
+  have ha : (Int64.ofNat (wordSplit data.data.toList eof).1).toInt =
+      ((wordSplit data.data.toList eof).1 : Int) := by
+    rw [Int64.toInt_ofNat', Int64.size, Int.bmod_eq_of_le (by omega) (by omega)]
+  vcgen [bufioScanWords]
+  all_goals simp_all [splitResult, Slice.size, Slice.ofList] <;> omega
+
 end Go2Lean.Std

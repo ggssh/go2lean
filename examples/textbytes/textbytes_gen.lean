@@ -50,6 +50,19 @@ abbrev ScanRune.spec : Prop :=
   ∀ (data : (Slice UInt8)) (eof : Bool),
     ⦃ True ⦄ ScanRune data eof ⦃ fun (result0, result1, result2) => (((0 ≤ result0.toInt) ∧ (result0.toInt ≤ (data.size : Int))) ∧ (result0.toInt ≤ 4)) ∧ (result2 = true) ⦄
 
+/-- `func ScanWord(data []byte, eof bool) (int, string, bool)` (scan.go:42) -/
+def ScanWord (data : (Slice UInt8)) (eof : Bool) : GoM (Int64 × GoString × Bool) := do
+  let r ← Std.bufioScanWords data eof
+  let n : Int64 := r.1
+  let token : (Slice UInt8) := r.2.1
+  let err : (Option Go2Lean.Err) := r.2.2
+  return (n, (GoString.ofSlice token), err.isNone)
+
+/-- The contract of `ScanWord`. -/
+abbrev ScanWord.spec : Prop :=
+  ∀ (data : (Slice UInt8)) (eof : Bool),
+    ⦃ True ⦄ ScanWord data eof ⦃ fun (result0, result1, result2) => ((0 ≤ result0.toInt) ∧ (result0.toInt ≤ (data.size : Int))) ∧ (((result1.size : Int) ≤ result0.toInt) ∧ (result2 = true)) ⦄
+
 /-- `func Equal(a []byte, b []byte) bool` (textbytes.go:21) -/
 def Equal (a : (Slice UInt8)) (b : (Slice UInt8)) : GoM Bool := do
   return (← Std.bytesEqual a b)

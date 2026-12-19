@@ -70,3 +70,30 @@ func TestScanRune(t *testing.T) {
 		}
 	}
 }
+
+func TestScanWord(t *testing.T) {
+	for _, tc := range []struct {
+		data  string
+		eof   bool
+		n     int
+		token string
+	}{
+		{"", false, 0, ""},
+		{"", true, 0, ""},
+		{" \t\n", false, 3, ""},
+		{" \t\n", true, 3, ""},
+		{"\u3000hello", false, 3, ""},
+		{"\u3000hello", true, 8, "hello"},
+		{"\u00a0é\u2003 next", false, 7, "é"},
+		{"a\r\nb", true, 2, "a"},
+		{"\xff\x85 \t", true, 3, "\xff\x85"},
+		{"x\xe2\x80", false, 0, ""},
+		{"x\xe2\x80", true, 3, "x\xe2\x80"},
+		{"x\u200by ", false, 6, "x\u200by"},
+	} {
+		n, token, ok := ScanWord([]byte(tc.data), tc.eof)
+		if !ok || n != tc.n || token != tc.token {
+			t.Errorf("ScanWord(%q, %v) = %d, %q, %v, want %d, %q, true", tc.data, tc.eof, n, token, ok, tc.n, tc.token)
+		}
+	}
+}
