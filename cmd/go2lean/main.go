@@ -9,6 +9,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"runtime"
 	"strings"
 
 	"github.com/kitproj/go2lean/internal/diff"
@@ -26,6 +28,7 @@ Usage:
   go2lean run-diff [flags] dir... run the Go code and the Lean model on the same inputs
   go2lean explore [flags] dir...  search the concurrent programs (//lean:system) for a deadlock
   go2lean refute [flags] dir.F args...  prove that the contract of F is false for the inputs
+  go2lean mutate [flags] dir...  change the Go code and list the changes that the contracts do not catch
   go2lean version                print the version
 
 init makes the Lake project of the Go module, next to go.mod: lakefile.toml
@@ -49,6 +52,25 @@ and in the Lean model, and proves with Lean the theorem F.refuted : ¬ F.spec.
 It exits with 0 if Lean proved the theorem. Its flags:
   -keep   write the theorem to dir/<pkg>_refute.lean
 
+mutate measures how much the contracts say. For each function with a proved
+contract, it makes mutants: copies with one small change (< for <=, + for -,
+an index one more, an if condition negated, a statement deleted, a result
+that is the zero value). It runs the proofs of the package on the model of
+each mutant. A mutant that still meets the contract survived, and mutate
+prints it next to the contract: the contract is probably too weak. A survivor
+that gives the same results as the function in Go, on the inputs of run-diff,
+is counted as probably equivalent and not printed. Nothing in the package
+directory changes. Each mutant costs a run of the proofs of the package. It
+exits with 1 if a mutant survived. Its flags:
+  -max n       mutants for each function (default 10; 0 for all)
+  -run regexp  only the functions with a name that matches
+  -timeout d   the time for the proofs of one mutant; after it the mutant is
+               killed (default: 3 times the time of the proofs, and 30s)
+  -j n         mutants to check at one time (default: half of the CPUs)
+  -cases n     inputs to compare a survivor with the function in Go (default 200)
+  -v           print each mutant, and the probably equivalent ones
+  -json        print JSON: each mutant with its status
+
 Flags:
 `
 
@@ -64,7 +86,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	switch args[0] {
-	case "run-diff", "explore", "needs", "gen", "check", "refute":
+	case "run-diff", "explore", "needs", "gen", "check", "refute", "mutate":
 		// Before the go command runs: it would switch to the newer Go of
 		// the module, and go2lean could not read its export data (#112).
 		if err := checkGoVersion(args[1:]); err != nil {
@@ -141,6 +163,39 @@ func run(args []string, stdout, stderr io.Writer) int {
 		code, err := refute(fs.Arg(0), fs.Args()[1:], *keep, stdout)
 		if err != nil {
 			fmt.Fprintf(stderr, "go2lean refute: %v\n", err)
+		}
+		return code
+	case "mutate":
+		fs := flags(stderr)
+		o := mutateOptions{}
+		fs.IntVar(&o.max, "max", 10, "mutate: mutants for each function (0 for all)")
+		run := fs.String("run", "", "mutate: only the functions with a name that matches the regexp")
+		fs.DurationVar(&o.timeout, "timeout", 0, "mutate: the time for the proofs of one mutant (default: 3 times the time of the proofs, and 30s)")
+		fs.IntVar(&o.jobs, "j", max(1, runtime.NumCPU()/2), "mutate: mutants to check at one time")
+		fs.IntVar(&o.cases, "cases", 200, "mutate: inputs to compare a survivor with the function in Go")
+		fs.BoolVar(&o.verbose, "v", false, "mutate: print each mutant, and the probably equivalent ones")
+		fs.BoolVar(&o.json, "json", false, "print JSON")
+		if err := fs.Parse(args[1:]); err != nil {
+			return 2
+		}
+		if fs.NArg() == 0 {
+			fmt.Fprintln(stderr, "go2lean mutate: no package directories")
+			return 2
+		}
+		if *run != "" {
+			re, err := regexp.Compile(*run)
+			if err != nil {
+				fmt.Fprintf(stderr, "go2lean mutate: -run: %v\n", err)
+				return 2
+			}
+			o.run = re
+		}
+		if o.jobs < 1 {
+			o.jobs = 1
+		}
+		code, err := mutateCmd(fs.Args(), o, stdout, stderr)
+		if err != nil {
+			fmt.Fprintf(stderr, "go2lean mutate: %v\n", err)
 		}
 		return code
 	case "explore":

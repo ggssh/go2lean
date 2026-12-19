@@ -205,6 +205,22 @@ func Dir(dir string, opts Options) (*Result, error) {
 	return Sources(srcs, opts)
 }
 
+// Load reads the Go files of the package in dir, and gives the options to
+// translate them with Sources, many times: Sources then does not run the go
+// command again. go2lean mutate translates each mutant of a package with
+// them. The calls of Sources with these options must not run at one time.
+func Load(dir string, opts Options) (map[string][]byte, Options, error) {
+	srcs, err := readDir(dir)
+	if err != nil {
+		return nil, opts, err
+	}
+	opts.Dir = dir
+	if err := loadPackages(&opts); err != nil {
+		return nil, opts, err
+	}
+	return srcs, opts, nil
+}
+
 // ErrNoGoFiles is the error when a directory has no Go files to build.
 var ErrNoGoFiles = errors.New("no Go files")
 

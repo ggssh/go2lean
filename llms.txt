@@ -7,11 +7,12 @@ To use go2lean, add contracts (`//lean:requires`, `//lean:ensures`, `//lean:inva
 - **Install:** `go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest`, then `go tool go2lean init`.
 - **Start with `go tool go2lean needs ./...`.** It lists the code that go2lean cannot translate yet.
 - **When a contract is false,** `go tool go2lean refute ./pkg.F <Go literals>` proves it with a concrete input.
+- **When the proofs pass,** `go tool go2lean mutate ./pkg` lists the small changes to the code that the contracts miss. Strengthen those contracts.
 - **Never use `sorry`.** The work is done only when `check` exits 0 and the axiom check reports no `sorry`.
 
 ## Docs
 
-- [Using go2lean with an agent](https://github.com/kitproj/go2lean/blob/main/docs/agents.md): the workflow, how to fix failing proofs, `refute`, choosing `//lean:trusted` boundaries, and when the work is done. Read this first.
+- [Using go2lean with an agent](https://github.com/kitproj/go2lean/blob/main/docs/agents.md): the workflow, how to fix failing proofs, `refute`, `mutate`, choosing `//lean:trusted` boundaries, and when the work is done. Read this first.
 - [Tutorial](https://github.com/kitproj/go2lean/blob/main/docs/tutorial.md): verify your first functions, step by step.
 - [Contracts](https://github.com/kitproj/go2lean/blob/main/docs/contracts.md): the `//lean:` comments and the expression language.
 - [Supported Go](https://github.com/kitproj/go2lean/blob/main/docs/subset.md): what translates, and the rules for shared memory.

@@ -11,6 +11,7 @@ Tests check the inputs you thought of. A proof covers all of them. Use go2lean f
 - **No panics, no infinite loops.** Unless a function is marked `//lean:may_panic`, its proof also shows that it never divides by zero, indexes out of range, dereferences nil or fails a type assertion. It also shows that every loop terminates.
 - **Concurrency.** For `//lean:system` programs, go2lean proves deadlock freedom (and optionally termination) over *every* interleaving of goroutines, channels, `WaitGroup`s and mutexes.
 - **Counterexamples.** When a contract is false, `go2lean refute` takes the input that breaks it, runs it in Go and in Lean, and proves that the contract fails. That gives you a reproducible bug, not a vague proof failure.
+- **Weak contracts show up.** A contract that says too little proves as easily as a good one. `go2lean mutate` changes the code in small ways and lists the changes that the contract doesn't catch.
 - **Honest about trust.** An axiom check lists every assumption a proof rests on: each `//lean:trusted` function and each library model. `sorry` is rejected.
 - **Your code stays Go.** You don't need to rewrite anything in a proof language, and contracts are Go expressions. go2lean has found real bugs in [Kit](https://github.com/kitproj/kit) this way.
 
@@ -54,6 +55,7 @@ You need [elan](https://github.com/leanprover/elan) for Lean. Binaries for Linux
 go2lean check ./...                          # translate, then build and check the proofs
 go2lean needs ./...                          # list library calls with no model and unsupported constructs
 go2lean refute ./mypkg.F 0 '"a"' '[]int{1}'  # prove that F's contract is false for this input
+go2lean mutate ./mypkg                       # change the code, and list the changes the contracts miss
 go2lean run-diff ./mypkg                     # run Go and the Lean model on the same inputs
 go2lean explore ./mypkg                      # search concurrent programs for a deadlock or panic
 go2lean gen ./mypkg                          # translate only; add a proof stub per new function
@@ -72,7 +74,7 @@ The bars are rough estimates of how much everyday Go code in each area go2lean h
 | Concurrency | `███████░░░` 70% | goroutines, channels, `WaitGroup`, `Mutex`, `sync.Once`; deadlock freedom and termination over all interleavings | field writes in goroutines; `sync/atomic` and `sync.Map` across goroutines ([#148](https://github.com/kitproj/go2lean/issues/148)) |
 | Standard library | `██████░░░░` 60% | common `strings`, `strconv`, `fmt`, `bytes`, `sort`, `slices`, `maps`, `cmp`, `unicode`, `utf8`, `math/bits`, `path`, `time`, `os`, `flag`, `log`, `regexp`, `net/url` functions; `time.Duration.String`, Unix milliseconds and microseconds, `t.UTC().String()`; `float64` operations and selected `math` functions, including `Sin`, `Cos`, `Cbrt`, `Hypot`, and the IEEE bit patterns of `float64` and `float32` | more models ([#139](https://github.com/kitproj/go2lean/issues/139), [#60](https://github.com/kitproj/go2lean/issues/60)); the rest of `regexp` and `net/url` ([#148](https://github.com/kitproj/go2lean/issues/148)); `io.Reader`/`io.Writer` |
 | Multi-package programs | `████░░░░░░` 40% | calls between packages of the same module | `gen` and `refute` across packages ([#146](https://github.com/kitproj/go2lean/issues/146)); third-party modules, with models shared by their owners ([#78](https://github.com/kitproj/go2lean/issues/78)) |
-| Tooling | `████████░░` 80% | `check`, `needs`, `refute`, `run-diff`, `explore`, the axiom check | bounded quantifiers in `refute`, opaque models in `run-diff`, kernel limits in `check` ([#149](https://github.com/kitproj/go2lean/issues/149)) |
+| Tooling | `████████░░` 80% | `check`, `needs`, `refute`, `mutate`, `run-diff`, `explore`, the axiom check | `mutate` for `//lean:system` programs, and the weak contracts it finds in the examples ([#186](https://github.com/kitproj/go2lean/issues/186)); bounded quantifiers in `refute`, opaque models in `run-diff`, kernel limits in `check` ([#149](https://github.com/kitproj/go2lean/issues/149)) |
 
 To be good enough for most services and CLIs, the main gaps are shared pointers, packages of other modules, and `io` streams.
 

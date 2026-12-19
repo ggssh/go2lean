@@ -11,7 +11,8 @@ This guide is for a coding agent, or a person, who adds contracts and proofs to 
 5. **Run `go tool go2lean check ./...`.** The default proof often succeeds with no change.
 6. **When a proof fails, find out why** (see below). The contract can be wrong, the code can be wrong, or the proof can need help.
 7. **When you think the code is wrong, prove it** with `go2lean refute` (see below), and report the input.
-8. **Stop when the checklist at the end is done.**
+8. **When the proofs pass, test the contracts** with `go2lean mutate` (see below), and strengthen the ones that say too little.
+9. **Stop when the checklist at the end is done.**
 
 ## Before you write proofs
 
@@ -57,6 +58,32 @@ Clamp(0, 5, 1)
 - Decide what the input means. Either the code has a bug (fix the code, or report it), or the contract is too strong (fix the contract). Don't weaken a contract only so that it proves: the contract states the intent.
 - `-keep` writes the theorem to a file that you can attach to a bug report.
 
+## When the proof passes: is the contract strong enough?
+
+A proof shows that the code meets its contract. It doesn't show that the contract says enough. `//lean:ensures true` proves for almost any code. So after `check` passes, run `mutate`:
+
+```sh
+$ go tool go2lean mutate ./numbers
+numbers: 3 functions with a proved contract, 18 mutants: 12 killed, 5 survived, 1 probably equivalent
+  numbers/numbers.go:25: the contract of IsPrime still proves when:
+    numbers/numbers.go:27:7: `n < 2` becomes `n <= 2`
+    numbers/numbers.go:33:3: `if n%i == 0 { return false }` is deleted
+    numbers/numbers.go:33:6: `if n%i == 0` becomes `if !(n%i == 0)`
+    numbers/numbers.go:33:10: `n%i == 0` becomes `n%i != 0`
+    numbers/numbers.go:37:9: `return true` becomes `return false`
+```
+
+- `mutate` makes mutants of each function with a proved contract. A mutant is a copy with one small change: `<` for `<=`, `+` for `-`, an index one more, an `if` condition negated, a statement deleted, or a result that is the zero value. It runs your proofs on the model of each mutant. It doesn't change your files.
+- A mutant that fails its proof is **killed**. That is the good result: the contract tells the mutant from your code.
+- A mutant that still proves **survived**. The contract holds for code that does something else, so it doesn't say what your code does. Read the change, then add the `//lean:ensures` line that the mutant breaks. In the example, the contract of `IsPrime` doesn't say when the result is true.
+- A survivor that gives the same results as your code in Go, on the inputs of `run-diff`, is **probably equivalent**. `mutate` counts it and doesn't list it (`-v` does). The inputs are random, so look at the list when the count is high: a real survivor can hide there.
+- Some survivors are fine. A contract that only promises "no panic" lets every mutant that doesn't panic survive. Keep such a contract only when it is the intent, and say so when you report the work.
+- Each mutant costs one run of the proofs of the package. Use `-run '^IsPrime$'` for one function and `-max` for fewer mutants. The default is 10 mutants for each function. A proof that runs out of time counts as killed.
+- `mutate` exits with 1 when a mutant survived, and `-json` prints each mutant with its status.
+- It skips `//lean:trusted` functions and `//lean:system` programs.
+
+Strengthen the contract from the intent, as in step 4. Don't copy the code into the contract to kill a mutant.
+
 ## Choosing trusted boundaries
 
 `//lean:trusted` turns a function's contract into an axiom: go2lean does not translate or prove the body. Use it only:
@@ -73,6 +100,7 @@ The work is done when all of these are true:
 
 - `go tool go2lean check ./...` exits with status 0.
 - The axiom check prints `checked N theorems, 0 with sorry or other axioms` and `checked N contracts, 0 without a proof`. If it prints `the proofs trust these contracts (//lean:trusted)`, each item in the list is a contract that a person must accept.
+- `go tool go2lean mutate` lists no survivor that you can't explain. Report the ones you keep, with the reason.
 - The generated Lean is up to date. CI can run `go tool go2lean gen ./...` and then `git diff --exit-code`.
 
 `lake build` alone is not sufficient: it passes when a proof has `sorry`.
