@@ -117,4 +117,13 @@ abbrev NameRunes.spec : Prop :=
   ∀ (s : Stock),
     ⦃ (s.Name.size : Int) > 0 ⦄ NameRunes s ⦃ fun result => (0 ≤ result.toInt) ∧ (result.toInt < (s.Name.size : Int)) ⦄
 
+/-- `func EmptyIndex(words []string, extra int) map[string]int` (wordcount.go:79) -/
+def EmptyIndex (words : (Slice GoString)) (extra : Int64) : GoM (GoMap GoString Int64) := do
+  return (fun _ => (GoMap.make : (GoMap GoString Int64))) (words.len + extra)
+
+/-- The contract of `EmptyIndex`. -/
+abbrev EmptyIndex.spec : Prop :=
+  ∀ (words : (Slice GoString)) (extra : Int64),
+    ⦃ True ⦄ EmptyIndex words extra ⦃ fun result => ((result.size : Int) = 0) ∧ (result.live = true) ⦄
+
 end examples.wordcount

@@ -71,3 +71,11 @@ func NameRunes(s Stock) int {
 	}
 	return n
 }
+
+// EmptyIndex makes a map with a size hint that is not a constant, which Go
+// ignores (also a negative one).
+//
+//lean:ensures len(result) == 0 && result != nil
+func EmptyIndex(words []string, extra int) map[string]int {
+	return make(map[string]int, len(words)+extra)
+}

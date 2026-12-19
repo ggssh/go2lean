@@ -670,9 +670,11 @@ func (f *funcCtx) call(c *ast.CallExpr) val {
 			case "make":
 				mt := t.info.Types[c.Args[0]].Type
 				if isMap(mt) {
-					// A size hint has no effect on the map.
+					// A size hint has no effect on the map. Go evaluates
+					// it and ignores its value, also a negative one (no
+					// panic), so the model evaluates it for its effects.
 					if len(c.Args) == 2 && t.info.Types[c.Args[1]].Value == nil {
-						return val{s: t.unsupported(c, "make of a map with a size hint that is not a constant")}
+						return val{s: fmt.Sprintf("((fun _ => (GoMap.make : %s)) %s)", t.leanType(mt, c), atom(f.value(c.Args[1])))}
 					}
 					return val{s: "(GoMap.make : " + t.leanType(mt, c) + ")"}
 				}

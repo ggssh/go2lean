@@ -73,4 +73,9 @@ theorem NameRunes.correct : NameRunes.spec := by
   go_verify [NameRunes]
 go_spec NameRunes.correct
 
+theorem EmptyIndex.correct : EmptyIndex.spec := by
+  intro words extra
+  go_verify [EmptyIndex]
+go_spec EmptyIndex.correct
+
 end examples.wordcount

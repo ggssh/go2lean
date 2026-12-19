@@ -21,3 +21,9 @@ func TestStock(t *testing.T) {
 		t.Errorf("NameRunes = %d", got)
 	}
 }
+
+func TestEmptyIndex(t *testing.T) {
+	if m := EmptyIndex([]string{"a"}, -5); m == nil || len(m) != 0 {
+		t.Errorf("EmptyIndex = %v", m)
+	}
+}
