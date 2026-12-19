@@ -330,6 +330,14 @@ def pathIsAbs (s : GoString) : GoM Bool := pure (Path.isAbs s)
     ⦃ True ⦄ pathIsAbs s ⦃ fun r => r = Path.isAbs s ⦄ := by
   vcgen [pathIsAbs]
 
+/-- Go `filepath.ToSlash(p)` and `filepath.FromSlash(p)` where the separator
+is `/`: the path. The other `filepath` functions are the `path` ones there. -/
+def filepathSlash (s : GoString) : GoM GoString := pure s
+
+@[spec] theorem filepathSlash_spec (s : GoString) :
+    ⦃ True ⦄ filepathSlash s ⦃ fun r => r = s ⦄ := by
+  vcgen [filepathSlash]
+
 end Std
 
 end Go2Lean

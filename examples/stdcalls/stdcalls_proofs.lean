@@ -222,4 +222,61 @@ theorem TitleOf.correct : TitleOf.spec := by
   go_verify [TitleOf]
 go_spec TitleOf.correct
 
+theorem FileClean.correct : FileClean.spec := by
+  intro p
+  vcgen [FileClean]
+  go_norm
+  have := Path.clean_size p
+  simp only [GoString.size] at this
+  omega
+go_spec FileClean.correct
+
+theorem FileJoin.correct : FileJoin.spec := by
+  intro dir name
+  vcgen [FileJoin]
+  go_norm
+  have := Path.join_size [dir, name]
+  simp [Slice.ofList, GoString.size] at this ⊢
+  omega
+go_spec FileJoin.correct
+
+theorem FileJoinAll.correct : FileJoinAll.spec := by
+  intro parts
+  go_verify [FileJoinAll]
+go_spec FileJoinAll.correct
+
+theorem FileSplit.correct : FileSplit.spec := by
+  intro p
+  vcgen [FileSplit]
+  go_norm
+  have := Path.split_size p
+  rw [← ‹(_, _) = Path.split p›] at this
+  simp only [GoString.size] at this
+  omega
+go_spec FileSplit.correct
+
+theorem FileBaseDir.correct : FileBaseDir.spec := by
+  intro p
+  vcgen [FileBaseDir]
+  go_norm
+  have := Path.base_size p
+  have := Path.dir_size p
+  simp only [GoString.size, Int.toNat_zero] at *
+  exact ⟨⟨by omega, by omega⟩, Path.isAbs_iff_int p⟩
+go_spec FileBaseDir.correct
+
+theorem FileExt.correct : FileExt.spec := by
+  intro p
+  vcgen [FileExt]
+  go_norm
+  rcases Path.ext_spec p with h | h
+  · left; simp only [GoString.size] at h; omega
+  · right; simp [h]; rfl
+go_spec FileExt.correct
+
+theorem Slashes.correct : Slashes.spec := by
+  intro p
+  go_verify [Slashes]
+go_spec Slashes.correct
+
 end examples.stdcalls

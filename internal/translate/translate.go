@@ -893,6 +893,17 @@ var stdModels = map[string]stdModel{
 	"path.Dir":              {lean: "Std.pathDir", contract: "Path.dir"},
 	"path.Ext":              {lean: "Std.pathExt", contract: "Path.ext"},
 	"path.IsAbs":            {lean: "Std.pathIsAbs", contract: "Path.isAbs"},
+	// path/filepath where the separator is / (the platforms of go2lean):
+	// the path functions, and ToSlash and FromSlash give the path.
+	"path/filepath.Clean":     {lean: "Std.pathClean", contract: "Path.clean"},
+	"path/filepath.Join":      {lean: "Std.pathJoin", variadic: true},
+	"path/filepath.Split":     {lean: "Std.pathSplit"},
+	"path/filepath.Base":      {lean: "Std.pathBase", contract: "Path.base"},
+	"path/filepath.Dir":       {lean: "Std.pathDir", contract: "Path.dir"},
+	"path/filepath.Ext":       {lean: "Std.pathExt", contract: "Path.ext"},
+	"path/filepath.IsAbs":     {lean: "Std.pathIsAbs", contract: "Path.isAbs"},
+	"path/filepath.ToSlash":   {lean: "Std.filepathSlash"},
+	"path/filepath.FromSlash": {lean: "Std.filepathSlash"},
 }
 
 func (t *translator) stdModel(fn *types.Func) (stdModel, bool) {

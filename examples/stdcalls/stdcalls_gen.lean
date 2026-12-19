@@ -116,6 +116,73 @@ abbrev MulFull.spec : Prop :=
   ∀ (x : UInt64) (y : UInt64),
     ⦃ True ⦄ MulFull x y ⦃ fun _ => True ⦄
 
+/-- `func FileClean(p string) string` (filepath.go:10) -/
+def FileClean (p : GoString) : GoM GoString := do
+  return (← Std.pathClean p)
+
+/-- The contract of `FileClean`. -/
+abbrev FileClean.spec : Prop :=
+  ∀ (p : GoString),
+    ⦃ True ⦄ FileClean p ⦃ fun result => ((result.size : Int) > 0) ∧ (result = (Path.clean p)) ⦄
+
+/-- `func FileJoin(dir string, name string) string` (filepath.go:17) -/
+def FileJoin (dir : GoString) (name : GoString) : GoM GoString := do
+  return (← Std.pathJoin (Slice.ofList [dir, name] : (Slice GoString)))
+
+/-- The contract of `FileJoin`. -/
+abbrev FileJoin.spec : Prop :=
+  ∀ (dir : GoString) (name : GoString),
+    ⦃ True ⦄ FileJoin dir name ⦃ fun result => ((result.size : Int) = 0) ↔ (((dir.size : Int) = 0) ∧ ((name.size : Int) = 0)) ⦄
+
+/-- `func FileJoinAll(parts []string) string` (filepath.go:22) -/
+def FileJoinAll (parts : (Slice GoString)) : GoM GoString := do
+  return (← Std.pathJoin parts)
+
+/-- The contract of `FileJoinAll`. -/
+abbrev FileJoinAll.spec : Prop :=
+  ∀ (parts : (Slice GoString)),
+    ⦃ True ⦄ FileJoinAll parts ⦃ fun _ => True ⦄
+
+/-- `func FileSplit(p string) (dir string, file string)` (filepath.go:29) -/
+def FileSplit (p : GoString) : GoM (GoString × GoString) := do
+  let mut dir : GoString := default
+  let mut file : GoString := default
+  return (← Std.pathSplit p)
+
+/-- The contract of `FileSplit`. -/
+abbrev FileSplit.spec : Prop :=
+  ∀ (p : GoString),
+    ⦃ True ⦄ FileSplit p ⦃ fun (dir, file) => ((dir.size : Int) + (file.size : Int)) = (p.size : Int) ⦄
+
+/-- `func FileBaseDir(p string) (base string, dir string)` (filepath.go:37) -/
+def FileBaseDir (p : GoString) : GoM (GoString × GoString) := do
+  let mut base : GoString := default
+  let mut dir : GoString := default
+  return ((← Std.pathBase p), (← Std.pathDir p))
+
+/-- The contract of `FileBaseDir`. -/
+abbrev FileBaseDir.spec : Prop :=
+  ∀ (p : GoString),
+    ⦃ True ⦄ FileBaseDir p ⦃ fun (base, dir) => (((base.size : Int) > 0) ∧ ((dir.size : Int) > 0)) ∧ (((base = (Path.base p)) ∧ (dir = (Path.dir p))) ∧ (((Path.isAbs p) = true) ↔ (((p.size : Int) > 0) ∧ (((p.at! (Int.toNat 0)).toNat : Int) = 47)))) ⦄
+
+/-- `func FileExt(p string) string` (filepath.go:44) -/
+def FileExt (p : GoString) : GoM GoString := do
+  return (← Std.pathExt p)
+
+/-- The contract of `FileExt`. -/
+abbrev FileExt.spec : Prop :=
+  ∀ (p : GoString),
+    ⦃ True ⦄ FileExt p ⦃ fun result => ((result.size : Int) = 0) ∨ (((result.at! (Int.toNat 0)).toNat : Int) = 46) ⦄
+
+/-- `func Slashes(p string) string` (filepath.go:52) -/
+def Slashes (p : GoString) : GoM GoString := do
+  return (← Std.filepathSlash (← Std.filepathSlash p))
+
+/-- The contract of `Slashes`. -/
+abbrev Slashes.spec : Prop :=
+  ∀ (p : GoString),
+    ⦃ True ⦄ Slashes p ⦃ fun result => result = p ⦄
+
 /-- `func CleanPath(p string) string` (path.go:9) -/
 def CleanPath (p : GoString) : GoM GoString := do
   return (← Std.pathClean p)
