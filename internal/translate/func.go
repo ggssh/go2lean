@@ -15,6 +15,10 @@ type funcCtx struct {
 	fd  *ast.FuncDecl
 	sig *types.Signature
 
+	// binderText and resultTypeText are the Lean binders of the parameters
+	// and the type of the result (funcOut).
+	binderText, resultTypeText string
+
 	// lit is the function literal that this context translates, or nil
 	// (see closure.go). Then fd is the function around it, and names,
 	// usedNames and mut are shared with it.
@@ -117,6 +121,9 @@ type funcOut struct {
 	mayPanic     bool
 	heapContract bool
 	defs         []string
+	// The binders of the parameters and the type of the result, so that
+	// go2lean check can state that one contract implies another (Func).
+	binders, resultType string
 }
 
 func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
@@ -201,6 +208,9 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 	default:
 		resultType = "(" + strings.Join(resTypes, " × ") + ")"
 	}
+
+	f.binderText = strings.Join(append(append([]string{}, tbinders...), binders...), " ")
+	f.resultTypeText = resultType
 
 	t.checkHeapUses(fd)
 	t.checkStateUses(fd)
@@ -305,6 +315,7 @@ func (f *funcCtx) withContract(out funcOut, requires, ensures []string) funcOut 
 	out.mayPanic = f.mayPanic
 	out.heapContract = f.heapContract
 	out.defs = f.defs
+	out.binders, out.resultType = f.binderText, f.resultTypeText
 	return out
 }
 

@@ -90,9 +90,16 @@ Strengthen the contract from the intent, as in step 4. Don't copy the code into 
 
 `check` lists each difference with its Go position:
 
-- a contract line that is changed or removed, a function or contract that is gone, a changed signature, or a function that is now `//lean:trusted`, `//lean:may_panic` or `//lean:weak`: the build fails;
+- a `requires` or `ensures` line that is changed, added or removed: `check` accepts it if the new contract is at least as strong as the locked one (see below), and otherwise the build fails;
+- a function or contract that is gone, a changed signature, a changed `//lean:always` line, or a function that is now `//lean:trusted`, `//lean:may_panic` or `//lean:weak`: the build fails;
 - a changed body of a `//lean:trusted` function: the build fails, because its proofs rest on it;
 - a contract on a function that had none, or on a new function: a note, and the build passes.
+
+A new contract is at least as strong as the locked one when `old.requires → new.requires` and `old.requires ∧ new.ensures → old.ensures`. Then code that meets the new contract meets the old one, so nothing that a caller relied on breaks. `check` puts the old lines back in the package as it is now, translates both, states the two implications in Lean about the parameters and the result (not the body), and tries `omega`, `simp_all` and `grind`. So these pass without a new lock: a weaker `requires`, a new `ensures` line, an `ensures` line that implies the old one, a rewording, and `//lean:may_panic` removed. These fail: a stronger `requires`, a deleted or weaker `ensures`, a different contract, `//lean:may_panic` or `//lean:trusted` added. `check` says which implication it could not prove, and prints the Lean statement.
+
+The check can reject a stronger contract by mistake. It never accepts a weaker one: when it cannot compare two contracts, they count as weaker. It compares only a function whose parameters and results are basic types, slices, arrays and maps, with no type parameters, pointers or inputs (not a method, nor a named type: such a type can change while its name stays), and whose contracts name only parameters, results and quantified variables (not a constant, a `//lean:def` function or an imported package: its value can change). Any other function needs a new lock from a person, as before. `//lean:invariant` and `//lean:decreases` are ignored. A `//lean:trusted` function is locked as it is: any change needs a new lock.
+
+If the tactics fail on an implication that is true, you can prove it by hand. Put the theorem that `check` prints (`F.lock_requires` or `F.lock_ensures`) in `<pkg>_proofs.lean`. `check` uses it, and rejects it if it has `sorry` or an axiom other than the three standard ones. This is a proof that the contract is stronger, so it is not a re-lock: a person need not approve it, but a reviewer will see the proof. The lock keeps the old contract. A later change is compared with it, not with the contract in the code.
 
 **Never re-lock your own change.** If `check` fails on the lock, the contract is what you changed. Put the contract back, and fix the code or the proof. If the contract really is wrong, stop and tell a person what you want to change and why: they run `go2lean lock` and commit the file. Do not run `go2lean lock`, edit `contracts.lock` or use `-no-lock` to make `check` pass; `-no-lock` is for a person's local work, and CI should not use it. A CODEOWNERS rule makes a person approve each change to the file:
 

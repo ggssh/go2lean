@@ -52,6 +52,15 @@ func lockModule(t *testing.T, src string) string {
 // problems compares the code of src with the lock of the module.
 func problems(t *testing.T, src string) (fails, notes []string) {
 	t.Helper()
+	fails, notes, _ = problemsPending(t, src)
+	return fails, notes
+}
+
+// problemsPending is problems, and the changes that check leaves to Lean:
+// the requires and ensures lines that are not the same, and not plainly
+// stronger.
+func problemsPending(t *testing.T, src string) (fails, notes []string, pending []*lockCmp) {
+	t.Helper()
 	if err := writeFile("m.go", src); err != nil {
 		t.Fatal(err)
 	}
@@ -95,28 +104,33 @@ func TestLockChanges(t *testing.T) {
 		from, to string
 		fail     string // a part of the failure; "" if none
 		note     string // a part of the note; "" if none
+		pending  bool   // check leaves it to Lean (see lockcmp.go)
 	}{
-		{"changed", "//lean:ensures  result >= 0", "//lean:ensures  true", "F differs from the lock", ""},
-		{"reworded spaces", "//lean:ensures  result >= 0", "//lean:ensures result  >=  0", "", ""},
-		{"removed line", "//lean:requires n >= 0\n", "", "the line //lean:requires n >= 0 is gone", ""},
-		{"removed function", "func F(n int) int {", "func F2(n int) int {", "the contract of F is removed", "F2 has a contract"},
-		{"removed contract", "//lean:requires n >= 0\n//lean:ensures  result >= 0\nfunc F", "func F", "the contract of F is removed", ""},
-		{"trusted", "//lean:ensures  result >= 0\nfunc F", "//lean:trusted\n//lean:ensures  result >= 0\nfunc F", "it is now //lean:trusted", ""},
-		{"may_panic", "//lean:ensures  result >= 0\nfunc F", "//lean:may_panic\n//lean:ensures  result >= 0\nfunc F", "it is now //lean:may_panic", ""},
-		{"trusted body", "func T(n int) int { return n }", "func T(n int) int { return 0 }", "the body of a //lean:trusted function changed", ""},
-		{"trusted body formatting", "func T(n int) int { return n }", "func T(n int) int {\n\t// a comment\n\treturn n\n}", "", ""},
-		{"signature", "func F(n int) int {", "func F(n int64) int {", "the signature changed", ""},
-		{"new contract", "// G has no contract.\nfunc G() {}", "// G has one.\n//\n//lean:ensures true\nfunc G() {}", "", "G has a contract"},
-		{"new function", "func G() {}", "//lean:ensures true\nfunc H() {}", "", "H has a contract"},
-		{"invariant only", "//lean:invariant true", "//lean:invariant false\n\t//lean:decreases n", "", ""},
-		{"reordered", "//lean:requires n >= 0\n//lean:ensures  result >= 0", "//lean:ensures  result >= 0\n//lean:requires n >= 0", "", ""},
+		{"changed", "//lean:ensures  result >= 0", "//lean:ensures  true", "", "", true},
+		{"reworded spaces", "//lean:ensures  result >= 0", "//lean:ensures result  >=  0", "", "", false},
+		{"removed requires", "//lean:requires n >= 0\n", "", "", "at least as strong", false},
+		{"removed ensures", "//lean:ensures  result >= 0\n", "", "", "", true},
+		{"added ensures", "//lean:ensures  result >= 0", "//lean:ensures  result >= 0\n//lean:ensures  result <= n", "", "at least as strong", false},
+		{"added requires", "//lean:requires n >= 0", "//lean:requires n >= 0\n//lean:requires n < 100", "", "", true},
+		{"always changed", "//lean:requires n >= 0", "//lean:always true\n//lean:requires n >= 0", "the line //lean:always true is new", "", false},
+		{"removed function", "func F(n int) int {", "func F2(n int) int {", "the contract of F is removed", "F2 has a contract", false},
+		{"removed contract", "//lean:requires n >= 0\n//lean:ensures  result >= 0\nfunc F", "func F", "the contract of F is removed", "", false},
+		{"trusted", "//lean:ensures  result >= 0\nfunc F", "//lean:trusted\n//lean:ensures  result >= 0\nfunc F", "it is now //lean:trusted", "", false},
+		{"may_panic", "//lean:ensures  result >= 0\nfunc F", "//lean:may_panic\n//lean:ensures  result >= 0\nfunc F", "it is now //lean:may_panic", "", false},
+		{"trusted body", "func T(n int) int { return n }", "func T(n int) int { return 0 }", "the body of a //lean:trusted function changed", "", false},
+		{"trusted body formatting", "func T(n int) int { return n }", "func T(n int) int {\n\t// a comment\n\treturn n\n}", "", "", false},
+		{"signature", "func F(n int) int {", "func F(n int64) int {", "the signature changed", "", false},
+		{"new contract", "// G has no contract.\nfunc G() {}", "// G has one.\n//\n//lean:ensures true\nfunc G() {}", "", "G has a contract", false},
+		{"new function", "func G() {}", "//lean:ensures true\nfunc H() {}", "", "H has a contract", false},
+		{"invariant only", "//lean:invariant true", "//lean:invariant false\n\t//lean:decreases n", "", "", false},
+		{"reordered", "//lean:requires n >= 0\n//lean:ensures  result >= 0", "//lean:ensures  result >= 0\n//lean:requires n >= 0", "", "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			lockModule(t, lockBase)
 			if !strings.Contains(lockBase, tc.from) {
 				t.Fatalf("test bug: %q is not in the source", tc.from)
 			}
-			fails, notes := problems(t, strings.Replace(lockBase, tc.from, tc.to, 1))
+			fails, notes, pend := problemsPending(t, strings.Replace(lockBase, tc.from, tc.to, 1))
 			check := func(kind string, got []string, want string) {
 				joined := strings.Join(got, "\n")
 				if want == "" && len(got) > 0 || want != "" && !strings.Contains(joined, want) {
@@ -125,13 +139,16 @@ func TestLockChanges(t *testing.T) {
 			}
 			check("failures", fails, tc.fail)
 			check("notes", notes, tc.note)
+			if (len(pend) > 0) != tc.pending {
+				t.Errorf("pending: got %d, want pending %v", len(pend), tc.pending)
+			}
 		})
 	}
 }
 
 func TestLockCheckFails(t *testing.T) {
 	lockModule(t, lockBase)
-	if err := writeFile("m.go", strings.Replace(lockBase, "//lean:ensures  result >= 0\nfunc F", "//lean:ensures true\nfunc F", 1)); err != nil {
+	if err := writeFile("m.go", strings.Replace(lockBase, "//lean:ensures  result >= 0\nfunc F", "//lean:may_panic\n//lean:ensures  result >= 0\nfunc F", 1)); err != nil {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
@@ -145,7 +162,7 @@ func TestLockCheckFails(t *testing.T) {
 	if code := run([]string{"lock", "./..."}, &out, &errOut); code != 0 {
 		t.Fatalf("lock: %d\n%s", code, errOut.String())
 	}
-	if f, _ := problems(t, strings.Replace(lockBase, "//lean:ensures  result >= 0\nfunc F", "//lean:ensures true\nfunc F", 1)); len(f) != 0 {
+	if f, _ := problems(t, strings.Replace(lockBase, "//lean:ensures  result >= 0\nfunc F", "//lean:may_panic\n//lean:ensures  result >= 0\nfunc F", 1)); len(f) != 0 {
 		t.Errorf("after lock: %v", f)
 	}
 }
@@ -176,7 +193,7 @@ func TestLockMissingAndRemovedPackage(t *testing.T) {
 		t.Fatal(err)
 	}
 	lock, _ := readLock(filepath.Join(dir, lockFile))
-	if fails, _ := lockProblems(lock, mods[0].entries, mods[0].scanned); len(fails) != 1 || !strings.Contains(fails[0], "sub.S is removed") {
+	if fails, _, _ := lockProblems(lock, mods[0].entries, mods[0].scanned); len(fails) != 1 || !strings.Contains(fails[0], "sub.S is removed") {
 		t.Errorf("failures: %v", fails)
 	}
 }

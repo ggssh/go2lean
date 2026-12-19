@@ -36,8 +36,9 @@ import (
 const lockFile = "contracts.lock"
 
 const lockHeader = `# contracts.lock: the //lean: contracts of this module, made by go2lean lock.
-# go2lean check fails when a contract here is changed, removed, or made
-# trusted or may_panic. Only a person runs go2lean lock again and commits the
+# go2lean check fails when a contract here is removed or made weaker or
+# different (a requires or ensures change passes if Lean proves it at least as
+# strong), or made trusted or may_panic. Only a person runs go2lean lock again and commits the
 # result; an agent must never re-lock its own change (docs/agents.md).
 lock 1
 `
@@ -52,9 +53,10 @@ var lockedKinds = map[string]bool{
 
 type lockEntry struct {
 	pkg, name, sig string
-	lines          []string // "kind text", the spaces normalized
-	body           string   // the hash of the body of a //lean:trusted function
-	pos            string   // where it is: the Go position, or the line of the lock file
+	lines          []string   // "kind text", the spaces normalized
+	body           string     // the hash of the body of a //lean:trusted function
+	pos            string     // where it is: the Go position, or the line of the lock file
+	goPkg          *goPackage // the package of a function in the code (nil in a lock)
 }
 
 // display is F for a function of the root package, and pkg.F otherwise.
@@ -102,7 +104,7 @@ func scanContracts(pkg *goPackage) ([]*lockEntry, error) {
 			if !ok || fd.Doc == nil {
 				continue
 			}
-			e := &lockEntry{pkg: rel, name: funcName(fd), pos: displayPath(fset.Position(fd.Pos()).String())}
+			e := &lockEntry{pkg: rel, name: funcName(fd), pos: displayPath(fset.Position(fd.Pos()).String()), goPkg: pkg}
 			for _, c := range fd.Doc.List {
 				rest, ok := strings.CutPrefix(c.Text, "//lean:")
 				if !ok {
@@ -249,8 +251,11 @@ func readLock(path string) ([]*lockEntry, error) {
 
 // lockProblems compares the lock with the contracts in the code, for the
 // functions of the packages that were scanned (and for the packages that are
-// gone). fails are changes that fail the build; notes only report.
-func lockProblems(lock, code []*lockEntry, scanned func(pkg string) bool) (fails, notes []string) {
+// gone). fails are changes that fail the build; notes only report; pending
+// are changes of a requires or ensures line that pass if the new contract is
+// at least as strong as the old one (guardrail version 2, see lockcmp.go),
+// which check decides when it has built the model.
+func lockProblems(lock, code []*lockEntry, scanned func(pkg string) bool) (fails, notes []string, pending []*lockCmp) {
 	byKey := map[string]*lockEntry{}
 	for _, e := range code {
 		byKey[e.key()] = e
@@ -268,6 +273,7 @@ func lockProblems(lock, code []*lockEntry, scanned func(pkg string) bool) (fails
 		}
 		who := fmt.Sprintf("%s: %s", cur.pos, cur.display())
 		var why []string
+		// These are weaker when added. Removed, they are stronger.
 		for _, k := range []string{"trusted", "may_panic", "weak"} {
 			if cur.has(k) && !old.has(k) {
 				why = append(why, "it is now //lean:"+k)
@@ -276,15 +282,57 @@ func lockProblems(lock, code []*lockEntry, scanned func(pkg string) bool) (fails
 		if cur.sig != old.sig {
 			why = append(why, fmt.Sprintf("the signature changed from %q to %q", old.sig, cur.sig))
 		}
-		removed, added := multisetDiff(old.lines, cur.lines)
+		if old.has("trusted") && cur.has("trusted") && old.body != cur.body {
+			why = append(why, "the body of a //lean:trusted function changed: its proofs rest on it")
+		}
+		// The lines that are compared by strength: requires and ensures.
+		// Any other line (always, trusted, may_panic, weak) must be the
+		// same, apart from the removal of may_panic and weak, which makes
+		// the contract stronger.
+		var oldC, curC, oldO, curO []string
+		for _, l := range old.lines {
+			if comparedKind(l) {
+				oldC = append(oldC, l)
+			} else {
+				oldO = append(oldO, l)
+			}
+		}
+		for _, l := range cur.lines {
+			if comparedKind(l) {
+				curC = append(curC, l)
+			} else {
+				curO = append(curO, l)
+			}
+		}
+		removed, added := multisetDiff(oldO, curO)
 		for _, l := range removed {
+			if l == "may_panic" || strings.HasPrefix(l, "weak") {
+				continue
+			}
 			why = append(why, fmt.Sprintf("the line //lean:%s is gone or changed", l))
 		}
 		for _, l := range added {
+			if l == "may_panic" || strings.HasPrefix(l, "weak") || strings.HasPrefix(l, "trusted") {
+				continue // reported above
+			}
 			why = append(why, fmt.Sprintf("the line //lean:%s is new or changed", l))
 		}
-		if old.has("trusted") && cur.has("trusted") && old.body != cur.body {
-			why = append(why, "the body of a //lean:trusted function changed: its proofs rest on it")
+		if len(why) == 0 {
+			oldReq, curReq := kindLines(oldC, "requires"), kindLines(curC, "requires")
+			oldEns, curEns := kindLines(oldC, "ensures"), kindLines(curC, "ensures")
+			if !equalMultiset(oldReq, curReq) || !equalMultiset(oldEns, curEns) {
+				switch {
+				case old.has("trusted") || cur.has("trusted"):
+					why = append(why, "the contract of a //lean:trusted function changed: it is an assumption, so it needs a new lock")
+				case subMultiset(curReq, oldReq) && subMultiset(oldEns, curEns):
+					// Fewer requires lines and more ensures lines: the new
+					// contract is the old one with a weaker precondition and
+					// more promises. No proof is needed.
+					notes = append(notes, fmt.Sprintf("%s differs from the lock, and is at least as strong (%s); go2lean lock records it", who, lineDiff(oldC, curC)))
+				default:
+					pending = append(pending, &lockCmp{old: old, cur: cur})
+				}
+			}
 		}
 		if len(why) > 0 {
 			fails = append(fails, who+" differs from the lock: "+strings.Join(why, "; "))
@@ -297,7 +345,7 @@ func lockProblems(lock, code []*lockEntry, scanned func(pkg string) bool) (fails
 	}
 	sort.Strings(fails)
 	sort.Strings(notes)
-	return fails, notes
+	return fails, notes, pending
 }
 
 // multisetDiff gives the elements of a that b lacks, and of b that a lacks.
@@ -398,12 +446,15 @@ func lockCmd(args []string, stdout io.Writer) error {
 
 // checkLock compares the contracts of the packages with the lock file of
 // each module. It reports the changes, and returns an error if one of them
-// fails the build.
-func checkLock(args []string, stdout, stderr io.Writer) error {
+// fails the build. It also gives the changes that pass if the new contract
+// is at least as strong as the old one: checkStronger decides them once the
+// model is built.
+func checkLock(args []string, stdout, stderr io.Writer) ([]*lockCmp, error) {
 	mods, err := scanModules(args)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	var pending []*lockCmp
 	failed := 0
 	for _, m := range mods {
 		path := filepath.Join(m.root, lockFile)
@@ -413,9 +464,10 @@ func checkLock(args []string, stdout, stderr io.Writer) error {
 			continue
 		}
 		if err != nil {
-			return err
+			return nil, err
 		}
-		fails, notes := lockProblems(lock, m.entries, m.scanned)
+		fails, notes, pend := lockProblems(lock, m.entries, m.scanned)
+		pending = append(pending, pend...)
 		for _, n := range notes {
 			fmt.Fprintln(stdout, "note:", n)
 		}
@@ -425,7 +477,7 @@ func checkLock(args []string, stdout, stderr io.Writer) error {
 		failed += len(fails)
 	}
 	if failed > 0 {
-		return fmt.Errorf("%d contracts differ from %s. If a person accepts them, they run go2lean lock and commit it; an agent must not. To work locally, pass -no-lock", failed, lockFile)
+		return nil, fmt.Errorf("%d contracts differ from %s. If a person accepts them, they run go2lean lock and commit it; an agent must not. To work locally, pass -no-lock", failed, lockFile)
 	}
-	return nil
+	return pending, nil
 }

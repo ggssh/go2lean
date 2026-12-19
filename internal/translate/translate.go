@@ -118,6 +118,10 @@ type Func struct {
 	// (fun result => …), and MayPanic is //lean:may_panic.
 	Pre, Post string
 	MayPanic  bool
+	// Binders are the Lean binders of the parameters (type parameters
+	// first), and ResultType the type that the function returns, so that a
+	// statement can quantify over the parameters and the result.
+	Binders, ResultType string
 	// HeapContract: the contract reads the heap (issue #90). Pre and Post
 	// then name the heap, and go2lean refute does not decide them.
 	HeapContract bool
@@ -1819,7 +1823,7 @@ func (t *translator) run() (*Result, error) {
 				})
 				made = append(made, Func{Name: fn.name, Params: fn.params, Obj: fobj,
 					InOut: t.inout[fobj], HasLoop: hasLoop, Trusted: fn.trusted, Input: t.inputs[fobj], Heap: t.heapFuncs[fobj],
-					Pre: fn.pre, Post: fn.post, MayPanic: fn.mayPanic, HeapContract: fn.heapContract, Defs: fn.defs})
+					Pre: fn.pre, Post: fn.post, MayPanic: fn.mayPanic, HeapContract: fn.heapContract, Defs: fn.defs, Binders: fn.binders, ResultType: fn.resultType})
 			}
 		}) {
 			t.dispatched = dispatched

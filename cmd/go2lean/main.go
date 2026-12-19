@@ -35,9 +35,12 @@ Usage:
 lock writes contracts.lock next to go.mod: the text of each //lean:requires,
 ensures, always, may_panic, trusted and weak line, the signature of each
 function that has one, and the body of each //lean:trusted function. check
-fails when the code differs from it (a contract changed or removed, or a
-function made trusted or may_panic), and lists each change with its Go
-position. A new contract is reported and does not fail. A person accepts a
+fails when the code differs from it (a contract removed, a function made
+trusted or may_panic, a changed signature), and lists each change with its Go
+position. A changed requires or ensures line passes if Lean proves that the
+new contract is at least as strong as the locked one (old.requires implies
+new.requires, and old.requires and new.ensures imply old.ensures), and fails
+otherwise. A new contract is reported and does not fail. A person accepts a
 change by running lock again and committing the file; protect it with a
 CODEOWNERS rule (docs/agents.md). check -no-lock turns the comparison off.
 Without a lock file, check says how to make one.
@@ -304,14 +307,26 @@ func run(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "go2lean %s: %v\n", args[0], err)
 			return 1
 		}
+		var pending []*lockCmp
 		if args[0] == "check" && !*noLock {
-			if err := checkLock(fs.Args(), stdout, stderr); err != nil {
+			pending, err = checkLock(fs.Args(), stdout, stderr)
+			if err != nil {
 				fmt.Fprintf(stderr, "go2lean check: %v\n", err)
 				return 1
 			}
 		}
 		if err := genAndCheck(pkgs, args[0] == "check", stdout, stderr); err != nil {
 			fmt.Fprintf(stderr, "go2lean %s: %v\n", args[0], err)
+			return 1
+		}
+		// A changed contract that is as strong or stronger passes (version 2
+		// of the lock, issue #300): Lean proves it, on the model that was just
+		// built.
+		if n, err := checkStronger(pending, stdout, stderr); err != nil {
+			fmt.Fprintf(stderr, "go2lean check: %v\n", err)
+			return 1
+		} else if n > 0 {
+			fmt.Fprintf(stderr, "go2lean check: %d contracts differ from %s and are not shown to be at least as strong. If a person accepts them, they run go2lean lock and commit it; an agent must not. To work locally, pass -no-lock\n", n, lockFile)
 			return 1
 		}
 		return 0
