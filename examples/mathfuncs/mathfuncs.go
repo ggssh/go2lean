@@ -1,6 +1,7 @@
 // Package mathfuncs has the functions of package math whose values the model does
 // not know (go2lean issue #60): Pow, Exp, Log, Log2, Log10, Sin, Cos, Cbrt, Hypot,
-// Tan, Asin, Acos, Atan, Atan2, Sinh, Cosh, Tanh, Exp2, Expm1 and Log1p.
+// Tan, Asin, Acos, Atan, Atan2, Sinh, Cosh, Tanh, Exp2, Expm1, Log1p, Erf, Erfc and
+// Gamma.
 // Go computes them in its own code, and the result can differ from the C library in
 // the last bit, so a proof knows no value and the differential test does not run
 // this package.
@@ -90,4 +91,11 @@ func Hyperbolic(x float64) (float64, float64, float64) {
 //lean:ensures true
 func Interest(x float64) (float64, float64, float64) {
 	return math.Exp2(x), math.Expm1(x), math.Log1p(x)
+}
+
+// Normal gives the error function of x, its complement, and the gamma function of x.
+//
+//lean:ensures true
+func Normal(x float64) (float64, float64, float64) {
+	return math.Erf(x), math.Erfc(x), math.Gamma(x)
 }

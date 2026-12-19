@@ -33,6 +33,8 @@ are `opaque` functions of their arguments, as `sprintfText` is.
 | `math.Tan`, `Asin`, `Acos`, `Atan`, `Atan2`, `Sinh`, `Cosh`, `Tanh`, `Exp2`, `Expm1`, `Log1p` | `Std.mathTan` and the others (opaque values) |
 | `math.Signbit(x)`, `math.Copysign(x, s)` | `Std.mathSignbit`, `Std.mathCopysign` (exact, from the bit patterns) |
 | `math.Frexp(f)`, `math.Ldexp(frac, exp)`, `math.Modf(f)` | `Std.mathFrexp`, `Std.mathLdexp`, `Std.mathModf` (exact: ports of the Go code with the bit patterns) |
+| `math.Nextafter(x, y)`, `math.Dim(x, y)`, `math.Logb(x)`, `math.Ilogb(x)` | `Std.mathNextafter`, `Std.mathDim`, `Std.mathLogb`, `Std.mathIlogb` (exact: ports of the Go code) |
+| `math.Erf(x)`, `math.Erfc(x)`, `math.Gamma(x)` | `Std.mathErf`, `Std.mathErfc`, `Std.mathGamma` (opaque values) |
 | `math.Pow(x, y)`, `math.Exp(x)`, `math.Log(x)`, `math.Log2(x)`, `math.Log10(x)` | `Std.mathPow`, `Std.mathExp`, `Std.mathLog`, `Std.mathLog2`, `Std.mathLog10` (`opaque` values: see below) |
 | `strconv.FormatFloat(f, fmt, prec, bitSize)` | `Std.strconvFormatFloat` |
 | `strconv.ParseFloat(s, bitSize)` | `Std.strconvParseFloat` |
@@ -205,6 +207,16 @@ opaque exp2Value : Float → Float := fun x => placeholder "exp2Value" fun _ => 
 the compiled stand-in is `exp x - 1`, which is less exact near 0. -/
 opaque expm1Value : Float → Float := fun x => placeholder "expm1Value" fun _ => x.exp - 1.0
 
+/-- The value of `math.Erf(x)`: `opaque`, see `powValue`. Lean has no `erf`, so the
+compiled stand-in is NaN, and `run-diff` does not compare it. -/
+opaque erfValue : Float → Float := fun _ => placeholder "erfValue" fun _ => 0.0 / 0.0
+
+/-- The value of `math.Erfc(x)`: `opaque`, see `erfValue`. -/
+opaque erfcValue : Float → Float := fun _ => placeholder "erfcValue" fun _ => 0.0 / 0.0
+
+/-- The value of `math.Gamma(x)`: `opaque`, see `erfValue`. -/
+opaque gammaValue : Float → Float := fun _ => placeholder "gammaValue" fun _ => 0.0 / 0.0
+
 /-- The value of `math.Log1p(x)`: `opaque`, see `powValue`. Lean has no `log1p`, so
 the compiled stand-in is `log (1 + x)`, which is less exact near 0. -/
 opaque log1pValue : Float → Float := fun x => placeholder "log1pValue" fun _ => (1.0 + x).log
@@ -241,6 +253,39 @@ def floatLdexp (frac : Float) (exp : Int64) : Float :=
   else
     let (exp, m) := if exp < -1022 then (exp + 53, Float.ofBits 0x3CA0000000000000) else (exp, 1.0)
     m * Float.ofBits ((x &&& ~~~((0x7FF : UInt64) <<< 52)) ||| ((exp + 1023).toUInt64 <<< 52))
+
+/-- `math.Nextafter(x, y)`: the next float after `x` toward `y`, a port of Go's code
+with the bit patterns. -/
+def floatNextafter (x y : Float) : Float :=
+  if x.isNaN || y.isNaN then 0.0 / 0.0
+  else if x == y then x
+  else if x == 0.0 then Float.ofBits (1 ||| (y.toBits &&& 0x8000000000000000))
+  else if (y > x) == (x > 0.0) then Float.ofBits (x.toBits + 1)
+  else Float.ofBits (x.toBits - 1)
+
+/-- `math.Dim(x, y)`: `x - y` if it is above 0, else 0 (so NaN for a NaN). -/
+def floatDim (x y : Float) : Float :=
+  let v := x - y
+  if v <= 0.0 then 0.0 else v
+
+/-- Go's `ilogb` for a finite `x` that is not 0: the binary exponent of `x`. -/
+def floatIlogbFinite (x : Float) : Int64 :=
+  let (f, e) := floatNormalize x
+  (floatExpBits f).toInt64 - 1023 + e
+
+/-- `math.Ilogb(x)`: `MinInt32` for 0, `MaxInt32` for NaN and the infinities. -/
+def floatIlogb (x : Float) : Int64 :=
+  if x == 0.0 then -2147483648
+  else if x.isNaN || x.isInf then 2147483647
+  else floatIlogbFinite x
+
+/-- `math.Logb(x)`: the binary exponent of `x` as a float; `-Inf` for 0, `+Inf` for
+the infinities, `x` for NaN. -/
+def floatLogb (x : Float) : Float :=
+  if x == 0.0 then -1.0 / 0.0
+  else if x.isInf then 1.0 / 0.0
+  else if x.isNaN then x
+  else (floatIlogbFinite x).toFloat
 
 /-- Go's `modf` for an `f` that is not below 0: the integer part from the bit
 pattern, and the rest. -/
@@ -488,6 +533,48 @@ def mathModf (f : Float) : GoM (Float × Float) := pure (floatModf f)
 
 @[spec] theorem mathModf_spec (f : Float) : ⦃ True ⦄ mathModf f ⦃ fun r => r = floatModf f ⦄ := by
   vcgen [mathModf]
+
+/-- Go `math.Erf(x)`. -/
+def mathErf (x : Float) : GoM Float := pure (erfValue x)
+
+@[spec] theorem mathErf_spec (x : Float) : ⦃ True ⦄ mathErf x ⦃ fun r => r = erfValue x ⦄ := by
+  vcgen [mathErf]
+
+/-- Go `math.Erfc(x)`. -/
+def mathErfc (x : Float) : GoM Float := pure (erfcValue x)
+
+@[spec] theorem mathErfc_spec (x : Float) : ⦃ True ⦄ mathErfc x ⦃ fun r => r = erfcValue x ⦄ := by
+  vcgen [mathErfc]
+
+/-- Go `math.Gamma(x)`. -/
+def mathGamma (x : Float) : GoM Float := pure (gammaValue x)
+
+@[spec] theorem mathGamma_spec (x : Float) : ⦃ True ⦄ mathGamma x ⦃ fun r => r = gammaValue x ⦄ := by
+  vcgen [mathGamma]
+
+/-- Go `math.Logb(x)`. -/
+def mathLogb (x : Float) : GoM Float := pure (floatLogb x)
+
+@[spec] theorem mathLogb_spec (x : Float) : ⦃ True ⦄ mathLogb x ⦃ fun r => r = floatLogb x ⦄ := by
+  vcgen [mathLogb]
+
+/-- Go `math.Nextafter(x, y)`. -/
+def mathNextafter (x y : Float) : GoM Float := pure (floatNextafter x y)
+
+@[spec] theorem mathNextafter_spec (x y : Float) : ⦃ True ⦄ mathNextafter x y ⦃ fun r => r = floatNextafter x y ⦄ := by
+  vcgen [mathNextafter]
+
+/-- Go `math.Dim(x, y)`. -/
+def mathDim (x y : Float) : GoM Float := pure (floatDim x y)
+
+@[spec] theorem mathDim_spec (x y : Float) : ⦃ True ⦄ mathDim x y ⦃ fun r => r = floatDim x y ⦄ := by
+  vcgen [mathDim]
+
+/-- Go `math.Ilogb(x)`. -/
+def mathIlogb (x : Float) : GoM Int64 := pure (floatIlogb x)
+
+@[spec] theorem mathIlogb_spec (x : Float) : ⦃ True ⦄ mathIlogb x ⦃ fun r => r = floatIlogb x ⦄ := by
+  vcgen [mathIlogb]
 
 /-- Go `math.Signbit(x)`. -/
 def mathSignbit (x : Float) : GoM Bool := pure (floatSignbit x)

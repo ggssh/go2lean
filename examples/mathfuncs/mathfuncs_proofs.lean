@@ -65,4 +65,9 @@ theorem Interest.correct : Interest.spec := by
   go_verify [Interest]
 go_spec Interest.correct
 
+theorem Normal.correct : Normal.spec := by
+  intro x
+  go_verify [Normal]
+go_spec Normal.correct
+
 end examples.mathfuncs

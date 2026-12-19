@@ -132,3 +132,18 @@ func TestSplit(t *testing.T) {
 		t.Errorf("Parts(-2.5) = %v, %v", i, f)
 	}
 }
+
+func TestNext(t *testing.T) {
+	if Next(1, 2) != 1.0000000000000002 || Next(0, -1) != -5e-324 {
+		t.Error("Next")
+	}
+	if Excess(3, 1) != 2 || Excess(1, 3) != 0 {
+		t.Error("Excess")
+	}
+	if f, i := Exponent(8); f != 3 || i != 3 {
+		t.Errorf("Exponent(8) = %v, %v", f, i)
+	}
+	if f, i := Exponent(0); !math.IsInf(f, -1) || i != math.MinInt32 {
+		t.Errorf("Exponent(0) = %v, %v", f, i)
+	}
+}

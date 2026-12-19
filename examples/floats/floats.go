@@ -297,3 +297,24 @@ func TimesPow2(x float64, n int) float64 {
 func Parts(x float64) (float64, float64) {
 	return math.Modf(x)
 }
+
+// Next gives the float after x in the direction of y.
+//
+//lean:ensures true
+func Next(x, y float64) float64 {
+	return math.Nextafter(x, y)
+}
+
+// Excess gives how far x is above y, and 0 if it is not.
+//
+//lean:ensures true
+func Excess(x, y float64) float64 {
+	return math.Dim(x, y)
+}
+
+// Exponent gives the binary exponent of x, as a float and as an int.
+//
+//lean:ensures true
+func Exponent(x float64) (float64, int) {
+	return math.Logb(x), math.Ilogb(x)
+}

@@ -165,4 +165,19 @@ theorem Parts.correct : Parts.spec := by
   go_verify [Parts]
 go_spec Parts.correct
 
+theorem Next.correct : Next.spec := by
+  intro x y
+  go_verify [Next]
+go_spec Next.correct
+
+theorem Excess.correct : Excess.spec := by
+  intro x y
+  go_verify [Excess]
+go_spec Excess.correct
+
+theorem Exponent.correct : Exponent.spec := by
+  intro x
+  go_verify [Exponent]
+go_spec Exponent.correct
+
 end examples.floats

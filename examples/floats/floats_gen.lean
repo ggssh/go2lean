@@ -351,4 +351,31 @@ abbrev Parts.spec : Prop :=
   ∀ (x : Float),
     ⦃ True ⦄ Parts x ⦃ fun _ => True ⦄
 
+/-- `func Next(x float64, y float64) float64` (floats.go:304) -/
+def Next (x : Float) (y : Float) : GoM Float := do
+  return (← Std.mathNextafter x y)
+
+/-- The contract of `Next`. -/
+abbrev Next.spec : Prop :=
+  ∀ (x : Float) (y : Float),
+    ⦃ True ⦄ Next x y ⦃ fun _ => True ⦄
+
+/-- `func Excess(x float64, y float64) float64` (floats.go:311) -/
+def Excess (x : Float) (y : Float) : GoM Float := do
+  return (← Std.mathDim x y)
+
+/-- The contract of `Excess`. -/
+abbrev Excess.spec : Prop :=
+  ∀ (x : Float) (y : Float),
+    ⦃ True ⦄ Excess x y ⦃ fun _ => True ⦄
+
+/-- `func Exponent(x float64) (float64, int)` (floats.go:318) -/
+def Exponent (x : Float) : GoM (Float × Int64) := do
+  return ((← Std.mathLogb x), (← Std.mathIlogb x))
+
+/-- The contract of `Exponent`. -/
+abbrev Exponent.spec : Prop :=
+  ∀ (x : Float),
+    ⦃ True ⦄ Exponent x ⦃ fun _ => True ⦄
+
 end examples.floats
