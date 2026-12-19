@@ -334,25 +334,33 @@ def unquoteSingle (quote : UInt8) (s : List UInt8) : Option (List UInt8 × List 
         | c' :: rest' => if c' = quote then some (runeBytes r mb, rest') else none
         | [] => none
 
-/-- Go `strconv.Unquote(s)` on the bytes of `s`: the bytes of the value, or
-`none` for `ErrSyntax`. -/
-def unquote (s : List UInt8) : Option (List UInt8) :=
+/-- Go's `unquote(s, true)` on the bytes of `s`: the bytes of the value of the
+literal at the start of `s`, and the bytes after it; `none` for
+`ErrSyntax`. -/
+def unquoteRem (s : List UInt8) : Option (List UInt8 × List UInt8) :=
   match s with
   | [] | [_] => none
   | q :: s' =>
     match breakAt q s' with
     | none => none
     | some (inner, rem) =>
-      if q = 96 then (if rem = [] then some (inner.filter (· ≠ 13)) else none)
+      if q = 96 then some (inner.filter (· ≠ 13), rem)
       else if q = 34 ∨ q = 39 then
-        if !(inner.contains 92) && !(inner.contains 10) && fastValid q inner then
-          (if rem = [] then some inner else none)
-        else
-          let r := if q = 34 then unquoteLoop q (s'.length + 1) s' [] else unquoteSingle q s'
-          match r with
-          | some (out, rest) => if rest = [] then some out else none
-          | none => none
+        if !(inner.contains 92) && !(inner.contains 10) && fastValid q inner then some (inner, rem)
+        else if q = 34 then unquoteLoop q (s'.length + 1) s' [] else unquoteSingle q s'
       else none
+
+/-- Go `strconv.Unquote(s)` on the bytes of `s`: the bytes of the value, or
+`none` for `ErrSyntax`, also when bytes follow the literal. -/
+def unquote (s : List UInt8) : Option (List UInt8) :=
+  match unquoteRem s with
+  | some (out, []) => some out
+  | _ => none
+
+/-- Go `strconv.QuotedPrefix(s)` on the bytes of `s`: the literal at the start
+of `s`, with its quotes, or `none` for `ErrSyntax`. -/
+def quotedPrefix (s : List UInt8) : Option (List UInt8) :=
+  (unquoteRem s).map fun p => s.take (s.length - p.2.length)
 
 /-- A backquoted literal with no backquote and no carriage return inside is
 its text. -/
@@ -360,10 +368,10 @@ theorem unquote_raw (t : List UInt8) (h1 : (96 : UInt8) ∉ t) (h2 : (13 : UInt8
     unquote (96 :: (t ++ [96])) = some t := by
   have hb := breakAt_append 96 t [] h1
   cases t with
-  | nil => simp [unquote, breakAt]
+  | nil => simp [unquote, unquoteRem, breakAt]
   | cons c cs =>
     simp only [List.cons_append] at hb ⊢
-    simp only [unquote, hb, ↓reduceIte, Option.some.injEq]
+    simp only [unquote, unquoteRem, hb, ↓reduceIte, Option.some.injEq]
     rw [List.filter_eq_self]
     intro x hx
     have : x ≠ 13 := fun e => h2 (e ▸ hx)
@@ -379,10 +387,10 @@ theorem unquote_ascii (t : List UInt8) (h1 : (34 : UInt8) ∉ t) (h2 : (92 : UIn
   have hc2 : t.contains 92 = false := by simpa using h2
   have hc3 : t.contains 10 = false := by simpa using h3
   cases t with
-  | nil => simp [unquote, breakAt, hv]
+  | nil => simp [unquote, unquoteRem, breakAt, hv]
   | cons c cs =>
     simp only [List.cons_append] at hb ⊢
-    simp only [unquote, hb, hc2, hc3, hv, Bool.not_false, Bool.and_self, ↓reduceIte]
+    simp only [unquote, unquoteRem, hb, hc2, hc3, hv, Bool.not_false, Bool.and_self, ↓reduceIte]
     simp
 
 /-! ## CanBackquote -/

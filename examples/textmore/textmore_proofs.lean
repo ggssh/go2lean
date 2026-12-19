@@ -333,4 +333,58 @@ theorem Backquotable.correct : Backquotable.spec := by
   go_verify [Backquotable]
 go_spec Backquotable.correct
 
+theorem QuoteChar.correct : QuoteChar.spec := by
+  intro r
+  go_verify [QuoteChar]
+go_spec QuoteChar.correct
+
+theorem QuoteAll.correct : QuoteAll.spec := by
+  intro s r
+  go_verify [QuoteAll]
+go_spec QuoteAll.correct
+
+theorem AppendQuoted.correct : AppendQuoted.spec := by
+  intro s r
+  go_verify [AppendQuoted]
+go_spec AppendQuoted.correct
+
+theorem Prefix.correct : Prefix.spec := by
+  intro s
+  go_verify [Prefix]
+go_spec Prefix.correct
+
+theorem Printable.correct : Printable.spec := by
+  intro r
+  go_verify [Printable]
+go_spec Printable.correct
+
+theorem QuoteASCII.correct : QuoteASCII.spec := by
+  intro s
+  vcgen [QuoteASCII]
+  all_goals go_norm
+  -- The spec of strconv.Quote for printable ASCII: the bytes of s in quotes.
+  all_goals
+    obtain ⟨pre, -⟩ : (∀ i : Int, 0 ≤ i ∧ i < s.data.size → _) ∧ _ := by assumption
+    have hasc : ∀ j (hj : j < s.data.size),
+        32 ≤ s.data[j].toNat ∧ s.data[j].toNat < 127 ∧ s.data[j] ≠ 34 ∧ s.data[j] ≠ 92 := by
+      intro j hj
+      have := pre j ⟨by omega, by omega⟩
+      simp only [Int.toNat_natCast, getElem!_pos s.data j hj] at this
+      refine ⟨by omega, by omega, fun e => by simp [e] at this, fun e => by simp [e] at this⟩
+  case vc1 | vc2 | vc3 =>
+    rename_i _ r hspec _
+    obtain ⟨h1, h2, h3, -⟩ := Go2Lean.Std.quoted_bytes s r 34 (hspec.2.2 (by omega) hasc)
+    first
+      | omega
+      | (simp [h2]; done)
+      | (simp [h3]; done)
+      | (have e : (↑s.data.size + 1 : Int).toNat = s.data.size + 1 := by omega
+         rw [e, h3]; rfl)
+  case vc4 =>
+    rename_i _ r hspec i hi _
+    obtain ⟨-, -, -, h4⟩ := Go2Lean.Std.quoted_bytes s r 34 (hspec.2.2 (by omega) hasc)
+    have e : (i + 1).toNat = i.toNat + 1 := by omega
+    rw [e, h4 i.toNat (by omega)]
+go_spec QuoteASCII.correct
+
 end examples.textmore

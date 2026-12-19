@@ -197,7 +197,7 @@ func BoolRoundTrip(b bool) (bool, error) {
 	return strconv.ParseBool(strconv.FormatBool(b))
 }
 
-// Quote is strconv.Quote. The model does not know the text.
+// Quote is strconv.Quote.
 //
 //lean:ensures result == strconv.Quote(s)
 func Quote(s string) string {
@@ -389,4 +389,57 @@ func NextChar(s string, q byte) (r rune, mb bool, tail string, err error) {
 //lean:ensures result ==> forall i int :: 0 <= i && i < len(s) && s[i] < 128 ==> s[i] != 96 && s[i] != 127 && (s[i] >= 32 || s[i] == 9)
 func Backquotable(s string) bool {
 	return strconv.CanBackquote(s)
+}
+
+// QuoteChar is strconv.QuoteRune of a printable ASCII rune.
+//
+//lean:requires r >= 32 && r < 127 && r != 39 && r != 92
+//lean:ensures len(result) == 3 && result[0] == 39 && result[2] == 39
+func QuoteChar(r rune) string {
+	return strconv.QuoteRune(r)
+}
+
+// QuoteAll quotes s three ways, and r.
+//
+//lean:requires len(s) < 1000000
+//lean:ensures len(q) >= 2 && len(a) >= 2 && len(g) >= 2 && len(rq) >= 3 && len(rq) <= 12
+func QuoteAll(s string, r rune) (q, a, g, rq string) {
+	return strconv.QuoteToASCII(s), strconv.QuoteToGraphic(s), strconv.Quote(s), strconv.QuoteRuneToASCII(r)
+}
+
+// AppendQuoted is strconv.AppendQuote and strconv.AppendQuoteRune.
+//
+//lean:requires len(s) < 1000000
+//lean:ensures len(result) >= 5
+func AppendQuoted(s string, r rune) string {
+	var b []byte
+	b = strconv.AppendQuote(b, s)
+	b = strconv.AppendQuoteRune(b, r)
+	return string(b)
+}
+
+// Prefix is strconv.QuotedPrefix: the literal at the start of s.
+//
+//lean:ensures len(p) <= len(s)
+//lean:ensures err != nil ==> len(p) == 0
+func Prefix(s string) (p string, err error) {
+	return strconv.QuotedPrefix(s)
+}
+
+// Printable is strconv.IsPrint and strconv.IsGraphic.
+//
+//lean:ensures r >= 32 && r < 127 ==> p && g
+func Printable(r rune) (p, g bool) {
+	return strconv.IsPrint(r), strconv.IsGraphic(r)
+}
+
+// QuoteASCII is strconv.Quote: printable ASCII with no quote (34) or
+// backslash (92) is the text in quotes.
+//
+//lean:requires forall i int :: 0 <= i && i < len(s) ==> s[i] >= 32 && s[i] < 127 && s[i] != 34 && s[i] != 92
+//lean:requires len(s) < 1000000
+//lean:ensures len(result) == len(s)+2 && result[0] == 34 && result[len(s)+1] == 34
+//lean:ensures forall i int :: 0 <= i && i < len(s) ==> result[i+1] == s[i]
+func QuoteASCII(s string) string {
+	return strconv.Quote(s)
 }

@@ -15,6 +15,7 @@ import Go2Lean.SlicesOrd
 import Go2Lean.SlicesFunc
 import Go2Lean.MapsFunc
 import Go2Lean.Unquote
+import Go2Lean.Quote
 import Go2Lean.StringsFunc
 import Go2Lean.Runes
 import Go2Lean.Errors

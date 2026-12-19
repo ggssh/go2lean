@@ -22,7 +22,6 @@ of `strings` and `strconv`, and the conversions between strings and runes.
 | `strconv.FormatUint(u, base)` | `Std.strconvFormatUint` (`Strconv.formatUint`) |
 | `strconv.ParseBool(s)` | `Std.strconvParseBool` (`Strconv.parseBool`) |
 | `strconv.FormatBool(b)` | `Std.strconvFormatBool` (`Strconv.formatBool`) |
-| `strconv.Quote(s)` | `Std.strconvQuote` (`quoteText`) |
 | `[]rune(s)` | `GoString.toRunesM` (`GoString.toRunes`) |
 | `string(runes)` | `GoString.ofRunes` |
 | `string(r)` for a rune `r` | `GoString.ofRuneM` (`GoString.ofRune`) |
@@ -31,7 +30,7 @@ Base 0 of `strconv.ParseUint` and `strconv.ParseInt` is in
 `Strconv.parseUintCore` (`lean/Go2Lean/Strings.lean`), with its spec here.
 
 Text that the model does not know: `strings.ToUpper` of a string that is not
-ASCII gives `toUpperText s`, and `strconv.Quote(s)` gives `quoteText s`.
+ASCII gives `toUpperText s`. (`strconv.Quote` is exact: `lean/Go2Lean/Quote.lean`.)
 `strings.EqualFold` of two strings that are not both ASCII compares the runes
 with `foldRune`, an `opaque` function: the model knows only that Go compares
 the runes one by one, and that two runes are equal under case folding if and
@@ -2038,13 +2037,6 @@ def strconvFormatBool (b : Bool) : GoM GoString := pure (Strconv.formatBool b)
   all_goals first
     | exact Strconv.parseBool_formatBool b
     | (subst_vars; rfl)
-
-/-- Go `strconv.Quote(s)`. The model does not know the text. -/
-def strconvQuote (s : GoString) : GoM GoString := pure (quoteText s)
-
-@[spec] theorem strconvQuote_spec (s : GoString) :
-    ⦃ True ⦄ strconvQuote s ⦃ fun r => r = quoteText s ⦄ := by
-  vcgen [strconvQuote]
 
 
 end Std
