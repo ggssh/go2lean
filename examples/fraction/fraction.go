@@ -15,3 +15,14 @@ func Reduce(n, d int) (rn, rd int) {
 	g := numbers.Gcd(n, d)
 	return n / g, d / g
 }
+
+// Shared is the greatest common divisor of n and d, with a parameter that
+// has the name of the first part of the Lean namespace of numbers
+// (examples.numbers): the model must still call numbers.Gcd, not a field of
+// the parameter (issue #265).
+//
+//lean:requires examples >= 0 && d > 0
+//lean:ensures  result > 0
+func Shared(examples, d int) int {
+	return numbers.Gcd(examples, d)
+}

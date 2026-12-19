@@ -24,8 +24,8 @@ abbrev Grid := (Slice Int64)
 
 /-- `type Item struct` -/
 structure Item where
-  ID : namedtypes.ID := default
-  Kind : namedtypes.Kind := 0
+  ID : _root_.namedtypes.ID := default
+  Kind : _root_.namedtypes.Kind := 0
   Tags : IDs := default
   deriving Repr, DecidableEq, Inhabited
 

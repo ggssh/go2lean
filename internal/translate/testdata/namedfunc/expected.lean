@@ -15,7 +15,7 @@ abbrev Pred := (GoString → GoM Bool)
 
 /-- `type Ops struct` -/
 structure Ops where
-  Op : namedfunc.Op := (fun _ => throw (.panic "call of a nil function"))
+  Op : _root_.namedfunc.Op := (fun _ => throw (.panic "call of a nil function"))
   deriving Inhabited
 
 /-- `type Pair func(int, string) (int, bool)` -/

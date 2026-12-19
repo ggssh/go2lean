@@ -114,7 +114,7 @@ abbrev chainLength.spec : Prop :=
 
 /-- `func (n Node) chainLength() int` (input.go:31) -/
 def Node.chainLength' (n : Node) : GoM Int64 := do
-  return n.val + (← madenames.chainLength n.val)
+  return n.val + (← _root_.madenames.chainLength n.val)
 
 /-- The contract of `chainLength`. -/
 abbrev Node.chainLength'.spec : Prop :=

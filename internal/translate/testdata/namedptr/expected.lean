@@ -25,9 +25,9 @@ structure Node where
 
 /-- `type Link struct` -/
 structure Link where
-  ID : namedptr.Name := default
-  Name : namedptr.Name := default
-  Parent : namedptr.Name := default
+  ID : _root_.namedptr.Name := default
+  Name : _root_.namedptr.Name := default
+  Parent : _root_.namedptr.Name := default
   deriving Repr, DecidableEq, Inhabited
 
 /-- `func (s *Stack) Push(x int)` (input.go:5) -/

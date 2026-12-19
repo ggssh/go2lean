@@ -25,7 +25,7 @@ structure Pos where
 
 /-- `type Node struct` -/
 structure Node where
-  Pos : methodtype.Pos := {}
+  Pos : _root_.methodtype.Pos := {}
   limit : Int64 := 0
   deriving Repr, DecidableEq, Inhabited
 
@@ -63,8 +63,8 @@ def limit : Int64 :=
   errorsSentinel "methodtype.ErrFar" (GoString.ofList [102, 97, 114])
 
 /-- `func (l *List) Iter() Iter` (input.go:19) -/
-def List.Iter' (l : (Option List)) : GoM methodtype.Iter := do
-  return ({ list := l, i := 0 } : methodtype.Iter)
+def List.Iter' (l : (Option List)) : GoM _root_.methodtype.Iter := do
+  return ({ list := l, i := 0 } : _root_.methodtype.Iter)
 
 /-- The contract of `Iter`. -/
 abbrev List.Iter'.spec : Prop :=
@@ -117,7 +117,7 @@ abbrev Second.spec : Prop :=
 
 /-- `func (n Node) Shift() Node` (input.go:60) -/
 def Node.Shift (n : Node) : GoM Node := do
-  let p : methodtype.Pos := ({ X := (n.Pos.X + 1) } : methodtype.Pos)
+  let p : _root_.methodtype.Pos := ({ X := (n.Pos.X + 1) } : _root_.methodtype.Pos)
   return ({ Pos := p, limit := n.limit } : Node)
 
 /-- The contract of `Shift`. -/
@@ -127,7 +127,7 @@ abbrev Node.Shift.spec : Prop :=
 
 /-- `func (n Node) Check() error` (input.go:65) -/
 def Node.Check (n : Node) : GoM (Option Go2Lean.Err) := do
-  if (n.Pos.X > methodtype.limit) ∨ (n.Pos.X > n.limit) then
+  if (n.Pos.X > _root_.methodtype.limit) ∨ (n.Pos.X > n.limit) then
     return ErrFar
   return (none : Option Go2Lean.Err)
 
@@ -139,7 +139,7 @@ abbrev Node.Check.spec : Prop :=
 /-- `func (r Result) Get() error` (input.go:78) -/
 def Result.Get (r : Result) : GoM (Option Go2Lean.Err) := do
   if r.ErrFar.isSome then
-    return methodtype.ErrFar
+    return _root_.methodtype.ErrFar
   return (none : Option Go2Lean.Err)
 
 /-- The contract of `Get`. -/
@@ -158,7 +158,7 @@ abbrev Done.spec : Prop :=
 
 /-- `func (n Node) Done() bool` (input.go:91) -/
 def Node.Done (n : Node) : GoM Bool := do
-  return (← methodtype.Done n.Pos.X)
+  return (← _root_.methodtype.Done n.Pos.X)
 
 /-- The contract of `Done`. -/
 abbrev Node.Done.spec : Prop :=
@@ -166,8 +166,8 @@ abbrev Node.Done.spec : Prop :=
     ⦃ True ⦄ Node.Done n ⦃ fun _ => True ⦄
 
 /-- `func (s Sq) Area() Area` (input.go:111) -/
-def Sq.Area' (s : Sq) : GoM methodtype.Area := do
-  return ({ v := (s.side * s.side) } : methodtype.Area)
+def Sq.Area' (s : Sq) : GoM _root_.methodtype.Area := do
+  return ({ v := (s.side * s.side) } : _root_.methodtype.Area)
 
 /-- The contract of `Area`. -/
 abbrev Sq.Area'.spec : Prop :=
@@ -184,13 +184,13 @@ abbrev Sq.Grow.spec : Prop :=
     ⦃ True ⦄ Sq.Grow s o ⦃ fun _ => True ⦄
 
 /-- The dispatch of `Shape.Area` to the implementations. -/
-@[spec] def Shape.Area' (x : Shape) : GoM methodtype.Area :=
+@[spec] def Shape.Area' (x : Shape) : GoM _root_.methodtype.Area :=
   match x with
   | .nil => throw (.panic "invalid memory address or nil pointer dereference")
   | .Sq v => Sq.Area' v
 
 /-- The dispatch of `Shape.Grow` to the implementations. -/
-@[spec] def Shape.Grow (x : Shape) (a0 : methodtype.Sq) : GoM Int64 :=
+@[spec] def Shape.Grow (x : Shape) (a0 : _root_.methodtype.Sq) : GoM Int64 :=
   match x with
   | .nil => throw (.panic "invalid memory address or nil pointer dereference")
   | .Sq v => Sq.Grow v a0
@@ -223,7 +223,7 @@ abbrev mk.spec : Prop :=
 
 /-- `func (s Sq) Next() int` (input.go:133) -/
 def Sq.Next (s : Sq) : GoM Int64 := do
-  return (← methodtype.mk s.side)
+  return (← _root_.methodtype.mk s.side)
 
 /-- The contract of `Next`. -/
 abbrev Sq.Next.spec : Prop :=

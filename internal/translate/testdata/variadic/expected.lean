@@ -198,7 +198,7 @@ abbrev Method.spec : Prop :=
   ⦃ True ⦄ Method ⦃ fun _ => True ⦄
 
 /-- The dispatch of `Adder.Add` to the implementations. -/
-@[spec] def Adder.Add (x : Adder) (a0 : (Slice Int64)) : GoM variadic.Acc :=
+@[spec] def Adder.Add (x : Adder) (a0 : (Slice Int64)) : GoM _root_.variadic.Acc :=
   match x with
   | .nil => throw (.panic "invalid memory address or nil pointer dereference")
   | .Acc v => Acc.Add v a0

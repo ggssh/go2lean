@@ -908,9 +908,12 @@ func (t *translator) depNames(p *types.Package) Names {
 	return PackageNames(relPath(p.Path(), t.opts.modules[p.Path()]), p.Name())
 }
 
-// depModule gives the Lean namespace of another package of the program.
+// depModule gives the Lean namespace of another package of the program, from
+// the root: a parameter or a local with the name of the namespace (`q` of
+// package q) would else hide it, and `q.G` would be the method G of the
+// value (issue #265).
 func (t *translator) depModule(p *types.Package) string {
-	return t.depNames(p).Namespace
+	return "_root_." + t.depNames(p).Namespace
 }
 
 // depInOut gives the in-out parameters of a function of another package.
@@ -1113,10 +1116,11 @@ func (t *translator) funcLeanName(fn *types.Func) string {
 // package. In `def T.m` and in `structure T`, Lean opens the namespace T, so
 // it reads `f` as the field or the method `T.f` of T (in `def T.f`, as the
 // function itself), not as the name of the package. Then the name is the
-// full name.
+// full name, from the root: a parameter or a local with the name of the
+// namespace would else hide it (issue #265).
 func (t *translator) qualified(name string) string {
 	if t.ns != nil && t.hasMember(t.ns, name) {
-		return t.names().Namespace + "." + leanName(name)
+		return "_root_." + t.names().Namespace + "." + leanName(name)
 	}
 	return leanName(name)
 }

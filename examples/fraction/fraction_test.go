@@ -10,3 +10,12 @@ func TestReduce(t *testing.T) {
 		t.Errorf("Reduce(0, 5) = %d/%d", n, d)
 	}
 }
+
+func TestShared(t *testing.T) {
+	if g := Shared(6, 8); g != 2 {
+		t.Errorf("Shared(6, 8) = %d", g)
+	}
+	if g := Shared(0, 5); g != 5 {
+		t.Errorf("Shared(0, 5) = %d", g)
+	}
+}

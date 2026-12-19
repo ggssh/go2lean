@@ -12,12 +12,21 @@ namespace examples.fraction
 def Reduce (n : Int64) (d : Int64) : GoM (Int64 × Int64) := do
   let mut rn : Int64 := 0
   let mut rd : Int64 := 0
-  let g : Int64 := (← examples.numbers.Gcd n d)
+  let g : Int64 := (← _root_.examples.numbers.Gcd n d)
   return ((← goDiv n g), (← goDiv d g))
 
 /-- The contract of `Reduce`. -/
 abbrev Reduce.spec : Prop :=
   ∀ (n : Int64) (d : Int64),
     ⦃ (n.toInt ≥ 0) ∧ (d.toInt > 0) ⦄ Reduce n d ⦃ fun (rn, rd) => (rd.toInt ≥ 0) ∧ (rn.toInt ≥ 0) ⦄
+
+/-- `func Shared(examples int, d int) int` (fraction.go:26) -/
+def Shared (examples : Int64) (d : Int64) : GoM Int64 := do
+  return (← _root_.examples.numbers.Gcd examples d)
+
+/-- The contract of `Shared`. -/
+abbrev Shared.spec : Prop :=
+  ∀ (examples : Int64) (d : Int64),
+    ⦃ (examples.toInt ≥ 0) ∧ (d.toInt > 0) ⦄ Shared examples d ⦃ fun result => result.toInt > 0 ⦄
 
 end examples.fraction

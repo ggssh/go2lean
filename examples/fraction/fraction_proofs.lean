@@ -16,4 +16,9 @@ theorem Reduce.correct : Reduce.spec := by
   go_verify [Reduce]
 go_spec Reduce.correct
 
+theorem Shared.correct : Shared.spec := by
+  intro examples d
+  go_verify [Shared]
+go_spec Shared.correct
+
 end examples.fraction
