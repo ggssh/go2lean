@@ -184,6 +184,30 @@ func Merge(dst, src map[string]int, k string) {
 	maps.Copy(dst, src)
 }
 
+// SameMap is maps.Equal.
+//
+//lean:ensures result ==> has(a, k) == has(b, k) && a[k] == b[k]
+//lean:ensures has(a, k) != has(b, k) ==> !result
+func SameMap(a, b map[string]int, k string) bool {
+	return maps.Equal(a, b)
+}
+
+// SameKeys is maps.EqualFunc with a function that ignores the values.
+//
+//lean:ensures result ==> has(a, k) == has(b, k)
+func SameKeys(a map[string]int, b map[string]bool, k string) bool {
+	return maps.EqualFunc(a, b, func(x int, y bool) bool { return true })
+}
+
+// PruneNegative is maps.DeleteFunc: it deletes the negative values.
+//
+//lean:ensures has(m, k) == (has(old(m), k) && old(m)[k] >= 0)
+//lean:ensures has(m, k) ==> m[k] == old(m)[k]
+//lean:ensures len(m) <= len(old(m))
+func PruneNegative(m map[string]int, k string) {
+	maps.DeleteFunc(m, func(_ string, v int) bool { return v < 0 })
+}
+
 // CompareNames is cmp.Compare on strings.
 //
 //lean:ensures (result == -1) == (a < b) && (result == 0) == (a == b) && (result == 1) == (a > b)

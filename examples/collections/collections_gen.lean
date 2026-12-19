@@ -207,7 +207,39 @@ abbrev Merge.spec : Prop :=
   ∀ (dst : (GoMap GoString Int64)) (src : (GoMap GoString Int64)) (k : GoString),
     ⦃ (dst.live = true) ∧ (((dst.size : Int) + (src.size : Int)) < 1000000) ⦄ Merge dst src k ⦃ fun dst' => (((dst'.live = true) ∧ ((dst.size : Int) ≤ (dst'.size : Int))) ∧ ((dst'.size : Int) ≤ ((dst.size : Int) + (src.size : Int)))) ∧ ((src.has k = true) → (((dst'.find k).toInt) = ((src.find k).toInt))) ∧ ((¬ (src.has k = true)) → (((dst'.has k = true) ↔ (dst.has k = true)) ∧ (((dst'.find k).toInt) = ((dst.find k).toInt)))) ⦄
 
-/-- `func CompareNames(a string, b string) int` (collections.go:190) -/
+/-- `func SameMap(a map[string]int, b map[string]int, k string) bool` (collections.go:191) -/
+def SameMap (a : (GoMap GoString Int64)) (b : (GoMap GoString Int64)) (k : GoString) : GoM Bool := do
+  return (← Std.mapsEqual a b)
+
+/-- The contract of `SameMap`. -/
+abbrev SameMap.spec : Prop :=
+  ∀ (a : (GoMap GoString Int64)) (b : (GoMap GoString Int64)) (k : GoString),
+    ⦃ True ⦄ SameMap a b k ⦃ fun result => ((result = true) → (((a.has k = true) ↔ (b.has k = true)) ∧ (((a.find k).toInt) = ((b.find k).toInt)))) ∧ ((¬ ((a.has k = true) ↔ (b.has k = true))) → (¬ (result = true))) ⦄
+
+/-- `func SameKeys(a map[string]int, b map[string]bool, k string) bool` (collections.go:198) -/
+def SameKeys (a : (GoMap GoString Int64)) (b : (GoMap GoString Bool)) (k : GoString) : GoM Bool := do
+  return (← Std.mapsEqualFunc a b (fun (x : Int64) (y : Bool) => do
+      return true))
+
+/-- The contract of `SameKeys`. -/
+abbrev SameKeys.spec : Prop :=
+  ∀ (a : (GoMap GoString Int64)) (b : (GoMap GoString Bool)) (k : GoString),
+    ⦃ True ⦄ SameKeys a b k ⦃ fun result => (result = true) → ((a.has k = true) ↔ (b.has k = true)) ⦄
+
+/-- `func PruneNegative(m map[string]int, k string)` (collections.go:207) -/
+def PruneNegative (m : (GoMap GoString Int64)) (k : GoString) : GoM (GoMap GoString Int64) := do
+  let mut m_1 := m
+  let r ← Std.mapsDeleteFunc m_1 (fun (arg0 : GoString) (v : Int64) => do
+      return decide (v < 0))
+  m_1 := r
+  return m_1
+
+/-- The contract of `PruneNegative`. -/
+abbrev PruneNegative.spec : Prop :=
+  ∀ (m : (GoMap GoString Int64)) (k : GoString),
+    ⦃ True ⦄ PruneNegative m k ⦃ fun m' => ((m'.has k = true) ↔ ((m.has k = true) ∧ (((m.find k).toInt) ≥ 0))) ∧ ((m'.has k = true) → (((m'.find k).toInt) = ((m.find k).toInt))) ∧ ((m'.size : Int) ≤ (m.size : Int)) ⦄
+
+/-- `func CompareNames(a string, b string) int` (collections.go:214) -/
 def CompareNames (a : GoString) (b : GoString) : GoM Int64 := do
   return (← Std.cmpCompare a b)
 
@@ -216,7 +248,7 @@ abbrev CompareNames.spec : Prop :=
   ∀ (a : GoString) (b : GoString),
     ⦃ True ⦄ CompareNames a b ⦃ fun result => (((result.toInt = (-1)) ↔ (a < b)) ∧ ((result.toInt = 0) ↔ (a = b))) ∧ ((result.toInt = 1) ↔ (a > b)) ⦄
 
-/-- `func CompareInts(a int, b int) int` (collections.go:197) -/
+/-- `func CompareInts(a int, b int) int` (collections.go:221) -/
 def CompareInts (a : Int64) (b : Int64) : GoM Int64 := do
   return (← Std.cmpCompare a b)
 
@@ -225,7 +257,7 @@ abbrev CompareInts.spec : Prop :=
   ∀ (a : Int64) (b : Int64),
     ⦃ True ⦄ CompareInts a b ⦃ fun result => (((result.toInt = (-1)) ↔ (a.toInt < b.toInt)) ∧ ((result.toInt = 0) ↔ (a.toInt = b.toInt))) ∧ ((result.toInt = 1) ↔ (a.toInt > b.toInt)) ⦄
 
-/-- `func NameOr(name string, def string) string` (collections.go:205) -/
+/-- `func NameOr(name string, def string) string` (collections.go:229) -/
 def NameOr (name : GoString) («def» : GoString) : GoM GoString := do
   return (← Std.cmpOr (Slice.ofList [name, «def»] : (Slice GoString)))
 
@@ -234,7 +266,7 @@ abbrev NameOr.spec : Prop :=
   ∀ (name : GoString) («def» : GoString),
     ⦃ True ⦄ NameOr name «def» ⦃ fun result => ((name ≠ (default : GoString)) → (result = name)) ∧ ((name = (default : GoString)) → (result = «def»)) ⦄
 
-/-- `func PortOr(port int, def int) int` (collections.go:214) -/
+/-- `func PortOr(port int, def int) int` (collections.go:238) -/
 def PortOr (port : Int64) («def» : Int64) : GoM Int64 := do
   return (← Std.cmpOr (Slice.ofList [port, «def», 80] : (Slice Int64)))
 
@@ -243,7 +275,7 @@ abbrev PortOr.spec : Prop :=
   ∀ (port : Int64) («def» : Int64),
     ⦃ True ⦄ PortOr port «def» ⦃ fun result => ((port.toInt ≠ 0) → (result.toInt = port.toInt)) ∧ (((port.toInt = 0) ∧ («def».toInt ≠ 0)) → (result.toInt = «def».toInt)) ∧ (((port.toInt = 0) ∧ («def».toInt = 0)) → (result.toInt = 80)) ⦄
 
-/-- `func Largest(a []int) int` (collections.go:223) -/
+/-- `func Largest(a []int) int` (collections.go:247) -/
 def Largest (a : (Slice Int64)) : GoM Int64 := do
   return (← Std.slicesMax a)
 
@@ -252,7 +284,7 @@ abbrev Largest.spec : Prop :=
   ∀ (a : (Slice Int64)),
     ⦃ (a.size : Int) > 0 ⦄ Largest a ⦃ fun result => (∃ (i : Int), ((0 ≤ i) ∧ (i < (a.size : Int))) ∧ (((a.at! i.toNat).toInt) = result.toInt)) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (a.size : Int))) → (((a.at! i.toNat).toInt) ≤ result.toInt)) ⦄
 
-/-- `func Smallest(a []string) string` (collections.go:231) -/
+/-- `func Smallest(a []string) string` (collections.go:255) -/
 def Smallest (a : (Slice GoString)) : GoM GoString := do
   return (← Std.slicesMin a)
 
@@ -261,7 +293,7 @@ abbrev Smallest.spec : Prop :=
   ∀ (a : (Slice GoString)),
     ⦃ (a.size : Int) > 0 ⦄ Smallest a ⦃ fun result => ∀ (i : Int), ((0 ≤ i) ∧ (i < (a.size : Int))) → (result ≤ (a.at! i.toNat)) ⦄
 
-/-- `func Sorted(a []int) (bool, bool)` (collections.go:239) -/
+/-- `func Sorted(a []int) (bool, bool)` (collections.go:263) -/
 def Sorted (a : (Slice Int64)) : GoM (Bool × Bool) := do
   return ((← Std.slicesIsSorted a), (← Std.slicesIsSorted a))
 
@@ -270,7 +302,7 @@ abbrev Sorted.spec : Prop :=
   ∀ (a : (Slice Int64)),
     ⦃ True ⦄ Sorted a ⦃ fun (result0, result1) => ((result0 = true) ↔ (result1 = true)) ∧ ((result0 = true) ↔ (∀ (p : Int) (q : Int), (((0 ≤ p) ∧ (p ≤ q)) ∧ (q < (a.size : Int))) → (((a.at! p.toNat).toInt) ≤ ((a.at! q.toNat).toInt)))) ⦄
 
-/-- `func Find(a []int, v int) (int, bool)` (collections.go:248) -/
+/-- `func Find(a []int, v int) (int, bool)` (collections.go:272) -/
 def Find (a : (Slice Int64)) (v : Int64) : GoM (Int64 × Bool) := do
   return (← Std.slicesBinarySearch a v)
 
@@ -279,7 +311,7 @@ abbrev Find.spec : Prop :=
   ∀ (a : (Slice Int64)) (v : Int64),
     ⦃ True ⦄ Find a v ⦃ fun (result0, result1) => ((0 ≤ result0.toInt) ∧ (result0.toInt ≤ (a.size : Int))) ∧ ((result1 = true) ↔ ((result0.toInt < (a.size : Int)) ∧ (((a.at! result0.toInt.toNat).toInt) = v.toInt))) ∧ ((∀ (p : Int) (q : Int), (((0 ≤ p) ∧ (p ≤ q)) ∧ (q < (a.size : Int))) → (((a.at! p.toNat).toInt) ≤ ((a.at! q.toNat).toInt))) → (∀ (k : Int), ((0 ≤ k) ∧ (k < result0.toInt)) → (((a.at! k.toNat).toInt) < v.toInt))) ⦄
 
-/-- `func Positions(a []int, x int, names []string, name string) (int, int, bool)` (collections.go:257) -/
+/-- `func Positions(a []int, x int, names []string, name string) (int, int, bool)` (collections.go:281) -/
 def Positions (a : (Slice Int64)) (x : Int64) (names : (Slice GoString)) (name : GoString) : GoM (Int64 × Int64 × Bool) := do
   return ((← Std.sortSearchOrd a x), (← Std.sortSearchOrd names name), (← Std.slicesIsSorted names))
 
@@ -288,7 +320,7 @@ abbrev Positions.spec : Prop :=
   ∀ (a : (Slice Int64)) (x : Int64) (names : (Slice GoString)) (name : GoString),
     ⦃ True ⦄ Positions a x names name ⦃ fun (result0, result1, result2) => ((0 ≤ result0.toInt) ∧ (result0.toInt ≤ (a.size : Int))) ∧ ((0 ≤ result1.toInt) ∧ (result1.toInt ≤ (names.size : Int))) ⦄
 
-/-- `func CompareSlices(a []int, b []int) int` (collections.go:264) -/
+/-- `func CompareSlices(a []int, b []int) int` (collections.go:288) -/
 def CompareSlices (a : (Slice Int64)) (b : (Slice Int64)) : GoM Int64 := do
   return (← Std.slicesCompare a b)
 
@@ -297,7 +329,7 @@ abbrev CompareSlices.spec : Prop :=
   ∀ (a : (Slice Int64)) (b : (Slice Int64)),
     ⦃ True ⦄ CompareSlices a b ⦃ fun result => ((-1) ≤ result.toInt) ∧ (result.toInt ≤ 1) ⦄
 
-/-- `func Dedup(a []int) []int` (collections.go:272) -/
+/-- `func Dedup(a []int) []int` (collections.go:296) -/
 def Dedup (a : (Slice Int64)) : GoM (Slice Int64) := do
   return (← Std.slicesCompact a)
 
@@ -306,7 +338,7 @@ abbrev Dedup.spec : Prop :=
   ∀ (a : (Slice Int64)),
     ⦃ True ⦄ Dedup a ⦃ fun result => ((result.size : Int) ≤ (a.size : Int)) ∧ (((a.size : Int) > 0) → ((result.size : Int) > 0)) ⦄
 
-/-- `func Join2(a []int, b []int) []int` (collections.go:280) -/
+/-- `func Join2(a []int, b []int) []int` (collections.go:304) -/
 def Join2 (a : (Slice Int64)) (b : (Slice Int64)) : GoM (Slice Int64) := do
   return (← Std.slicesConcat (Slice.ofList [a, b] : (Slice (Slice Int64))))
 
@@ -315,7 +347,7 @@ abbrev Join2.spec : Prop :=
   ∀ (a : (Slice Int64)) (b : (Slice Int64)),
     ⦃ ((a.size : Int) + (b.size : Int)) < 1000000 ⦄ Join2 a b ⦃ fun result => (result.size : Int) = ((a.size : Int) + (b.size : Int)) ⦄
 
-/-- `func Tile(a []int, n uint8) []int` (collections.go:289) -/
+/-- `func Tile(a []int, n uint8) []int` (collections.go:313) -/
 def Tile (a : (Slice Int64)) (n : UInt8) : GoM (Slice Int64) := do
   return (← Std.slicesRepeat a (conv n : Int64))
 
@@ -324,7 +356,7 @@ abbrev Tile.spec : Prop :=
   ∀ (a : (Slice Int64)) (n : UInt8),
     ⦃ (a.size : Int) < 1000000 ⦄ Tile a n ⦃ fun result => ((result.size : Int) = ((a.size : Int) * (n.toNat : Int))) ∧ (∀ (k : Int), ((0 ≤ k) ∧ (k < (result.size : Int))) → (((result.at! k.toNat).toInt) = ((a.at! (Int.tmod k (a.size : Int)).toNat).toInt))) ⦄
 
-/-- `func ReplaceRange(a []int, i int, j int) []int` (collections.go:299) -/
+/-- `func ReplaceRange(a []int, i int, j int) []int` (collections.go:323) -/
 def ReplaceRange (a : (Slice Int64)) (i : Int64) (j : Int64) : GoM (Slice Int64) := do
   let mut v : (Slice Int64) := (← Std.slicesClone a)
   v := (← Std.slicesReplace v i j (Slice.ofList [7, 8] : (Slice Int64)))
@@ -335,7 +367,7 @@ abbrev ReplaceRange.spec : Prop :=
   ∀ (a : (Slice Int64)) (i : Int64) (j : Int64),
     ⦃ (((0 ≤ i.toInt) ∧ (i.toInt ≤ j.toInt)) ∧ (j.toInt ≤ (a.size : Int))) ∧ ((a.size : Int) < 1000000) ⦄ ReplaceRange a i j ⦃ fun result => ((result.size : Int) = (((a.size : Int) - (j.toInt - i.toInt)) + 2)) ∧ (∀ (k : Int), ((0 ≤ k) ∧ (k < i.toInt)) → (((result.at! k.toNat).toInt) = ((a.at! k.toNat).toInt))) ∧ ((((result.at! i.toInt.toNat).toInt) = 7) ∧ (((result.at! (i.toInt + 1).toNat).toInt) = 8)) ⦄
 
-/-- `func Grow(a []int) []int` (collections.go:310) -/
+/-- `func Grow(a []int) []int` (collections.go:334) -/
 def Grow (a : (Slice Int64)) : GoM (Slice Int64) := do
   let mut v : (Slice Int64) := (← Std.slicesClone a)
   v := (← Std.slicesGrow v 10)
@@ -346,7 +378,7 @@ abbrev Grow.spec : Prop :=
   ∀ (a : (Slice Int64)),
     ⦃ (a.size : Int) < 1000000 ⦄ Grow a ⦃ fun result => ((result.size : Int) = (a.size : Int)) ∧ (∀ (k : Int), ((0 ≤ k) ∧ (k < (a.size : Int))) → (((result.at! k.toNat).toInt) = ((a.at! k.toNat).toInt))) ⦄
 
-/-- `func ClipFirst(a []int) int` (collections.go:320) -/
+/-- `func ClipFirst(a []int) int` (collections.go:344) -/
 def ClipFirst (a : (Slice Int64)) : GoM Int64 := do
   let c : (Slice Int64) := (← Std.slicesClip a)
   return (← c.get 0) + c.len
@@ -356,7 +388,7 @@ abbrev ClipFirst.spec : Prop :=
   ∀ (a : (Slice Int64)),
     ⦃ ((((a.size : Int) > 0) ∧ ((a.size : Int) < 1000000)) ∧ (((a.at! (Int.toNat 0)).toInt) > (-1000000))) ∧ (((a.at! (Int.toNat 0)).toInt) < 1000000) ⦄ ClipFirst a ⦃ fun result => result.toInt = (((a.at! (Int.toNat 0)).toInt) + (a.size : Int)) ⦄
 
-/-- `func Less(x int, y int) bool` (collections.go:328) -/
+/-- `func Less(x int, y int) bool` (collections.go:352) -/
 def Less (x : Int64) (y : Int64) : GoM Bool := do
   return (← Std.cmpLess x y)
 

@@ -62,6 +62,17 @@ func TestMaps(t *testing.T) {
 	if want := map[string]int{"a": 1, "b": 3, "c": 4}; !maps.Equal(dst, want) {
 		t.Errorf("Merge = %v, want %v", dst, want)
 	}
+	if !SameMap(nil, map[string]int{}, "a") || SameMap(dst, map[string]int{"a": 1}, "a") {
+		t.Error("SameMap")
+	}
+	if !SameKeys(map[string]int{"a": 1}, map[string]bool{"a": false}, "a") || SameKeys(map[string]int{"a": 1}, map[string]bool{"b": true}, "a") {
+		t.Error("SameKeys")
+	}
+	m := map[string]int{"a": -1, "b": 0, "c": 2}
+	PruneNegative(m, "a")
+	if want := map[string]int{"b": 0, "c": 2}; !maps.Equal(m, want) {
+		t.Errorf("PruneNegative = %v, want %v", m, want)
+	}
 }
 
 func TestCmp(t *testing.T) {

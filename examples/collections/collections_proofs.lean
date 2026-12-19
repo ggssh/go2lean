@@ -305,4 +305,29 @@ theorem Less.correct : Less.spec := by
   go_verify [Less]
 go_spec Less.correct
 
+theorem SameMap.correct : SameMap.spec := by
+  intro a b k
+  go_verify [SameMap]
+go_spec SameMap.correct
+
+theorem SameKeys.correct : SameKeys.spec := by
+  intro a b k
+  go_verify [SameKeys]
+go_spec SameKeys.correct
+
+theorem PruneNegative.correct : PruneNegative.spec := by
+  intro m k
+  vcgen [PruneNegative]
+  -- The spec of maps.DeleteFunc at k: the entry stays if it is not negative.
+  all_goals try go_auto
+  all_goals
+    go_norm
+    obtain ⟨_, _, h⟩ : _ ∧ _ ∧ ∀ k : GoString, _ := by assumption
+    simp only [h k] at *
+    clear h
+    cases hm : m.get? k with
+    | none => simp_all
+    | some v => by_cases hv : v.toInt < 0 <;> simp_all [Option.filter] <;> omega
+go_spec PruneNegative.correct
+
 end examples.collections

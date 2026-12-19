@@ -15,8 +15,8 @@ func Fold(r rune) rune { return unicode.SimpleFold(r) }
 
 func Apply(f func(int) int, x int) int { return f(x) }
 
-func Prune(m map[int]int) int {
-	maps.DeleteFunc(m, func(k, v int) bool { return v < 0 })
+func Grow(m map[int]int) int {
+	maps.Insert(m, maps.All(m))
 	return len(m)
 }
 
