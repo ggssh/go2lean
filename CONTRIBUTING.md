@@ -4,7 +4,7 @@
 
 | Path | What it is |
 |---|---|
-| `cmd/go2lean` | The command: `init`, `gen`, `check`, `needs`, `run-diff`, `explore`, `refute` and `mutate` |
+| `cmd/go2lean` | The command: `init`, `gen`, `check`, `lock`, `needs`, `run-diff`, `explore`, `refute` and `mutate` |
 | `internal/translate` | The translator, and its golden tests in `testdata/` |
 | `internal/diff` | The differential test (`run-diff`), and `refute` |
 | `internal/mutate` | The mutants of a Go function, for `mutate` |

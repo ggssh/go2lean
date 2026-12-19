@@ -7,6 +7,7 @@ To use go2lean, add contracts (`//lean:requires`, `//lean:ensures`, `//lean:inva
 - **Install:** `go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest`, then `go tool go2lean init`.
 - **Start with `go tool go2lean needs ./...`.** It lists the code that go2lean cannot translate yet.
 - **When a contract is false,** `go tool go2lean refute ./pkg.F <Go literals>` proves it with a concrete input.
+- **Never re-lock your own change.** `go tool go2lean check` fails when a contract differs from `contracts.lock`. Only a person runs `go2lean lock` again.
 - **When the proofs pass,** `go tool go2lean mutate ./pkg` lists the small changes to the code that the contracts miss. Strengthen those contracts.
 - **Never use `sorry`.** The work is done only when `check` exits 0 and the axiom check reports no `sorry`.
 

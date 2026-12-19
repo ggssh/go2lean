@@ -65,7 +65,13 @@ func goList(dir string, args ...string) ([]*goPackage, error) {
 // goPackages gives the packages of the package directories (see
 // packageDirs).
 func goPackages(args []string) ([]*goPackage, error) {
-	dirs, err := packageDirs(args)
+	return goPackagesAll(args, false)
+}
+
+// goPackagesAll is goPackages. If all is true, a pattern gives the packages
+// with no //lean: comment too.
+func goPackagesAll(args []string, all bool) ([]*goPackage, error) {
+	dirs, err := listPackageDirs(args, all)
 	if err != nil {
 		return nil, err
 	}

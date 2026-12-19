@@ -8,7 +8,7 @@ Work from the top of this list, in your areas (AGENTS.md). Skip an item that has
 
 1. **Unsound translations.** An open `bug` issue for a translation that proves something false about the Go code comes before everything else.
 2. **Soundness tests from outside corpora** (section 3.4): the programs of `OathTech/golean` (#301), then Goose's semantics tests (#302). Each difference they find is a step 1 issue.
-3. **Guardrail, version 1** (#299): `contracts.lock`, so that a changed contract fails the build. It is what makes go2lean a guardrail for agents (README, "Use it as a guardrail").
+3. **Guardrail, version 1** (#299): done. `go2lean lock` writes `contracts.lock`, and `check` fails when a contract differs from it (README, "Use it as a guardrail").
 4. **The GA bar** (#255), in the order it lists its items.
 5. **The model of Go** (section 3.4): the inventory of the standard library (#303), a status for each part of the model (#304), the four rules for the hand-written models (#305, with #306 first, and the per-model difference tests of #189), new packages by translation of Go's own source (#188 for `net/url`, and the claims #243, #244 and #248), and a guide to the library (#307).
 6. **Guardrail, version 2** (#300): accept a stronger contract and reject a weaker one.

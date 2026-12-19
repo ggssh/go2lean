@@ -17,6 +17,8 @@ A contract is a set of `//lean:` comments. The Go file stays valid Go.
 
 A `//lean:` comment in another place is an error.
 
+The lines `requires`, `ensures`, `always`, `may_panic`, `trusted` and `weak` are the promise of a function, and `go2lean lock` writes them to `contracts.lock`. A change to one fails `check`. See [agents.md](agents.md#the-contract-lock).
+
 ## The expression language
 
 A contract is a Go expression, type-checked by `go/types` in the scope of the function (or of the loop), with these differences:

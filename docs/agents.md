@@ -84,6 +84,24 @@ numbers: 3 functions with a proved contract, 18 mutants: 12 killed, 5 survived, 
 
 Strengthen the contract from the intent, as in step 4. Don't copy the code into the contract to kill a mutant.
 
+## The contract lock
+
+`check` fails when the code breaks its contract, and also when a contract differs from `contracts.lock`. The lock is next to `go.mod`, and a person makes it with `go tool go2lean lock ./...` and commits it. It holds, for each function with a contract, its signature and the text of each `//lean:requires`, `ensures`, `always`, `may_panic`, `trusted` and `weak` line, and the hash of the body of each `//lean:trusted` function. `//lean:invariant` and `//lean:decreases` are not locked.
+
+`check` lists each difference with its Go position:
+
+- a contract line that is changed or removed, a function or contract that is gone, a changed signature, or a function that is now `//lean:trusted`, `//lean:may_panic` or `//lean:weak`: the build fails;
+- a changed body of a `//lean:trusted` function: the build fails, because its proofs rest on it;
+- a contract on a function that had none, or on a new function: a note, and the build passes.
+
+**Never re-lock your own change.** If `check` fails on the lock, the contract is what you changed. Put the contract back, and fix the code or the proof. If the contract really is wrong, stop and tell a person what you want to change and why: they run `go2lean lock` and commit the file. Do not run `go2lean lock`, edit `contracts.lock` or use `-no-lock` to make `check` pass; `-no-lock` is for a person's local work, and CI should not use it. A CODEOWNERS rule makes a person approve each change to the file:
+
+```
+contracts.lock @your-team
+```
+
+(and turn on "Require review from Code Owners" for the protected branch). Without a lock file, `check` says so and passes. `go2lean lock` with some packages keeps the entries of the others.
+
 ## Choosing trusted boundaries
 
 `//lean:trusted` turns a function's contract into an axiom: go2lean does not translate or prove the body. Use it only:

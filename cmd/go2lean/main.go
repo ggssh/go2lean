@@ -24,12 +24,23 @@ Usage:
   go2lean init [flags]           make a Lake project that uses the Go2Lean library
   go2lean gen [flags] dir...     translate the Go package in each dir
   go2lean check [flags] dir...   gen, then build the Lean project and check the proofs
+  go2lean lock [flags] dir...    write contracts.lock, the contracts that check holds the code to
   go2lean needs [flags] dir...   list the library code with no model and the unsupported constructs
   go2lean run-diff [flags] dir... run the Go code and the Lean model on the same inputs
   go2lean explore [flags] dir...  search the concurrent programs (//lean:system) for a deadlock, a panic, a data race or a false //lean:always
   go2lean refute [flags] dir.F args...  prove that the contract of F is false for the inputs
   go2lean mutate [flags] dir...  change the Go code and list the changes that the contracts do not catch
   go2lean version                print the version
+
+lock writes contracts.lock next to go.mod: the text of each //lean:requires,
+ensures, always, may_panic, trusted and weak line, the signature of each
+function that has one, and the body of each //lean:trusted function. check
+fails when the code differs from it (a contract changed or removed, or a
+function made trusted or may_panic), and lists each change with its Go
+position. A new contract is reported and does not fail. A person accepts a
+change by running lock again and committing the file; protect it with a
+CODEOWNERS rule (docs/agents.md). check -no-lock turns the comparison off.
+Without a lock file, check says how to make one.
 
 init makes the Lake project of the Go module, next to go.mod: lakefile.toml
 and lean-toolchain. For a package "abs" in the directory abs, gen writes:
@@ -87,7 +98,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	switch args[0] {
-	case "run-diff", "explore", "needs", "gen", "check", "refute", "mutate":
+	case "run-diff", "explore", "needs", "gen", "check", "refute", "mutate", "lock":
 		// Before the go command runs: it would switch to the newer Go of
 		// the module, and go2lean could not read its export data (#112).
 		if err := checkGoVersion(args[1:]); err != nil {
@@ -230,6 +241,20 @@ func run(args []string, stdout, stderr io.Writer) int {
 			}
 		}
 		return code
+	case "lock":
+		fs := flags(stderr)
+		if err := fs.Parse(args[1:]); err != nil {
+			return 2
+		}
+		if fs.NArg() == 0 {
+			fmt.Fprintln(stderr, "go2lean lock: no package directories")
+			return 2
+		}
+		if err := lockCmd(fs.Args(), stdout); err != nil {
+			fmt.Fprintf(stderr, "go2lean lock: %v\n", err)
+			return 1
+		}
+		return 0
 	case "needs":
 		fs := flags(stderr)
 		all := fs.Bool("all", false, "look at all the code of the packages, with or without contracts")
@@ -253,6 +278,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "gen", "check":
 		fs := flags(stderr)
 		lib := fs.Bool("lib", false, "gen: translate a copy of a standard library package in std/ into the Go2Lean library in lean/ (only in the go2lean repository)")
+		noLock := fs.Bool("no-lock", false, "check: do not compare the contracts with contracts.lock (for local work)")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
 		}
@@ -277,6 +303,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			fmt.Fprintf(stderr, "go2lean %s: %v\n", args[0], err)
 			return 1
+		}
+		if args[0] == "check" && !*noLock {
+			if err := checkLock(fs.Args(), stdout, stderr); err != nil {
+				fmt.Fprintf(stderr, "go2lean check: %v\n", err)
+				return 1
+			}
 		}
 		if err := genAndCheck(pkgs, args[0] == "check", stdout, stderr); err != nil {
 			fmt.Fprintf(stderr, "go2lean %s: %v\n", args[0], err)
