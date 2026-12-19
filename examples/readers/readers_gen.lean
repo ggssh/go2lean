@@ -447,4 +447,82 @@ abbrev ReplayBytes.spec : Prop :=
   ∀ (s : GoString) (ops : GoString),
     ⦃ (ops.size : Int) < 1000 ⦄ ReplayBytes s ops ⦃ fun (result0, result1, result2) => (result1.toInt ≥ 0) ∧ (result1.toInt ≤ (ops.size : Int)) ⦄
 
+/-- `func Window(w io.Writer, s string, off int64, n uint8, t string) (int, error, int64, int)` (readers.go:333) -/
+def Window (w : Go2Lean.Writer) (s : GoString) (off : Int64) (n : UInt8) (t : GoString) : GoIO (Int64 × (Option Go2Lean.Err) × Int64 × Int64) := do
+  let mut r : (Option Go2Lean.StrReader) := (← Std.stringsNewReader s)
+  let mut p : (Slice UInt8) := (← (Slice.make (conv n : Int64) : GoM (Slice UInt8)))
+  let r_1 ← Std.strReaderReadAtP r p off
+  r := r_1.2.2.1
+  p := r_1.2.2.2
+  let k : Int64 := r_1.1
+  let err : (Option Go2Lean.Err) := r_1.2.1
+  let r_2 ← Std.strReaderWriteToP r w
+  r := r_2.2.2
+  let c : Int64 := r_2.1
+  let r_3 ← Std.strReaderResetP r (GoString.toSlice t)
+  r := r_3
+  return (k, err, c, (Std.strReaderLen (← Ptr.get r)))
+
+/-- The contract of `Window`. -/
+abbrev Window.spec : Prop :=
+  ∀ (w : Go2Lean.Writer) (s : GoString) (off : Int64) (n : UInt8) (t : GoString),
+    ⦃ fun _ => True ⦄ Window w s off n t ⦃ fun (result0, result1, result2, result3) _ => (((result0.toInt ≥ 0) ∧ (result0.toInt ≤ (n.toNat : Int))) ∧ (result2.toInt ≥ 0)) ∧ (result2.toInt ≤ (s.size : Int)) ⦄
+
+/-- `func ReadAtBytes(w io.Writer, s string, off int64, n uint8) ([]byte, error, int64)` (readers.go:346) -/
+def ReadAtBytes (w : Go2Lean.Writer) (s : GoString) (off : Int64) (n : UInt8) : GoIO ((Slice UInt8) × (Option Go2Lean.Err) × Int64) := do
+  let mut r : (Option Go2Lean.StrReader) := (← Std.bytesNewReader (default : (Slice UInt8)))
+  let r_1 ← Std.strReaderResetP r (GoString.toSlice s)
+  r := r_1
+  let mut p : (Slice UInt8) := (← (Slice.make (conv n : Int64) : GoM (Slice UInt8)))
+  let r_2 ← Std.strReaderReadAtP r p off
+  r := r_2.2.2.1
+  p := r_2.2.2.2
+  let k : Int64 := r_2.1
+  let err : (Option Go2Lean.Err) := r_2.2.1
+  let r_3 ← Std.strReaderWriteToP r w
+  r := r_3.2.2
+  let m : Int64 := r_3.1
+  return ((← p.slice 0 k), err, m)
+
+/-- The contract of `ReadAtBytes`. -/
+abbrev ReadAtBytes.spec : Prop :=
+  ∀ (w : Go2Lean.Writer) (s : GoString) (off : Int64) (n : UInt8),
+    ⦃ fun _ => True ⦄ ReadAtBytes w s off n ⦃ fun (result0, result1, result2) _ => (result2.toInt ≥ 0) ∧ (result2.toInt ≤ (s.size : Int)) ⦄
+
+/-- `func At(s string, off int64, n uint8, asBytes bool) (string, int, string)` (readers.go:360) -/
+def At (s : GoString) (off : Int64) (n : UInt8) (asBytes : Bool) : GoM (GoString × Int64 × GoString) := do
+  let mut p : (Slice UInt8) := (← (Slice.make (conv n : Int64) : GoM (Slice UInt8)))
+  let mut k : Int64 := 0
+  let mut left : Int64 := 0
+  let mut err : (Option Go2Lean.Err) := none
+  if asBytes then
+    let mut r : (Option Go2Lean.StrReader) := (← Std.bytesNewReader (GoString.toSlice (GoString.ofList [111, 108, 100])))
+    let r_1 ← Std.strReaderResetP r (GoString.toSlice s)
+    r := r_1
+    let r_2 ← Std.strReaderReadAtP r p off
+    r := r_2.2.2.1
+    p := r_2.2.2.2
+    k := r_2.1
+    err := r_2.2.1
+    left := Std.strReaderLen (← Ptr.get r)
+  else
+    let mut r_3 : (Option Go2Lean.StrReader) := (← Std.stringsNewReader (GoString.ofList [111, 108, 100]))
+    let r_4 ← Std.strReaderResetP r_3 (GoString.toSlice s)
+    r_3 := r_4
+    let r_5 ← Std.strReaderReadAtP r_3 p off
+    r_3 := r_5.2.2.1
+    p := r_5.2.2.2
+    k := r_5.1
+    err := r_5.2.1
+    left := Std.strReaderLen (← Ptr.get r_3)
+  let mut msg : GoString := (default : GoString)
+  if err.isSome then
+    msg := (← Err.error err)
+  return ((GoString.ofSlice (← p.slice 0 k)), left, msg)
+
+/-- The contract of `At`. -/
+abbrev At.spec : Prop :=
+  ∀ (s : GoString) (off : Int64) (n : UInt8) (asBytes : Bool),
+    ⦃ True ⦄ At s off n asBytes ⦃ fun (result0, result1, result2) => ((result0.size : Int) ≤ (n.toNat : Int)) ∧ (result1.toInt = (s.size : Int)) ⦄
+
 end examples.readers

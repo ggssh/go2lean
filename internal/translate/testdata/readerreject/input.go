@@ -28,8 +28,12 @@ func Total(r io.Reader) (int, error) {
 	return len(data), err
 }
 
-func ReadAt(r *strings.Reader) {
-	r.ReadAt(make([]byte, 1), 0)
+func Reuse(r *bytes.Reader, data []byte) {
+	r.Reset(data)
+}
+
+func Fill(b *bytes.Buffer, r io.Reader) {
+	b.ReadFrom(r)
 }
 
 func Capacity(b *bytes.Buffer) int {

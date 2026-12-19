@@ -324,3 +324,57 @@ func ReplayBytes(s string, ops string) (string, int, string) {
 	rest, _ := io.ReadAll(r)
 	return string(rest), errs, last
 }
+
+// Window reads n bytes of s from off with ReadAt, which does not move the reader, then the
+// rest of the reader with io.Copy to w; it then resets the reader to t and gives what is
+// left of it. It gives the count of ReadAt, its error, and the count of the copy.
+//
+//lean:ensures result0 >= 0 && result0 <= int(n) && result2 >= 0 && result2 <= int64(len(s))
+func Window(w io.Writer, s string, off int64, n uint8, t string) (int, error, int64, int) {
+	r := strings.NewReader(s)
+	p := make([]byte, n)
+	k, err := r.ReadAt(p, off)
+	c, _ := io.Copy(w, r)
+	r.Reset(t)
+	return k, err, c, r.Len()
+}
+
+// ReadAtBytes is ReadAt on a bytes.Reader of s, after a Reset to a new slice, and then a
+// WriteTo to w. It gives the bytes read, the error of ReadAt, and the count of WriteTo.
+//
+//lean:ensures result2 >= 0 && result2 <= int64(len(s))
+func ReadAtBytes(w io.Writer, s string, off int64, n uint8) ([]byte, error, int64) {
+	r := bytes.NewReader(nil)
+	r.Reset([]byte(s))
+	p := make([]byte, n)
+	k, err := r.ReadAt(p, off)
+	m, _ := r.WriteTo(w)
+	return p[:k], err, m
+}
+
+// At reads up to n bytes of s from off with ReadAt, on a strings.Reader or, after a Reset, on
+// a bytes.Reader. It gives the bytes, the unread count (ReadAt does not change it), and the
+// text of the error.
+//
+//lean:ensures len(result0) <= int(n) && result1 == len(s)
+func At(s string, off int64, n uint8, asBytes bool) (string, int, string) {
+	p := make([]byte, n)
+	var k, left int
+	var err error
+	if asBytes {
+		r := bytes.NewReader([]byte("old"))
+		r.Reset([]byte(s))
+		k, err = r.ReadAt(p, off)
+		left = r.Len()
+	} else {
+		r := strings.NewReader("old")
+		r.Reset(s)
+		k, err = r.ReadAt(p, off)
+		left = r.Len()
+	}
+	msg := ""
+	if err != nil {
+		msg = err.Error()
+	}
+	return string(p[:k]), left, msg
+}

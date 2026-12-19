@@ -95,10 +95,11 @@ var stateWriteMethods = map[string]map[string]bool{
 	"Buffer": {"WriteString": true, "WriteByte": true, "WriteRune": true, "Write": true, "Reset": true, "Grow": true,
 		"Read": true, "ReadByte": true, "ReadRune": true, "ReadBytes": true, "ReadString": true, "Next": true, "Truncate": true, "WriteTo": true,
 		"UnreadByte": true, "UnreadRune": true},
-	"StrReader": {"Read": true, "ReadByte": true, "ReadRune": true, "UnreadByte": true, "UnreadRune": true, "Seek": true},
-	"Atomic":    {"Store": true, "Add": true, "Swap": true, "CompareAndSwap": true},
-	"SyncMap":   {"Store": true, "LoadOrStore": true, "LoadAndDelete": true, "Delete": true},
-	"Once":      {"Do": true},
+	"StrReader": {"Read": true, "ReadByte": true, "ReadRune": true, "UnreadByte": true, "UnreadRune": true, "Seek": true,
+		"ReadAt": true, "WriteTo": true, "Reset": true},
+	"Atomic":  {"Store": true, "Add": true, "Swap": true, "CompareAndSwap": true},
+	"SyncMap": {"Store": true, "LoadOrStore": true, "LoadAndDelete": true, "Delete": true},
+	"Once":    {"Do": true},
 }
 
 // bufferReads are the methods of bytes.Buffer that take bytes from the front: they change
@@ -160,8 +161,9 @@ func (t *translator) stateOpOf(c *ast.CallExpr) *stateOp {
 		return nil
 	}
 	if isPkgFunc(t.info, c, "io", "Copy") && len(c.Args) == 2 {
-		// io.Copy(w, &b) is b.WriteTo(w).
-		if recv, typ, ptr, ok := t.concreteReader(c.Args[1]); ok && typ == "Buffer" && !t.freshReader(c.Args[1]) {
+		// io.Copy(w, &b) is b.WriteTo(w), and io.Copy(w, r) of a *strings.Reader or a
+		// *bytes.Reader is r.WriteTo(w): io.Copy uses the WriterTo of its source.
+		if recv, typ, ptr, ok := t.concreteReader(c.Args[1]); ok && !t.freshReader(c.Args[1]) {
 			return &stateOp{typ: typ, method: "WriteTo", recv: recv, ptr: ptr, write: true, args: c.Args[:1]}
 		}
 		return nil
@@ -203,6 +205,9 @@ func (t *translator) stateOpOf(c *ast.CallExpr) *stateOp {
 		op := &stateOp{typ: typ, method: name, recv: sel.X, ptr: ptr, write: true, args: c.Args}
 		if name == "Read" && len(c.Args) == 1 && (typ == "Buffer" || typ == "StrReader") {
 			op.also = c.Args[0] // b.Read(p) writes p too
+		}
+		if name == "ReadAt" && len(c.Args) == 2 && typ == "StrReader" {
+			op.also = c.Args[0] // r.ReadAt(p, off) writes p
 		}
 		return op
 	case stateReadMethods[typ][name]:
@@ -601,6 +606,16 @@ func (f *funcCtx) stateCall(c *ast.CallExpr) (string, bool) {
 				if op.typ == "SyncMap" && i == 0 {
 					s += " " + atom(f.syncKey(a))
 					continue
+				}
+				if op.typ == "StrReader" && op.method == "Reset" {
+					// The model takes the bytes: a string or a new slice.
+					if b, ok := sig.Params().At(i + off).Type().Underlying().(*types.Basic); ok && b.Info()&types.IsString != 0 {
+						s += " (GoString.toSlice " + atom(f.valueAs(a, sig.Params().At(i+off).Type())) + ")"
+						continue
+					}
+					if !t.freshSlice(a) {
+						t.unsupported(a, "the slice of bytes.Reader.Reset that another name has (the reader uses the memory of the slice, so a later write through the slice would change what it reads: pass a new slice, such as []byte(s), make([]byte, n), nil or the result of a call)")
+					}
 				}
 				s += " " + atom(f.valueAs(a, sig.Params().At(i+off).Type()))
 			}

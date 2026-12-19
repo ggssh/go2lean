@@ -157,3 +157,37 @@ func TestReplayReader(t *testing.T) {
 		}
 	}
 }
+
+func TestAt(t *testing.T) {
+	for _, c := range []struct {
+		s       string
+		off     int64
+		n       uint8
+		asBytes bool
+		got     string
+		msg     string
+	}{
+		{"hello", 1, 3, false, "ell", ""},
+		{"hello", 3, 3, true, "lo", "EOF"},
+		{"hello", 5, 1, false, "", "EOF"},
+		{"hello", -1, 1, false, "", "strings.Reader.ReadAt: negative offset"},
+		{"hello", -1, 1, true, "", "bytes.Reader.ReadAt: negative offset"},
+	} {
+		got, left, msg := At(c.s, c.off, c.n, c.asBytes)
+		if got != c.got || left != len(c.s) || msg != c.msg {
+			t.Errorf("At(%q, %d, %d, %v) = %q, %d, %q", c.s, c.off, c.n, c.asBytes, got, left, msg)
+		}
+	}
+}
+
+func TestWindow(t *testing.T) {
+	var out strings.Builder
+	k, err, c, left := Window(&out, "hello", 1, 2, "abc")
+	if k != 2 || err != nil || c != 5 || left != 3 || out.String() != "hello" {
+		t.Errorf("Window = %d, %v, %d, %d, %q", k, err, c, left, out.String())
+	}
+	got, err, m := ReadAtBytes(&out, "hey", 2, 4)
+	if string(got) != "y" || err != io.EOF || m != 3 {
+		t.Errorf("ReadAtBytes = %q, %v, %d", got, err, m)
+	}
+}

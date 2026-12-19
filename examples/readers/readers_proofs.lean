@@ -110,4 +110,19 @@ theorem ReplayBytes.correct : ReplayBytes.spec := by
   go_verify [ReplayBytes]
 go_spec ReplayBytes.correct
 
+theorem Window.correct : Window.spec := by
+  intro w s off n t
+  go_verify [Window]
+go_spec Window.correct
+
+theorem ReadAtBytes.correct : ReadAtBytes.spec := by
+  intro w s off n
+  go_verify [ReadAtBytes]
+go_spec ReadAtBytes.correct
+
+theorem At.correct : At.spec := by
+  intro s off n asBytes
+  go_verify [At]
+go_spec At.correct
+
 end examples.readers

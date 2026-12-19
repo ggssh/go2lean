@@ -6,23 +6,23 @@ input.go:19:15: unsupported: a bytes.Buffer, strings.Reader or bytes.Reader that
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:23:15: unsupported: a bytes.Buffer, strings.Reader or bytes.Reader that has a name, as an io.Reader (a read changes it, and the model cannot give the change back through an interface: use a new reader, such as strings.NewReader(s), or the argument of io.ReadAll or io.Copy, or read it with its own methods)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:32:2: strings.Reader.ReadAt has no model in go2lean dev
+input.go:32:10: unsupported: the slice of bytes.Reader.Reset that another name has (the reader uses the memory of the slice, so a later write through the slice would change what it reads: pass a new slice, such as []byte(s), make([]byte, n), nil or the result of a call)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:36:2: bytes.Buffer.ReadFrom has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=strings.Reader.ReadAt, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+strings.Reader.ReadAt
-input.go:36:9: bytes.Buffer.Cap has no model in go2lean dev
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=bytes.Buffer.ReadFrom, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+bytes.Buffer.ReadFrom
+input.go:40:9: bytes.Buffer.Cap has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=bytes.Buffer.Cap, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+bytes.Buffer.Cap
-input.go:39:1: type bufio.Scanner has no model in go2lean dev
+input.go:43:1: type bufio.Scanner has no model in go2lean dev
     Until it has one, use the type only in functions with //lean:trusted, whose parameters and results have types that go2lean translates.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=bufio.Scanner, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+bufio.Scanner
-input.go:40:9: bufio.NewScanner has no model in go2lean dev
+input.go:44:9: bufio.NewScanner has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=bufio.NewScanner, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+bufio.NewScanner
-input.go:45:21: unsupported: f(g()) with a multi-value g
+input.go:49:21: unsupported: f(g()) with a multi-value g
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:51:20: unsupported: nil as an io.Reader (the model has no nil io.Reader)
+input.go:55:20: unsupported: nil as an io.Reader (the model has no nil io.Reader)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:55:9: unsupported: return of the result of bytes.Buffer.Next shares memory with the caller (return a copy)
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:59:13: unsupported: a bytes.Buffer, strings.Reader or bytes.Reader that has a name, as an io.Reader (a read changes it, and the model cannot give the change back through an interface: use a new reader, such as strings.NewReader(s), or the argument of io.ReadAll or io.Copy, or read it with its own methods)
+input.go:59:9: unsupported: return of the result of bytes.Buffer.Next shares memory with the caller (return a copy)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
