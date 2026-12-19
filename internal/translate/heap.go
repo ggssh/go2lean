@@ -367,13 +367,46 @@ func (t *translator) findHeap(funcs []*ast.FuncDecl) {
 	}
 }
 
+// A map compares keys using Go equality, including fields and array
+// elements. Only heap pointers retain their address in the model (#336).
+func (t *translator) keyNeedsPointerIdentity(ty types.Type) bool {
+	ty = t.substType(ty)
+	if _, ok := types.Unalias(ty).(*types.TypeParam); ok {
+		// A comparable type parameter can be instantiated with a pointer.
+		return true
+	}
+	switch u := ty.Underlying().(type) {
+	case *types.Pointer:
+		return !isHeapPtr(ty)
+	case *types.Array:
+		return u.Len() != 0 && t.keyNeedsPointerIdentity(u.Elem())
+	case *types.Struct:
+		for i := 0; i < u.NumFields(); i++ {
+			if t.keyNeedsPointerIdentity(u.Field(i).Type()) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // checkHeapUses rejects the uses of the heap that the model does not have:
 // in a function literal (it is in GoM), a function of the heap as a value,
 // and a slice or a map of a node in a place other than an index, len,
 // delete, or the target of an append to itself.
 func (t *translator) checkHeapUses(fd *ast.FuncDecl) {
 	calls := map[ast.Expr]bool{}
-	ast.Inspect(fd.Body, func(n ast.Node) bool {
+	// Inspect the signature too. A map may enter through a parameter,
+	// without a map literal or make in the body.
+	reportedKey := false
+	ast.Inspect(fd, func(n ast.Node) bool {
+		if e, ok := n.(ast.Expr); ok && !reportedKey {
+			ty := t.typeOf(e)
+			if isMap(ty) && t.keyNeedsPointerIdentity(ty.Underlying().(*types.Map).Key()) {
+				t.unsupportedShared(e, "a map key that may require pointer identity (the value model stores only the pointed-to value)", RuleHeap)
+				reportedKey = true
+			}
+		}
 		if c, ok := n.(*ast.CallExpr); ok {
 			calls[ast.Unparen(c.Fun)] = true
 			if sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr); ok {

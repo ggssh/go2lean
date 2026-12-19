@@ -307,6 +307,8 @@ A contract can use `x == nil` and `x != nil` on an `any`.
 
 ## Maps
 
+Map keys need Go equality. A pointer in the value model loses its address, so go2lean rejects keys that use such a pointer directly or inside a struct or array (#336). An address of a `//lean:heap` node keeps its identity. An unresolved `comparable` key may be a pointer and is rejected too.
+
 The model of a map is a list of its entries, with no key two times (`lean/Go2Lean/Map.lean`). Contracts use `m[k]` (the value, or the zero value), `has(m, k)`, `len(m)` and `m != nil`.
 
 `for k, v := range m` reads the entries in the order `GoMap.order`, a permutation of the entries that the proofs do not know: its only property is that it is a permutation (`order_perm`). So a proof of a function with `range` over a map holds for each order, as Go requires. The loop must not change the map: no write or `delete` of an entry, also by a call that writes the map (see "Writes in a range loop" below). The differential test runs the Lean model with the order of the entries, and Go with its random order, so a function whose result depends on the order shows as a difference. The range expression can be a variable, a call, or another expression, such as a field (`range e.Data`), an element (`range ms[i]`) or, for a string, a part (`range s[1:]`): Go evaluates it one time, before the loop, and so does the model (issue #238).
