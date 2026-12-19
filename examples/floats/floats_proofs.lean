@@ -140,4 +140,29 @@ theorem FromBits32.correct : FromBits32.spec := by
   go_verify [FromBits32]
 go_spec FromBits32.correct
 
+theorem Negative.correct : Negative.spec := by
+  intro x
+  go_verify [Negative]
+go_spec Negative.correct
+
+theorem WithSign.correct : WithSign.spec := by
+  intro x s
+  go_verify [WithSign]
+go_spec WithSign.correct
+
+theorem Split.correct : Split.spec := by
+  intro x
+  go_verify [Split]
+go_spec Split.correct
+
+theorem TimesPow2.correct : TimesPow2.spec := by
+  intro x n
+  go_verify [TimesPow2]
+go_spec TimesPow2.correct
+
+theorem Parts.correct : Parts.spec := by
+  intro x
+  go_verify [Parts]
+go_spec Parts.correct
+
 end examples.floats

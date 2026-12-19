@@ -30,6 +30,9 @@ are `opaque` functions of their arguments, as `sprintfText` is.
 | `math.Trunc(f)`, `math.Round(f)`, `math.Mod(x, y)`, `math.Max(x, y)`, `math.Min(x, y)` | `Std.mathTrunc`, `Std.mathRound`, `Std.mathMod`, `Std.mathMax`, `Std.mathMin` (exact: the same value as Go) |
 | `math.Float64bits(f)`, `math.Float64frombits(b)`, `math.Float32bits(f)`, `math.Float32frombits(b)` | `Std.mathFloat64bits`, `Std.mathFloat64frombits`, `Std.mathFloat32bits`, `Std.mathFloat32frombits` (exact: the IEEE 754 bits) |
 | `math.Sin(x)`, `math.Cos(x)`, `math.Cbrt(x)`, `math.Hypot(x, y)` | `Std.mathSin`, `Std.mathCos`, `Std.mathCbrt`, `Std.mathHypot` (opaque values) |
+| `math.Tan`, `Asin`, `Acos`, `Atan`, `Atan2`, `Sinh`, `Cosh`, `Tanh`, `Exp2`, `Expm1`, `Log1p` | `Std.mathTan` and the others (opaque values) |
+| `math.Signbit(x)`, `math.Copysign(x, s)` | `Std.mathSignbit`, `Std.mathCopysign` (exact, from the bit patterns) |
+| `math.Frexp(f)`, `math.Ldexp(frac, exp)`, `math.Modf(f)` | `Std.mathFrexp`, `Std.mathLdexp`, `Std.mathModf` (exact: ports of the Go code with the bit patterns) |
 | `math.Pow(x, y)`, `math.Exp(x)`, `math.Log(x)`, `math.Log2(x)`, `math.Log10(x)` | `Std.mathPow`, `Std.mathExp`, `Std.mathLog`, `Std.mathLog2`, `Std.mathLog10` (`opaque` values: see below) |
 | `strconv.FormatFloat(f, fmt, prec, bitSize)` | `Std.strconvFormatFloat` |
 | `strconv.ParseFloat(s, bitSize)` | `Std.strconvParseFloat` |
@@ -207,8 +210,91 @@ opaque hypotValue : Float → Float → Float := fun x y => placeholder "hypotVa
 /-- The value of `math.Log10(x)`: `opaque`, see `powValue`. -/
 opaque log10Value : Float → Float := fun x => placeholder "log10Value" fun _ => x.log10
 
+/-- The value of `math.Tan(x)`: `opaque`, see `powValue`. -/
+opaque tanValue : Float → Float := fun x => placeholder "tanValue" fun _ => x.tan
+
+/-- The value of `math.Asin(x)`: `opaque`, see `powValue`. -/
+opaque asinValue : Float → Float := fun x => placeholder "asinValue" fun _ => x.asin
+
+/-- The value of `math.Acos(x)`: `opaque`, see `powValue`. -/
+opaque acosValue : Float → Float := fun x => placeholder "acosValue" fun _ => x.acos
+
+/-- The value of `math.Atan(x)`: `opaque`, see `powValue`. -/
+opaque atanValue : Float → Float := fun x => placeholder "atanValue" fun _ => x.atan
+
+/-- The value of `math.Atan2(y, x)`: `opaque`, see `powValue`. -/
+opaque atan2Value : Float → Float → Float := fun y x => placeholder "atan2Value" fun _ => y.atan2 x
+
+/-- The value of `math.Sinh(x)`: `opaque`, see `powValue`. -/
+opaque sinhValue : Float → Float := fun x => placeholder "sinhValue" fun _ => x.sinh
+
+/-- The value of `math.Cosh(x)`: `opaque`, see `powValue`. -/
+opaque coshValue : Float → Float := fun x => placeholder "coshValue" fun _ => x.cosh
+
+/-- The value of `math.Tanh(x)`: `opaque`, see `powValue`. -/
+opaque tanhValue : Float → Float := fun x => placeholder "tanhValue" fun _ => x.tanh
+
+/-- The value of `math.Exp2(x)`: `opaque`, see `powValue`. -/
+opaque exp2Value : Float → Float := fun x => placeholder "exp2Value" fun _ => x.exp2
+
+/-- The value of `math.Expm1(x)`: `opaque`, see `powValue`. Lean has no `expm1`, so
+the compiled stand-in is `exp x - 1`, which is less exact near 0. -/
+opaque expm1Value : Float → Float := fun x => placeholder "expm1Value" fun _ => x.exp - 1.0
+
+/-- The value of `math.Log1p(x)`: `opaque`, see `powValue`. Lean has no `log1p`, so
+the compiled stand-in is `log (1 + x)`, which is less exact near 0. -/
+opaque log1pValue : Float → Float := fun x => placeholder "log1pValue" fun _ => (1.0 + x).log
+
 /-- Whether the sign bit of `x` is set (`math.Signbit`). -/
 def floatSignbit (x : Float) : Bool := (x.toBits >>> 63) != 0
+
+/-- Go's `normalize` in package `math`: a subnormal `x` times `2^52`, and `-52`. -/
+def floatNormalize (x : Float) : Float × Int64 :=
+  if x.abs < Float.ofBits 0x0010000000000000 then (x * Float.ofBits 0x4330000000000000, -52) else (x, 0)
+
+/-- The biased exponent of `x`: bits 52 to 62. -/
+def floatExpBits (x : Float) : UInt64 := (x.toBits >>> 52) &&& 0x7FF
+
+/-- `math.Frexp(f)`: a port of Go's `frexp` with the bit patterns, so the same
+value as Go, also for `±0`, the infinities and NaN (`f` and `0`). -/
+def floatFrexp (f : Float) : Float × Int64 :=
+  if f == 0.0 || f.isInf || f.isNaN then (f, 0) else
+  let (f, e) := floatNormalize f
+  let x := f.toBits
+  (Float.ofBits ((x &&& ~~~((0x7FF : UInt64) <<< 52)) ||| ((1022 : UInt64) <<< 52)),
+   e + (floatExpBits f).toInt64 - 1023 + 1)
+
+/-- `math.Ldexp(frac, exp)`: a port of Go's `ldexp` with the bit patterns and the
+`int` arithmetic of Go (which wraps for an `exp` near the limits of `int`). The one
+rounding, for a subnormal result, is a multiplication by `2^-53`, as in Go. -/
+def floatLdexp (frac : Float) (exp : Int64) : Float :=
+  if frac == 0.0 || frac.isInf || frac.isNaN then frac else
+  let (f, e) := floatNormalize frac
+  let x := f.toBits
+  let exp := exp + e + (floatExpBits f).toInt64 - 1023
+  if exp < -1075 then Float.ofBits (x &&& 0x8000000000000000)
+  else if exp > 1023 then (if f < 0.0 then -1.0 / 0.0 else 1.0 / 0.0)
+  else
+    let (exp, m) := if exp < -1022 then (exp + 53, Float.ofBits 0x3CA0000000000000) else (exp, 1.0)
+    m * Float.ofBits ((x &&& ~~~((0x7FF : UInt64) <<< 52)) ||| ((exp + 1023).toUInt64 <<< 52))
+
+/-- Go's `modf` for an `f` that is not below 0: the integer part from the bit
+pattern, and the rest. -/
+def floatModfPos (f : Float) : Float × Float :=
+  if f < 1.0 then (if f == 0.0 then (f, f) else (0.0, f)) else
+  let e := floatExpBits f - 1023
+  let x := if e < 52 then f.toBits &&& ~~~(((1 : UInt64) <<< (52 - e)) - 1) else f.toBits
+  (Float.ofBits x, f - Float.ofBits x)
+
+/-- `math.Modf(f)`: a port of Go's `modf`, so the same value as Go, also for `-0`
+(`-0`, `-0`), a negative integer (`f`, `-0`), the infinities (`f`, NaN) and NaN. -/
+def floatModf (f : Float) : Float × Float :=
+  if f < 0.0 then (let r := floatModfPos (-f); (-r.1, -r.2)) else floatModfPos f
+
+/-- `math.Copysign(x, s)`: the magnitude of `x` with the sign bit of `s`, from the
+bit patterns as Go computes it (so also for NaN, the infinities and `-0`). -/
+def floatCopysign (x s : Float) : Float :=
+  Float.ofBits ((x.toBits &&& 0x7FFFFFFFFFFFFFFF) ||| (s.toBits &&& 0x8000000000000000))
 
 /-- `math.Trunc(x)`: `x` without its fraction (toward zero). -/
 def floatTrunc (x : Float) : Float :=
@@ -354,6 +440,102 @@ def mathLog10 (x : Float) : GoM Float := pure (log10Value x)
 
 @[spec] theorem mathLog10_spec (x : Float) : ⦃ True ⦄ mathLog10 x ⦃ fun r => r = log10Value x ⦄ := by
   vcgen [mathLog10]
+
+/-- Go `math.Tan(x)`. -/
+def mathTan (x : Float) : GoM Float := pure (tanValue x)
+
+@[spec] theorem mathTan_spec (x : Float) : ⦃ True ⦄ mathTan x ⦃ fun r => r = tanValue x ⦄ := by
+  vcgen [mathTan]
+
+/-- Go `math.Asin(x)`. -/
+def mathAsin (x : Float) : GoM Float := pure (asinValue x)
+
+@[spec] theorem mathAsin_spec (x : Float) : ⦃ True ⦄ mathAsin x ⦃ fun r => r = asinValue x ⦄ := by
+  vcgen [mathAsin]
+
+/-- Go `math.Acos(x)`. -/
+def mathAcos (x : Float) : GoM Float := pure (acosValue x)
+
+@[spec] theorem mathAcos_spec (x : Float) : ⦃ True ⦄ mathAcos x ⦃ fun r => r = acosValue x ⦄ := by
+  vcgen [mathAcos]
+
+/-- Go `math.Atan(x)`. -/
+def mathAtan (x : Float) : GoM Float := pure (atanValue x)
+
+@[spec] theorem mathAtan_spec (x : Float) : ⦃ True ⦄ mathAtan x ⦃ fun r => r = atanValue x ⦄ := by
+  vcgen [mathAtan]
+
+/-- Go `math.Sinh(x)`. -/
+def mathSinh (x : Float) : GoM Float := pure (sinhValue x)
+
+@[spec] theorem mathSinh_spec (x : Float) : ⦃ True ⦄ mathSinh x ⦃ fun r => r = sinhValue x ⦄ := by
+  vcgen [mathSinh]
+
+/-- Go `math.Cosh(x)`. -/
+def mathCosh (x : Float) : GoM Float := pure (coshValue x)
+
+@[spec] theorem mathCosh_spec (x : Float) : ⦃ True ⦄ mathCosh x ⦃ fun r => r = coshValue x ⦄ := by
+  vcgen [mathCosh]
+
+/-- Go `math.Tanh(x)`. -/
+def mathTanh (x : Float) : GoM Float := pure (tanhValue x)
+
+@[spec] theorem mathTanh_spec (x : Float) : ⦃ True ⦄ mathTanh x ⦃ fun r => r = tanhValue x ⦄ := by
+  vcgen [mathTanh]
+
+/-- Go `math.Exp2(x)`. -/
+def mathExp2 (x : Float) : GoM Float := pure (exp2Value x)
+
+@[spec] theorem mathExp2_spec (x : Float) : ⦃ True ⦄ mathExp2 x ⦃ fun r => r = exp2Value x ⦄ := by
+  vcgen [mathExp2]
+
+/-- Go `math.Expm1(x)`. -/
+def mathExpm1 (x : Float) : GoM Float := pure (expm1Value x)
+
+@[spec] theorem mathExpm1_spec (x : Float) : ⦃ True ⦄ mathExpm1 x ⦃ fun r => r = expm1Value x ⦄ := by
+  vcgen [mathExpm1]
+
+/-- Go `math.Log1p(x)`. -/
+def mathLog1p (x : Float) : GoM Float := pure (log1pValue x)
+
+@[spec] theorem mathLog1p_spec (x : Float) : ⦃ True ⦄ mathLog1p x ⦃ fun r => r = log1pValue x ⦄ := by
+  vcgen [mathLog1p]
+
+/-- Go `math.Atan2(y, x)`. -/
+def mathAtan2 (y x : Float) : GoM Float := pure (atan2Value y x)
+
+@[spec] theorem mathAtan2_spec (y x : Float) : ⦃ True ⦄ mathAtan2 y x ⦃ fun r => r = atan2Value y x ⦄ := by
+  vcgen [mathAtan2]
+
+/-- Go `math.Frexp(f)`. -/
+def mathFrexp (f : Float) : GoM (Float × Int64) := pure (floatFrexp f)
+
+@[spec] theorem mathFrexp_spec (f : Float) : ⦃ True ⦄ mathFrexp f ⦃ fun r => r = floatFrexp f ⦄ := by
+  vcgen [mathFrexp]
+
+/-- Go `math.Ldexp(frac, exp)`. -/
+def mathLdexp (frac : Float) (exp : Int64) : GoM Float := pure (floatLdexp frac exp)
+
+@[spec] theorem mathLdexp_spec (frac : Float) (exp : Int64) : ⦃ True ⦄ mathLdexp frac exp ⦃ fun r => r = floatLdexp frac exp ⦄ := by
+  vcgen [mathLdexp]
+
+/-- Go `math.Modf(f)`. -/
+def mathModf (f : Float) : GoM (Float × Float) := pure (floatModf f)
+
+@[spec] theorem mathModf_spec (f : Float) : ⦃ True ⦄ mathModf f ⦃ fun r => r = floatModf f ⦄ := by
+  vcgen [mathModf]
+
+/-- Go `math.Signbit(x)`. -/
+def mathSignbit (x : Float) : GoM Bool := pure (floatSignbit x)
+
+@[spec] theorem mathSignbit_spec (x : Float) : ⦃ True ⦄ mathSignbit x ⦃ fun r => r = floatSignbit x ⦄ := by
+  vcgen [mathSignbit]
+
+/-- Go `math.Copysign(x, s)`. -/
+def mathCopysign (x s : Float) : GoM Float := pure (floatCopysign x s)
+
+@[spec] theorem mathCopysign_spec (x s : Float) : ⦃ True ⦄ mathCopysign x s ⦃ fun r => r = floatCopysign x s ⦄ := by
+  vcgen [mathCopysign]
 
 /-- Go `math.Abs(x)`. -/
 def mathAbs (x : Float) : GoM Float := pure x.abs

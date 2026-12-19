@@ -45,4 +45,24 @@ theorem Distance.correct : Distance.spec := by
   go_verify [Distance]
 go_spec Distance.correct
 
+theorem Polar.correct : Polar.spec := by
+  intro x y
+  go_verify [Polar]
+go_spec Polar.correct
+
+theorem Angles.correct : Angles.spec := by
+  intro x
+  go_verify [Angles]
+go_spec Angles.correct
+
+theorem Hyperbolic.correct : Hyperbolic.spec := by
+  intro x
+  go_verify [Hyperbolic]
+go_spec Hyperbolic.correct
+
+theorem Interest.correct : Interest.spec := by
+  intro x
+  go_verify [Interest]
+go_spec Interest.correct
+
 end examples.mathfuncs
