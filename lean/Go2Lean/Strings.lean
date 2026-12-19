@@ -255,7 +255,8 @@ the call when the call does not panic. -/
 def splitSlice (s sep : GoString) : Slice GoString :=
   if h : (split s sep).length < 2 ^ 63 then ⟨(split s sep).toArray, by simpa using h⟩ else default
 
-/-- Go `strings.HasPrefix(s, prefix)`. -/
+/-- Go `strings.HasPrefix(s, prefix)`. Status: exact.
+[Go 1.24.11, src/internal/stringslite/strings.go:16–18](https://github.com/golang/go/blob/go1.24.11/src/internal/stringslite/strings.go#L16-L18) -/
 def hasPrefix (s pre : GoString) : Bool := pre.data.toList.isPrefixOf s.data.toList
 
 theorem hasPrefix_iff (s pre : GoString) :
@@ -409,7 +410,8 @@ theorem contains_iff (s sub : GoString) :
       rw [h, Nat.sub_zero, List.append_assoc, List.drop_left]
       exact List.prefix_append _ _
 
-/-- Go `strings.HasSuffix(s, suffix)`. -/
+/-- Go `strings.HasSuffix(s, suffix)`. Status: exact.
+[Go 1.24.11, src/internal/stringslite/strings.go:20–22](https://github.com/golang/go/blob/go1.24.11/src/internal/stringslite/strings.go#L20-L22) -/
 def hasSuffix (s suf : GoString) : Bool := suf.data.toList.isSuffixOf s.data.toList
 
 theorem hasSuffix_iff (s suf : GoString) :
@@ -417,7 +419,8 @@ theorem hasSuffix_iff (s suf : GoString) :
   simp only [hasSuffix, List.isSuffixOf_iff_suffix, List.IsSuffix]
   exact ⟨fun ⟨t, h⟩ => ⟨t, h.symm⟩, fun ⟨t, h⟩ => ⟨t, h.symm⟩⟩
 
-/-- Go `strings.TrimPrefix(s, prefix)`. -/
+/-- Go `strings.TrimPrefix(s, prefix)`. Status: exact.
+[Go 1.24.11, src/internal/stringslite/strings.go:129–134](https://github.com/golang/go/blob/go1.24.11/src/internal/stringslite/strings.go#L129-L134) -/
 def trimPrefix (s pre : GoString) : GoString :=
   if hasPrefix s pre then GoString.ofBytes (s.data.toList.drop pre.size) else s
 
@@ -439,7 +442,8 @@ theorem trimPrefix_spec (s pre : GoString) :
   · intro h
     simp [trimPrefix, h]
 
-/-- Go `strings.TrimSuffix(s, suffix)`. -/
+/-- Go `strings.TrimSuffix(s, suffix)`. Status: exact.
+[Go 1.24.11, src/internal/stringslite/strings.go:136–141](https://github.com/golang/go/blob/go1.24.11/src/internal/stringslite/strings.go#L136-L141) -/
 def trimSuffix (s suf : GoString) : GoString :=
   if hasSuffix s suf then GoString.ofBytes (s.data.toList.take (s.size - suf.size)) else s
 
@@ -2322,15 +2326,23 @@ def stringsHasSuffix (s suf : GoString) : GoM Bool := pure (Strings.hasSuffix s 
 def stringsTrimPrefix (s pre : GoString) : GoM GoString := pure (Strings.trimPrefix s pre)
 
 @[spec] theorem stringsTrimPrefix_spec (s pre : GoString) :
-    ⦃ True ⦄ stringsTrimPrefix s pre ⦃ fun r => r = Strings.trimPrefix s pre ⦄ := by
+    ⦃ True ⦄ stringsTrimPrefix s pre ⦃ fun r => r = Strings.trimPrefix s pre ∧
+        (Strings.hasPrefix s pre = true → pre.data.toList ++ r.data.toList = s.data.toList) ∧
+        (Strings.hasPrefix s pre = false → r = s) ⦄ := by
+  have ⟨hit, miss⟩ := Strings.trimPrefix_spec s pre
   vcgen [stringsTrimPrefix]
+  all_goals first | exact hit ‹_› | exact miss ‹_› | rfl
 
 /-- Go `strings.TrimSuffix(s, suffix)`. -/
 def stringsTrimSuffix (s suf : GoString) : GoM GoString := pure (Strings.trimSuffix s suf)
 
 @[spec] theorem stringsTrimSuffix_spec (s suf : GoString) :
-    ⦃ True ⦄ stringsTrimSuffix s suf ⦃ fun r => r = Strings.trimSuffix s suf ⦄ := by
+    ⦃ True ⦄ stringsTrimSuffix s suf ⦃ fun r => r = Strings.trimSuffix s suf ∧
+        (Strings.hasSuffix s suf = true → r.data.toList ++ suf.data.toList = s.data.toList) ∧
+        (Strings.hasSuffix s suf = false → r = s) ⦄ := by
+  have ⟨hit, miss⟩ := Strings.trimSuffix_spec s suf
   vcgen [stringsTrimSuffix]
+  all_goals first | exact hit ‹_› | exact miss ‹_› | rfl
 
 /-- Go `strings.TrimSpace(s)`. -/
 def stringsTrimSpace (s : GoString) : GoM GoString := pure (Strings.trimSpace s)

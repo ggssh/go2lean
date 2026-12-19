@@ -461,7 +461,7 @@ theorem toInt_countGo (s sub : GoString) (h : s.size + 1 < 2 ^ 63) : (countGo s 
   exact Int.bmod_eq_of_le (by simp only [GoString.size] at *; omega) (by simp only [GoString.size] at *; omega)
 
 /-- Go `strings.LastIndex(s, sub)`, with `none` for -1: the last index where
-`sub` starts in `s`. -/
+`sub` starts in `s`. [Go source](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L82) -/
 def lastIndex (s sub : GoString) : Option Nat :=
   (List.range (s.size + 1)).reverse.find? (fun i => sub.data.toList.isPrefixOf (s.data.toList.drop i))
 
@@ -471,37 +471,80 @@ def lastIndexGo (s sub : GoString) : Int64 :=
   | some k => Int64.ofNat k
   | none => -1
 
-/-- The result of `strings.LastIndex` is -1, or an index where `sub` starts
-in `s`. -/
+/-- A nonnegative result is a match, and every match starts at or before it.
+The end of the input is a candidate too, so an empty substring matches there. -/
+structure IsLastIndex (s sub : List UInt8) (r : Int) : Prop where
+  lower : -1 ≤ r
+  found : 0 ≤ r → r + sub.length ≤ s.length ∧ sub <+: s.drop r.toNat
+  maximal : ∀ i : Nat, i ≤ s.length → sub <+: s.drop i → (i : Int) ≤ r
+
+theorem IsLastIndex.eq_neg_one_iff {s sub : List UInt8} {r : Int} (h : IsLastIndex s sub r) :
+    r = -1 ↔ ∀ i, i ≤ s.length → ¬ sub <+: s.drop i := by
+  constructor
+  · intro hr i hi hp
+    have := h.maximal i hi hp
+    omega
+  · intro hn
+    have := h.lower
+    by_cases hne : r = -1
+    · exact hne
+    obtain ⟨hl, hp⟩ := h.found (by omega)
+    exact False.elim (hn r.toNat (by omega) hp)
+
+private theorem findLast_max {p : Nat → Bool} {n k : Nat}
+    (h : (List.range n).reverse.find? p = some k) (i : Nat) (hi : i < n) (hp : p i = true) :
+    i ≤ k := by
+  induction n with
+  | zero => omega
+  | succ n ih =>
+    simp only [List.range_succ, List.reverse_append, List.reverse_singleton, List.singleton_append] at h
+    by_cases hn : p n = true
+    · rw [List.find?_cons_of_pos hn, Option.some.injEq] at h
+      omega
+    · rw [List.find?_cons_of_neg hn] at h
+      have : i ≠ n := by rintro rfl; contradiction
+      exact ih h (by omega)
+
+@[go_simp] theorem lastIndexGo_isLastIndex (s sub : GoString) :
+    IsLastIndex s.data.toList sub.data.toList (lastIndexGo s sub).toInt := by
+  have hs := s.size_lt
+  unfold lastIndexGo
+  split
+  · rename_i k hk
+    have hprefix := List.find?_some hk
+    have hp := List.isPrefixOf_iff_prefix.mp hprefix
+    have hm := List.mem_of_find?_eq_some hk
+    simp only [List.mem_reverse, List.mem_range, GoString.size] at hm
+    have hk' : (Int64.ofNat k).toInt = k := by
+      rw [Int64.toInt_ofNat', Int64.size]
+      exact Int.bmod_eq_of_le (by omega) (by omega)
+    rw [hk']
+    refine ⟨by omega, fun _ => ⟨?_, by simpa using hp⟩, ?_⟩
+    · have := hp.length_le
+      simp only [List.length_drop, Array.length_toList] at *
+      omega
+    · intro i hi hpre
+      have := findLast_max hk i (by simpa [GoString.size, Nat.lt_succ_iff] using hi)
+        (List.isPrefixOf_iff_prefix.mpr hpre)
+      omega
+  · rename_i hk
+    rw [show (-1 : Int64).toInt = -1 by decide]
+    refine ⟨by omega, by omega, ?_⟩
+    intro i hi hp
+    exact False.elim (List.find?_eq_none.mp hk i (by simpa [GoString.size, Nat.lt_succ_iff] using hi)
+      (List.isPrefixOf_iff_prefix.mpr hp))
+
+/-- Bounds and the prefix at the returned byte offset. -/
 theorem lastIndexGo_spec (s sub : GoString) :
     -1 ≤ (lastIndexGo s sub).toInt ∧
       (0 ≤ (lastIndexGo s sub).toInt → (lastIndexGo s sub).toInt + sub.size ≤ s.size ∧
         hasPrefix (GoString.ofBytes (s.data.toList.drop (lastIndexGo s sub).toInt.toNat)) sub = true) := by
-  have hs := s.size_lt
-  simp only [lastIndexGo]
-  split
-  · rename_i k hk
-    have hp := List.find?_some hk
-    have hm := List.mem_of_find?_eq_some hk
-    simp only [List.mem_reverse, List.mem_range] at hm
-    have hk' : (Int64.ofNat k).toInt = k := by
-      rw [Int64.toInt_ofNat']
-      simp only [Int64.size]
-      exact Int.bmod_eq_of_le (by simp only [GoString.size] at *; omega) (by simp only [GoString.size] at *; omega)
-    rw [hk']
-    obtain ⟨t, ht⟩ := List.isPrefixOf_iff_prefix.1 hp
-    have hl := congrArg List.length ht
-    simp only [List.length_append, List.length_drop, Array.length_toList] at hl
-    refine ⟨by omega, fun _ => ⟨?_, ?_⟩⟩
-    · simp only [GoString.size] at hm
-      have : k + sub.data.size ≤ s.data.size := by omega
-      simp only [GoString.size]; exact_mod_cast this
-    simp only [hasPrefix, Int.toNat_natCast]
-    rw [GoString.ofBytes_data (by simp; omega)]
-    exact hp
-  · have : (-1 : Int64).toInt = -1 := by decide
-    rw [this]
-    omega
+  have h := lastIndexGo_isLastIndex s sub
+  refine ⟨h.lower, fun hr => ?_⟩
+  obtain ⟨hl, hp⟩ := h.found hr
+  refine ⟨by simpa [GoString.size] using hl, ?_⟩
+  rw [hasPrefix, List.isPrefixOf_iff_prefix, GoString.ofBytes_data (by have := s.size_lt; simp; omega)]
+  exact hp
 
 /-- Go `strings.IndexByte(s, c)`: `strings.Index` of the string of one byte. -/
 def indexByteGo (s : GoString) (c : UInt8) : Int64 := indexGo s (GoString.ofList [c] (by simp))
@@ -1785,10 +1828,12 @@ def stringsLastIndex (s sub : GoString) : GoM GoInt := pure (Strings.lastIndexGo
 @[spec] theorem stringsLastIndex_spec (s sub : GoString) :
     ⦃ True ⦄ stringsLastIndex s sub
     ⦃ fun r => r = Strings.lastIndexGo s sub ∧ -1 ≤ r.toInt ∧
-        (0 ≤ r.toInt → r.toInt + sub.size ≤ s.size) ⦄ := by
+        (0 ≤ r.toInt → r.toInt + sub.size ≤ s.size) ∧
+        Strings.IsLastIndex s.data.toList sub.data.toList r.toInt ⦄ := by
   have ⟨h1, h2⟩ := Strings.lastIndexGo_spec s sub
   vcgen [stringsLastIndex]
   all_goals first
+    | exact Strings.lastIndexGo_isLastIndex s sub
     | exact (h2 ‹_›).1
     | strings_spec_close
 

@@ -121,26 +121,24 @@ theorem TrimPrefix.correct : TrimPrefix.spec := by
   intro s «prefix»
   vcgen [TrimPrefix]
   case vc1 r h hp =>
-    subst h
-    have := Strings.trimPrefix_size s «prefix» hp
-    simp only [GoString.size, Go2Lean.natCast_eq_cast] at *
+    have hl := congrArg List.length (h.2.1 hp)
+    simp only [List.length_append, Array.length_toList] at hl
+    simp only [Go2Lean.natCast_eq_cast]
     omega
   case vc2 r h hp =>
-    subst h
-    exact (Strings.trimPrefix_spec s «prefix»).2 (by simpa using hp)
+    exact h.2.2 (by simpa using hp)
 go_spec TrimPrefix.correct
 
 theorem TrimSuffix.correct : TrimSuffix.spec := by
   intro s suffix
   vcgen [TrimSuffix]
   case vc1 r h hp =>
-    subst h
-    have := Strings.trimSuffix_size s suffix hp
-    simp only [GoString.size, Go2Lean.natCast_eq_cast] at *
+    have hl := congrArg List.length (h.2.1 hp)
+    simp only [List.length_append, Array.length_toList] at hl
+    simp only [Go2Lean.natCast_eq_cast]
     omega
   case vc2 r h hp =>
-    subst h
-    exact (Strings.trimSuffix_spec s suffix).2 (by simpa using hp)
+    exact h.2.2 (by simpa using hp)
 go_spec TrimSuffix.correct
 
 theorem TrimSpace.correct : TrimSpace.spec := by
