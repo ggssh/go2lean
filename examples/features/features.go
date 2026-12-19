@@ -31,6 +31,8 @@ func Clamp(x, lo, hi int) (v int, changed bool) {
 // Sign has a switch with a tag and a default.
 //
 //lean:ensures result == -1 || result == 0 || result == 1
+//lean:ensures (result == 1) == (x > 0)
+//lean:ensures (result == 0) == (x == 0)
 func Sign(x int64) int64 {
 	switch c := x > 0; c {
 	case true:
@@ -84,6 +86,7 @@ func Shadow(x int) int {
 // Low8 converts between integer types.
 //
 //lean:ensures result <= 255
+//lean:ensures x >= 0 ==> int(result) == x % 256
 func Low8(x int) uint8 {
 	return uint8(x)
 }
@@ -92,6 +95,7 @@ func Low8(x int) uint8 {
 // panic when d is zero.
 //
 //lean:ensures !result || d != 0
+//lean:ensures d == 1 ==> result == (n > 0)
 func SafeDiv(n, d int) bool {
 	return d != 0 && n/d > 0
 }
@@ -123,8 +127,10 @@ func add(x, y int) int {
 //
 //lean:requires n >= 0
 //lean:ensures  steps >= 0
+//lean:ensures  steps <= old(n) && steps <= 1000
 func CountDown(n int) (steps int) {
 	//lean:invariant n >= 0 && steps >= 0 && steps <= 1000
+	//lean:invariant n + steps == entry(n)
 	//lean:decreases n
 	for n > 0 {
 		if steps == 1000 {

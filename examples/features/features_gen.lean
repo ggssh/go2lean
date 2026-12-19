@@ -35,7 +35,7 @@ abbrev Clamp.spec : Prop :=
   ∀ (x : Int64) (lo : Int64) (hi : Int64),
     ⦃ lo.toInt ≤ hi.toInt ⦄ Clamp x lo hi ⦃ fun (v, changed) => ((lo.toInt ≤ v.toInt) ∧ (v.toInt ≤ hi.toInt)) ∧ ((changed = true) ↔ ((x.toInt < lo.toInt) ∨ (x.toInt > hi.toInt))) ⦄
 
-/-- `func Sign(x int64) int64` (features.go:34) -/
+/-- `func Sign(x int64) int64` (features.go:36) -/
 def Sign (x : Int64) : GoM Int64 := do
   let c : Bool := decide (x > 0)
   if c = true then
@@ -48,9 +48,9 @@ def Sign (x : Int64) : GoM Int64 := do
 /-- The contract of `Sign`. -/
 abbrev Sign.spec : Prop :=
   ∀ (x : Int64),
-    ⦃ True ⦄ Sign x ⦃ fun result => ((result.toInt = (-1)) ∨ (result.toInt = 0)) ∨ (result.toInt = 1) ⦄
+    ⦃ True ⦄ Sign x ⦃ fun result => (((result.toInt = (-1)) ∨ (result.toInt = 0)) ∨ (result.toInt = 1)) ∧ ((result.toInt = 1) ↔ (x.toInt > 0)) ∧ ((result.toInt = 0) ↔ (x.toInt = 0)) ⦄
 
-/-- `func Move(p Point) Point` (features.go:50) -/
+/-- `func Move(p Point) Point` (features.go:52) -/
 def Move (p : Point) : GoM Point := do
   let mut p_1 := p
   p_1 := { p_1 with X := p_1.X + 1 }
@@ -61,7 +61,7 @@ abbrev Move.spec : Prop :=
   ∀ (p : Point),
     ⦃ (p.X.toInt < 1000) ∧ (p.X.toInt > (-1000)) ⦄ Move p ⦃ fun result => (result.X.toInt = (p.X.toInt + 1)) ∧ (result.Y.toInt = p.Y.toInt) ⦄
 
-/-- `func Widen(r Rect) Rect` (features.go:59) -/
+/-- `func Widen(r Rect) Rect` (features.go:61) -/
 def Widen (r : Rect) : GoM Rect := do
   let mut r_1 := r
   r_1 := { r_1 with Max := { r_1.Max with X := r_1.Max.X + 1 } }
@@ -72,7 +72,7 @@ abbrev Widen.spec : Prop :=
   ∀ (r : Rect),
     ⦃ r.Max.X.toInt < 1000 ⦄ Widen r ⦃ fun result => ((result.Max.X.toInt = (r.Max.X.toInt + 1)) ∧ (result.Min = r.Min)) ∧ ((result.Filled = true) ↔ (r.Filled = true)) ⦄
 
-/-- `func Swap(a int, b int) (int, int)` (features.go:67) -/
+/-- `func Swap(a int, b int) (int, int)` (features.go:69) -/
 def Swap (a : Int64) (b : Int64) : GoM (Int64 × Int64) := do
   let mut a_1 := a
   let mut b_1 := b
@@ -87,7 +87,7 @@ abbrev Swap.spec : Prop :=
   ∀ (a : Int64) (b : Int64),
     ⦃ True ⦄ Swap a b ⦃ fun (result0, result1) => (result0.toInt = b.toInt) ∧ (result1.toInt = a.toInt) ⦄
 
-/-- `func Shadow(x int) int` (features.go:75) -/
+/-- `func Shadow(x int) int` (features.go:77) -/
 def Shadow (x : Int64) : GoM Int64 := do
   let mut y : Int64 := x
   let x_1 : Int64 := 7
@@ -99,25 +99,25 @@ abbrev Shadow.spec : Prop :=
   ∀ (x : Int64),
     ⦃ True ⦄ Shadow x ⦃ fun result => result.toInt = x.toInt ⦄
 
-/-- `func Low8(x int) uint8` (features.go:87) -/
+/-- `func Low8(x int) uint8` (features.go:90) -/
 def Low8 (x : Int64) : GoM UInt8 := do
   return (conv x : UInt8)
 
 /-- The contract of `Low8`. -/
 abbrev Low8.spec : Prop :=
   ∀ (x : Int64),
-    ⦃ True ⦄ Low8 x ⦃ fun result => (result.toNat : Int) ≤ 255 ⦄
+    ⦃ True ⦄ Low8 x ⦃ fun result => ((result.toNat : Int) ≤ 255) ∧ ((x.toInt ≥ 0) → ((result.toNat : Int) = (Int.tmod x.toInt 256))) ⦄
 
-/-- `func SafeDiv(n int, d int) bool` (features.go:95) -/
+/-- `func SafeDiv(n int, d int) bool` (features.go:99) -/
 def SafeDiv (n : Int64) (d : Int64) : GoM Bool := do
   return (← if (d ≠ 0) then (do return decide ((← goDiv n d) > 0)) else pure false)
 
 /-- The contract of `SafeDiv`. -/
 abbrev SafeDiv.spec : Prop :=
   ∀ (n : Int64) (d : Int64),
-    ⦃ True ⦄ SafeDiv n d ⦃ fun result => (¬ (result = true)) ∨ (d.toInt ≠ 0) ⦄
+    ⦃ True ⦄ SafeDiv n d ⦃ fun result => ((¬ (result = true)) ∨ (d.toInt ≠ 0)) ∧ ((d.toInt = 1) → ((result = true) ↔ (n.toInt > 0))) ⦄
 
-/-- `func add(x int, y int) int` (features.go:118) -/
+/-- `func add(x int, y int) int` (features.go:122) -/
 def add (x : Int64) (y : Int64) : GoM Int64 := do
   return x + y
 
@@ -126,7 +126,7 @@ abbrev add.spec : Prop :=
   ∀ (x : Int64) (y : Int64),
     ⦃ (((x.toInt ≤ 1099511627776) ∧ (y.toInt ≤ 1099511627776)) ∧ (x.toInt ≥ (-1099511627776))) ∧ (y.toInt ≥ (-1099511627776)) ⦄ add x y ⦃ fun result => result.toInt = (x.toInt + y.toInt) ⦄
 
-/-- `func Sum3(a int, b int, c int) int` (features.go:112) -/
+/-- `func Sum3(a int, b int, c int) int` (features.go:116) -/
 def Sum3 (a : Int64) (b : Int64) (c : Int64) : GoM Int64 := do
   return (← add (← add a b) c)
 
@@ -135,7 +135,7 @@ abbrev Sum3.spec : Prop :=
   ∀ (a : Int64) (b : Int64) (c : Int64),
     ⦃ (((a.toInt ≤ 1000) ∧ (b.toInt ≤ 1000)) ∧ (c.toInt ≤ 1000)) ∧ (((a.toInt ≥ (-1000)) ∧ (b.toInt ≥ (-1000))) ∧ (c.toInt ≥ (-1000))) ⦄ Sum3 a b c ⦃ fun result => result.toInt = ((a.toInt + b.toInt) + c.toInt) ⦄
 
-/-- `func Bits(x uint32) uint32` (features.go:102) -/
+/-- `func Bits(x uint32) uint32` (features.go:106) -/
 def Bits (x : UInt32) : GoM UInt32 := do
   let y : UInt32 := ((x &&& ~~~(0xF0 : UInt32)) ||| (x &&& (0x0F : UInt32))) ^^^ (0x3 : UInt32)
   return ((y <<< 2) >>> 1) + (conv ((← Sum3 1 2 3) &&& (0 : Int64)) : UInt32)
@@ -145,13 +145,15 @@ abbrev Bits.spec : Prop :=
   ∀ (x : UInt32),
     ⦃ True ⦄ Bits x ⦃ fun result => (result.toNat : Int) ≥ 0 ⦄
 
-/-- `func CountDown(n int) (steps int)` (features.go:126) -/
+/-- `func CountDown(n int) (steps int)` (features.go:131) -/
 def CountDown (n : Int64) : GoM Int64 := do
   let mut n_1 := n
   let mut steps : Int64 := 0
+  let n_1_entry := n_1
   while n_1 > 0
     invariant done =>
-      (((n_1.toInt ≥ 0) ∧ (steps.toInt ≥ 0)) ∧ (steps.toInt ≤ 1000))
+      (((n_1.toInt ≥ 0) ∧ (steps.toInt ≥ 0)) ∧ (steps.toInt ≤ 1000)) ∧
+        ((n_1.toInt + steps.toInt) = n_1_entry.toInt)
     decreasing n_1.toInt.toNat
   do
     if steps = 1000 then
@@ -163,6 +165,6 @@ def CountDown (n : Int64) : GoM Int64 := do
 /-- The contract of `CountDown`. -/
 abbrev CountDown.spec : Prop :=
   ∀ (n : Int64),
-    ⦃ n.toInt ≥ 0 ⦄ CountDown n ⦃ fun steps => steps.toInt ≥ 0 ⦄
+    ⦃ n.toInt ≥ 0 ⦄ CountDown n ⦃ fun steps => (steps.toInt ≥ 0) ∧ ((steps.toInt ≤ n.toInt) ∧ (steps.toInt ≤ 1000)) ⦄
 
 end examples.features

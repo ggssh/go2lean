@@ -7,7 +7,7 @@ set_option linter.unusedVariables false
 
 namespace examples.parse
 
-/-- `func Digit(s string) (d int, err error)` (parse.go:11) -/
+/-- `func Digit(s string) (d int, err error)` (parse.go:12) -/
 def Digit (s : GoString) : GoM (Int64 × (Option Go2Lean.Err)) := do
   let mut d : Int64 := 0
   let mut err : (Option Go2Lean.Err) := none
@@ -21,9 +21,9 @@ def Digit (s : GoString) : GoM (Int64 × (Option Go2Lean.Err)) := do
 /-- The contract of `Digit`. -/
 abbrev Digit.spec : Prop :=
   ∀ (s : GoString),
-    ⦃ True ⦄ Digit s ⦃ fun (d, err) => ((err = none) ↔ ((((s.size : Int) = 1) ∧ (48 ≤ ((s.at! (Int.toNat 0)).toNat : Int))) ∧ (((s.at! (Int.toNat 0)).toNat : Int) ≤ 57))) ∧ ((err = none) → ((0 ≤ d.toInt) ∧ (d.toInt ≤ 9))) ⦄
+    ⦃ True ⦄ Digit s ⦃ fun (d, err) => ((err = none) ↔ ((((s.size : Int) = 1) ∧ (48 ≤ ((s.at! (Int.toNat 0)).toNat : Int))) ∧ (((s.at! (Int.toNat 0)).toNat : Int) ≤ 57))) ∧ ((err = none) → ((0 ≤ d.toInt) ∧ (d.toInt ≤ 9))) ∧ ((err = none) → (d.toInt = (((s.at! (Int.toNat 0)).toNat : Int) - 48))) ⦄
 
-/-- `func DigitSum(s string) (sum int, err error)` (parse.go:28) -/
+/-- `func DigitSum(s string) (sum int, err error)` (parse.go:30) -/
 def DigitSum (s : GoString) : GoM (Int64 × (Option Go2Lean.Err)) := do
   let mut sum : Int64 := 0
   let mut err : (Option Go2Lean.Err) := none
@@ -33,6 +33,8 @@ def DigitSum (s : GoString) : GoM (Int64 × (Option Go2Lean.Err)) := do
     invariant done =>
       ((0 ≤ i.toInt) ∧ (i.toInt ≤ (s.size : Int))) ∧
         ((0 ≤ sum.toInt) ∧ (sum.toInt ≤ (9 * i.toInt))) ∧
+        ((ok = true) ↔ (∀ (j : Int), ((0 ≤ j) ∧ (j < i.toInt)) → ((48 ≤ ((s.at! j.toNat).toNat : Int)) ∧ (((s.at! j.toNat).toNat : Int) ≤ 57)))) ∧
+        (((ok = true) ∧ (i.toInt = 1)) → (sum.toInt = (((s.at! (Int.toNat 0)).toNat : Int) - 48))) ∧
         (done → ¬ ((decide (i < s.len)) && ok))
     decreasing ((s.size : Int) - i.toInt).toNat
   do
@@ -49,9 +51,9 @@ def DigitSum (s : GoString) : GoM (Int64 × (Option Go2Lean.Err)) := do
 /-- The contract of `DigitSum`. -/
 abbrev DigitSum.spec : Prop :=
   ∀ (s : GoString),
-    ⦃ (s.size : Int) ≤ 1000000000000 ⦄ DigitSum s ⦃ fun (sum, err) => (err = none) → ((0 ≤ sum.toInt) ∧ (sum.toInt ≤ (9 * (s.size : Int)))) ⦄
+    ⦃ (s.size : Int) ≤ 1000000000000 ⦄ DigitSum s ⦃ fun (sum, err) => ((err = none) ↔ (∀ (j : Int), ((0 ≤ j) ∧ (j < (s.size : Int))) → ((48 ≤ ((s.at! j.toNat).toNat : Int)) ∧ (((s.at! j.toNat).toNat : Int) ≤ 57)))) ∧ (((err = none) ∧ ((s.size : Int) = 1)) → (sum.toInt = (((s.at! (Int.toNat 0)).toNat : Int) - 48))) ⦄
 
-/-- `func Describe(err error) string` (parse.go:50) -/
+/-- `func Describe(err error) string` (parse.go:55) -/
 def Describe (err : (Option Go2Lean.Err)) : GoM GoString := do
   if err.isNone then
     return GoString.ofList [111, 107]
@@ -62,7 +64,7 @@ abbrev Describe.spec : Prop :=
   ∀ (err : (Option Go2Lean.Err)),
     ⦃ True ⦄ Describe err ⦃ fun result => (err = none) → (result = (GoString.ofList [111, 107])) ⦄
 
-/-- `func MustDigit(s string) int` (parse.go:61) -/
+/-- `func MustDigit(s string) int` (parse.go:66) -/
 def MustDigit (s : GoString) : GoM Int64 := do
   let r ← Digit s
   let d : Int64 := r.1
@@ -76,7 +78,7 @@ abbrev MustDigit.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ MustDigit s ⦃ fun result => (0 ≤ result.toInt) ∧ (result.toInt ≤ 9); fun _ => True ⦄
 
-/-- `func Vowels(s string) int` (parse.go:72) -/
+/-- `func Vowels(s string) int` (parse.go:78) -/
 def Vowels (s : GoString) : GoM Int64 := do
   let mut n : Int64 := 0
   let xs := s.runeSlice
