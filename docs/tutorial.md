@@ -266,10 +266,10 @@ First search all the interleavings:
 
 ```sh
 $ go2lean explore ./locks
-./locks: Run: no deadlock and no panic in 250 reachable states
+./locks: Run: no deadlock, no panic and no data race in 250 reachable states
 ```
 
-Then prove it. `go2lean check ./locks` writes three proofs: `Run.safe` (no deadlock and no panic, in every schedule), `Run.terminates` (every execution ends), and `Run.locksGranted` (a goroutine that waits at `mu.Lock()` gets the lock: a `leads_to` property). The kernel checks them in a few seconds.
+Then prove it. `go2lean check ./locks` writes three proofs: `Run.safe` (no deadlock, no panic and no data race, in every schedule), `Run.terminates` (every execution ends), and `Run.locksGranted` (a goroutine that waits at `mu.Lock()` gets the lock: a `leads_to` property). The kernel checks them in a few seconds.
 
 If you remove `mu.Unlock()`, `explore` prints the steps to the deadlock, with Go positions:
 

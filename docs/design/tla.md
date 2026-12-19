@@ -1,6 +1,6 @@
 # Design: doing the job of TLA+
 
-Status: proposed. Steps 1 and 2 are started (`PLAN.md` 8.68 and 8.69): invariants, `select` and calls are done. The other steps are not agreed yet.
+Status: proposed. Steps 1 to 3 are started (`PLAN.md` 8.68, 8.69 and 8.71): invariants, `select`, calls, shared memory and the data race check are done. The other steps are not agreed yet.
 
 ## 1. The problem
 
@@ -54,15 +54,17 @@ Exit test: a worker pool with cancellation. The harness cancels at a point that 
 
 As built: `examples/cancel`, with a `done` channel in place of a `context`. `select` and calls with results are done, and a function that calls itself is an error in place of a depth limit. Left: `ctx.Done()` and `cancel()`, `time.After`, `sync.RWMutex` and `sync.Once`.
 
-### Step 3: shared memory and data races (G3). Medium to large
+### Step 3: shared memory and data races (G3). Medium to large. Done
 
 - A variable of the system function that a goroutine reaches (through a pointer argument or a closure) is a cell in `St.shared`. A read or a write of a cell is a visible step.
 - Struct fields are one cell each. This closes "field writes in goroutines" in the README table.
-- A data race is a bad state: two goroutines whose next instructions use the same cell, at least one writes it, and neither is an atomic operation. `S.safe` then proves that the program has no race. This is the rule of PLAN section 5: a Go program with a race has no defined behaviour, so no other proof about it means anything.
+- A data race is a bad state: two goroutines whose next instructions use the same cell, at least one writes it, and they are not both atomic operations. `S.safe` then proves that the program has no race. This is the rule of PLAN section 5: a Go program with a race has no defined behaviour, so no other proof about it means anything.
 - `sync/atomic` operations on a cell are steps that the race rule skips. This is the concurrent half of #148.
 - The cost is state. Each access is a new point where the schedule can switch. Measure the examples before and after, and do step 5 next if they grow past what the kernel can check.
 
 Exit test: a counter with a mutex is proved race free, with `//lean:always` on its value. The same counter with no mutex gives a race trace from `explore`. Two-phase commit with shared state for the resource managers is proved consistent.
+
+As built: `examples/shared` is the counter (181 states), `internal/explore/testdata/counterbad` is the counter with no lock, and `examples/twophase` is two-phase commit (662 states, with a failure that can come at each moment). The step also has `go func() { … }()`, methods with a pointer receiver and `sync/atomic`, because shared memory in Go code comes with them. An atomic operation and a plain write of the same variable are a race: the first draft of this plan said that they are not. Variables of the package are not cells yet (issue #134). The cost in states is as expected: two-phase commit takes about a minute for its three proofs, so step 5 comes before larger examples.
 
 ### Step 4: values (G5, the second half). Medium
 

@@ -1,6 +1,6 @@
 // Package explore runs the bounded check of the concurrent programs of a
 // package (the //lean:system functions): it searches all the interleavings
-// for a deadlock, a panic or a state where a //lean:always condition is
+// for a deadlock, a panic, a data race or a state where a //lean:always condition is
 // false, and prints the steps to it with their Go positions. It is the TLC of go2lean; the proof stub (S.safe) is the proof.
 package explore
 
@@ -56,6 +56,7 @@ func Run(dir, leanDir string) ([]Result, error) {
 		runErr := cmd.Run()
 		os.RemoveAll(tmp)
 		if runErr != nil && !strings.Contains(stdout.String(), "DEADLOCK") && !strings.Contains(stdout.String(), "PANIC") &&
+			!strings.Contains(stdout.String(), "DATA RACE") &&
 			!strings.Contains(stdout.String(), "INVARIANT") {
 			return nil, fmt.Errorf("%s: lean: %v\n%s%s", sys, runErr, stdout.String(), stderr.String())
 		}

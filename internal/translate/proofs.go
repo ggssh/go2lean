@@ -85,7 +85,7 @@ func funcHyps(b *strings.Builder, ty types.Type, term, name string, depth int) {
 // lean/Go2Lean/Conc.lean).
 func SystemProofStub(name string) string {
 	return fmt.Sprintf("set_option maxRecDepth 100000 in\n"+
-		"/-- No reachable state of the program that %s starts is deadlocked or panicked. -/\n"+
+		"/-- No reachable state of the program that %s starts is deadlocked or panicked or has a data race. -/\n"+
 		"theorem %s.safe : Conc.Safe %s.system :=\n  Conc.cert_safe _ (conc_cert%% %s.system) false (by decide +kernel)\n", name, name, name, name)
 }
 

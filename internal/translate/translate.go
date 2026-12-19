@@ -419,10 +419,17 @@ type translator struct {
 	opts  Options
 	// always are the //lean:always conditions of the systems (system.go).
 	always []Always
-	errs   []*Error
-	cur    ast.Node                   // the declaration that is translated now, for internal errors
-	scope  *scope                     // which declarations must be translated
-	used   map[*ast.CommentGroup]bool // //lean: comment groups that were read
+	// The function literals of the systems, the functions of the package,
+	// and the variables that are shared memory (sysshared.go).
+	sysLits     map[*ast.FuncLit]*ast.FuncDecl
+	sysLitOf    map[*ast.FuncDecl]*ast.FuncLit
+	sysByObj    map[types.Object]*ast.FuncDecl
+	sysCells    map[types.Object]bool
+	sysAssigned map[types.Object]bool
+	errs        []*Error
+	cur         ast.Node                   // the declaration that is translated now, for internal errors
+	scope       *scope                     // which declarations must be translated
+	used        map[*ast.CommentGroup]bool // //lean: comment groups that were read
 
 	funcNames map[string]bool // package-level function names
 
@@ -1590,6 +1597,7 @@ func (t *translator) run() (*Result, error) {
 
 	// The functions of concurrent programs are translated to state machines.
 	sysEntries, sysMembers := t.systemFuncs(funcs)
+	structs = t.seqStructs(structs, t.files, sysMembers)
 	var seq []*ast.FuncDecl
 	for _, fd := range funcs {
 		if !sysMembers[fd] {

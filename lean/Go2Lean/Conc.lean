@@ -4,16 +4,21 @@ The model of concurrent Go programs: a state machine, as in TLA+.
 
 A Go program with goroutines becomes a `Sys`: one small program (a list of
 `Instr`) for each Go function that runs as a goroutine. A state has each
-goroutine's program counter and variables, the channels, the wait groups and
-the mutexes. One step of the system is one instruction of one goroutine,
+goroutine's program counter and variables, the channels, the wait groups, the
+mutexes and the shared memory (the cells). One step of the system is one instruction of one goroutine,
 so the steps of the goroutines interleave in each possible order. A send on
 an unbuffered channel and the receive that takes the value are one step.
 
 `check` computes the set of reachable states and checks that it is closed
 under steps, that the initial state is in it, and that no state in it is
-deadlocked or panicked. `check_sound` proves that then no reachable state is
-deadlocked or panicked. So a proof that a program is deadlock-free is
-`check_sound sys fuel (by decide)`: the Lean kernel computes the check.
+deadlocked or panicked or has a data race. `check_sound` proves that then no
+reachable state is one of these. So a proof that a program is deadlock-free
+is `check_sound sys fuel (by decide)`: the Lean kernel computes the check.
+
+A variable that two goroutines can use is a cell of the state, and a read or
+a write of it is one step. A data race is a state where two goroutines are
+each at an instruction that uses the same cell, at least one of the two
+writes it, and they are not both atomic operations (`raced`).
 
 Values are mathematical integers in this model: a concurrent program with
 integer overflow is out of scope.
@@ -80,6 +85,21 @@ inductive Instr where
   | spawn (fid : Nat) (args : List Expr)
   /-- `panic(v)`: the program panics. -/
   | panic
+  /-- Make new cells of shared memory, one for each value. `dst` gets the
+  address of the first one. An address is 1 or more: 0 is the nil pointer. -/
+  | alloc (dst : Nat) (inits : List Expr)
+  /-- Read the cell at `addr` into `dst`. `atomic` is true for an operation
+  of `sync/atomic`. A read of the nil pointer panics. -/
+  | load (dst : Nat) (addr : Expr) (atomic : Bool)
+  /-- Write `v` to the cell at `addr`. A write to the nil pointer panics. -/
+  | store (addr : Expr) (v : Expr) (atomic : Bool)
+  /-- `atomic.AddInt64(addr, d)`: add `d` to the cell; `dst` gets the new value. -/
+  | atomicAdd (dst : Nat) (addr : Expr) (d : Expr)
+  /-- `atomic.CompareAndSwapInt64(addr, old, new)`: `dst` gets 1 if the cell
+  was `old` and is now `new`, and 0 if not. -/
+  | cas (dst : Nat) (addr : Expr) (old new : Expr)
+  /-- `atomic.SwapInt64(addr, v)`: write `v`; `dst` gets the value before. -/
+  | swap (dst : Nat) (addr : Expr) (v : Expr)
   /-- `dsts = f(args)`: call function `fid`. A local step. -/
   | call (fid : Nat) (args : List Expr) (dsts : List Nat)
   /-- `return vals`: go back to the caller. In the first function of a
@@ -132,6 +152,8 @@ structure St where
   chans : List Chan
   wgs : List Int
   mutexes : List Bool
+  /-- The shared memory: the cell at the address `a` is `cells[a - 1]`. -/
+  cells : List Int := []
   panicked : Bool
   deriving Repr, DecidableEq, Inhabited, Lean.ToExpr
 
@@ -182,7 +204,7 @@ def mainProc (sys : Sys) : Proc :=
   runLocal sys localFuel { fid := sys.main, pc := 0, locals := List.replicate f.nlocals 0 }
 
 def initial (sys : Sys) : St :=
-  St.mk [mainProc sys] [] [] [] false
+  { procs := [mainProc sys], chans := [], wgs := [], mutexes := [], panicked := false }
 
 
 def setProc (s : St) (i : Nat) (p : Proc) : St := { s with procs := s.procs.set i p }
@@ -194,6 +216,12 @@ def advanceIn (sys : Sys) (p : Proc) : Proc := runLocal sys localFuel { p with p
 def goto (sys : Sys) (p : Proc) (t : Nat) : Proc := runLocal sys localFuel { p with pc := t }
 
 def idx (v : Int) : Nat := v.toNat
+
+/-- The value of the cell at the address `a`. -/
+def cellAt (s : St) (a : Int) : Int := s.cells.getD (idx (a - 1)) 0
+
+/-- The state with `v` in the cell at the address `a`. -/
+def setCell (s : St) (a : Int) (v : Int) : St := { s with cells := s.cells.set (idx (a - 1)) v }
 
 /-- The states after goroutine `i` sends `v` on the channel `h` and goes to
 `t`, other than a send on an unbuffered channel, which `rendezvous` makes. -/
@@ -269,6 +297,28 @@ def stepProc (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
       [setProc { s with mutexes := s.mutexes.set (idx (ev mu)) false } i (advanceIn sys p)]
     else [{ s with panicked := true }]
   | .panic => [{ s with panicked := true }]
+  | .alloc dst inits =>
+    [setProc { s with cells := s.cells ++ inits.map ev } i
+      (advanceIn sys (setLocal p dst (s.cells.length + 1)))]
+  | .load dst addr _ =>
+    if ev addr ≤ 0 then [{ s with panicked := true }]
+    else [setProc s i (advanceIn sys (setLocal p dst (cellAt s (ev addr))))]
+  | .store addr v _ =>
+    if ev addr ≤ 0 then [{ s with panicked := true }]
+    else [setProc (setCell s (ev addr) (ev v)) i (advanceIn sys p)]
+  | .atomicAdd dst addr d =>
+    if ev addr ≤ 0 then [{ s with panicked := true }]
+    else
+      let v := cellAt s (ev addr) + ev d
+      [setProc (setCell s (ev addr) v) i (advanceIn sys (setLocal p dst v))]
+  | .cas dst addr old new =>
+    if ev addr ≤ 0 then [{ s with panicked := true }]
+    else if cellAt s (ev addr) = ev old then
+      [setProc (setCell s (ev addr) (ev new)) i (advanceIn sys (setLocal p dst 1))]
+    else [setProc s i (advanceIn sys (setLocal p dst 0))]
+  | .swap dst addr v =>
+    if ev addr ≤ 0 then [{ s with panicked := true }]
+    else [setProc (setCell s (ev addr) (ev v)) i (advanceIn sys (setLocal p dst (cellAt s (ev addr))))]
   | .spawn fid args =>
     let f := sys.funcs.getD fid default
     let locals := (args.map ev) ++ List.replicate (f.nlocals - args.length) 0
@@ -329,6 +379,38 @@ goroutines are asleep - deadlock!". -/
 def deadlocked (sys : Sys) (s : St) : Bool :=
   !s.panicked && (successors sys s).isEmpty && !mainDone sys s
 
+/-! ## Data races -/
+
+/-- A use of a cell: its address, whether it is a write, and whether it is
+an operation of `sync/atomic`. -/
+abbrev Access := Int × Bool × Bool
+
+/-- The cell that the next instruction of a goroutine uses, if it uses one. -/
+def accessOf (sys : Sys) (p : Proc) : Option Access :=
+  match instrOf sys p with
+  | .load _ addr atomic => some (addr.eval p.locals, false, atomic)
+  | .store addr _ atomic => some (addr.eval p.locals, true, atomic)
+  | .atomicAdd _ addr _ => some (addr.eval p.locals, true, true)
+  | .cas _ addr _ _ => some (addr.eval p.locals, true, true)
+  | .swap _ addr _ => some (addr.eval p.locals, true, true)
+  | _ => none
+
+/-- Two uses are a data race: the same cell, at least one is a write, and
+they are not both atomic. -/
+def conflict (a b : Access) : Bool :=
+  a.1 == b.1 && decide (0 < a.1) && (a.2.1 || b.2.1) && !(a.2.2 && b.2.2)
+
+def anyConflict : List Access → Bool
+  | [] => false
+  | a :: rest => rest.any (conflict a) || anyConflict rest
+
+/-- The state has a data race: two goroutines are each at an instruction
+that uses the same cell, in conflict. Each of the two can run next, in each
+order, so no lock and no channel puts one before the other. In Go such a
+program has no defined behaviour. -/
+def raced (sys : Sys) (s : St) : Bool :=
+  anyConflict (s.procs.filterMap (accessOf sys))
+
 /-- The states that the system can reach. -/
 inductive Reachable (sys : Sys) : St → Prop where
   | init : Reachable sys (initial sys)
@@ -342,12 +424,13 @@ def closure (sys : Sys) : Nat → List St → List St
     if next.isEmpty then S else closure sys n (S ++ next)
 
 /-- The check: the set has the initial state, every step from a state in the
-set goes to a state in the set, and no state in it is deadlocked or panicked. -/
+set goes to a state in the set, and no state in it is deadlocked or panicked
+or has a data race. -/
 def check (sys : Sys) (fuel : Nat) : Bool :=
   let S := closure sys fuel [initial sys]
   S.contains (initial sys) &&
   S.all (fun s => (successors sys s).all (fun t => S.contains t)) &&
-  S.all (fun s => !deadlocked sys s && !s.panicked)
+  S.all (fun s => !deadlocked sys s && !s.panicked && !raced sys s)
 
 theorem reachable_mem {sys : Sys} {S : List St} (hinit : initial sys ∈ S)
     (hclosed : ∀ s ∈ S, ∀ t ∈ successors sys s, t ∈ S) :
@@ -357,41 +440,46 @@ theorem reachable_mem {sys : Sys} {S : List St} (hinit : initial sys ∈ S)
   | init => exact hinit
   | step _ ht ih => exact hclosed _ ih _ ht
 
-/-- If the check passes, no reachable state is deadlocked or panicked: the
-program cannot deadlock, and it does not panic (send on a closed channel,
-close of a closed channel, a negative WaitGroup counter, unlock of an
-unlocked mutex). -/
+/-- If the check passes, no reachable state is deadlocked or panicked or has
+a data race: the program cannot deadlock, it does not panic (send on a
+closed channel, close of a closed channel, a negative WaitGroup counter,
+unlock of an unlocked mutex, a use of a nil pointer), and it has no data
+race. -/
 theorem check_sound (sys : Sys) (fuel : Nat) (h : check sys fuel = true) :
-    ∀ s, Reachable sys s → deadlocked sys s = false ∧ s.panicked = false := by
+    ∀ s, Reachable sys s →
+      deadlocked sys s = false ∧ s.panicked = false ∧ raced sys s = false := by
   simp only [check, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h
   obtain ⟨⟨hinit, hclosed⟩, hsafe⟩ := h
   intro s hs
   have hm := reachable_mem hinit (fun s hs t ht => by simpa using hclosed s hs t ht) s hs
   have := hsafe s hm
   simp only [Bool.not_eq_eq_eq_not, Bool.not_true] at this
-  exact this
+  exact ⟨this.1.1, this.1.2, this.2⟩
 
-/-- No reachable state is deadlocked or panicked. -/
+/-- No reachable state is deadlocked or panicked or has a data race. -/
 def Safe (sys : Sys) : Prop :=
-  ∀ s, Reachable sys s → deadlocked sys s = false ∧ s.panicked = false
+  ∀ s, Reachable sys s →
+    deadlocked sys s = false ∧ s.panicked = false ∧ raced sys s = false
 
 /-! ## Invariants
 
 A `//lean:always` comment gives a condition over the variables of the main
 goroutine and the channels. `Always` says that it holds in each reachable
 state. A state is a point where each goroutine is at an instruction that the
-others can see (a channel, `WaitGroup` or mutex operation, a `select`, a `go`, a `panic`)
+others can see (a channel, `WaitGroup` or mutex operation, a `select`, a `go`, a `panic`,
+a read or a write of shared memory)
 or at its end: the local steps between two such points are not states.
 -/
 
 /-- An expression over a state: the variables of the main goroutine
-(goroutine 0), and the length and the capacity of a channel. A condition is
-an integer: 0 is false. -/
+(goroutine 0), the length and the capacity of a channel, and the value of a
+cell of shared memory. A condition is an integer: 0 is false. -/
 inductive SExpr where
   | lit (n : Int)
   | var (i : Nat)
   | chanLen (ch : SExpr)
   | chanCap (ch : SExpr)
+  | cell (addr : SExpr)
   | add (a b : SExpr)
   | sub (a b : SExpr)
   | mul (a b : SExpr)
@@ -410,7 +498,8 @@ def mainLocals (s : St) : List Int :=
   | none => p.locals
 
 /-- The value of an expression in a state. The length and the capacity of a
-nil channel (a negative handle) are 0, as in Go. -/
+nil channel (a negative handle) are 0, as in Go. The cell of a variable that
+is not made yet (the address 0) is 0, the zero value. -/
 def SExpr.eval (s : St) : SExpr → Int
   | .lit n => n
   | .var i => (mainLocals s).getD i 0
@@ -420,6 +509,9 @@ def SExpr.eval (s : St) : SExpr → Int
   | .chanCap ch =>
     let h := ch.eval s
     if h < 0 then 0 else ((s.chans.getD (idx h) default).cap : Int)
+  | .cell addr =>
+    let a := addr.eval s
+    if a ≤ 0 then 0 else cellAt s a
   | .add a b => a.eval s + b.eval s
   | .sub a b => a.eval s - b.eval s
   | .mul a b => a.eval s * b.eval s
@@ -576,13 +668,13 @@ def certificate (sys : Sys) (fuel : Nat) : List Entry :=
 def stateAt (C : List Entry) (j : Nat) : St := (C.getD j default).1
 
 /-- The checks of one entry: the successors are the listed states, and the
-state is not deadlocked or panicked. With `term`, each step goes to a lower
+state is not deadlocked or panicked and has no data race. With `term`, each step goes to a lower
 layer, and a state with no step has each goroutine at its end. -/
 def entryOK (sys : Sys) (C : List Entry) (term : Bool) (e : Entry) : Bool :=
   let (s, r, js) := e
   js.all (fun j => decide (j < C.length)) &&
   successors sys s == js.map (stateAt C) &&
-  !deadlocked sys s && !s.panicked &&
+  !deadlocked sys s && !s.panicked && !raced sys s &&
   (!term || (js.all (fun j => decide ((C.getD j default).2.1 < r)) &&
     (!js.isEmpty || allDone sys s)))
 
@@ -609,14 +701,14 @@ theorem cert_mem {sys : Sys} {C : List Entry} {term : Bool} (h : checkCert sys C
     have hok := hall e he
     obtain ⟨s, r, js⟩ := e
     simp only [entryOK, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, beq_iff_eq] at hok
-    obtain ⟨⟨⟨⟨hjs, hsucc⟩, _⟩, _⟩, _⟩ := hok
+    obtain ⟨⟨⟨⟨⟨hjs, hsucc⟩, _⟩, _⟩, _⟩, _⟩ := hok
     simp only at ht
     rw [hsucc] at ht
     obtain ⟨j, hj, rfl⟩ := List.mem_map.mp ht
     exact stateAt_mem (hjs j hj)
 
 /-- A certificate that passes the check proves that no reachable state is
-deadlocked or panicked. -/
+deadlocked or panicked or has a data race. -/
 theorem cert_safe (sys : Sys) (C : List Entry) (term : Bool) (h : checkCert sys C term = true) :
     Safe sys := by
   intro s hs
@@ -625,7 +717,7 @@ theorem cert_safe (sys : Sys) (C : List Entry) (term : Bool) (h : checkCert sys 
   have hok := h.2 e he
   obtain ⟨s, r, js⟩ := e
   simp only [entryOK, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hok
-  exact ⟨hok.1.1.2, hok.1.2⟩
+  exact ⟨hok.1.1.1.2, hok.1.1.2, hok.1.2⟩
 
 /-- A certificate with `term` that passes the check proves that every
 execution ends with each goroutine at its end. -/
@@ -646,7 +738,7 @@ theorem cert_terminates (sys : Sys) (C : List Entry) (h : checkCert sys C true =
       subst hr
       simp only [entryOK, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, beq_iff_eq,
         Bool.not_true, Bool.false_or] at hok
-      obtain ⟨⟨⟨⟨hjs, hsucc⟩, _⟩, _⟩, hlow, hend⟩ := hok
+      obtain ⟨⟨⟨⟨⟨hjs, hsucc⟩, _⟩, _⟩, _⟩, hlow, hend⟩ := hok
       by_cases hne : js = []
       · subst hne
         simp at hend
@@ -695,15 +787,15 @@ def stepLabel (s : St) : Nat → Nat × Nat × Nat := fun i =>
   let p := s.procs.getD i default
   (i, p.fid, p.pc)
 
-/-- Breadth-first search for a deadlocked or panicked state, or a state where
-one of the conditions `invs` is false. -/
+/-- Breadth-first search for a deadlocked or panicked state, a state with a
+data race, or a state where one of the conditions `invs` is false. -/
 partial def findBad (sys : Sys) (invs : List SExpr) (fuel : Nat) (frontier : List Path)
     (seen : List St) : Option Path × Nat :=
   match fuel with
   | 0 => (none, seen.length)
   | fuel + 1 =>
     match frontier.find? (fun (s, _) =>
-        deadlocked sys s || s.panicked || invs.any (fun e => !holds e s)) with
+        deadlocked sys s || s.panicked || raced sys s || invs.any (fun e => !holds e s)) with
     | some bad => (some bad, seen.length)
     | none =>
       let next := frontier.flatMap fun (s, path) =>
@@ -724,25 +816,39 @@ def explore (sys : Sys) (invs : List (String × SExpr) := []) (fuel : Nat := 100
   match bad with
   | none =>
     let also := if invs.isEmpty then "" else s!", and each invariant holds,"
-    IO.println s!"no deadlock and no panic{also} in {n} reachable states"
+    IO.println s!"no deadlock, no panic and no data race{also} in {n} reachable states"
     return 0
   | some (s, path) =>
     let broken := invs.filter fun (_, e) => !holds e s
     if s.panicked then IO.println "PANIC"
+    else if raced sys s then IO.println "DATA RACE"
     else if deadlocked sys s then IO.println "DEADLOCK"
     else for (text, _) in broken do IO.println s!"INVARIANT {text} is false"
     IO.println s!"after {path.length} steps:"
     for (g, fid, pc) in path do
       let f := sys.funcs.getD fid default
       IO.println s!"  goroutine {g} ({f.name}): {f.pos.getD pc "?"}"
-    if s.panicked || deadlocked sys s then
+    if !s.panicked && raced sys s then
+      IO.println "the goroutines that use the same variable with no lock, in either order:"
+    else if s.panicked || deadlocked sys s then
       IO.println "the goroutines that cannot continue:"
     else
       IO.println "the goroutines are at:"
     for i in List.range s.procs.length do
       let p := s.procs.getD i default
       let f := sys.funcs.getD p.fid default
-      if instrOf sys p != .halt then
+      -- For a data race: only the goroutines that are in a conflict.
+      let inRace := match accessOf sys p with
+        | some a => (List.range s.procs.length).any fun j =>
+          j != i && ((accessOf sys (s.procs.getD j default)).map (conflict a)).getD false
+        | none => false
+      let what := match accessOf sys p with
+        | some (_, true, _) => " (a write)"
+        | some (_, false, _) => " (a read)"
+        | none => ""
+      if !s.panicked && raced sys s then
+        if inRace then IO.println s!"  goroutine {i} ({f.name}) at {f.pos.getD p.pc "?"}{what}"
+      else if instrOf sys p != .halt then
         IO.println s!"  goroutine {i} ({f.name}) at {f.pos.getD p.pc "?"}"
     return 1
 

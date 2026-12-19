@@ -118,13 +118,13 @@ func TestSelectRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"Ready":              "no deadlock and no panic",
+		"Ready":              "no deadlock, no panic and no data race",
 		"DefaultWithPartner": "PANIC",
 		"CaseWithPartner":    "PANIC",
 		"Both":               "PANIC",
 		"Blocked":            "DEADLOCK",
 		"SendClosed":         "PANIC",
-		"Loop":               "no deadlock and no panic",
+		"Loop":               "no deadlock, no panic and no data race",
 		"Forever":            "DEADLOCK",
 	}
 	if len(res) != len(want) {
@@ -158,5 +158,96 @@ func TestCorrectPool(t *testing.T) {
 	}
 	if len(res) != 1 || !res[0].OK {
 		t.Fatalf("pool: %+v", res)
+	}
+}
+
+// An assignment of two variables computes the two values first. The model
+// assigned them one after the other, and found a panic that Go does not
+// have (issue #259).
+func TestParallelAssign(t *testing.T) {
+	res, err := Run(filepath.Join("testdata", "swap"), lean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 1 || !res[0].OK {
+		t.Fatalf("swap: %+v", res)
+	}
+}
+
+// Go computes the argument of a deferred call at the defer statement. The
+// model computed it at the return, and found a panic that Go does not have
+// (issue #261).
+func TestDeferArgument(t *testing.T) {
+	res, err := Run(filepath.Join("testdata", "deferarg"), lean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 1 || !res[0].OK {
+		t.Fatalf("deferarg: %+v", res)
+	}
+}
+
+// TestSharedMemory is the exit test of step 3 of docs/design/tla.md. The
+// counter with a lock (examples/shared) has no data race, and its
+// //lean:always condition holds. The same counter with no lock gives a
+// trace to the data race, with the two goroutines and their Go positions.
+// Two-phase commit with shared state (examples/twophase) is consistent,
+// and the search finds the state where its version with a defect is not.
+func TestSharedMemory(t *testing.T) {
+	for _, dir := range []string{"shared", "twophase"} {
+		res, err := Run(filepath.Join("..", "..", "examples", dir), lean(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res) != 1 || !res[0].OK || !strings.Contains(res[0].Output, "no data race, and each invariant holds") {
+			t.Fatalf("%s: %+v", dir, res)
+		}
+	}
+	res, err := Run(filepath.Join("testdata", "counterbad"), lean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 1 || res[0].OK {
+		t.Fatalf("counterbad: the data race was not found: %+v", res)
+	}
+	for _, want := range []string{"DATA RACE", "goroutine 1 (inc) at counterbad.go:12 (a write)", "goroutine 2 (inc) at counterbad.go:12 (a read)"} {
+		if !strings.Contains(res[0].Output, want) {
+			t.Errorf("the output has no %q:\n%s", want, res[0].Output)
+		}
+	}
+	res, err = Run(filepath.Join("testdata", "twophasebad"), lean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 1 || res[0].OK || !strings.Contains(res[0].Output, "INVARIANT !(s.a == committed && s.b == aborted)") {
+		t.Fatalf("twophasebad: the state that is not consistent was not found: %+v", res)
+	}
+}
+
+// TestSharedForms checks each form of shared memory: the name of each
+// program of testdata/sharedmem says what the search must find. Go's race
+// detector reports a race in the programs with Race in the name, and in no
+// other one.
+func TestSharedForms(t *testing.T) {
+	res, err := Run(filepath.Join("testdata", "sharedmem"), lean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 16 {
+		t.Fatalf("%d programs, want 16", len(res))
+	}
+	for _, r := range res {
+		var want string
+		switch {
+		case strings.HasSuffix(r.System, "OK"):
+			want = "no deadlock, no panic and no data race"
+		case strings.HasSuffix(r.System, "Race"):
+			want = "DATA RACE"
+		case strings.HasSuffix(r.System, "Panic"):
+			want = "PANIC"
+		}
+		if want == "" || !strings.Contains(r.Output, want) || r.OK != strings.HasSuffix(r.System, "OK") {
+			t.Errorf("%s: want %q:\n%s", r.System, want, r.Output)
+		}
 	}
 }

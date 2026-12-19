@@ -24,7 +24,7 @@ Usage:
   go2lean check [flags] dir...   gen, then build the Lean project and check the proofs
   go2lean needs [flags] dir...   list the library code with no model and the unsupported constructs
   go2lean run-diff [flags] dir... run the Go code and the Lean model on the same inputs
-  go2lean explore [flags] dir...  search the concurrent programs (//lean:system) for a deadlock, a panic or a false //lean:always
+  go2lean explore [flags] dir...  search the concurrent programs (//lean:system) for a deadlock, a panic, a data race or a false //lean:always
   go2lean refute [flags] dir.F args...  prove that the contract of F is false for the inputs
   go2lean version                print the version
 
