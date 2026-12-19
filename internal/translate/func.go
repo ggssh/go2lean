@@ -36,6 +36,10 @@ type funcCtx struct {
 	// hoisted gives the result of each call of errors.As that the statement
 	// translated before it (hoistAs).
 	hoisted map[*ast.CallExpr]string
+	// pre gives the variable that holds the value of an index or map key of
+	// a target of a multiple assignment, which Go evaluates before any
+	// assignment happens (hoistTargets).
+	pre map[ast.Expr]string
 	// havocked has each acquire on an atomic whose struct the statement made
 	// new before it (hoistAcquire).
 	havocked map[*ast.CallExpr]bool
@@ -868,6 +872,9 @@ func (f *funcCtx) assignStmt(s *ast.AssignStmt, ind int) {
 		f.line(ind, "let _ ← "+f.callTerm(call))
 		return
 	}
+	if !f.hoistTargets(s, ind) {
+		return
+	}
 	if len(s.Rhs) == 1 {
 		f.hoistAs(s.Rhs[0], ind)
 		if call, ok := ast.Unparen(s.Rhs[0]).(*ast.CallExpr); ok && len(t.inoutArgs(call)) > 0 {
@@ -1064,7 +1071,9 @@ func (f *funcCtx) path(l ast.Expr, ind int) (*ast.Ident, []step, bool) {
 		}
 		root, steps, ok := f.path(x.X, ind)
 		i := f.value(x.Index)
-		if strings.Contains(i, "(←") {
+		if tn, ok := f.pre[x.Index]; ok {
+			i = tn
+		} else if strings.Contains(i, "(←") {
 			tn := f.tmp("i")
 			f.line(ind, fmt.Sprintf("let %s := %s", tn, strip(i)))
 			i = tn
@@ -1079,6 +1088,87 @@ func (f *funcCtx) path(l ast.Expr, ind int) (*ast.Ident, []step, bool) {
 		return root, append(steps, step{kind: 'd'}), ok
 	}
 	return nil, nil, false
+}
+
+// hoistTargets evaluates, before a multiple assignment, the index and map
+// key operands of its targets, as Go does (Assignment statements: the
+// operands of index expressions and pointer indirections on the left are
+// evaluated first, then the assignments happen left to right), so that
+// i, a[i] = 1, 2 indexes with the i from before. It reports false, after an
+// error, for a target whose slice, map or pointer is itself a target of the
+// statement: that operand would have to be saved too.
+func (f *funcCtx) hoistTargets(s *ast.AssignStmt, ind int) bool {
+	if s.Tok != token.ASSIGN || len(s.Lhs) < 2 {
+		return true
+	}
+	t := f.t
+	plain := map[types.Object]bool{}
+	for _, l := range s.Lhs {
+		if id, ok := ast.Unparen(l).(*ast.Ident); ok && id.Name != "_" {
+			plain[t.info.Uses[id]] = true
+		}
+	}
+	// stable: no assignment of the statement changes the value of e.
+	stable := func(e ast.Expr) bool {
+		ok := true
+		ast.Inspect(e, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.Ident:
+				if _, isVar := t.info.Uses[n].(*types.Var); isVar && plain[t.info.Uses[n]] {
+					ok = false
+				}
+			case nil, *ast.BasicLit, *ast.BinaryExpr, *ast.ParenExpr, *ast.UnaryExpr:
+			default:
+				ok = false
+			}
+			return ok
+		})
+		return ok
+	}
+	for _, l := range s.Lhs {
+		var walk func(e ast.Expr) (ref bool)
+		walk = func(e ast.Expr) bool {
+			switch x := ast.Unparen(e).(type) {
+			case *ast.Ident:
+				return false
+			case *ast.SelectorExpr:
+				ref := walk(x.X)
+				if t.isPointer(x.X) {
+					return true
+				}
+				return ref
+			case *ast.StarExpr:
+				walk(x.X)
+				return true
+			case *ast.IndexExpr:
+				ref := walk(x.X)
+				if x.Index != nil && t.info.Types[x.Index].Value == nil && f.pre[x.Index] == "" && !stable(x.Index) {
+					tn := f.tmp("i")
+					f.line(ind, fmt.Sprintf("let %s := %s", tn, strip(f.value(x.Index))))
+					if f.pre == nil {
+						f.pre = map[ast.Expr]string{}
+					}
+					f.pre[x.Index] = tn
+				}
+				switch t.info.Types[x.X].Type.Underlying().(type) {
+				case *types.Array:
+					return ref
+				}
+				return true
+			}
+			return false
+		}
+		if _, isID := ast.Unparen(l).(*ast.Ident); isID {
+			continue
+		}
+		if walk(l) {
+			if root, _, ok := f.pathRoot(l); ok && plain[t.info.Uses[root]] {
+				t.unsupported(s, "a multiple assignment that assigns a variable and, through it, a slice, map or pointer target (write one assignment for each)")
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // pathRoot gives the root variable of a path such as c.entries[i].val.
@@ -1188,6 +1278,9 @@ func (f *funcCtx) swapIdiom(s *ast.AssignStmt, ind int) bool {
 		ix, ok := ast.Unparen(e).(*ast.IndexExpr)
 		if !ok {
 			return nil, nil, false
+		}
+		if isMap(f.t.info.Types[ix.X].Type) {
+			return nil, nil, false // a map has no swap: the general case
 		}
 		id, ok := ast.Unparen(ix.X).(*ast.Ident)
 		return id, ix.Index, ok
