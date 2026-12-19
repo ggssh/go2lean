@@ -91,6 +91,10 @@ type Options struct {
 	// whether the function reads an input (see findInputs). It is filled
 	// with depFuncs.
 	depInputs map[string]map[string]bool
+
+	// depModels gives what the model of each other package of the program
+	// has, by import path (see depModelOf). It is shared as depFuncs is.
+	depModels map[string]*depModel
 }
 
 // Func is a translated function, for the proof stubs and the differential
@@ -146,6 +150,11 @@ type Result struct {
 	// name of the state.
 	State   bool
 	MemName string
+
+	// kept and why are what the model has and why it leaves out the
+	// others (see depModel).
+	kept map[string]bool
+	why  map[string]string
 }
 
 // A Dep is another package of the program that a package calls.
@@ -351,6 +360,9 @@ func check(srcs map[string][]byte, opts Options) (*translator, error) {
 	}
 	if opts.depInputs == nil {
 		opts.depInputs = map[string]map[string]bool{}
+	}
+	if opts.depModels == nil {
+		opts.depModels = map[string]*depModel{}
 	}
 	t := &translator{
 		fset:  fset,
@@ -1090,6 +1102,9 @@ func (t *translator) funcLeanName(fn *types.Func) string {
 		return m.lean
 	}
 	if t.isDep(fn.Pkg()) {
+		if t.depLeftOut(nil, fn) {
+			return "sorry"
+		}
 		t.useDep(fn.Pkg())
 		prefix := t.depModule(fn.Pkg()) + "."
 		if sig.Recv() != nil {
@@ -1787,6 +1802,7 @@ func (t *translator) run() (*Result, error) {
 	res.Deps = deps
 	res.State = len(t.stateFields()) > 0
 	res.MemName = t.memName()
+	res.kept, res.why = t.keptNames(res, namedOK), t.whyNames()
 	res.Gen = strings.Replace(b.String(), "@@DEPS@@\n", imports, 1)
 	res.Gen = strings.Replace(res.Gen, "@@ANY@@", t.anyDecl(res.Structs, namedOK), 1)
 	if t.usesAny {

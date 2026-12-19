@@ -62,7 +62,7 @@ func (t *translator) initSection(inits []*ast.FuncDecl) string {
 			// panics, no function of the package runs).
 			ast.Inspect(fd.Body, func(n ast.Node) bool {
 				if id, ok := n.(*ast.Ident); ok && t.initWritten[t.info.Uses[id]] {
-					t.scope.dropped[t.info.Uses[id]] = true
+					t.drop(t.info.Uses[id], t.fset.Position(fd.Pos()), "an init function that writes it is left out")
 				}
 				return true
 			})

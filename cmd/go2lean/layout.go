@@ -93,6 +93,8 @@ type project struct {
 	modules map[string]*goPackage
 	// roots are the Lean modules to add to the lakefile.
 	roots []string
+	// done are the packages that gen translated in this run.
+	done map[string]bool
 }
 
 // errOldLayout is the error for a Lean project in lean/ that go2lean made
@@ -148,36 +150,63 @@ func (p *project) checkNames(pkg *goPackage) error {
 }
 
 // gen translates a package of the module, writes its generated file, and
-// makes or updates its proof file.
+// makes or updates its proof file. Then it does the same for the other
+// packages of the module that the model imports, which have not been done
+// in this run (issue #146), so that lake can build the model.
 func (p *project) gen(pkg *goPackage, stdout io.Writer) error {
-	if err := p.checkNames(pkg); err != nil {
+	if p.done == nil {
+		p.done = map[string]bool{}
+	}
+	if p.done[pkg.ImportPath] {
+		return nil
+	}
+	p.done[pkg.ImportPath] = true
+	res, err := p.genOne(pkg, stdout)
+	if err != nil {
 		return err
+	}
+	for _, d := range res.Deps {
+		dep, ok := p.pkgs[d.Path]
+		if !ok {
+			continue
+		}
+		if err := p.gen(dep, stdout); err != nil {
+			return fmt.Errorf("%s, which %s imports: %w", dep.ImportPath, pkg.ImportPath, err)
+		}
+	}
+	return nil
+}
+
+// genOne is gen of one package.
+func (p *project) genOne(pkg *goPackage, stdout io.Writer) (*translate.Result, error) {
+	if err := p.checkNames(pkg); err != nil {
+		return nil, err
 	}
 	res, err := translate.Dir(pkg.Dir, translate.Options{PkgPath: pkg.ImportPath, ModulePath: pkg.Module.Path, Version: buildVersion()})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	genPath := filepath.Join(pkg.Dir, translate.GenFile(pkg.Name))
 	proofPath := filepath.Join(pkg.Dir, translate.ProofFileName(pkg.Name))
 	if err := writeFile(genPath, res.Gen); err != nil {
-		return err
+		return nil, err
 	}
 	old, err := os.ReadFile(proofPath)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+		return nil, err
 	}
 	proofs := translate.ProofFile(res, string(old))
 	if proofs != string(old) {
 		if err := writeFile(proofPath, proofs); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if err := p.checkImports(pkg, proofPath, proofs); err != nil {
-		return err
+		return nil, err
 	}
 	p.roots = append(p.roots, res.GenModule, res.ProofModule)
 	fmt.Fprintf(stdout, "%s → %s\n", displayPath(pkg.Dir), displayPath(genPath))
-	return nil
+	return res, nil
 }
 
 // checkImports checks the imports of the proof file of a package (issue

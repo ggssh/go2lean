@@ -83,11 +83,17 @@ func (t *translator) leanType(ty types.Type, at ast.Node) string {
 				return t.typeRef(ty.Obj().Name())
 			}
 			if t.isDep(ty.Obj().Pkg()) {
+				if t.depLeftOut(at, ty.Obj()) {
+					return "sorry"
+				}
 				t.useDep(ty.Obj().Pkg())
 				return t.depModule(ty.Obj().Pkg()) + "." + leanName(ty.Obj().Name())
 			}
 		}
 		if _, ok := ty.Underlying().(*types.Struct); ok && t.isDep(ty.Obj().Pkg()) && ty.TypeArgs().Len() == 0 {
+			if t.depLeftOut(at, ty.Obj()) {
+				return "sorry"
+			}
 			t.useDep(ty.Obj().Pkg())
 			return t.depModule(ty.Obj().Pkg()) + "." + leanName(ty.Obj().Name())
 		}

@@ -27,7 +27,10 @@ type scope struct {
 	strict  bool
 	reach   map[types.Object]bool
 	dropped map[types.Object]bool // unreachable declarations that are left out
-	decls   []scopeDecl
+	// why gives the reason that each declaration is left out, for the
+	// error of a package that uses it (see depModel).
+	why   map[types.Object]string
+	decls []scopeDecl
 }
 
 // scopeDecl is a package-level declaration.
@@ -46,7 +49,7 @@ var identRE = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
 
 // newScope finds the reachable declarations of the package.
 func (t *translator) newScope() *scope {
-	s := &scope{reach: map[types.Object]bool{}, dropped: map[types.Object]bool{}}
+	s := &scope{reach: map[types.Object]bool{}, dropped: map[types.Object]bool{}, why: map[types.Object]string{}}
 	byObj := map[types.Object]ast.Node{}
 	methods := map[string][]types.Object{} // method name -> methods of the package
 	var roots []types.Object
@@ -243,10 +246,28 @@ func (t *translator) objOf(n ast.Node) types.Object {
 // declaration is dropped.
 func (t *translator) report(obj types.Object, n ast.Node, what string) {
 	if t.scope.skippable(obj) {
-		t.scope.dropped[obj] = true
+		t.drop(obj, t.fset.Position(n.Pos()), "unsupported: "+what)
 		return
 	}
 	t.unsupported(n, what)
+}
+
+// drop leaves out a declaration, for the reason why at the position pos.
+// The first reason stays.
+func (t *translator) drop(obj types.Object, pos token.Position, why string) {
+	if obj == nil {
+		return
+	}
+	t.scope.dropped[obj] = true
+	if _, ok := t.scope.why[obj]; !ok {
+		t.scope.why[obj] = (&Error{Pos: pos, Msg: why}).Error()
+	}
+}
+
+// dropErr leaves out a declaration for the error e: its first line.
+func (t *translator) dropErr(obj types.Object, e *Error) {
+	msg, _, _ := strings.Cut(e.Msg, "\n")
+	t.drop(obj, e.Pos, msg)
 }
 
 // dropFailedUnreachable removes the errors that are in a declaration that
@@ -260,11 +281,11 @@ func (t *translator) dropFailedUnreachable() {
 	kept := t.errs[:0]
 	for _, e := range t.errs {
 		if d := t.declAt(e.Pos); d != nil && t.scope.skippable(d.obj) {
-			t.scope.dropped[d.obj] = true
+			t.dropErr(d.obj, e)
 			// A variable spec can declare several names.
 			for _, o := range t.scope.decls {
 				if o.node == d.node {
-					t.scope.dropped[o.obj] = true
+					t.dropErr(o.obj, e)
 				}
 			}
 			continue
@@ -286,14 +307,15 @@ func (t *translator) declAt(p token.Position) *scopeDecl {
 	return nil
 }
 
-// usesDropped tells if a declaration uses one that was left out.
-func (t *translator) usesDropped(n ast.Node) bool {
+// usesDropped gives the use of a declaration that was left out in a
+// declaration, or nil.
+func (t *translator) usesDropped(n ast.Node) *ast.Ident {
 	if len(t.scope.dropped) == 0 {
-		return false
+		return nil
 	}
-	found := false
+	var found *ast.Ident
 	ast.Inspect(n, func(x ast.Node) bool {
-		if found {
+		if found != nil {
 			return false
 		}
 		if id, ok := x.(*ast.Ident); ok {
@@ -302,7 +324,7 @@ func (t *translator) usesDropped(n ast.Node) bool {
 				obj = f.Origin()
 			}
 			if obj != nil && t.scope.dropped[obj] {
-				found = true
+				found = id
 			}
 		}
 		return true
@@ -317,9 +339,19 @@ func (t *translator) usesDropped(n ast.Node) bool {
 // until now go2lean has proved it too (a function with no contract still has
 // a proof that it does not panic).
 func (t *translator) attempt(obj types.Object, node ast.Node, step func()) bool {
-	if t.scope.skippable(obj) && t.usesDropped(node) {
-		t.scope.dropped[obj] = true
-		return false
+	if t.scope.skippable(obj) {
+		if id := t.usesDropped(node); id != nil {
+			used := t.info.Uses[id]
+			if f, ok := used.(*types.Func); ok {
+				used = f.Origin()
+			}
+			why := "it uses " + id.Name + ", which is left out"
+			if w := t.scope.why[used]; w != "" {
+				why += " (" + w + ")"
+			}
+			t.drop(obj, t.fset.Position(id.Pos()), why)
+			return false
+		}
 	}
 	before := len(t.errs)
 	t.cur = node
@@ -334,8 +366,8 @@ func (t *translator) attempt(obj types.Object, node ast.Node, step func()) bool 
 		step()
 	}()
 	if len(t.errs) > before && t.scope.skippable(obj) {
+		t.dropErr(obj, t.errs[before])
 		t.errs = t.errs[:before]
-		t.scope.dropped[obj] = true
 		return false
 	}
 	return true
