@@ -1401,6 +1401,9 @@ func (t *translator) aliasCall(e ast.Expr) (string, bool) {
 	if fn == nil {
 		return "", false
 	}
+	if recv := fn.Type().(*types.Signature).Recv(); recv != nil && fn.Name() == "SubexpNames" && isRegexpType(recv.Type()) {
+		return "regexp.Regexp.SubexpNames", true
+	}
 	m, ok := t.stdModel(fn)
 	if !ok || !m.alias {
 		return "", false

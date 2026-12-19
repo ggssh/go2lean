@@ -76,6 +76,47 @@ abbrev GroupOffsets.spec : Prop :=
   ∀ (pattern_1 : GoString) (b : (Slice UInt8)),
     ⦃ True ⦄ GroupOffsets pattern_1 b ⦃ fun (result0, result1) => ((result0.size : Int) = 0) ∨ ((result0.size : Int) = (2 * (result1.toInt + 1))) ⦄
 
+/-- `func Capture(pattern string, key string, i int) (string, int)` (names.go:8) -/
+def Capture (pattern_1 : GoString) (key : GoString) (i : Int64) : GoM (GoString × Int64) := do
+  let r ← Std.regexpCompile pattern_1
+  let re : (Option Go2Lean.Regexp) := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return ((default : GoString), (-1))
+  let names : (Slice GoString) := (← Std.regexpSubexpNames re)
+  let index : Int64 := (← Std.regexpSubexpIndex re key)
+  if (i < 0) ∨ (i ≥ names.len) then
+    return ((default : GoString), index)
+  return ((← names.get i), index)
+
+/-- The contract of `Capture`. -/
+abbrev Capture.spec : Prop :=
+  ∀ (pattern_1 : GoString) (key : GoString) (i : Int64),
+    ⦃ True ⦄ Capture pattern_1 key i ⦃ fun (result0, result1) => result1.toInt ≥ (-1) ⦄
+
+/-- `func NameCount(pattern string) (int, int)` (names.go:24) -/
+def NameCount (pattern_1 : GoString) : GoM (Int64 × Int64) := do
+  let r ← Std.regexpCompile pattern_1
+  let re : (Option Go2Lean.Regexp) := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return (0, (-1))
+  return ((← Std.regexpSubexpNames re).len, (← Std.regexpNumSubexp re))
+
+/-- The contract of `NameCount`. -/
+abbrev NameCount.spec : Prop :=
+  ∀ (pattern_1 : GoString),
+    ⦃ True ⦄ NameCount pattern_1 ⦃ fun (result0, result1) => result0.toInt = (result1.toInt + 1) ⦄
+
+/-- `func DuplicateCapture(i int) (string, int)` (names.go:36) -/
+def DuplicateCapture (i : Int64) : GoM (GoString × Int64) := do
+  return (← Capture (GoString.ofList [40, 40, 63, 80, 60, 120, 62, 97, 41, 41, 40, 63, 60, 120, 62, 98, 41, 40, 63, 58, 99, 41, 40, 63, 60, 116, 97, 105, 108, 62, 100, 41]) (GoString.ofList [120]) i)
+
+/-- The contract of `DuplicateCapture`. -/
+abbrev DuplicateCapture.spec : Prop :=
+  ∀ (i : Int64),
+    ⦃ True ⦄ DuplicateCapture i ⦃ fun (result0, result1) => result1.toInt ≥ (-1) ⦄
+
 /-- `func Valid(pattern string) bool` (regexps.go:17) -/
 def Valid (pattern_1 : GoString) : GoM Bool := do
   let r ← Std.regexpCompile pattern_1

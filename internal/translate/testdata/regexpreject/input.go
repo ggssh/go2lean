@@ -21,3 +21,10 @@ func Nil(re *regexp.Regexp, s string) bool {
 	m := re.FindStringSubmatch(s)
 	return m == nil
 }
+
+func EscapeNames(re *regexp.Regexp) []string { return re.SubexpNames() }
+
+func ChangeNames(re *regexp.Regexp) {
+	names := re.SubexpNames()
+	names[0] = "bad"
+}

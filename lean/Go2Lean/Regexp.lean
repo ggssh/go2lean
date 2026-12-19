@@ -3,7 +3,7 @@ Models of `regexp` (issue #70): `regexp.Compile`, `regexp.MustCompile`,
 `regexp.MatchString`, `regexp.QuoteMeta` and the methods `Match`, `MatchString`,
 `FindString`, `FindIndex`, `FindStringIndex`, `FindStringSubmatch`, `FindSubmatchIndex`, `FindStringSubmatchIndex`,
 `FindAllString`, `FindAllStringSubmatch`, `FindAllIndex`, `FindAllStringIndex`,
-`FindAllSubmatchIndex`, `FindAllStringSubmatchIndex`, `Split`, `ReplaceAll`, `ReplaceAllString`, `ReplaceAllLiteral`, `ReplaceAllLiteralString`, `NumSubexp`
+`FindAllSubmatchIndex`, `FindAllStringSubmatchIndex`, `Split`, `ReplaceAll`, `ReplaceAllString`, `ReplaceAllLiteral`, `ReplaceAllLiteralString`, `SubexpNames`, `SubexpIndex`, `NumSubexp`
 and `String` of a `*regexp.Regexp`.
 
 A `Regexp` is the pattern and its syntax tree (`Re`). The functions are
@@ -42,6 +42,7 @@ of a compile error has the message of Go and not its fragment.
 | `re.FindAllIndex(b, n)`, `re.FindAllStringIndex(s, n)` | `Std.regexpFindAllIndex`, `Std.regexpFindAllStringIndex` |
 | `re.FindAllSubmatchIndex(b, n)`, `re.FindAllStringSubmatchIndex(s, n)` | `Std.regexpFindAllSubmatchIndex`, `Std.regexpFindAllStringSubmatchIndex` |
 | `re.Split(s, n)` | `Std.regexpSplit` |
+| `re.SubexpNames()`, `re.SubexpIndex(name)` | `Std.regexpSubexpNames`, `Std.regexpSubexpIndex` |
 | `re.NumSubexp()`, `re.String()` | `Std.regexpNumSubexp`, `Std.regexpString` |
 -/
 import Go2Lean.Gen.Unicode
@@ -1213,6 +1214,53 @@ def regexpNumSubexp (re : Option Regexp) : GoM Int64 := do
        simp only [Int64.toInt_ofNat', Int64.size, numSubexp, hr]
        simp only [Option.map_some, Option.getD_some]
        exact Int.bmod_eq_of_le (by omega) (by omega))
+
+/-- Slot zero represents the whole match. Unnamed captures also have empty names. -/
+def captureNames (r : Regexp) : List GoString :=
+  default :: (List.range r.ncap).map fun i =>
+    GoString.ofBytes (((r.names.find? fun p => p.1 == i + 1).map Prod.snd).getD [])
+
+@[simp] theorem captureNames_length (r : Regexp) :
+    (captureNames r).length = r.ncap + 1 := by simp [captureNames]
+
+def regexpSubexpNames (re : Option Regexp) : GoM (Slice GoString) := do
+  let r ← reOrPanic re
+  pure (Slice.ofList (captureNames r) (by rw [captureNames_length]; have := r.ncap_lt; omega))
+
+@[spec] theorem regexpSubexpNames_spec (re : Option Regexp) :
+    ⦃ re ≠ none ⦄ regexpSubexpNames re
+    ⦃ fun xs => xs.size = numSubexp re + 1 ∧ ∀ r, re = some r → xs.data.toList = captureNames r ⦄ := by
+  vcgen [regexpSubexpNames, reOrPanic]
+  all_goals simp_all [numSubexp, Slice.ofList]
+
+/-- idxOf selects the first occurrence even if several groups have the same name. -/
+def captureIndex (r : Regexp) (name : GoString) : Int64 :=
+  let i := (captureNames r).idxOf name
+  if i < (captureNames r).length then Int64.ofNat i else -1
+
+theorem captureIndex_bounds (r : Regexp) (name : GoString) :
+    -1 ≤ (captureIndex r name).toInt ∧ (captureIndex r name).toInt ≤ (r.ncap : Int) := by
+  simp only [captureIndex]
+  split
+  · rename_i h
+    rw [captureNames_length] at h
+    have := r.ncap_lt
+    rw [Int64.toInt_ofNat', Int64.size, Int.bmod_eq_of_le (by omega) (by omega)]
+    omega
+  · simp
+
+/-- Go checks for an empty name before dereferencing the receiver. -/
+def regexpSubexpIndex (re : Option Regexp) (name : GoString) : GoM Int64 := do
+  if name = default then return -1
+  let r ← reOrPanic re
+  pure (captureIndex r name)
+
+@[spec] theorem regexpSubexpIndex_spec (re : Option Regexp) (name : GoString) :
+    ⦃ re ≠ none ∨ name = default ⦄ regexpSubexpIndex re name
+    ⦃ fun i => -1 ≤ i.toInt ∧ i.toInt ≤ (numSubexp re : Int) ∧
+      (name = default → i = -1) ∧ (∀ r, re = some r → name ≠ default → i = captureIndex r name) ⦄ := by
+  vcgen [regexpSubexpIndex, reOrPanic]
+  all_goals simp_all [numSubexp, captureIndex_bounds]
 
 /-- Go `re.String()`: the pattern. -/
 def regexpString (re : Option Regexp) : GoM GoString := do

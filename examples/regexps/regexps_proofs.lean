@@ -207,6 +207,21 @@ theorem HexMatches.correct : HexMatches.spec := by
   go_verify [HexMatches]
 go_spec HexMatches.correct
 
+theorem Capture.correct : Capture.spec := by
+  intro pattern_1 key i
+  go_verify [Capture]
+go_spec Capture.correct
+
+theorem NameCount.correct : NameCount.spec := by
+  intro pattern_1
+  go_verify [NameCount]
+go_spec NameCount.correct
+
+theorem DuplicateCapture.correct : DuplicateCapture.spec := by
+  intro i
+  go_verify [DuplicateCapture]
+go_spec DuplicateCapture.correct
+
 end examples.regexps
 
 -- Go consumes the entire unbraced reference before deciding whether it is numeric.
@@ -224,3 +239,8 @@ end examples.regexps
 #guard Re.hexEscape "{12".toUTF8.toList == none
 #guard Re.hexEscape "aG".toUTF8.toList == none
 #guard Re.repeatsOk 30 "\\x{1001}{2}".toUTF8.toList [] 0 0
+
+-- The empty name succeeds even on a nil receiver.
+#guard match Std.regexpSubexpIndex none default with
+  | .ok i => i == -1
+  | _ => false
