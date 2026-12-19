@@ -148,6 +148,7 @@ If that is not sufficient, we add separation logic (`iris-lean`).
   1. Bounded check: Lean runs the state machine for all interleavings up to a limit and gives a counterexample trace with Go source positions. This is fast and needs no proof.
   2. Proof: an inductive invariant (`Init → Inv`, `Inv ∧ Next → Inv'`). This is valid for all sizes.
 - The memory model is sequentially consistent. The tool must also prove that there are no data races, because a Go program with a data race has no defined behaviour.
+- [docs/design/tla.md](docs/design/tla.md) is the plan for the parts that M6 and M7 left out: invariants, `select`, shared memory, scale, and liveness with fairness.
 
 ## 6. Command-line interface
 
