@@ -239,7 +239,16 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 					sf.assignTo(obj, vs.Values[i], s)
 					continue
 				}
+				if _, ok := obj.Type().(*types.Pointer); ok && sf.kind(obj.Type()) != "" {
+					// In Go the pointer is nil, and a call of its methods panics.
+					sf.errorf(s, "a pointer to a sync.WaitGroup or a sync.Mutex with no value")
+					sf.local(obj)
+					continue
+				}
 				switch sf.kind(obj.Type()) {
+				case "chan":
+					// A nil channel (issue #185).
+					sf.emit(s, fmt.Sprintf(".assign %d (.lit (-1))", sf.local(obj)))
 				case "wg":
 					sf.emit(s, fmt.Sprintf(".makeWG %d", sf.local(obj)))
 				case "mutex":
@@ -488,6 +497,14 @@ func (sf *sysFunc) assignTo(obj types.Object, e ast.Expr, at ast.Node) {
 	if c, ok := e.(*ast.CallExpr); ok {
 		if id, ok := ast.Unparen(c.Fun).(*ast.Ident); ok {
 			if b, ok := t.info.Uses[id].(*types.Builtin); ok && b.Name() == "make" {
+				// A receive from a closed channel gives the zero value, and
+				// the zero value of the model, 0, is not a nil channel or
+				// a nil pointer (issue #185).
+				if ch, ok := t.info.Types[c].Type.Underlying().(*types.Chan); ok && sf.kind(ch.Elem()) != "" {
+					sf.errorf(c, "a channel of channels, or of pointers to a sync.WaitGroup or a sync.Mutex")
+					sf.local(obj)
+					return
+				}
 				capacity := int64(0)
 				if len(c.Args) == 2 {
 					v := t.info.Types[c.Args[1]].Value

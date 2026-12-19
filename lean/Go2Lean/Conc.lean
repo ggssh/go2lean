@@ -47,7 +47,8 @@ def Expr.eval (locals : List Int) : Expr → Int
   | .not a => if a.eval locals = 0 then 1 else 0
 
 /-- One instruction. A channel, a wait group or a mutex is an integer: its
-index in the state. -/
+index in the state. A nil channel is a negative integer: a send or a receive
+on it waits forever, and a close of it panics, as in Go. -/
 inductive Instr where
   | assign (dst : Nat) (e : Expr)
   | jmp (target : Nat)
@@ -156,7 +157,8 @@ def stepProc (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
     [setProc s' i (advanceIn sys (setLocal p dst s.chans.length))]
   | .send ch v =>
     let c := s.chans.getD (idx (ev ch)) default
-    if c.closed then [{ s with panicked := true }]
+    if ev ch < 0 then []  -- a nil channel
+    else if c.closed then [{ s with panicked := true }]
     else if c.cap = 0 then []  -- a rendezvous: see `rendezvous`
     else if c.buf.length < c.cap then
       let s' := { s with chans := s.chans.set (idx (ev ch)) { c with buf := c.buf ++ [ev v] } }
@@ -164,6 +166,7 @@ def stepProc (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
     else []
   | .recv ch dst ok =>
     let c := s.chans.getD (idx (ev ch)) default
+    if ev ch < 0 then [] else  -- a nil channel
     match c.buf with
     | v :: rest =>
       let s' := { s with chans := s.chans.set (idx (ev ch)) { c with buf := rest } }
@@ -171,7 +174,7 @@ def stepProc (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
     | [] => if c.closed then [setProc s i (advanceIn sys (setLocal (setLocal p dst 0) ok 0))] else []
   | .close ch =>
     let c := s.chans.getD (idx (ev ch)) default
-    if c.closed then [{ s with panicked := true }]
+    if ev ch < 0 || c.closed then [{ s with panicked := true }]
     else [setProc { s with chans := s.chans.set (idx (ev ch)) { c with closed := true } } i (advanceIn sys p)]
   | .makeWG dst =>
     [setProc { s with wgs := s.wgs ++ [0] } i (advanceIn sys (setLocal p dst s.wgs.length))]
@@ -200,7 +203,7 @@ def rendezvous (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
   match instrOf sys p with
   | .send ch v =>
     let c := s.chans.getD (idx (ch.eval p.locals)) default
-    if c.cap ≠ 0 || c.closed then [] else
+    if ch.eval p.locals < 0 || c.cap ≠ 0 || c.closed then [] else
     (List.range s.procs.length).filterMap fun j =>
       if j = i then none else
       let q := s.procs.getD j default

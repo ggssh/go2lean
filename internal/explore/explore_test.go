@@ -33,6 +33,19 @@ func TestFindsDeadlock(t *testing.T) {
 	t.Log(res[0].Output)
 }
 
+// A send on a nil channel waits forever. The model took the nil channel for
+// the first channel of the program, and found no deadlock (issue #185).
+func TestNilChannel(t *testing.T) {
+	res, err := Run(filepath.Join("testdata", "nilchan"), lean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 1 || res[0].OK || !strings.Contains(res[0].Output, "DEADLOCK") ||
+		!strings.Contains(res[0].Output, "nilchan.go:11") {
+		t.Fatalf("no deadlock at the send on the nil channel: %+v", res)
+	}
+}
+
 // The corrected pool has no deadlock; examples.pool.Pool.safe proves it.
 func TestCorrectPool(t *testing.T) {
 	res, err := Run(filepath.Join("..", "..", "examples", "pool"), lean(t))
