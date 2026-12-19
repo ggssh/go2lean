@@ -67,3 +67,37 @@ func Kind(r rune) int {
 	}
 	return 0
 }
+
+// Class gives 1 for a control rune, 2 for punctuation, 3 for a symbol, 4 for
+// a mark, 5 for a title case letter, 6 for another graphic rune, and 0 for
+// the other runes.
+//
+//lean:ensures 0 <= result && result <= 6
+//lean:ensures 0 <= r && r < 32 ==> result == 1
+//lean:ensures r == 33 || r == 44 || r == 46 || r == 63 ==> result == 2
+//lean:ensures r == 43 || r == 60 || r == 61 || r == 62 ==> result == 3
+func Class(r rune) int {
+	switch {
+	case unicode.IsControl(r):
+		return 1
+	case unicode.IsPunct(r):
+		return 2
+	case unicode.IsSymbol(r):
+		return 3
+	case unicode.IsMark(r):
+		return 4
+	case unicode.IsTitle(r):
+		return 5
+	case unicode.IsGraphic(r):
+		return 6
+	}
+	return 0
+}
+
+// TitleOf maps r to title case with unicode.ToTitle.
+//
+//lean:ensures 97 <= r && r <= 122 ==> result == r - 32
+//lean:ensures r <= 127 && !(97 <= r && r <= 122) ==> result == r
+func TitleOf(r rune) rune {
+	return unicode.ToTitle(r)
+}

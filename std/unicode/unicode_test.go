@@ -20,11 +20,14 @@ func TestSameAsStd(t *testing.T) {
 		if IsLetter(r) != std.IsLetter(r) || IsDigit(r) != std.IsDigit(r) ||
 			IsNumber(r) != std.IsNumber(r) || IsSpace(r) != std.IsSpace(r) ||
 			IsUpper(r) != std.IsUpper(r) || IsLower(r) != std.IsLower(r) ||
-			IsPrint(r) != std.IsPrint(r) {
+			IsPrint(r) != std.IsPrint(r) || IsGraphic(r) != std.IsGraphic(r) ||
+			IsControl(r) != std.IsControl(r) || IsMark(r) != std.IsMark(r) ||
+			IsPunct(r) != std.IsPunct(r) || IsSymbol(r) != std.IsSymbol(r) ||
+			IsTitle(r) != std.IsTitle(r) {
 			t.Fatalf("a predicate of %#x", r)
 		}
-		if ToUpper(r) != std.ToUpper(r) || ToLower(r) != std.ToLower(r) {
-			t.Fatalf("ToUpper or ToLower of %#x", r)
+		if ToUpper(r) != std.ToUpper(r) || ToLower(r) != std.ToLower(r) || ToTitle(r) != std.ToTitle(r) {
+			t.Fatalf("ToUpper, ToLower or ToTitle of %#x", r)
 		}
 		for c := -1; c <= MaxCase; c++ {
 			if To(c, r) != std.To(c, r) {

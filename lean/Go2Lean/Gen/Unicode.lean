@@ -69,6 +69,14 @@ def _Lu : RangeTable :=
 def _Ll : RangeTable :=
   ({ R16 := (Slice.ofList [({ Lo := 97, Hi := 122, Stride := 1 } : Range16), ({ Lo := 181, Hi := 223, Stride := 42 } : Range16), ({ Lo := 224, Hi := 246, Stride := 1 } : Range16), ({ Lo := 248, Hi := 255, Stride := 1 } : Range16), ({ Lo := 257, Hi := 311, Stride := 2 } : Range16), ({ Lo := 312, Hi := 328, Stride := 2 } : Range16), ({ Lo := 329, Hi := 375, Stride := 2 } : Range16), ({ Lo := 378, Hi := 382, Stride := 2 } : Range16), ({ Lo := 383, Hi := 384, Stride := 1 } : Range16), ({ Lo := 387, Hi := 389, Stride := 2 } : Range16), ({ Lo := 392, Hi := 396, Stride := 4 } : Range16), ({ Lo := 397, Hi := 402, Stride := 5 } : Range16), ({ Lo := 405, Hi := 409, Stride := 4 } : Range16), ({ Lo := 410, Hi := 411, Stride := 1 } : Range16), ({ Lo := 414, Hi := 417, Stride := 3 } : Range16), ({ Lo := 419, Hi := 421, Stride := 2 } : Range16), ({ Lo := 424, Hi := 426, Stride := 2 } : Range16), ({ Lo := 427, Hi := 429, Stride := 2 } : Range16), ({ Lo := 432, Hi := 436, Stride := 4 } : Range16), ({ Lo := 438, Hi := 441, Stride := 3 } : Range16), ({ Lo := 442, Hi := 445, Stride := 3 } : Range16), ({ Lo := 446, Hi := 447, Stride := 1 } : Range16), ({ Lo := 454, Hi := 460, Stride := 3 } : Range16), ({ Lo := 462, Hi := 476, Stride := 2 } : Range16), ({ Lo := 477, Hi := 495, Stride := 2 } : Range16), ({ Lo := 496, Hi := 499, Stride := 3 } : Range16), ({ Lo := 501, Hi := 505, Stride := 4 } : Range16), ({ Lo := 507, Hi := 563, Stride := 2 } : Range16), ({ Lo := 564, Hi := 569, Stride := 1 } : Range16), ({ Lo := 572, Hi := 575, Stride := 3 } : Range16), ({ Lo := 576, Hi := 578, Stride := 2 } : Range16), ({ Lo := 583, Hi := 591, Stride := 2 } : Range16), ({ Lo := 592, Hi := 659, Stride := 1 } : Range16), ({ Lo := 662, Hi := 687, Stride := 1 } : Range16), ({ Lo := 881, Hi := 883, Stride := 2 } : Range16), ({ Lo := 887, Hi := 891, Stride := 4 } : Range16), ({ Lo := 892, Hi := 893, Stride := 1 } : Range16), ({ Lo := 912, Hi := 940, Stride := 28 } : Range16), ({ Lo := 941, Hi := 974, Stride := 1 } : Range16), ({ Lo := 976, Hi := 977, Stride := 1 } : Range16), ({ Lo := 981, Hi := 983, Stride := 1 } : Range16), ({ Lo := 985, Hi := 1007, Stride := 2 } : Range16), ({ Lo := 1008, Hi := 1011, Stride := 1 } : Range16), ({ Lo := 1013, Hi := 1019, Stride := 3 } : Range16), ({ Lo := 1020, Hi := 1072, Stride := 52 } : Range16), ({ Lo := 1073, Hi := 1119, Stride := 1 } : Range16), ({ Lo := 1121, Hi := 1153, Stride := 2 } : Range16), ({ Lo := 1163, Hi := 1215, Stride := 2 } : Range16), ({ Lo := 1218, Hi := 1230, Stride := 2 } : Range16), ({ Lo := 1231, Hi := 1327, Stride := 2 } : Range16), ({ Lo := 1376, Hi := 1416, Stride := 1 } : Range16), ({ Lo := 4304, Hi := 4346, Stride := 1 } : Range16), ({ Lo := 4349, Hi := 4351, Stride := 1 } : Range16), ({ Lo := 5112, Hi := 5117, Stride := 1 } : Range16), ({ Lo := 7296, Hi := 7304, Stride := 1 } : Range16), ({ Lo := 7306, Hi := 7424, Stride := 118 } : Range16), ({ Lo := 7425, Hi := 7467, Stride := 1 } : Range16), ({ Lo := 7531, Hi := 7543, Stride := 1 } : Range16), ({ Lo := 7545, Hi := 7578, Stride := 1 } : Range16), ({ Lo := 7681, Hi := 7829, Stride := 2 } : Range16), ({ Lo := 7830, Hi := 7837, Stride := 1 } : Range16), ({ Lo := 7839, Hi := 7935, Stride := 2 } : Range16), ({ Lo := 7936, Hi := 7943, Stride := 1 } : Range16), ({ Lo := 7952, Hi := 7957, Stride := 1 } : Range16), ({ Lo := 7968, Hi := 7975, Stride := 1 } : Range16), ({ Lo := 7984, Hi := 7991, Stride := 1 } : Range16), ({ Lo := 8000, Hi := 8005, Stride := 1 } : Range16), ({ Lo := 8016, Hi := 8023, Stride := 1 } : Range16), ({ Lo := 8032, Hi := 8039, Stride := 1 } : Range16), ({ Lo := 8048, Hi := 8061, Stride := 1 } : Range16), ({ Lo := 8064, Hi := 8071, Stride := 1 } : Range16), ({ Lo := 8080, Hi := 8087, Stride := 1 } : Range16), ({ Lo := 8096, Hi := 8103, Stride := 1 } : Range16), ({ Lo := 8112, Hi := 8116, Stride := 1 } : Range16), ({ Lo := 8118, Hi := 8119, Stride := 1 } : Range16), ({ Lo := 8126, Hi := 8130, Stride := 4 } : Range16), ({ Lo := 8131, Hi := 8132, Stride := 1 } : Range16), ({ Lo := 8134, Hi := 8135, Stride := 1 } : Range16), ({ Lo := 8144, Hi := 8147, Stride := 1 } : Range16), ({ Lo := 8150, Hi := 8151, Stride := 1 } : Range16), ({ Lo := 8160, Hi := 8167, Stride := 1 } : Range16), ({ Lo := 8178, Hi := 8180, Stride := 1 } : Range16), ({ Lo := 8182, Hi := 8183, Stride := 1 } : Range16), ({ Lo := 8458, Hi := 8462, Stride := 4 } : Range16), ({ Lo := 8463, Hi := 8467, Stride := 4 } : Range16), ({ Lo := 8495, Hi := 8505, Stride := 5 } : Range16), ({ Lo := 8508, Hi := 8509, Stride := 1 } : Range16), ({ Lo := 8518, Hi := 8521, Stride := 1 } : Range16), ({ Lo := 8526, Hi := 8580, Stride := 54 } : Range16), ({ Lo := 11312, Hi := 11359, Stride := 1 } : Range16), ({ Lo := 11361, Hi := 11365, Stride := 4 } : Range16), ({ Lo := 11366, Hi := 11372, Stride := 2 } : Range16), ({ Lo := 11377, Hi := 11379, Stride := 2 } : Range16), ({ Lo := 11380, Hi := 11382, Stride := 2 } : Range16), ({ Lo := 11383, Hi := 11387, Stride := 1 } : Range16), ({ Lo := 11393, Hi := 11491, Stride := 2 } : Range16), ({ Lo := 11492, Hi := 11500, Stride := 8 } : Range16), ({ Lo := 11502, Hi := 11507, Stride := 5 } : Range16), ({ Lo := 11520, Hi := 11557, Stride := 1 } : Range16), ({ Lo := 11559, Hi := 11565, Stride := 6 } : Range16), ({ Lo := 42561, Hi := 42605, Stride := 2 } : Range16), ({ Lo := 42625, Hi := 42651, Stride := 2 } : Range16), ({ Lo := 42787, Hi := 42799, Stride := 2 } : Range16), ({ Lo := 42800, Hi := 42801, Stride := 1 } : Range16), ({ Lo := 42803, Hi := 42865, Stride := 2 } : Range16), ({ Lo := 42866, Hi := 42872, Stride := 1 } : Range16), ({ Lo := 42874, Hi := 42876, Stride := 2 } : Range16), ({ Lo := 42879, Hi := 42887, Stride := 2 } : Range16), ({ Lo := 42892, Hi := 42894, Stride := 2 } : Range16), ({ Lo := 42897, Hi := 42899, Stride := 2 } : Range16), ({ Lo := 42900, Hi := 42901, Stride := 1 } : Range16), ({ Lo := 42903, Hi := 42921, Stride := 2 } : Range16), ({ Lo := 42927, Hi := 42933, Stride := 6 } : Range16), ({ Lo := 42935, Hi := 42947, Stride := 2 } : Range16), ({ Lo := 42952, Hi := 42954, Stride := 2 } : Range16), ({ Lo := 42957, Hi := 42971, Stride := 2 } : Range16), ({ Lo := 42998, Hi := 43002, Stride := 4 } : Range16), ({ Lo := 43824, Hi := 43866, Stride := 1 } : Range16), ({ Lo := 43872, Hi := 43880, Stride := 1 } : Range16), ({ Lo := 43888, Hi := 43967, Stride := 1 } : Range16), ({ Lo := 64256, Hi := 64262, Stride := 1 } : Range16), ({ Lo := 64275, Hi := 64279, Stride := 1 } : Range16), ({ Lo := 65345, Hi := 65370, Stride := 1 } : Range16)] : (Slice Range16)), R32 := (Slice.ofList [({ Lo := 66600, Hi := 66639, Stride := 1 } : Range32), ({ Lo := 66776, Hi := 66811, Stride := 1 } : Range32), ({ Lo := 66967, Hi := 66977, Stride := 1 } : Range32), ({ Lo := 66979, Hi := 66993, Stride := 1 } : Range32), ({ Lo := 66995, Hi := 67001, Stride := 1 } : Range32), ({ Lo := 67003, Hi := 67004, Stride := 1 } : Range32), ({ Lo := 68800, Hi := 68850, Stride := 1 } : Range32), ({ Lo := 68976, Hi := 68997, Stride := 1 } : Range32), ({ Lo := 71872, Hi := 71903, Stride := 1 } : Range32), ({ Lo := 93792, Hi := 93823, Stride := 1 } : Range32), ({ Lo := 93883, Hi := 93907, Stride := 1 } : Range32), ({ Lo := 119834, Hi := 119859, Stride := 1 } : Range32), ({ Lo := 119886, Hi := 119892, Stride := 1 } : Range32), ({ Lo := 119894, Hi := 119911, Stride := 1 } : Range32), ({ Lo := 119938, Hi := 119963, Stride := 1 } : Range32), ({ Lo := 119990, Hi := 119993, Stride := 1 } : Range32), ({ Lo := 119995, Hi := 119997, Stride := 2 } : Range32), ({ Lo := 119998, Hi := 120003, Stride := 1 } : Range32), ({ Lo := 120005, Hi := 120015, Stride := 1 } : Range32), ({ Lo := 120042, Hi := 120067, Stride := 1 } : Range32), ({ Lo := 120094, Hi := 120119, Stride := 1 } : Range32), ({ Lo := 120146, Hi := 120171, Stride := 1 } : Range32), ({ Lo := 120198, Hi := 120223, Stride := 1 } : Range32), ({ Lo := 120250, Hi := 120275, Stride := 1 } : Range32), ({ Lo := 120302, Hi := 120327, Stride := 1 } : Range32), ({ Lo := 120354, Hi := 120379, Stride := 1 } : Range32), ({ Lo := 120406, Hi := 120431, Stride := 1 } : Range32), ({ Lo := 120458, Hi := 120485, Stride := 1 } : Range32), ({ Lo := 120514, Hi := 120538, Stride := 1 } : Range32), ({ Lo := 120540, Hi := 120545, Stride := 1 } : Range32), ({ Lo := 120572, Hi := 120596, Stride := 1 } : Range32), ({ Lo := 120598, Hi := 120603, Stride := 1 } : Range32), ({ Lo := 120630, Hi := 120654, Stride := 1 } : Range32), ({ Lo := 120656, Hi := 120661, Stride := 1 } : Range32), ({ Lo := 120688, Hi := 120712, Stride := 1 } : Range32), ({ Lo := 120714, Hi := 120719, Stride := 1 } : Range32), ({ Lo := 120746, Hi := 120770, Stride := 1 } : Range32), ({ Lo := 120772, Hi := 120777, Stride := 1 } : Range32), ({ Lo := 120779, Hi := 122624, Stride := 1845 } : Range32), ({ Lo := 122625, Hi := 122633, Stride := 1 } : Range32), ({ Lo := 122635, Hi := 122654, Stride := 1 } : Range32), ({ Lo := 122661, Hi := 122666, Stride := 1 } : Range32), ({ Lo := 125218, Hi := 125251, Stride := 1 } : Range32)] : (Slice Range32)), LatinOffset := 4 } : RangeTable)
 
+/-- `var _Lt` (no function changes it) -/
+def _Lt : RangeTable :=
+  ({ R16 := (Slice.ofList [({ Lo := 453, Hi := 459, Stride := 3 } : Range16), ({ Lo := 498, Hi := 8072, Stride := 7574 } : Range16), ({ Lo := 8073, Hi := 8079, Stride := 1 } : Range16), ({ Lo := 8088, Hi := 8095, Stride := 1 } : Range16), ({ Lo := 8104, Hi := 8111, Stride := 1 } : Range16), ({ Lo := 8124, Hi := 8140, Stride := 16 } : Range16), ({ Lo := 8188, Hi := 8188, Stride := 1 } : Range16)] : (Slice Range16)), R32 := (Slice.ofList [] : (Slice Range32)), LatinOffset := 0 } : RangeTable)
+
+/-- `var _Zs` (no function changes it) -/
+def _Zs : RangeTable :=
+  ({ R16 := (Slice.ofList [({ Lo := 32, Hi := 160, Stride := 128 } : Range16), ({ Lo := 5760, Hi := 8192, Stride := 2432 } : Range16), ({ Lo := 8193, Hi := 8202, Stride := 1 } : Range16), ({ Lo := 8239, Hi := 8287, Stride := 48 } : Range16), ({ Lo := 12288, Hi := 12288, Stride := 1 } : Range16)] : (Slice Range16)), R32 := (Slice.ofList [] : (Slice Range32)), LatinOffset := 1 } : RangeTable)
+
 /-- `var _White_Space` (no function changes it) -/
 def _White_Space : RangeTable :=
   ({ R16 := (Slice.ofList [({ Lo := 9, Hi := 13, Stride := 1 } : Range16), ({ Lo := 32, Hi := 133, Stride := 101 } : Range16), ({ Lo := 160, Hi := 5760, Stride := 5600 } : Range16), ({ Lo := 8192, Hi := 8202, Stride := 1 } : Range16), ({ Lo := 8232, Hi := 8233, Stride := 1 } : Range16), ({ Lo := 8239, Hi := 8287, Stride := 48 } : Range16), ({ Lo := 12288, Hi := 12288, Stride := 1 } : Range16)] : (Slice Range16)), R32 := (Slice.ofList [] : (Slice Range32)), LatinOffset := 2 } : RangeTable)
@@ -85,7 +93,7 @@ def properties : (Slice UInt8) :=
 set_option maxRecDepth 20000 in
 @[go_simp] theorem properties.size_eq : properties.data.size = 256 := rfl
 
-/-- `func is16(ranges []Range16, r uint16) bool` (unicode.go:110) -/
+/-- `func is16(ranges []Range16, r uint16) bool` (unicode.go:111) -/
 def is16 (ranges : (Slice Range16)) (r : UInt16) : GoM Bool := do
   let mut ret : Option Bool := none
   if (ranges.len ≤ 18) ∨ (r ≤ 255) then
@@ -138,7 +146,7 @@ abbrev is16.spec : Prop :=
   ∀ (ranges : (Slice Range16)) (r : UInt16),
     ⦃ ∀ (i : Int), ((0 ≤ i) ∧ (i < (ranges.size : Int))) → (((ranges.at! i.toNat).Stride.toNat : Int) ≠ 0) ⦄ is16 ranges r ⦃ fun _ => True ⦄
 
-/-- `func is32(ranges []Range32, r uint32) bool` (unicode.go:147) -/
+/-- `func is32(ranges []Range32, r uint32) bool` (unicode.go:148) -/
 def is32 (ranges : (Slice Range32)) (r : UInt32) : GoM Bool := do
   let mut ret : Option Bool := none
   if ranges.len ≤ 18 then
@@ -191,7 +199,7 @@ abbrev is32.spec : Prop :=
   ∀ (ranges : (Slice Range32)) (r : UInt32),
     ⦃ ∀ (i : Int), ((0 ≤ i) ∧ (i < (ranges.size : Int))) → (((ranges.at! i.toNat).Stride.toNat : Int) ≠ 0) ⦄ is32 ranges r ⦃ fun _ => True ⦄
 
-/-- `func is(rangeTab RangeTable, r rune) bool` (unicode.go:185) -/
+/-- `func is(rangeTab RangeTable, r rune) bool` (unicode.go:186) -/
 def is (rangeTab : RangeTable) (r : Int32) : GoM Bool := do
   let r16 : (Slice Range16) := rangeTab.R16
   if (← if (r16.len > 0) then (do return decide ((conv r : UInt32) ≤ (conv ((← r16.get (r16.len - 1)).Hi) : UInt32))) else pure false) then
@@ -206,7 +214,7 @@ abbrev is.spec : Prop :=
   ∀ (rangeTab : RangeTable) (r : Int32),
     ⦃ (∀ (i : Int), ((0 ≤ i) ∧ (i < (rangeTab.R16.size : Int))) → (((rangeTab.R16.at! i.toNat).Stride.toNat : Int) ≠ 0)) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (rangeTab.R32.size : Int))) → (((rangeTab.R32.at! i.toNat).Stride.toNat : Int) ≠ 0)) ⦄ is rangeTab r ⦃ fun _ => True ⦄
 
-/-- `func isExcludingLatin(rangeTab RangeTable, r rune) bool` (unicode.go:201) -/
+/-- `func isExcludingLatin(rangeTab RangeTable, r rune) bool` (unicode.go:202) -/
 def isExcludingLatin (rangeTab : RangeTable) (r : Int32) : GoM Bool := do
   let r16 : (Slice Range16) := rangeTab.R16
   let off : Int64 := rangeTab.LatinOffset
@@ -222,7 +230,7 @@ abbrev isExcludingLatin.spec : Prop :=
   ∀ (rangeTab : RangeTable) (r : Int32),
     ⦃ (0 ≤ rangeTab.LatinOffset.toInt) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (rangeTab.R16.size : Int))) → (((rangeTab.R16.at! i.toNat).Stride.toNat : Int) ≠ 0)) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (rangeTab.R32.size : Int))) → (((rangeTab.R32.at! i.toNat).Stride.toNat : Int) ≠ 0)) ⦄ isExcludingLatin rangeTab r ⦃ fun _ => True ⦄
 
-/-- `func IsUpper(r rune) bool` (unicode.go:217) -/
+/-- `func IsUpper(r rune) bool` (unicode.go:218) -/
 def IsUpper (r : Int32) : GoM Bool := do
   if (conv r : UInt32) ≤ 255 then
     return decide (((← properties.get (conv (conv r : UInt8) : Int64)) &&& (96 : UInt8)) = 32)
@@ -233,7 +241,7 @@ abbrev IsUpper.spec : Prop :=
   ∀ (r : Int32),
     ⦃ True ⦄ IsUpper r ⦃ fun result => ((0 ≤ r.toInt) ∧ (r.toInt ≤ 127)) → ((result = true) ↔ ((65 ≤ r.toInt) ∧ (r.toInt ≤ 90))) ⦄
 
-/-- `func IsLower(r rune) bool` (unicode.go:228) -/
+/-- `func IsLower(r rune) bool` (unicode.go:229) -/
 def IsLower (r : Int32) : GoM Bool := do
   if (conv r : UInt32) ≤ 255 then
     return decide (((← properties.get (conv (conv r : UInt8) : Int64)) &&& (96 : UInt8)) = 64)
@@ -244,7 +252,7 @@ abbrev IsLower.spec : Prop :=
   ∀ (r : Int32),
     ⦃ True ⦄ IsLower r ⦃ fun result => ((0 ≤ r.toInt) ∧ (r.toInt ≤ 127)) → ((result = true) ↔ ((97 ≤ r.toInt) ∧ (r.toInt ≤ 122))) ⦄
 
-/-- `func lookupCaseRange(r rune, caseRange []CaseRange) int` (unicode.go:240) -/
+/-- `func lookupCaseRange(r rune, caseRange []CaseRange) int` (unicode.go:241) -/
 def lookupCaseRange (r : Int32) (caseRange : (Slice CaseRange)) : GoM Int64 := do
   let mut ret : Option Int64 := none
   let mut lo : Int64 := 0
@@ -275,7 +283,7 @@ abbrev lookupCaseRange.spec : Prop :=
   ∀ (r : Int32) (caseRange : (Slice CaseRange)),
     ⦃ True ⦄ lookupCaseRange r caseRange ⦃ fun result => ((-1) ≤ result.toInt) ∧ (result.toInt < (caseRange.size : Int)) ⦄
 
-/-- `func convertCase(_case int, r rune, cr CaseRange) rune` (unicode.go:265) -/
+/-- `func convertCase(_case int, r rune, cr CaseRange) rune` (unicode.go:266) -/
 def convertCase (_case : Int64) (r : Int32) (cr : CaseRange) : GoM Int32 := do
   let delta : Int32 := (← cr.Delta.get _case)
   if delta > 1114111 then
@@ -287,7 +295,7 @@ abbrev convertCase.spec : Prop :=
   ∀ (_case : Int64) (r : Int32) (cr : CaseRange),
     ⦃ ((0 ≤ _case.toInt) ∧ (_case.toInt < 3)) ∧ ((cr.Delta.size : Int) = 3) ⦄ convertCase _case r cr ⦃ fun _ => True ⦄
 
-/-- `func to(_case int, r rune, caseRange []CaseRange) (mappedRune rune, foundMapping bool)` (unicode.go:287) -/
+/-- `func to(_case int, r rune, caseRange []CaseRange) (mappedRune rune, foundMapping bool)` (unicode.go:288) -/
 def to (_case : Int64) (r : Int32) (caseRange : (Slice CaseRange)) : GoM (Int32 × Bool) := do
   let mut mappedRune : Int32 := 0
   let mut foundMapping : Bool := false
@@ -303,7 +311,7 @@ abbrev to.spec : Prop :=
   ∀ (_case : Int64) (r : Int32) (caseRange : (Slice CaseRange)),
     ⦃ ∀ (i : Int), ((0 ≤ i) ∧ (i < (caseRange.size : Int))) → ((((caseRange.at! i.toNat).Delta).size : Int) = 3) ⦄ to _case r caseRange ⦃ fun _ => True ⦄
 
-/-- `func To(_case int, r rune) rune` (unicode.go:298) -/
+/-- `func To(_case int, r rune) rune` (unicode.go:299) -/
 def To (_case : Int64) (r : Int32) : GoM Int32 := do
   let mut r_1 := r
   let r_2 ← to _case r_1 _CaseRanges
@@ -315,7 +323,7 @@ abbrev To.spec : Prop :=
   ∀ (_case : Int64) (r : Int32),
     ⦃ True ⦄ To _case r ⦃ fun _ => True ⦄
 
-/-- `func ToUpper(r rune) rune` (unicode.go:307) -/
+/-- `func ToUpper(r rune) rune` (unicode.go:308) -/
 def ToUpper (r : Int32) : GoM Int32 := do
   let mut r_1 := r
   if r_1 ≤ 127 then
@@ -329,7 +337,7 @@ abbrev ToUpper.spec : Prop :=
   ∀ (r : Int32),
     ⦃ True ⦄ ToUpper r ⦃ fun result => (((97 ≤ r.toInt) ∧ (r.toInt ≤ 122)) → (result.toInt = (r.toInt - 32))) ∧ (((r.toInt ≤ 127) ∧ (¬ ((97 ≤ r.toInt) ∧ (r.toInt ≤ 122)))) → (result.toInt = r.toInt)) ⦄
 
-/-- `func ToLower(r rune) rune` (unicode.go:321) -/
+/-- `func ToLower(r rune) rune` (unicode.go:322) -/
 def ToLower (r : Int32) : GoM Int32 := do
   let mut r_1 := r
   if r_1 ≤ 127 then
@@ -343,7 +351,7 @@ abbrev ToLower.spec : Prop :=
   ∀ (r : Int32),
     ⦃ True ⦄ ToLower r ⦃ fun result => (((65 ≤ r.toInt) ∧ (r.toInt ≤ 90)) → (result.toInt = (r.toInt + 32))) ∧ (((r.toInt ≤ 127) ∧ (¬ ((65 ≤ r.toInt) ∧ (r.toInt ≤ 90)))) → (result.toInt = r.toInt)) ⦄
 
-/-- `func IsPrint(r rune) bool` (unicode.go:338) -/
+/-- `func IsPrint(r rune) bool` (unicode.go:339) -/
 def IsPrint (r : Int32) : GoM Bool := do
   if (conv r : UInt32) ≤ 255 then
     return decide (((← properties.get (conv (conv r : UInt8) : Int64)) &&& (128 : UInt8)) ≠ 0)
@@ -354,7 +362,7 @@ abbrev IsPrint.spec : Prop :=
   ∀ (r : Int32),
     ⦃ True ⦄ IsPrint r ⦃ fun result => ((0 ≤ r.toInt) ∧ (r.toInt ≤ 127)) → ((result = true) ↔ ((32 ≤ r.toInt) ∧ (r.toInt ≤ 126))) ⦄
 
-/-- `func IsLetter(r rune) bool` (unicode.go:348) -/
+/-- `func IsLetter(r rune) bool` (unicode.go:349) -/
 def IsLetter (r : Int32) : GoM Bool := do
   if (conv r : UInt32) ≤ 255 then
     return decide (((← properties.get (conv (conv r : UInt8) : Int64)) &&& (96 : UInt8)) ≠ 0)
@@ -365,7 +373,7 @@ abbrev IsLetter.spec : Prop :=
   ∀ (r : Int32),
     ⦃ True ⦄ IsLetter r ⦃ fun result => ((0 ≤ r.toInt) ∧ (r.toInt ≤ 127)) → ((result = true) ↔ (((65 ≤ r.toInt) ∧ (r.toInt ≤ 90)) ∨ ((97 ≤ r.toInt) ∧ (r.toInt ≤ 122)))) ⦄
 
-/-- `func IsNumber(r rune) bool` (unicode.go:359) -/
+/-- `func IsNumber(r rune) bool` (unicode.go:360) -/
 def IsNumber (r : Int32) : GoM Bool := do
   if (conv r : UInt32) ≤ 255 then
     return decide (((← properties.get (conv (conv r : UInt8) : Int64)) &&& (4 : UInt8)) ≠ 0)
@@ -376,7 +384,7 @@ abbrev IsNumber.spec : Prop :=
   ∀ (r : Int32),
     ⦃ True ⦄ IsNumber r ⦃ fun result => ((0 ≤ r.toInt) ∧ (r.toInt ≤ 127)) → ((result = true) ↔ ((48 ≤ r.toInt) ∧ (r.toInt ≤ 57))) ⦄
 
-/-- `func IsSpace(r rune) bool` (unicode.go:377) -/
+/-- `func IsSpace(r rune) bool` (unicode.go:378) -/
 def IsSpace (r : Int32) : GoM Bool := do
   if (conv r : UInt32) ≤ 255 then
     if (r = 9) ∨ (r = 10) ∨ (r = 11) ∨ (r = 12) ∨ (r = 13) ∨ (r = 32) ∨ (r = 133) ∨ (r = 160) then
@@ -389,7 +397,7 @@ abbrev IsSpace.spec : Prop :=
   ∀ (r : Int32),
     ⦃ True ⦄ IsSpace r ⦃ fun result => ((0 ≤ r.toInt) ∧ (r.toInt ≤ 255)) → ((result = true) ↔ (((((9 ≤ r.toInt) ∧ (r.toInt ≤ 13)) ∨ (r.toInt = 32)) ∨ (r.toInt = 133)) ∨ (r.toInt = 160))) ⦄
 
-/-- `func IsDigit(r rune) bool` (unicode.go:392) -/
+/-- `func IsDigit(r rune) bool` (unicode.go:393) -/
 def IsDigit (r : Int32) : GoM Bool := do
   if r ≤ 255 then
     return decide ((48 ≤ r) ∧ (r ≤ 57))
@@ -399,5 +407,83 @@ def IsDigit (r : Int32) : GoM Bool := do
 abbrev IsDigit.spec : Prop :=
   ∀ (r : Int32),
     ⦃ True ⦄ IsDigit r ⦃ fun result => (r.toInt ≤ 255) → ((result = true) ↔ ((48 ≤ r.toInt) ∧ (r.toInt ≤ 57))) ⦄
+
+/-- `func IsGraphic(r rune) bool` (unicode.go:405) -/
+def IsGraphic (r : Int32) : GoM Bool := do
+  if (conv r : UInt32) ≤ 255 then
+    return decide (((← properties.get (conv (conv r : UInt8) : Int64)) &&& (144 : UInt8)) ≠ 0)
+  return (← if (← if (← if (← if (← if (← is _L r) then pure true else (do return (← is _M r))) then pure true else (do return (← is _N r))) then pure true else (do return (← is _P r))) then pure true else (do return (← is _S r))) then pure true else (do return (← is _Zs r)))
+
+/-- The contract of `IsGraphic`. -/
+abbrev IsGraphic.spec : Prop :=
+  ∀ (r : Int32),
+    ⦃ True ⦄ IsGraphic r ⦃ fun result => ((0 ≤ r.toInt) ∧ (r.toInt ≤ 127)) → ((result = true) ↔ ((32 ≤ r.toInt) ∧ (r.toInt ≤ 126))) ⦄
+
+/-- `func IsControl(r rune) bool` (unicode.go:420) -/
+def IsControl (r : Int32) : GoM Bool := do
+  if (conv r : UInt32) ≤ 255 then
+    return decide (((← properties.get (conv (conv r : UInt8) : Int64)) &&& (1 : UInt8)) ≠ 0)
+  return false
+
+/-- The contract of `IsControl`. -/
+abbrev IsControl.spec : Prop :=
+  ∀ (r : Int32),
+    ⦃ True ⦄ IsControl r ⦃ fun result => (((0 ≤ r.toInt) ∧ (r.toInt ≤ 127)) → ((result = true) ↔ ((r.toInt ≤ 31) ∨ (r.toInt = 127)))) ∧ (((r.toInt < 0) ∨ (r.toInt > 255)) → (¬ (result = true))) ⦄
+
+/-- `func IsMark(r rune) bool` (unicode.go:429) -/
+def IsMark (r : Int32) : GoM Bool := do
+  return (← isExcludingLatin _M r)
+
+/-- The contract of `IsMark`. -/
+abbrev IsMark.spec : Prop :=
+  ∀ (r : Int32),
+    ⦃ True ⦄ IsMark r ⦃ fun _ => True ⦄
+
+/-- `func IsPunct(r rune) bool` (unicode.go:438) -/
+def IsPunct (r : Int32) : GoM Bool := do
+  if (conv r : UInt32) ≤ 255 then
+    return decide (((← properties.get (conv (conv r : UInt8) : Int64)) &&& (2 : UInt8)) ≠ 0)
+  return (← is _P r)
+
+/-- The contract of `IsPunct`. -/
+abbrev IsPunct.spec : Prop :=
+  ∀ (r : Int32),
+    ⦃ True ⦄ IsPunct r ⦃ fun result => ((0 ≤ r.toInt) ∧ (r.toInt ≤ 127)) → ((result = true) ↔ ((((((((((((33 ≤ r.toInt) ∧ (r.toInt ≤ 35)) ∨ ((37 ≤ r.toInt) ∧ (r.toInt ≤ 42))) ∨ ((44 ≤ r.toInt) ∧ (r.toInt ≤ 47))) ∨ (r.toInt = 58)) ∨ (r.toInt = 59)) ∨ (r.toInt = 63)) ∨ (r.toInt = 64)) ∨ ((91 ≤ r.toInt) ∧ (r.toInt ≤ 93))) ∨ (r.toInt = 95)) ∨ (r.toInt = 123)) ∨ (r.toInt = 125))) ⦄
+
+/-- `func IsSymbol(r rune) bool` (unicode.go:448) -/
+def IsSymbol (r : Int32) : GoM Bool := do
+  if (conv r : UInt32) ≤ 255 then
+    return decide (((← properties.get (conv (conv r : UInt8) : Int64)) &&& (8 : UInt8)) ≠ 0)
+  return (← isExcludingLatin _S r)
+
+/-- The contract of `IsSymbol`. -/
+abbrev IsSymbol.spec : Prop :=
+  ∀ (r : Int32),
+    ⦃ True ⦄ IsSymbol r ⦃ fun result => ((0 ≤ r.toInt) ∧ (r.toInt ≤ 127)) → ((result = true) ↔ (((((((r.toInt = 36) ∨ (r.toInt = 43)) ∨ ((60 ≤ r.toInt) ∧ (r.toInt ≤ 62))) ∨ (r.toInt = 94)) ∨ (r.toInt = 96)) ∨ (r.toInt = 124)) ∨ (r.toInt = 126))) ⦄
+
+/-- `func IsTitle(r rune) bool` (unicode.go:458) -/
+def IsTitle (r : Int32) : GoM Bool := do
+  if r ≤ 255 then
+    return false
+  return (← isExcludingLatin _Lt r)
+
+/-- The contract of `IsTitle`. -/
+abbrev IsTitle.spec : Prop :=
+  ∀ (r : Int32),
+    ⦃ True ⦄ IsTitle r ⦃ fun result => (r.toInt ≤ 255) → (¬ (result = true)) ⦄
+
+/-- `func ToTitle(r rune) rune` (unicode.go:469) -/
+def ToTitle (r : Int32) : GoM Int32 := do
+  let mut r_1 := r
+  if r_1 ≤ 127 then
+    if (97 ≤ r_1) ∧ (r_1 ≤ 122) then
+      r_1 := r_1 - 32
+    return r_1
+  return (← To 2 r_1)
+
+/-- The contract of `ToTitle`. -/
+abbrev ToTitle.spec : Prop :=
+  ∀ (r : Int32),
+    ⦃ True ⦄ ToTitle r ⦃ fun result => (((97 ≤ r.toInt) ∧ (r.toInt ≤ 122)) → (result.toInt = (r.toInt - 32))) ∧ (((r.toInt ≤ 127) ∧ (¬ ((97 ≤ r.toInt) ∧ (r.toInt ≤ 122)))) → (result.toInt = r.toInt)) ⦄
 
 end Go2Lean.Unicode

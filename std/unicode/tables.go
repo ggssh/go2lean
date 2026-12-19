@@ -1957,6 +1957,32 @@ var _Ll = RangeTable{
 	LatinOffset: 4,
 }
 
+var _Lt = RangeTable{
+	R16: []Range16{
+		{0x01c5, 0x01cb, 3},
+		{0x01f2, 0x1f88, 7574},
+		{0x1f89, 0x1f8f, 1},
+		{0x1f98, 0x1f9f, 1},
+		{0x1fa8, 0x1faf, 1},
+		{0x1fbc, 0x1fcc, 16},
+		{0x1ffc, 0x1ffc, 1},
+	},
+	R32:         []Range32{},
+	LatinOffset: 0,
+}
+
+var _Zs = RangeTable{
+	R16: []Range16{
+		{0x0020, 0x00a0, 128},
+		{0x1680, 0x2000, 2432},
+		{0x2001, 0x200a, 1},
+		{0x202f, 0x205f, 48},
+		{0x3000, 0x3000, 1},
+	},
+	R32:         []Range32{},
+	LatinOffset: 1,
+}
+
 var _White_Space = RangeTable{
 	R16: []Range16{
 		{0x0009, 0x000d, 1},

@@ -43,6 +43,10 @@ theorem _Lu_ok : _Lu.Ok := by decide +kernel
 theorem _Ll_ok : _Ll.Ok := by decide +kernel
 theorem _White_Space_ok : _White_Space.Ok := by decide +kernel
 
+theorem _Lt_ok : _Lt.Ok := by decide +kernel
+
+theorem _Zs_ok : _Zs.Ok := by decide +kernel
+
 /-- The goals that the contract of `is` or `isExcludingLatin` gives for a table. -/
 macro "table_ok " t:term : tactic => `(tactic| first
   | with_reducible exact RangeTable.Ok.latin $t
@@ -61,6 +65,21 @@ theorem props_letter : ∀ k, k < 128 →
     ((¬ properties.data[k]! &&& 96 = 0) ↔ ((65 ≤ k ∧ k ≤ 90) ∨ (97 ≤ k ∧ k ≤ 122))) := by
   decide +kernel
 theorem props_number : ∀ k, k < 128 → ((¬ properties.data[k]! &&& 4 = 0) ↔ (48 ≤ k ∧ k ≤ 57)) := by
+  decide +kernel
+
+theorem props_graphic : ∀ k, k < 128 → ((¬ properties.data[k]! &&& 144 = 0) ↔ (32 ≤ k ∧ k ≤ 126)) := by
+  decide +kernel
+
+theorem props_control : ∀ k, k < 128 → ((¬ properties.data[k]! &&& 1 = 0) ↔ (k ≤ 31 ∨ k = 127)) := by
+  decide +kernel
+
+theorem props_punct : ∀ k, k < 128 → ((¬ properties.data[k]! &&& 2 = 0) ↔
+    ((33 ≤ k ∧ k ≤ 35) ∨ (37 ≤ k ∧ k ≤ 42) ∨ (44 ≤ k ∧ k ≤ 47) ∨ k = 58 ∨ k = 59 ∨ k = 63 ∨ k = 64 ∨
+      (91 ≤ k ∧ k ≤ 93) ∨ k = 95 ∨ k = 123 ∨ k = 125)) := by
+  decide +kernel
+
+theorem props_symbol : ∀ k, k < 128 → ((¬ properties.data[k]! &&& 8 = 0) ↔
+    (k = 36 ∨ k = 43 ∨ (60 ≤ k ∧ k ≤ 62) ∨ k = 94 ∨ k = 96 ∨ k = 124 ∨ k = 126)) := by
   decide +kernel
 
 /-- The ASCII part of a contract: the entry of `properties` for `r`. -/
@@ -215,5 +234,61 @@ theorem IsDigit.correct : IsDigit.spec := by
   all_goals (try table_ok _Nd_ok)
   all_goals go_auto
 go_spec IsDigit.correct
+
+theorem IsGraphic.correct : IsGraphic.spec := by
+  intro r
+  vcgen [IsGraphic]
+  all_goals (try ascii_prop props_graphic)
+  all_goals (try table_ok _L_ok)
+  all_goals (try table_ok _M_ok)
+  all_goals (try table_ok _N_ok)
+  all_goals (try table_ok _P_ok)
+  all_goals (try table_ok _S_ok)
+  all_goals (try table_ok _Zs_ok)
+  all_goals go_auto
+go_spec IsGraphic.correct
+
+theorem IsControl.correct : IsControl.spec := by
+  intro r
+  vcgen [IsControl]
+  all_goals (try ascii_prop props_control)
+  all_goals go_auto
+go_spec IsControl.correct
+
+theorem IsMark.correct : IsMark.spec := by
+  intro r
+  vcgen [IsMark]
+  all_goals (try table_ok _M_ok)
+  all_goals go_auto
+go_spec IsMark.correct
+
+theorem IsPunct.correct : IsPunct.spec := by
+  intro r
+  vcgen [IsPunct]
+  all_goals (try ascii_prop props_punct)
+  all_goals (try table_ok _P_ok)
+  all_goals go_auto
+go_spec IsPunct.correct
+
+theorem IsSymbol.correct : IsSymbol.spec := by
+  intro r
+  vcgen [IsSymbol]
+  all_goals (try ascii_prop props_symbol)
+  all_goals (try table_ok _S_ok)
+  all_goals go_auto
+go_spec IsSymbol.correct
+
+theorem IsTitle.correct : IsTitle.spec := by
+  intro r
+  vcgen [IsTitle]
+  all_goals (try table_ok _Lt_ok)
+  all_goals go_auto
+go_spec IsTitle.correct
+
+theorem ToTitle.correct : ToTitle.spec := by
+  intro r
+  vcgen [ToTitle]
+  all_goals go_auto
+go_spec ToTitle.correct
 
 end Go2Lean.Unicode

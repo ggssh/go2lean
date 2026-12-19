@@ -11,7 +11,7 @@ func SplitAfter(a, b []byte) int { return len(bytes.SplitAfter(a, b)) }
 
 func Title(s string) string { return strings.Title(s) }
 
-func Punct(r rune) bool { return unicode.IsPunct(r) }
+func Fold(r rune) rune { return unicode.SimpleFold(r) }
 
 func Apply(f func(int) int, x int) int { return f(x) }
 

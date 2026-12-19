@@ -38,6 +38,8 @@ var libPackages = map[string]libPackage{
 	"unicode": {module: "Unicode", funcs: map[string]libFunc{
 		"IsLetter": {}, "IsDigit": {}, "IsNumber": {}, "IsSpace": {}, "IsUpper": {},
 		"IsLower": {}, "IsPrint": {}, "ToUpper": {}, "ToLower": {}, "To": {},
+		"IsGraphic": {}, "IsControl": {}, "IsMark": {}, "IsPunct": {}, "IsSymbol": {},
+		"IsTitle": {}, "ToTitle": {},
 	}},
 	"math/bits": {module: "Bits", funcs: map[string]libFunc{
 		"LeadingZeros": {}, "LeadingZeros8": {}, "LeadingZeros16": {}, "LeadingZeros32": {},

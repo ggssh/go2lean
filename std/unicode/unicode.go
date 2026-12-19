@@ -11,7 +11,8 @@
 //     entry as a value, not as &ranges[i].
 //   - The type of CaseRange.Delta is [MaxCase]rune, not d.
 //   - lookupCaseRange gives the index of the entry, or -1, not a pointer.
-//   - IsPrint calls is for each table of PrintRanges, not In.
+//   - IsPrint calls is for each table of PrintRanges, and IsGraphic for each
+//     table of GraphicRanges, not In.
 //   - Is is is, because its parameter is not a *RangeTable.
 //
 // TestSameAsStd checks that each function gives the same result as the
@@ -394,4 +395,83 @@ func IsDigit(r rune) bool {
 		return '0' <= r && r <= '9'
 	}
 	return isExcludingLatin(_Nd, r)
+}
+
+// IsGraphic reports whether the rune is defined as a Graphic by Unicode.
+// Such characters include letters, marks, numbers, punctuation, symbols, and
+// spaces, from categories [L], [M], [N], [P], [S], [Zs].
+//
+//lean:ensures 0 <= r && r <= 127 ==> result == (32 <= r && r <= 126)
+func IsGraphic(r rune) bool {
+	// We convert to uint32 to avoid the extra test for negative,
+	// and in the index we convert to uint8 to avoid the range check.
+	if uint32(r) <= MaxLatin1 {
+		return properties[uint8(r)]&pg != 0
+	}
+	return is(_L, r) || is(_M, r) || is(_N, r) || is(_P, r) || is(_S, r) || is(_Zs, r)
+}
+
+// IsControl reports whether the rune is a control character.
+// The [C] ([Other]) Unicode category includes more code points
+// such as surrogates; use [Is](C, r) to test for them.
+//
+//lean:ensures 0 <= r && r <= 127 ==> result == (r <= 31 || r == 127)
+//lean:ensures r < 0 || r > 255 ==> !result
+func IsControl(r rune) bool {
+	if uint32(r) <= MaxLatin1 {
+		return properties[uint8(r)]&pC != 0
+	}
+	// All control characters are < MaxLatin1.
+	return false
+}
+
+// IsMark reports whether the rune is a mark character (category [M]).
+func IsMark(r rune) bool {
+	// There are no mark characters in Latin-1.
+	return isExcludingLatin(_M, r)
+}
+
+// IsPunct reports whether the rune is a Unicode punctuation character
+// (category [P]).
+//
+//lean:ensures 0 <= r && r <= 127 ==> result == ((33 <= r && r <= 35) || (37 <= r && r <= 42) || (44 <= r && r <= 47) || r == 58 || r == 59 || r == 63 || r == 64 || (91 <= r && r <= 93) || r == 95 || r == 123 || r == 125)
+func IsPunct(r rune) bool {
+	if uint32(r) <= MaxLatin1 {
+		return properties[uint8(r)]&pP != 0
+	}
+	return is(_P, r)
+}
+
+// IsSymbol reports whether the rune is a symbolic character.
+//
+//lean:ensures 0 <= r && r <= 127 ==> result == (r == 36 || r == 43 || (60 <= r && r <= 62) || r == 94 || r == 96 || r == 124 || r == 126)
+func IsSymbol(r rune) bool {
+	if uint32(r) <= MaxLatin1 {
+		return properties[uint8(r)]&pS != 0
+	}
+	return isExcludingLatin(_S, r)
+}
+
+// IsTitle reports whether the rune is a title case letter.
+//
+//lean:ensures r <= 255 ==> !result
+func IsTitle(r rune) bool {
+	if r <= MaxLatin1 {
+		return false
+	}
+	return isExcludingLatin(_Lt, r)
+}
+
+// ToTitle maps the rune to title case.
+//
+//lean:ensures 97 <= r && r <= 122 ==> result == r - 32
+//lean:ensures r <= 127 && !(97 <= r && r <= 122) ==> result == r
+func ToTitle(r rune) rune {
+	if r <= MaxASCII {
+		if 'a' <= r && r <= 'z' { // title case is upper case for ASCII
+			r -= 'a' - 'A'
+		}
+		return r
+	}
+	return To(TitleCase, r)
 }

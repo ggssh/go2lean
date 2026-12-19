@@ -60,7 +60,8 @@ package unicode
 		t    *std.RangeTable
 	}{
 		{"_L", std.L}, {"_M", std.M}, {"_N", std.N}, {"_Nd", std.Nd}, {"_P", std.P},
-		{"_S", std.S}, {"_Lu", std.Upper}, {"_Ll", std.Lower}, {"_White_Space", std.White_Space},
+		{"_S", std.S}, {"_Lu", std.Upper}, {"_Ll", std.Lower}, {"_Lt", std.Title}, {"_Zs", std.Zs},
+		{"_White_Space", std.White_Space},
 	} {
 		fmt.Fprintf(&b, "var %s = RangeTable{\n\tR16: []Range16{\n", tab.name)
 		for _, r := range tab.t.R16 {

@@ -4,9 +4,9 @@ input.go:10:47: bytes.SplitAfter has no model in go2lean dev
 input.go:12:38: strings.Title has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=strings.Title, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+strings.Title
-input.go:14:34: unicode.IsPunct has no model in go2lean dev
+input.go:14:33: unicode.SimpleFold has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=unicode.IsPunct, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+unicode.IsPunct
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=unicode.SimpleFold, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+unicode.SimpleFold
 input.go:18:32: slices.MaxFunc has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/45

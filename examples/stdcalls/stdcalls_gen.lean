@@ -254,6 +254,36 @@ abbrev Kind.spec : Prop :=
   ∀ (r : Int32),
     ⦃ True ⦄ Kind r ⦃ fun result => ((0 ≤ result.toInt) ∧ (result.toInt ≤ 4)) ∧ (((65 ≤ r.toInt) ∧ (r.toInt ≤ 90)) → (result.toInt = 1)) ∧ (((97 ≤ r.toInt) ∧ (r.toInt ≤ 122)) → (result.toInt = 2)) ∧ (((48 ≤ r.toInt) ∧ (r.toInt ≤ 57)) → (result.toInt = 3)) ∧ (((0 ≤ r.toInt) ∧ (r.toInt < 32)) → (result.toInt = 0)) ⦄
 
+/-- `func Class(r rune) int` (unicode.go:79) -/
+def Class (r : Int32) : GoM Int64 := do
+  if (← Go2Lean.Unicode.IsControl r) then
+    return 1
+  else if (← Go2Lean.Unicode.IsPunct r) then
+    return 2
+  else if (← Go2Lean.Unicode.IsSymbol r) then
+    return 3
+  else if (← Go2Lean.Unicode.IsMark r) then
+    return 4
+  else if (← Go2Lean.Unicode.IsTitle r) then
+    return 5
+  else if (← Go2Lean.Unicode.IsGraphic r) then
+    return 6
+  return 0
+
+/-- The contract of `Class`. -/
+abbrev Class.spec : Prop :=
+  ∀ (r : Int32),
+    ⦃ True ⦄ Class r ⦃ fun result => ((0 ≤ result.toInt) ∧ (result.toInt ≤ 6)) ∧ (((0 ≤ r.toInt) ∧ (r.toInt < 32)) → (result.toInt = 1)) ∧ (((((r.toInt = 33) ∨ (r.toInt = 44)) ∨ (r.toInt = 46)) ∨ (r.toInt = 63)) → (result.toInt = 2)) ∧ (((((r.toInt = 43) ∨ (r.toInt = 60)) ∨ (r.toInt = 61)) ∨ (r.toInt = 62)) → (result.toInt = 3)) ⦄
+
+/-- `func TitleOf(r rune) rune` (unicode.go:101) -/
+def TitleOf (r : Int32) : GoM Int32 := do
+  return (← Go2Lean.Unicode.ToTitle r)
+
+/-- The contract of `TitleOf`. -/
+abbrev TitleOf.spec : Prop :=
+  ∀ (r : Int32),
+    ⦃ True ⦄ TitleOf r ⦃ fun result => (((97 ≤ r.toInt) ∧ (r.toInt ≤ 122)) → (result.toInt = (r.toInt - 32))) ∧ (((r.toInt ≤ 127) ∧ (¬ ((97 ≤ r.toInt) ∧ (r.toInt ≤ 122)))) → (result.toInt = r.toInt)) ⦄
+
 /-- `func FirstRune(s string) (r rune, size int)` (utf8.go:16) -/
 def FirstRune (s : GoString) : GoM (Int32 × Int64) := do
   let mut r : Int32 := 0

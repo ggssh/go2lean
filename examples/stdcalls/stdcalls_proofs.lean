@@ -212,4 +212,14 @@ theorem Kind.correct : Kind.spec := by
   go_verify [Kind]
 go_spec Kind.correct
 
+theorem Class.correct : Class.spec := by
+  intro r
+  go_verify [Class]
+go_spec Class.correct
+
+theorem TitleOf.correct : TitleOf.spec := by
+  intro r
+  go_verify [TitleOf]
+go_spec TitleOf.correct
+
 end examples.stdcalls
