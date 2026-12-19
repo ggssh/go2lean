@@ -6,6 +6,3 @@ input.go:16:30: unsupported: the regexp syntax [: (go2lean models literals, ., c
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:22:9: unsupported: comparison of a slice with nil (the model has no nil slice that is different from an empty slice)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/61
-input.go:26:9: regexp.Regexp.Split has no model in go2lean dev
-    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=regexp.Regexp.Split, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+regexp.Regexp.Split

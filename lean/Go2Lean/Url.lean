@@ -1,5 +1,5 @@
 /-
-Models of `net/url` (issue #70): `url.Parse`, `URL.String`, `URL.Hostname`,
+Models of `net/url` (issue #70): `url.Parse`, `URL.String`, `URL.Redacted`, `URL.Hostname`,
 `URL.Port`, `URL.EscapedPath`, `Userinfo`, `url.QueryEscape`,
 `url.QueryUnescape`, `url.PathEscape` and `url.PathUnescape`.
 
@@ -12,7 +12,7 @@ puts `quoteText` in place of `strconv.Quote`, as the `strconv` errors do.
 | Go | Model |
 |---|---|
 | `url.Parse(s)` | `Std.urlParse` (a `*url.URL`, which is an `Option URL`, and an error) |
-| `u.String()` | `Std.urlString` |
+| `u.String()`, `u.Redacted()` | `Std.urlString`, `Std.urlRedacted` |
 | `u.Hostname()`, `u.Port()`, `u.EscapedPath()` | `Std.urlHostname`, `urlPort`, `urlEscapedPath` |
 | `u.IsAbs()`, `u.RequestURI()` | `Std.urlIsAbs`, `urlRequestURI` |
 | `url.QueryEscape(s)`, `url.PathEscape(s)` | `Std.urlQueryEscape`, `urlPathEscape` |
@@ -347,6 +347,15 @@ def splitHostPort (hp : B) : B × B :=
   if hasPrefix [byte '['] host && host.getLast? == some (byte ']') then (host.drop 1 |>.dropLast, port)
   else (host, port)
 
+/-- Mask a present password, including an explicitly empty one, before rendering. -/
+def redacted (u : URL) : URL :=
+  match u.User with
+  | some ui =>
+    if ui.passwordSet then
+      { u with User := some { ui with password := GoString.ofBytes (msg "xxxxx") } }
+    else u
+  | none => u
+
 end Url
 
 namespace Std
@@ -368,6 +377,24 @@ def urlString (u : URL) : GoM GoString := pure (GoString.ofBytes (Url.toBytes u)
 @[spec] theorem urlString_spec (u : URL) :
     ⦃ True ⦄ urlString u ⦃ fun r => r = GoString.ofBytes (Url.toBytes u) ⦄ := by
   vcgen [urlString]
+
+/-- Go `u.Redacted()` returns the empty string for a nil receiver. -/
+def urlRedacted (u : Option URL) : GoM GoString :=
+  match u with
+  | none => pure default
+  | some v => urlString (Url.redacted v)
+
+@[spec] theorem urlRedacted_spec (u : Option URL) :
+    ⦃ True ⦄ urlRedacted u ⦃ fun r => r = match u with
+      | none => default
+      | some v => GoString.ofBytes (Url.toBytes (Url.redacted v)) ⦄ := by
+  cases u <;> vcgen [urlRedacted] <;> assumption
+
+/-- If only the password changes, the redacted URL stays the same. -/
+theorem urlRedacted_password (u : URL) (name p q : GoString) :
+    urlRedacted (some { u with User := some ⟨name, p, true⟩ }) =
+    urlRedacted (some { u with User := some ⟨name, q, true⟩ }) := by
+  rfl
 
 /-- Go `u.EscapedPath()`. -/
 def urlEscapedPath (u : URL) : GoM GoString := pure (GoString.ofBytes (Url.escapedPath u))

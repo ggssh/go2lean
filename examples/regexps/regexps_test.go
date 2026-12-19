@@ -59,3 +59,43 @@ func TestLimits(t *testing.T) {
 		t.Errorf("SameName %q", got)
 	}
 }
+
+func TestSplit(t *testing.T) {
+	for _, tc := range []struct {
+		pattern, s string
+		n          int
+		want       []string
+	}{
+		{",", "a,b", 0, nil},
+		{",", "a,b", 1, []string{"a,b"}},
+		{",", "a,b,c", 2, []string{"a", "b,c"}},
+		{",", ",a,,", -1, []string{"", "a", "", ""}},
+		{"a*", "", -1, []string{""}},
+		{"^|$", "abc", -1, []string{"abc"}},
+		{"", "", -1, []string{}},
+		{"", "éa\xff", -1, []string{"é", "a", "\xff"}},
+	} {
+		if got := Split(tc.pattern, tc.s, tc.n); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("Split(%q, %q, %d) = %q, want %q", tc.pattern, tc.s, tc.n, got, tc.want)
+		}
+	}
+}
+
+func TestMatchBytes(t *testing.T) {
+	for _, tc := range []struct {
+		pattern string
+		b       []byte
+		want    bool
+	}{
+		{"^$", nil, true},
+		{"^.$", []byte("é"), true},
+		{"^.$", []byte("ab"), false},
+		{"^\uFFFD$", []byte{0xff}, true},
+		{"a.b", []byte{'a', 0, 'b'}, true},
+		{"(", []byte("invalid pattern"), false},
+	} {
+		if got, text := MatchBytes(tc.pattern, tc.b); got != tc.want || text != tc.want {
+			t.Errorf("MatchBytes(%q, %q) = %t, %t, want both %t", tc.pattern, tc.b, got, text, tc.want)
+		}
+	}
+}
