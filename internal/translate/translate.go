@@ -442,6 +442,9 @@ type translator struct {
 	sysByObj    map[types.Object]*ast.FuncDecl
 	sysCells    map[types.Object]bool
 	sysAssigned map[types.Object]bool
+	sysFlat     map[types.Object]bool // struct variables with one local for each field
+	sysParamObj map[types.Object]bool // the parameters of the functions of a system
+	sysStrings  map[string]int        // the number of each string constant
 	errs        []*Error
 	cur         ast.Node                   // the declaration that is translated now, for internal errors
 	scope       *scope                     // which declarations must be translated

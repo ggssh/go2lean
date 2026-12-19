@@ -251,3 +251,57 @@ func TestSharedForms(t *testing.T) {
 		}
 	}
 }
+
+// TestValues checks each form of value (strings, structs, arrays, slices
+// and maps): the end of the name of each program of testdata/values says
+// what the search must find. Each program checks its own results, and
+// panics on a wrong one. In Go, the programs with Panic in the name panic,
+// the race detector reports the ones with Race in the name, and each other
+// one runs to its end.
+func TestValues(t *testing.T) {
+	res, err := Run(filepath.Join("testdata", "values"), lean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 20 {
+		t.Fatalf("%d programs, want 20", len(res))
+	}
+	for _, r := range res {
+		var want string
+		switch {
+		case strings.HasSuffix(r.System, "Panic"):
+			want = "PANIC"
+		case strings.HasSuffix(r.System, "Race"):
+			want = "DATA RACE"
+		case strings.HasSuffix(r.System, "Invariant"):
+			want = "INVARIANT forall i < len(votes) :: votes[i] <= 1 is false"
+		default:
+			want = "no deadlock, no panic and no data race"
+		}
+		if !strings.Contains(r.Output, want) || r.OK != strings.HasSuffix(r.System, "OK") {
+			t.Errorf("%s: want %q, got:\n%s", r.System, want, r.Output)
+		}
+	}
+}
+
+// TestReplicatedLog checks the replicated log (examples/replog), whose state
+// has slices in an array and whose invariants have a forall. With the bug of
+// testdata/replogbad, the leader counts a late ack, and commits an entry
+// that no follower has.
+func TestReplicatedLog(t *testing.T) {
+	res, err := Run(filepath.Join("..", "..", "examples", "replog"), lean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 1 || !res[0].OK || !strings.Contains(res[0].Output, "no data race, and each invariant holds") {
+		t.Fatalf("replog: %+v", res)
+	}
+	res, err = Run(filepath.Join("testdata", "replogbad"), lean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "INVARIANT forall k < c.commit[0] :: len(c.logs[1]) > k || len(c.logs[2]) > k is false"
+	if len(res) != 1 || res[0].OK || !strings.Contains(res[0].Output, want) {
+		t.Fatalf("replogbad: the commit with no majority was not found: %+v", res)
+	}
+}

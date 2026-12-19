@@ -1,22 +1,18 @@
 input.go:13:1: unsupported: a method with a receiver that is not a pointer to a struct in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:15:1: unsupported: a parameter that is a struct (use a pointer to it) in a concurrent program
+input.go:15:1: unsupported: a parameter that is a struct with a lock in it, or one that the function shares (use a pointer to it) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:24:2: unsupported: a copy of a struct (use a pointer to it) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:25:2: unsupported: a pointer to a struct with no value in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:26:2: unsupported: the field name (a field is an integer, a boolean, a channel, a pointer to an integer, a sync.Mutex, a sync.WaitGroup, an atomic type or a struct of these) in a concurrent program
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:26:11: unsupported: this expression in a concurrent program
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:28:10: unsupported: a copy of a struct (use a pointer to it) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:29:11: unsupported: a channel of structs or of pointers to structs in a concurrent program
+input.go:29:11: unsupported: a channel of pointers to structs, or of structs with a lock in them in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:30:2: unsupported: a loop variable i that is shared (with & or in a function literal that changes it): copy it to a variable first in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:37:2: unsupported: the variable ch in a function literal, which the program assigns after its declaration (only an integer or a boolean can be shared this way) in a concurrent program
+input.go:37:2: unsupported: the variable ch in a function literal, which the program assigns after its declaration (only an integer, a boolean, a string, an array, a slice or a map can be shared this way) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:40:2: unsupported: this value of a pointer to a struct (only &T{...}, new(T), &c and another pointer variable) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

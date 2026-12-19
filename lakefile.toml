@@ -98,6 +98,8 @@ roots = [
   "examples.semantics.semantics_proofs",
   "examples.shapes.shapes_gen",
   "examples.shapes.shapes_proofs",
+  "examples.replog.replog_gen",
+  "examples.replog.replog_proofs",
   "examples.shared.shared_gen",
   "examples.shared.shared_proofs",
   "examples.sort.sort_gen",

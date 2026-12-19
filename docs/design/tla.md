@@ -1,6 +1,6 @@
 # Design: doing the job of TLA+
 
-Status: proposed. Steps 1 to 3 are started (`PLAN.md` 8.68, 8.69 and 8.71): invariants, `select`, calls, shared memory and the data race check are done. The other steps are not agreed yet.
+Status: proposed. Steps 1 to 4 are started (`PLAN.md` 8.68, 8.69, 8.71 and 8.75): invariants, `select`, calls, shared memory, the data race check and values are done. The other steps are not agreed yet.
 
 ## 1. The problem
 
@@ -76,6 +76,15 @@ TLA+ specs use sets, sequences and records. The model has `Int`.
 - Not planned: unbounded data, and sets of sets.
 
 Exit test: a model of a replicated log with three nodes, where each log is a slice with a bound of 3. An invariant says that two committed logs agree on their common prefix.
+
+As built: the model has nested values (`Conc.Val`: an integer or a list of values), so a struct, an array, a slice and a map are each one value, as a record, a sequence and a function are in TLA+. This is not the "one local for each field" and `List Int` of the plan above: nested values make `[3][]int` and a slice of structs work with no new instructions. `//lean:always` has `forall i < n :: cond`. `examples/replog` is the exit test: three nodes, the logs in a `[3][]int`, messages that are structs, and three invariants (a node commits only what it has; two nodes agree on what both have committed; an entry that the leader has committed is on a follower too). `internal/explore/testdata/replogbad` is a leader that counts a late ack: `explore` finds the commit with no majority in 4 seconds.
+
+Not as planned:
+
+- There is no bound and no error state for `append`. A slice grows as an integer does, and the search stops at its limit of states if the program has no bound of its own.
+- The proofs of `examples/replog` are for a log of 1 entry (544 states, about 2 minutes for the four proofs). With 2 entries the program has 6029 states: `explore` checks them in 2.5 minutes, and the kernel proof was not tried. The exit test asked for 3. This is the limit that step 5 is for.
+- Slices and maps have one owner: the translator rejects each copy, and `slices.Clone` and `maps.Clone` are the way to copy. A shared slice is one cell, so the race check is coarser than Go's for elements.
+- Not done: sets as a type (a `map[K]bool` does the job), `range` over a map, `cap`, `copy`, `append(a, b...)`, string operations other than `==`, and a struct value with a method that has a value receiver.
 
 ### Step 5: scale (G5, the first half). Large
 

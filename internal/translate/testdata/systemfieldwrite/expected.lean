@@ -14,13 +14,12 @@ def Main.system : Conc.Sys := { main := 0, funcs := [
     code := [
       .spawn 1 [],
       .ret []] },
-  { name := "worker", nlocals := 3,
-    pos := ["input.go:6", "input.go:6", "input.go:7", "input.go:7", "input.go:8"],
+  { name := "worker", nlocals := 2,
+    pos := ["input.go:6", "input.go:7", "input.go:7", "input.go:8"],
     code := [
-      .alloc 1 [(.lit 0)],
-      .assign 0 (.add (.var 1) (.lit 0)),
-      .assign 2 (.lit 3),
-      .store (.var 0) (.var 2) false,
+      .assign 0 (.snoc .nil (.lit 0)),
+      .assign 1 (.lit 3),
+      .assign 0 (.update (.var 0) (.lit 0) (.var 1)),
       .ret []] }] }
 
 end systemfieldwrite

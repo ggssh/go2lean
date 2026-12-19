@@ -97,8 +97,26 @@ func (t *translator) sysCaptures(lit *ast.FuncLit) []types.Object {
 func (t *translator) sysAnalyze(order []*ast.FuncDecl) {
 	t.sysCells = map[types.Object]bool{}
 	t.sysAssigned = map[types.Object]bool{}
+	t.sysFlat = map[types.Object]bool{}
+	t.sysParamObj = map[types.Object]bool{}
 	addr := map[types.Object]bool{}
 	captured := map[types.Object]bool{}
+	part := map[types.Object]bool{} // a part of the variable is assigned
+	// root gives the variable that a field or an element is a part of.
+	var root func(e ast.Expr) types.Object
+	root = func(e ast.Expr) types.Object {
+		switch e := ast.Unparen(e).(type) {
+		case *ast.Ident:
+			return t.info.Uses[e]
+		case *ast.IndexExpr:
+			return root(e.X)
+		case *ast.SelectorExpr:
+			if _, ok := t.info.Selections[e]; ok {
+				return root(e.X)
+			}
+		}
+		return nil
+	}
 	// Go 1.22 makes a new variable for each iteration of a for loop, and the
 	// post statement changes the new one. So i++ in the post statement is no
 	// change of the variable that a function literal of the body has.
@@ -107,6 +125,23 @@ func (t *translator) sysAnalyze(order []*ast.FuncDecl) {
 		if id, ok := ast.Unparen(e).(*ast.Ident); ok {
 			if obj := t.info.Uses[id]; obj != nil {
 				t.sysAssigned[obj] = true
+			}
+			return
+		}
+		if obj := root(e); obj != nil {
+			part[obj] = true
+		}
+	}
+	for _, fd := range order {
+		ft := fd.Type
+		if lit := t.sysLitOf[fd]; lit != nil {
+			ft = lit.Type
+		}
+		for _, f := range ft.Params.List {
+			for _, id := range f.Names {
+				if obj := t.info.Defs[id]; obj != nil {
+					t.sysParamObj[obj] = true
+				}
 			}
 		}
 	}
@@ -158,26 +193,65 @@ func (t *translator) sysAnalyze(order []*ast.FuncDecl) {
 					}
 				}
 			case *ast.UnaryExpr:
-				if id, ok := ast.Unparen(n.X).(*ast.Ident); ok && n.Op == token.AND {
+				if n.Op != token.AND {
+					break
+				}
+				if id, ok := ast.Unparen(n.X).(*ast.Ident); ok {
 					if obj := t.info.Uses[id]; obj != nil {
 						addr[obj] = true
+					}
+				}
+				// &c and &c.f: the struct c has one local for each field.
+				if obj := root(n.X); obj != nil {
+					t.sysFlat[obj] = true
+				}
+			case *ast.CallExpr:
+				if id, ok := ast.Unparen(n.Fun).(*ast.Ident); ok && len(n.Args) > 0 {
+					if b, ok := t.info.Uses[id].(*types.Builtin); ok && b.Name() == "delete" {
+						assign(n.Args[0])
+					}
+				}
+				// c.M() for a method of *T: the same as (&c).M().
+				if sel, ok := ast.Unparen(n.Fun).(*ast.SelectorExpr); ok {
+					if s, ok := t.info.Selections[sel]; ok && s.Kind() == types.MethodVal {
+						if obj := root(sel.X); obj != nil {
+							t.sysFlat[obj] = true
+						}
 					}
 				}
 			case *ast.FuncLit:
 				for _, obj := range t.sysCaptures(n) {
 					captured[obj] = true
+					t.sysFlat[obj] = true
 				}
 			}
 			return true
 		})
 	}
+	// A struct with one local for each field keeps them when a field
+	// changes. Each other variable with a part that changes is assigned.
+	for obj := range part {
+		if _, ptr := obj.Type().(*types.Pointer); sysStruct(obj.Type()) != nil && (ptr || !sysVal(obj.Type()) || t.sysFlat[obj]) {
+			continue
+		}
+		t.sysAssigned[obj] = true
+	}
+	// cell says that a shared variable of the type is one cell: an integer,
+	// a boolean, a string, an array, a slice and a map.
+	cell := func(ty types.Type) bool {
+		if sysIntBool(ty) {
+			return true
+		}
+		_, isChan := ty.Underlying().(*types.Chan)
+		return sysVal(ty) && !isChan && sysStruct(ty) == nil
+	}
 	for obj := range addr {
-		if sysIntBool(obj.Type()) {
+		if cell(obj.Type()) {
 			t.sysCells[obj] = true
 		}
 	}
 	for obj := range captured {
-		if sysIntBool(obj.Type()) && t.sysAssigned[obj] {
+		if cell(obj.Type()) && t.sysAssigned[obj] {
 			t.sysCells[obj] = true
 		}
 	}
@@ -248,6 +322,9 @@ func (sf *sysFunc) fieldKind(ty types.Type) string {
 		return "struct"
 	case sysIntBool(ty):
 		return "cell"
+	case sysVal(ty):
+		// A string, an array, a slice or a map: one cell with the value.
+		return "cell"
 	}
 	return "bad"
 }
@@ -312,7 +389,7 @@ func (sf *sysFunc) tupleOf(e ast.Expr) (int, *types.Struct, bool) {
 			break
 		}
 		if i, ok := sf.locals[obj]; ok {
-			if st := sysStruct(obj.Type()); st != nil {
+			if st := sysStruct(obj.Type()); st != nil && sf.flat(obj) {
 				return i, st, true
 			}
 		}
@@ -355,7 +432,14 @@ func (sf *sysFunc) addr(e ast.Expr) (string, bool) {
 			return fmt.Sprintf("(.var %d)", i), true
 		}
 	case *ast.StarExpr:
-		if p, ok := sf.t.info.Types[e.X].Type.(*types.Pointer); ok && (sysIntBool(p.Elem()) || sysAtomic(p.Elem())) {
+		tv, ok := sf.t.info.Types[e.X]
+		if !ok && sf.invInfo != nil {
+			tv, ok = sf.invInfo.Types[e.X]
+		}
+		if !ok {
+			break
+		}
+		if p, ok := tv.Type.(*types.Pointer); ok && (sysIntBool(p.Elem()) || sysAtomic(p.Elem())) {
 			return sf.expr(e.X), true
 		}
 	case *ast.SelectorExpr:
@@ -364,7 +448,7 @@ func (sf *sysFunc) addr(e ast.Expr) (string, bool) {
 				return fmt.Sprintf("(.var %d)", slot), true
 			}
 			if kind == "bad" {
-				sf.errorf(e, "the field "+e.Sel.Name+" (a field is an integer, a boolean, a channel, a pointer to an integer, a sync.Mutex, a sync.WaitGroup, an atomic type or a struct of these)")
+				sf.errorf(e, "the field "+e.Sel.Name+" (a field is an integer, a boolean, a string, a channel, an array, a slice, a map, a pointer to an integer, a sync.Mutex, a sync.WaitGroup, an atomic type or a struct of these)")
 				return "(.lit 0)", true
 			}
 		}
@@ -396,7 +480,7 @@ func (sf *sysFunc) dst(l ast.Expr, at ast.Node) (int, func()) {
 			sf.errorf(l, "this assignment target")
 			return sf.tmp(), none
 		}
-		if sysStruct(obj.Type()) != nil {
+		if sf.flat(obj) {
 			sf.errorf(at, "this assignment of a struct")
 			return sf.tmp(), none
 		}
@@ -413,9 +497,15 @@ func (sf *sysFunc) dst(l ast.Expr, at ast.Node) (int, func()) {
 		}
 		return tmp, func() { sf.emit(at, fmt.Sprintf(".store (.var %d) (.var %d) false", slot, tmp)) }
 	}
-	if a, ok := sf.addr(l); ok {
+	if p, ok := sf.placeOf(l); ok {
 		tmp := sf.tmp()
-		return tmp, func() { sf.emit(at, fmt.Sprintf(".store %s (.var %d) false", a, tmp)) }
+		return tmp, func() {
+			if len(p.steps) == 0 {
+				sf.emit(at, fmt.Sprintf(".store %s (.var %d) false", p.addr, tmp))
+				return
+			}
+			sf.writePlace(p, sf.rootValue(p, at), func(string) string { return fmt.Sprintf("(.var %d)", tmp) }, at)
+		}
 	}
 	sf.errorf(l, "this assignment target")
 	return sf.tmp(), none
@@ -433,11 +523,13 @@ func (sf *sysFunc) plain(obj types.Object, at ast.Node, what string) int {
 // assign translates l = r and l := r for one variable.
 func (sf *sysFunc) assign(l, r ast.Expr, at ast.Node) {
 	if id, ok := ast.Unparen(l).(*ast.Ident); ok && id.Name != "_" {
-		if obj := sf.obj(id); obj != nil && sysStruct(obj.Type()) != nil {
+		if obj := sf.obj(id); obj != nil && sf.flat(obj) {
 			sf.assignStruct(obj, r, at)
 			return
 		}
 	}
+	sf.assignCheck(l, r)
+	sf.paramCheck(l, at)
 	slot, flush := sf.dst(l, at)
 	if sf.t.info.Types[r].IsNil() {
 		// The nil of the type of l.
@@ -537,10 +629,15 @@ func (sf *sysFunc) allocStruct(base int, st *types.Struct, lit *ast.CompositeLit
 				}
 			case "cell":
 				init := "(.lit 0)"
-				if sf.kind(f.Type()) == "chan" {
-					init = "(.lit (-1))" // a nil channel
+				if !sysAtomic(f.Type()) {
+					if _, ptr := f.Type().(*types.Pointer); !ptr {
+						init = sf.zero(f.Type()) // a nil channel is -1
+					}
 				}
-				if val != nil {
+				if val != nil && sf.t.info.Types[val].IsNil() {
+					init = sf.nilOf(f.Type(), val)
+				} else if val != nil {
+					sf.copyCheck(val)
 					tmp := sf.tmp()
 					sf.assignTo(tmp, val, at)
 					init = fmt.Sprintf("(.var %d)", tmp)
@@ -591,14 +688,18 @@ func (sf *sysFunc) args(c *ast.CallExpr, fd *ast.FuncDecl) []string {
 			tuple(sel.X)
 		}
 	}
-	for _, a := range c.Args {
+	for i, a := range c.Args {
 		ty := sf.t.info.Types[a].Type
-		if sysStruct(ty) != nil {
+		if flatType(ty) {
 			if _, ptr := ty.(*types.Pointer); !ptr {
 				sf.errorf(a, "a copy of a struct (use a pointer to it)")
 				continue
 			}
 			tuple(a)
+			continue
+		}
+		if sig, ok := sf.t.info.Types[c.Fun].Type.(*types.Signature); ok && i < sig.Params().Len() {
+			out = append(out, sf.exprOf(a, sig.Params().At(i).Type())) // nil is the nil of the parameter
 			continue
 		}
 		out = append(out, sf.expr(a))
@@ -619,9 +720,13 @@ func (sf *sysFunc) captureArgs(lit *ast.FuncLit, at ast.Node) []string {
 			continue
 		}
 		if sf.t.sysAssigned[obj] && !sf.isCell(obj) {
-			sf.errorf(at, "the variable "+obj.Name()+" in a function literal, which the program assigns after its declaration (only an integer or a boolean can be shared this way)")
+			sf.errorf(at, "the variable "+obj.Name()+" in a function literal, which the program assigns after its declaration (only an integer, a boolean, a string, an array, a slice or a map can be shared this way)")
 		}
-		for k := 0; k < sf.width(obj.Type()); k++ {
+		if sysHasRef(obj.Type()) && sf.t.sysParamObj[obj] && !sf.flat(obj) {
+			// The caller of the function has the elements too.
+			sf.errorf(at, "the slice or map parameter "+obj.Name()+" in a function literal (copy it with slices.Clone or maps.Clone first)")
+		}
+		for k := 0; k < sf.widthOf(obj); k++ {
 			out = append(out, fmt.Sprintf("(.var %d)", i+k))
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"go/token"
 	"go/types"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -21,7 +22,8 @@ import (
 // The goroutines communicate with channels, and synchronize with
 // sync.WaitGroup and sync.Mutex. A variable that two goroutines can use is a
 // cell of the state, and a data race on it is a bad state (sysshared.go).
-// Values are integers and booleans.
+// Values are integers, and lists of values for structs, arrays, slices and
+// maps (sysvalues.go).
 
 // sysFunc is the translation of one function of a system.
 type sysFunc struct {
@@ -33,6 +35,8 @@ type sysFunc struct {
 	code    []string              // Lean Instr terms
 	pos     []string
 	locals  map[types.Object]int
+	params  map[types.Object]bool // the parameters
+	invEnv  []types.Object        // the variables of the quantifiers around a condition
 	nlocals int
 	loops   []loopLabels
 	defers  [][]string // instructions of the deferred calls
@@ -194,7 +198,7 @@ func (t *translator) systemDecl(entry *ast.FuncDecl, funcs []*ast.FuncDecl) stri
 	var parts []string
 	var invs []sysInvariant
 	for _, fd := range order {
-		sf := &sysFunc{fd: fd, lit: t.sysLitOf[fd], fid: index[fd], index: index, locals: map[types.Object]int{}, t: t, labelAt: map[int]int{}}
+		sf := &sysFunc{fd: fd, lit: t.sysLitOf[fd], fid: index[fd], index: index, locals: map[types.Object]int{}, params: map[types.Object]bool{}, t: t, labelAt: map[int]int{}}
 		if fd == entry {
 			invs = sf.invariants()
 		}
@@ -204,6 +208,14 @@ func (t *translator) systemDecl(entry *ast.FuncDecl, funcs []*ast.FuncDecl) stri
 	name := leanName(entry.Name.Name)
 	var b strings.Builder
 	pos := t.fset.Position(entry.Pos())
+	if len(t.sysStrings) > 0 {
+		// A string of the program is a number in the model.
+		names := make([]string, len(t.sysStrings))
+		for str, n := range t.sysStrings {
+			names[n-1] = fmt.Sprintf("%d is %s", n, docText(strconv.Quote(str)))
+		}
+		fmt.Fprintf(&b, "-- The strings of the package are numbers: 0 is \"\", %s.\n", strings.Join(names, ", "))
+	}
 	fmt.Fprintf(&b, "/-- The concurrent program that `%s` starts (%s:%d): a state machine. -/\n",
 		entry.Name.Name, filepath.Base(pos.Filename), pos.Line)
 	fmt.Fprintf(&b, "def %s.system : Conc.Sys := { main := 0, funcs := [\n%s] }\n", name, strings.Join(parts, ",\n"))
@@ -249,7 +261,7 @@ func (sf *sysFunc) invariants() []sysInvariant {
 		if d.kind != "always" {
 			continue
 		}
-		e, err := parser.ParseExpr(d.text)
+		e, err := parser.ParseExpr(forallRewrite(d.text))
 		if err != nil {
 			msg := err.Error()
 			if el, ok := err.(scanner.ErrorList); ok && len(el) > 0 {
@@ -259,6 +271,7 @@ func (sf *sysFunc) invariants() []sysInvariant {
 			continue
 		}
 		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Uses: map[*ast.Ident]types.Object{},
+			Defs:       map[*ast.Ident]types.Object{},
 			Selections: map[*ast.SelectorExpr]*types.Selection{}}
 		// The scope at the end of the body: the variables of its top level.
 		if err := types.CheckExpr(t.fset, t.pkg, sf.fd.Body.Rbrace, e, info); err != nil {
@@ -295,20 +308,10 @@ func (sf *sysFunc) stateExpr(e ast.Expr, info *types.Info, d directive) string {
 	}
 	tv := info.Types[e]
 	if tv.Value != nil {
-		switch tv.Value.Kind() {
-		case constant.Bool:
-			if constant.BoolVal(tv.Value) {
-				return "(.lit 1)"
-			}
-			return "(.lit 0)"
-		case constant.Int:
-			v := tv.Value.ExactString()
-			if strings.HasPrefix(v, "-") {
-				v = "(" + v + ")"
-			}
-			return "(.lit " + v + ")"
+		if c := t.sysConst(tv.Value); c != "" {
+			return c
 		}
-		return bad("a constant that is not an integer or a boolean")
+		return bad("a constant that is not an integer, a boolean or a string")
 	}
 	// local gives the variable of the main goroutine for a name.
 	local := func(id *ast.Ident) (int, bool) {
@@ -324,12 +327,18 @@ func (sf *sysFunc) stateExpr(e ast.Expr, info *types.Info, d directive) string {
 	}
 	switch e := ast.Unparen(e).(type) {
 	case *ast.Ident:
+		// The variable of a forall: the nearest one is 0.
+		for k := len(sf.invEnv) - 1; k >= 0; k-- {
+			if sf.invEnv[k] == info.Uses[e] {
+				return fmt.Sprintf("(.bound %d)", len(sf.invEnv)-1-k)
+			}
+		}
 		i, ok := local(e)
 		if !ok {
 			return bad("the name " + e.Name + " (not a variable of the function)")
 		}
-		if b, ok := tv.Type.Underlying().(*types.Basic); !ok || b.Info()&(types.IsInteger|types.IsBoolean) == 0 {
-			return bad("the variable " + e.Name + " of type " + tv.Type.String() + " (use len or cap of a channel)")
+		if _, isChan := tv.Type.Underlying().(*types.Chan); isChan || !sysVal(tv.Type) || sf.flat(info.Uses[e]) {
+			return bad("the variable " + e.Name + " of type " + tv.Type.String() + " (use len or cap of a channel, and a field of a struct with a lock)")
 		}
 		if sf.isCell(info.Uses[e]) {
 			return fmt.Sprintf("(.cell (.var %d))", i)
@@ -345,10 +354,37 @@ func (sf *sysFunc) stateExpr(e ast.Expr, info *types.Info, d directive) string {
 		return bad("this pointer")
 	case *ast.SelectorExpr:
 		// c.n for a struct variable of the function.
-		if slot, ft, kind, ok := sf.field(e); ok && kind == "cell" && sysIntBool(ft) {
+		if slot, ft, kind, ok := sf.field(e); ok && kind == "cell" && sysVal(ft) && sf.kind(ft) != "chan" {
 			return fmt.Sprintf("(.cell (.var %d))", slot)
 		}
-		return bad("this field (only a field that is an integer or a boolean, of a struct variable of the function)")
+		// A field of a struct value.
+		if xt, ok := info.Types[e.X]; ok && sysVal(xt.Type) {
+			if st, ok := xt.Type.Underlying().(*types.Struct); ok {
+				for k := 0; k < st.NumFields(); k++ {
+					if st.Field(k).Name() == e.Sel.Name {
+						return fmt.Sprintf("(.index %s (.lit %d))", sf.stateExpr(e.X, info, d), k)
+					}
+				}
+			}
+		}
+		return bad("this field (only a field of a struct variable of the function, and not a channel)")
+	case *ast.IndexExpr:
+		xt := info.Types[e.X].Type
+		if xt == nil || !sysVal(xt) {
+			return bad("this index")
+		}
+		switch u := xt.Underlying().(type) {
+		case *types.Slice, *types.Array:
+			// An element that the value does not have is 0.
+			return "(.index " + sf.stateExpr(e.X, info, d) + " " + sf.stateExpr(e.Index, info, d) + ")"
+		case *types.Map:
+			z := sf.zero(u.Elem())
+			if !strings.HasPrefix(z, "(.lit") {
+				return bad("an entry of a map of " + u.Elem().String())
+			}
+			return "(.mapGet " + sf.stateExpr(e.X, info, d) + " " + sf.stateExpr(e.Index, info, d) + " " + z + ")"
+		}
+		return bad("this index")
 	case *ast.CallExpr:
 		// n.Load() for an atomic value.
 		if sel, ok := ast.Unparen(e.Fun).(*ast.SelectorExpr); ok && sel.Sel.Name == "Load" && len(e.Args) == 0 {
@@ -363,13 +399,28 @@ func (sf *sysFunc) stateExpr(e ast.Expr, info *types.Info, d directive) string {
 		}
 		if id, ok := ast.Unparen(e.Fun).(*ast.Ident); ok && len(e.Args) == 1 {
 			if b, ok := info.Uses[id].(*types.Builtin); ok && (b.Name() == "len" || b.Name() == "cap") {
+				if at := info.Types[e.Args[0]].Type; b.Name() == "len" && sf.kind(at) != "chan" && sysVal(at) {
+					if _, isString := at.Underlying().(*types.Basic); !isString {
+						return "(.len " + sf.stateExpr(e.Args[0], info, d) + ")"
+					}
+				}
 				arg, ok := ast.Unparen(e.Args[0]).(*ast.Ident)
 				if ok && sf.kind(info.Types[arg].Type) == "chan" {
 					if i, ok := local(arg); ok {
 						return fmt.Sprintf("(.chan%s (.var %d))", strings.ToUpper(b.Name()[:1])+b.Name()[1:], i)
 					}
 				}
-				return bad(b.Name() + " of something other than a channel variable of the function")
+				return bad(b.Name() + " of something other than a channel variable of the function, a slice, an array or a map")
+			}
+		}
+		// forall i < n :: body
+		if lit, ok := ast.Unparen(e.Fun).(*ast.FuncLit); ok && len(e.Args) == 1 && len(lit.Body.List) == 1 {
+			if ret, ok := lit.Body.List[0].(*ast.ReturnStmt); ok && len(ret.Results) == 1 && len(lit.Type.Params.List) == 1 {
+				n := sf.stateExpr(e.Args[0], info, d)
+				sf.invEnv = append(sf.invEnv, info.Defs[lit.Type.Params.List[0].Names[0]])
+				body := sf.stateExpr(ret.Results[0], info, d)
+				sf.invEnv = sf.invEnv[:len(sf.invEnv)-1]
+				return "(.all " + n + " " + body + ")"
 			}
 		}
 		return bad("this call")
@@ -382,8 +433,12 @@ func (sf *sysFunc) stateExpr(e ast.Expr, info *types.Info, d directive) string {
 		}
 	case *ast.BinaryExpr:
 		if e.Op == token.EQL || e.Op == token.NEQ {
-			if _, ok := info.Types[e.X].Type.Underlying().(*types.Basic); !ok {
+			if xt := info.Types[e.X].Type; !sysVal(xt) || sysHasRef(xt) || sf.kind(xt) == "chan" || info.Types[e.X].IsNil() || info.Types[e.Y].IsNil() {
 				return bad("a comparison of " + info.Types[e.X].Type.String())
+			}
+		} else if e.Op != token.LAND && e.Op != token.LOR {
+			if !sysIntBool(info.Types[e.X].Type) || !sysIntBool(info.Types[e.Y].Type) {
+				return bad("the operator " + e.Op.String() + " for " + info.Types[e.X].Type.String())
 			}
 		}
 		x, y := sf.stateExpr(e.X, info, d), sf.stateExpr(e.Y, info, d)
@@ -444,7 +499,7 @@ func (sf *sysFunc) local(obj types.Object) int {
 	}
 	i := sf.nlocals
 	sf.locals[obj] = i
-	sf.nlocals += sf.width(obj.Type())
+	sf.nlocals += sf.widthOf(obj)
 	return i
 }
 
@@ -492,10 +547,11 @@ func (sf *sysFunc) compile(index map[*ast.FuncDecl]int) {
 	var params []types.Object
 	for i := 0; i < sig.Params().Len(); i++ {
 		p := sig.Params().At(i)
-		if _, ptr := p.Type().(*types.Pointer); !ptr && sysStruct(p.Type()) != nil {
-			sf.errorf(sf.fd, "a parameter that is a struct (use a pointer to it)")
+		if _, ptr := p.Type().(*types.Pointer); !ptr && sysStruct(p.Type()) != nil && sf.flat(p) {
+			sf.errorf(sf.fd, "a parameter that is a struct with a lock in it, or one that the function shares (use a pointer to it)")
 		}
 		sf.local(p)
+		sf.params[p] = true
 		params = append(params, p)
 	}
 	if sf.lit != nil {
@@ -505,8 +561,8 @@ func (sf *sysFunc) compile(index map[*ast.FuncDecl]int) {
 	}
 	for i := 0; i < sig.Results().Len(); i++ {
 		r := sig.Results().At(i)
-		if sysStruct(r.Type()) != nil {
-			sf.errorf(sf.fd, "a result that is a struct or a pointer to a struct")
+		if flatType(r.Type()) {
+			sf.errorf(sf.fd, "a result that is a pointer to a struct, or a struct with a lock in it")
 		}
 		if r.Name() != "" && r.Name() != "_" {
 			sf.plain(r, sf.fd, "a result")
@@ -592,7 +648,7 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 					sf.assign(id, vs.Values[i], s)
 					continue
 				}
-				if st := sysStruct(obj.Type()); st != nil {
+				if st := sysStruct(obj.Type()); st != nil && sf.flat(obj) {
 					if _, ptr := obj.Type().(*types.Pointer); ptr {
 						// In Go the pointer is nil. The model has no nil
 						// pointer to a struct.
@@ -604,7 +660,11 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 					continue
 				}
 				if sf.isCell(obj) {
-					sf.emit(s, fmt.Sprintf(".alloc %d [(.lit 0)]", sf.local(obj)))
+					z := "(.lit 0)"
+					if !sysAtomic(obj.Type()) {
+						z = sf.zero(obj.Type())
+					}
+					sf.emit(s, fmt.Sprintf(".alloc %d [%s]", sf.local(obj), z))
 					continue
 				}
 				if _, ok := obj.Type().(*types.Pointer); ok && sf.kind(obj.Type()) != "" {
@@ -622,7 +682,11 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 				case "mutex":
 					sf.emit(s, fmt.Sprintf(".makeMutex %d", sf.local(obj)))
 				default:
-					sf.emit(s, fmt.Sprintf(".assign %d (.lit 0)", sf.local(obj)))
+					z := "(.lit 0)"
+					if _, ptr := obj.Type().(*types.Pointer); !ptr {
+						z = sf.zero(obj.Type())
+					}
+					sf.emit(s, fmt.Sprintf(".assign %d %s", sf.local(obj), z))
 				}
 			}
 		}
@@ -638,6 +702,10 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 			sf.emit(s, fmt.Sprintf(".store %s (%s %s (.lit 1)) false", a, op, sf.load(s, a)))
 			return
 		}
+		if p, ok := sf.placeOf(s.X); ok && len(p.steps) > 0 {
+			sf.writePlace(p, sf.rootValue(p, s), func(old string) string { return "(" + op + " " + old + " (.lit 1))" }, s)
+			return
+		}
 		obj := sf.varOf(s.X)
 		if obj == nil {
 			return
@@ -645,7 +713,7 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 		v := sf.local(obj)
 		sf.emit(s, fmt.Sprintf(".assign %d (%s (.var %d) (.lit 1))", v, op, v))
 	case *ast.SendStmt:
-		sf.emit(s, fmt.Sprintf(".send %s %s", sf.expr(s.Chan), sf.expr(s.Value)))
+		sf.emit(s, fmt.Sprintf(".send %s %s", sf.expr(s.Chan), sf.sendValue(s)))
 	case *ast.ExprStmt:
 		sf.callStmt(s.X, s)
 	case *ast.GoStmt:
@@ -657,6 +725,12 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 		if callee == nil {
 			sf.errorf(s, "go of something other than a function of the package or a function literal")
 			return
+		}
+		for _, a := range s.Call.Args {
+			// The new goroutine has the elements, and this one must not.
+			if sysHasRef(t.info.Types[a].Type) && !sf.owned(a) && !sf.frozen(a) {
+				sf.errorf(a, "a slice or a map for a new goroutine that this one can still change (use slices.Clone or maps.Clone)")
+			}
 		}
 		args := sf.args(s.Call, callee)
 		if isLit {
@@ -704,8 +778,18 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 		if len(s.Results) == 0 {
 			vals = sf.results()
 		}
-		for _, r := range s.Results {
-			vals = append(vals, sf.expr(r))
+		for i, r := range s.Results {
+			if sysHasRef(t.info.Types[r].Type) && !sf.owned(r) {
+				// The caller gets the elements: no other variable can keep them.
+				if obj, ok := sf.localRoot(r); !ok || sf.t.sysParamObj[obj] {
+					sf.errorf(r, "a return of a slice or a map that is not a variable of the function (use slices.Clone or maps.Clone)")
+				}
+			}
+			if sig := sf.sig(); i < sig.Results().Len() {
+				vals = append(vals, sf.exprOf(r, sig.Results().At(i).Type()))
+			} else {
+				vals = append(vals, sf.expr(r))
+			}
 		}
 		if sig := sf.sig(); len(vals) != sig.Results().Len() {
 			// return f() of a function with more than one result.
@@ -797,12 +881,15 @@ func (sf *sysFunc) selectStmt(s *ast.SelectStmt, index map[*ast.FuncDecl]int) {
 	var cases []selCase
 	dflt := 0 // the label of the default case
 	var dfltBody []ast.Stmt
+	var recvFix func()
 	recv := func(e ast.Expr, dst, ok int) (string, bool) {
 		u, isRecv := ast.Unparen(e).(*ast.UnaryExpr)
 		if !isRecv || u.Op != token.ARROW {
 			return "", false
 		}
-		return fmt.Sprintf(".recv %s %d %d", sf.expr(u.X), dst, ok), true
+		lean := fmt.Sprintf(".recv %s %d %d", sf.expr(u.X), dst, ok)
+		recvFix = func() { sf.recvZero(u.X, dst, ok, e) }
+		return lean, true
 	}
 	for _, c := range s.Body.List {
 		cc := c.(*ast.CommClause)
@@ -815,7 +902,7 @@ func (sf *sysFunc) selectStmt(s *ast.SelectStmt, index map[*ast.FuncDecl]int) {
 			dflt, dfltBody = l, cc.Body
 			continue
 		case *ast.SendStmt:
-			lean = fmt.Sprintf(".send %s %s", sf.expr(comm.Chan), sf.expr(comm.Value))
+			lean = fmt.Sprintf(".send %s %s", sf.expr(comm.Chan), sf.sendValue(comm))
 		case *ast.ExprStmt:
 			lean, ok = recv(comm.X, sf.tmp(), sf.tmp())
 		case *ast.AssignStmt:
@@ -832,6 +919,10 @@ func (sf *sysFunc) selectStmt(s *ast.SelectStmt, index map[*ast.FuncDecl]int) {
 				flush = append(flush, f)
 			}
 			lean, ok = recv(comm.Rhs[0], dst, okv)
+			if ok {
+				// The zero value first, and then the writes.
+				flush = append([]func(){recvFix}, flush...)
+			}
 		default:
 			ok = false
 		}
@@ -895,6 +986,15 @@ func (sf *sysFunc) call(e ast.Expr, dsts []int, at ast.Node) {
 		sf.errorf(at, "a call of a variadic function")
 		return
 	}
+	for _, a := range c.Args {
+		// The function reads the elements while it runs. With a shared
+		// variable, the model would read them once, before the call.
+		if sysHasRef(sf.t.info.Types[a].Type) && !sf.owned(a) {
+			if _, ok := sf.localRoot(a); !ok {
+				sf.errorf(a, "a shared slice or map as an argument (copy it to a variable with slices.Clone or maps.Clone first)")
+			}
+		}
+	}
 	var ds []string
 	args := sf.args(c, fd)
 	for _, d := range dsts {
@@ -937,6 +1037,13 @@ func (sf *sysFunc) rangeStmt(s *ast.RangeStmt, index map[*ast.FuncDecl]int) {
 		sf.emit(s, fmt.Sprintf(".assign %d (.add (.var %d) (.lit 1))", i, i))
 		sf.jmp(s, top)
 		sf.setLabel(end)
+		return
+	case *types.Slice, *types.Array:
+		sf.rangeList(s, index)
+		return
+	case *types.Map:
+		// Go gives the entries in an order that is not fixed.
+		sf.errorf(s, "range over a map (the order is not fixed)")
 		return
 	default:
 		sf.errorf(s, "range over this type")
@@ -987,9 +1094,26 @@ func (sf *sysFunc) assignStmt(s *ast.AssignStmt) {
 			dst, f1 := sf.dst(s.Lhs[0], s)
 			okv, f2 := sf.dst(s.Lhs[1], s)
 			sf.emit(s, fmt.Sprintf(".recv %s %d %d", sf.expr(u.X), dst, okv))
+			sf.recvZero(u.X, dst, okv, s)
 			f1()
 			f2()
 			return
+		}
+		// v, ok := m[k]
+		if ix, ok := ast.Unparen(s.Rhs[0]).(*ast.IndexExpr); ok {
+			if m, ok := sf.t.info.Types[ix.X].Type.Underlying().(*types.Map); ok && sysVal(m) {
+				sf.copyCheck(ix)
+				mv, k := sf.tmp(), sf.tmp()
+				sf.emit(s, fmt.Sprintf(".assign %d %s", mv, sf.expr(ix.X)))
+				sf.emit(s, fmt.Sprintf(".assign %d %s", k, sf.expr(ix.Index)))
+				dst, f1 := sf.dst(s.Lhs[0], s)
+				okv, f2 := sf.dst(s.Lhs[1], s)
+				sf.emit(s, fmt.Sprintf(".assign %d (.mapGet (.var %d) (.var %d) %s)", dst, mv, k, sf.zero(m.Elem())))
+				sf.emit(s, fmt.Sprintf(".assign %d (.mapHas (.var %d) (.var %d))", okv, mv, k))
+				f1()
+				f2()
+				return
+			}
 		}
 	}
 	// a, b := f(x) and a = f(x), for a function f of the system.
@@ -1017,17 +1141,41 @@ func (sf *sysFunc) assignStmt(s *ast.AssignStmt) {
 			// Go computes all the values first, and then assigns them: in
 			// x, y = y, x the second value is the x of before (issue #259).
 			var tmps []int
-			for _, r := range s.Rhs {
-				if sysStruct(sf.t.info.Types[r].Type) != nil {
+			// The indexes of the left side are first of all.
+			places := make([]*place, len(s.Lhs))
+			for i, l := range s.Lhs {
+				if _, isIdent := ast.Unparen(l).(*ast.Ident); isIdent {
+					continue
+				}
+				if p, ok := sf.placeOf(l); ok && len(p.steps) > 0 {
+					places[i] = &p
+				}
+			}
+			for i, r := range s.Rhs {
+				if flatType(sf.t.info.Types[r].Type) {
 					sf.errorf(s, "an assignment of more than one variable with a struct")
 					return
 				}
+				// x[i], x[j] = x[j], x[i] moves the values: no copy stays.
+				blank := false
+				if id, ok := ast.Unparen(s.Lhs[i]).(*ast.Ident); ok && id.Name == "_" {
+					blank = true
+				}
+				if sysHasRef(sf.t.info.Types[r].Type) && !sf.owned(r) && !blank {
+					sf.errorf(r, "a copy of a slice or a map in an assignment of more than one variable")
+				}
+				sf.paramCheck(s.Lhs[i], s)
 				tmp := sf.tmp()
 				sf.assignTo(tmp, r, s)
 				tmps = append(tmps, tmp)
 			}
 			for i, l := range s.Lhs {
 				if id, ok := ast.Unparen(l).(*ast.Ident); ok && id.Name == "_" {
+					continue
+				}
+				if p := places[i]; p != nil {
+					v := fmt.Sprintf("(.var %d)", tmps[i])
+					sf.writePlace(*p, sf.rootValue(*p, s), func(string) string { return v }, s)
 					continue
 				}
 				slot, flush := sf.dst(l, s)
@@ -1052,6 +1200,15 @@ func (sf *sysFunc) assignStmt(s *ast.AssignStmt) {
 			sf.emit(s, fmt.Sprintf(".store %s (%s %s %s) false", a, op, old, sf.expr(s.Rhs[0])))
 			return
 		}
+		if !sysIntBool(sf.t.info.Types[s.Lhs[0]].Type) {
+			sf.errorf(s, "the operator "+s.Tok.String()+" for a value that is not an integer")
+			return
+		}
+		if p, ok := sf.placeOf(s.Lhs[0]); ok && len(p.steps) > 0 {
+			rhs := sf.expr(s.Rhs[0])
+			sf.writePlace(p, sf.rootValue(p, s), func(old string) string { return "(" + op + " " + old + " " + rhs + ")" }, s)
+			return
+		}
 		obj := sf.varOf(s.Lhs[0])
 		if obj == nil {
 			return
@@ -1072,9 +1229,14 @@ func (sf *sysFunc) assignTo(dst int, e ast.Expr, at ast.Node) {
 				// A receive from a closed channel gives the zero value, and
 				// the zero value of the model, 0, is not a nil channel or
 				// a nil pointer (issue #185).
-				if ch, ok := t.info.Types[c].Type.Underlying().(*types.Chan); ok && sysStruct(ch.Elem()) != nil {
+				if _, ok := t.info.Types[c].Type.Underlying().(*types.Chan); !ok {
+					// make of a slice or a map.
+					sf.emit(at, fmt.Sprintf(".assign %d %s", dst, sf.expr(e)))
+					return
+				}
+				if ch, ok := t.info.Types[c].Type.Underlying().(*types.Chan); ok && flatType(ch.Elem()) {
 					// A pointer to a struct is more than one value.
-					sf.errorf(c, "a channel of structs or of pointers to structs")
+					sf.errorf(c, "a channel of pointers to structs, or of structs with a lock in them")
 					return
 				}
 				if ch, ok := t.info.Types[c].Type.Underlying().(*types.Chan); ok && sf.kind(ch.Elem()) != "" {
@@ -1096,7 +1258,9 @@ func (sf *sysFunc) assignTo(dst int, e ast.Expr, at ast.Node) {
 		}
 	}
 	if u, ok := e.(*ast.UnaryExpr); ok && u.Op == token.ARROW {
-		sf.emit(at, fmt.Sprintf(".recv %s %d %d", sf.expr(u.X), dst, sf.tmp()))
+		okv := sf.tmp()
+		sf.emit(at, fmt.Sprintf(".recv %s %d %d", sf.expr(u.X), dst, okv))
+		sf.recvZero(u.X, dst, okv, at)
 		return
 	}
 	if sf.callee(e) != nil {
@@ -1115,7 +1279,15 @@ func (sf *sysFunc) nilOf(ty types.Type, at ast.Node) string {
 	if p, ok := ty.(*types.Pointer); ok && (sysIntBool(p.Elem()) || sysAtomic(p.Elem())) {
 		return "(.lit 0)"
 	}
-	sf.errorf(at, "this nil (only a nil channel and a nil pointer to an integer or a boolean, in an assignment or a comparison)")
+	if sysVal(ty) {
+		switch ty.Underlying().(type) {
+		case *types.Slice:
+			return ".nil"
+		case *types.Map:
+			return "(.lit 0)"
+		}
+	}
+	sf.errorf(at, "this nil (only a nil channel, slice or map, and a nil pointer to an integer or a boolean, in an assignment or a comparison)")
 	return "(.lit 0)"
 }
 
@@ -1150,6 +1322,13 @@ func (sf *sysFunc) callStmt(e ast.Expr, at ast.Node) {
 			sf.emit(at, ".panic")
 			return
 		}
+		if b, ok := t.info.Uses[fn].(*types.Builtin); ok && b.Name() == "delete" {
+			if p, ok := sf.placeOf(c.Args[0]); ok {
+				k := sf.expr(c.Args[1])
+				sf.writePlace(p, sf.rootValue(p, at), func(old string) string { return "(.mapDel " + old + " " + k + ")" }, at)
+				return
+			}
+		}
 	case *ast.SelectorExpr:
 		recv := sf.expr(fn.X)
 		switch sf.kind(t.info.Types[fn.X].Type) + "." + fn.Sel.Name {
@@ -1170,7 +1349,7 @@ func (sf *sysFunc) callStmt(e ast.Expr, at ast.Node) {
 			return
 		}
 	}
-	sf.errorf(at, "a call other than go, close, panic, a function of the package and the methods of sync.WaitGroup, sync.Mutex and the atomic types")
+	sf.errorf(at, "a call other than go, close, panic, delete, a function of the package and the methods of sync.WaitGroup, sync.Mutex and the atomic types")
 }
 
 // expr translates an expression to a Conc.Expr. A condition is 1 or 0.
@@ -1178,18 +1357,8 @@ func (sf *sysFunc) expr(e ast.Expr) string {
 	t := sf.t
 	tv := t.info.Types[e]
 	if tv.Value != nil {
-		switch tv.Value.Kind() {
-		case constant.Bool:
-			if constant.BoolVal(tv.Value) {
-				return "(.lit 1)"
-			}
-			return "(.lit 0)"
-		case constant.Int:
-			v := tv.Value.ExactString()
-			if strings.HasPrefix(v, "-") {
-				v = "(" + v + ")"
-			}
-			return "(.lit " + v + ")"
+		if c := t.sysConst(tv.Value); c != "" {
+			return c
 		}
 	}
 	if tv.IsNil() {
@@ -1208,8 +1377,8 @@ func (sf *sysFunc) expr(e ast.Expr) string {
 		obj := t.info.Uses[e]
 		if i, ok := sf.locals[obj]; ok {
 			switch {
-			case sysStruct(obj.Type()) != nil:
-				sf.errorf(e, "the struct "+e.Name+" as a value")
+			case sf.flat(obj):
+				sf.errorf(e, "the struct "+e.Name+" as a value (it has a lock in it, or the program shares it)")
 				return "(.lit 0)"
 			case sf.isCell(obj) && sysAtomic(obj.Type()):
 				sf.errorf(e, "the atomic value "+e.Name+" as a value (use its Load method)")
@@ -1290,10 +1459,14 @@ func (sf *sysFunc) expr(e ast.Expr) string {
 			}
 			return "(.not (.mul (.not " + x + ") (.not " + y + ")))"
 		}
-		y := sf.expr(e.Y)
-		// x == nil: the nil of the type of x.
+		var y string
 		if t.info.Types[e.Y].IsNil() && !t.info.Types[e.X].IsNil() {
-			y = sf.nilOf(t.info.Types[e.X].Type, e.Y)
+			y = sf.nilOf(t.info.Types[e.X].Type, e.Y) // x == nil: the nil of the type of x
+		} else {
+			y = sf.expr(e.Y)
+		}
+		if !sf.operands(e, t.info) {
+			return "(.lit 0)"
 		}
 		switch e.Op {
 		case token.ADD:
@@ -1315,6 +1488,9 @@ func (sf *sysFunc) expr(e ast.Expr) string {
 		case token.NEQ:
 			return "(.not (.eq " + x + " " + y + "))"
 		}
+	}
+	if r, ok := sf.valueExpr(ast.Unparen(e)); ok {
+		return r
 	}
 	sf.errorf(e, "this expression")
 	return "(.lit 0)"

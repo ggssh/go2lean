@@ -13,6 +13,12 @@ Work from the top of this list, in your areas (AGENTS.md). Skip an item that has
 5. **The model of Go** (section 3.4): the inventory of the standard library (#303), a status for each part of the model (#304), the four rules for the hand-written models (#305, with #306 first, and the per-model difference tests of #189), new packages by translation of Go's own source (#188 for `net/url`, and the claims #243, #244 and #248), and a guide to the library (#307).
 6. **Guardrail, version 2** (#300): accept a stronger contract and reject a weaker one.
 7. **Strong contracts** (#186, section 8.74): run `go2lean mutate` on the examples that still have survivors (`funcs`, `funcfields`, `progress` and `errs` first), and give each survivor a stronger contract or `//lean:weak`; then the nightly `mutate` job. After it: mutation of the translator (#187), the coverage of `run-diff` (#189), the benchmark of agents (#190).
+8. **One tool in place of TLA+** (`docs/design/tla.md`; steps 1 to 4 are done, section 8.75 has the details). In this order:
+   - Step 5, scale. It blocks the rest: `explore` is slow past a few thousand states (6029 states take 2.5 minutes), and a kernel proof costs about 0.2 seconds for each state. The benchmark is `examples/replog` with `commands` at 2 and then 3; its proofs are for 1 today.
+   - The rest of step 2: `context`, `time.After`, `sync.RWMutex`.
+   - Step 6: liveness with fairness, and the three open questions of section 7 of the plan.
+   - A port of one of Alex's real TLA+ specs, as the review that the plan asks for after step 3.
+   - The small parts of step 4 that are left: `range` over a map, `copy`, `append(a, b...)`, `cap`, value receivers, and variables of the package as cells (#134).
 
 When a step is done, or the order changes, update this list in the same PR.
 
@@ -1291,3 +1297,24 @@ The split proofs bound the advance and rule out returned errors under their prec
 - Left: a nightly CI job that runs `mutate` on the examples, when they have no survivor; `mutate` for `//lean:system` programs; the `go test` error on the `CountTo` mutant of `funcfields` that deletes a statement (the equivalence test of that mutant does not run).
 - Left, the issues that reuse this engine or come after it: mutation of the translator (#187), the coverage of `run-diff` (#189), the benchmark of agents (#190).
 - README table: the Tooling row has `mutate` and links #186. No change to the percentage.
+
+### 8.75 Values in a concurrent program (step 4 of `docs/design/tla.md`, issue #293)
+
+- The exit test passes in part. `examples/replog` is a replicated log with three nodes: `Run.safe` and three `//lean:always` invariants are proved, among them "two nodes agree on the entries that both have committed". The proofs are for a log of 1 entry (544 states, about 2 minutes). With 2 entries `explore` checks 6029 states in 2.5 minutes; the kernel proof was not tried, and the plan asked for 3. `internal/explore/testdata/replogbad` has a leader that counts a late ack, and `explore` finds the commit with no majority.
+- The model has `Conc.Val`: an integer, or a list of values (`nil` and `cons`, so `DecidableEq` derives). Locals, cells and channel buffers hold a `Val`. A struct and an array are the list of their parts, a slice is the list of its elements, and a map is the list of its `[key, value]` entries in the order of the keys, so equal maps are equal values. New expressions: `nil`, `snoc`, `len`, `index`, `update`, `slice`, `mapGet`, `mapHas`, `mapSet`, `mapDel`. No new instruction. The proofs of the examples before this step take the same time.
+- A string is the number of its constant, and `""` is 0. Only `==` and `!=` are accepted, so a proof cannot see the difference. The generated file lists the numbers.
+- Decided: nested values, not one local for each field of a struct value and not `List Int` for a slice, as the plan said. A struct with a lock, or one whose address the program takes, keeps one cell for each field (step 3), and a field of it can now hold any value.
+- Decided: one owner for a slice or a map, enforced by the translator (`sysvalues.go`: `owned`, `copyCheck`, `paramCheck`, `localRoot`, `frozen`). A copy is an error and `slices.Clone` or `maps.Clone` is the fix. A parameter that is a slice or a map cannot change and cannot be returned. An argument for `go` is a new value or a variable that never changes. Golden `sysvaluesreject` has each rejected form.
+- Decided: a shared slice or map is one cell. The race check is then coarser than Go's (two writes of different elements are a race in the model). `range` over a shared slice and a shared slice as an argument are errors, because the model would read once where Go reads many times, and could miss a race.
+- Decided: no bound on `append` and no capacity. `s[a:b]` past the length panics in the model. A nil map is the integer 0 and an empty map is the empty list, so a write to a nil map panics and `m == nil` is exact; `s == nil` for a slice is an error, because the model cannot tell nil from empty.
+- An index check is a jump and a `panic` before the use. An array with a constant index has none. A receive from a closed channel gives the zero value of the element type, also for a struct or a slice.
+- `//lean:always` has `forall i < n :: cond` (`SExpr.all` and `SExpr.bound`, with de Bruijn numbers). The translator rewrites it to a Go function literal so that `go/parser` and `go/types` check it.
+- A check against Go: `internal/explore/testdata/values` has 20 programs that check their own results and panic on a wrong one. In Go the 4 with `Panic` in the name panic, `go test -race -count=100` reports the 3 with `Race`, and the others pass; `explore` finds the same.
+- README table: "Concurrency" is 85%. Values were the largest missing part of a model of a protocol.
+- Left for the next agent, in the order of `docs/design/tla.md`:
+  - Step 5 (scale) is now the blocker: the search is slow past a few thousand states (the visited set is a list), and the kernel proof is about 0.2 seconds for each state. The replicated log with 2 and 3 entries is the benchmark.
+  - The rest of step 2: `context`, `time.After`, `sync.RWMutex`.
+  - Step 6 (liveness with fairness), and the three open questions of section 7 of the plan.
+  - The plan's review after step 3: port one of Alex's real TLA+ specs.
+  - Small parts of step 4: `range` over a map, `copy`, `append(a, b...)`, `cap`, value receivers, variables of the package as cells (issue #134).
+- Tests: goldens `sysvalues` and `sysvaluesreject`; `systemfieldwrite` and `syssharedreject` changed (a struct with no lock is a value, and a string field is accepted); `TestValues` and `TestReplicatedLog` in `internal/explore`.

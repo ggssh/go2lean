@@ -20,11 +20,57 @@ a write of it is one step. A data race is a state where two goroutines are
 each at an instruction that uses the same cell, at least one of the two
 writes it, and they are not both atomic operations (`raced`).
 
-Values are mathematical integers in this model: a concurrent program with
-integer overflow is out of scope.
+Values are mathematical integers, and lists of values, in this model: a
+concurrent program with integer overflow is out of scope. A struct and an
+array are the list of their fields or elements, a slice is the list of its
+elements, and a map is the list of its entries `[key, value]` in the order
+of the keys. A string is an integer: the translator gives a number to each
+string constant of the program.
 -/
 
 namespace Go2Lean.Conc
+
+/-- A value: an integer, or a list of values (a struct, an array, a slice,
+a map). A list is `nil`, or `cons` of its first element and the rest. -/
+inductive Val where
+  | int (n : Int)
+  | nil
+  | cons (head tail : Val)
+  deriving Repr, DecidableEq, Inhabited, Lean.ToExpr
+
+/-- The integer of a value; a list has none, and gives 0. -/
+def Val.toInt : Val → Int
+  | .int n => n
+  | _ => 0
+
+/-- The elements of a list; an integer has none. The zero value of a slice
+variable before its declaration is the integer 0, and is the empty slice. -/
+def Val.items : Val → List Val
+  | .cons h t => h :: t.items
+  | _ => []
+
+/-- The list with these elements. -/
+def Val.list : List Val → Val
+  | [] => .nil
+  | v :: vs => .cons v (Val.list vs)
+
+/-- The key of an entry of a map. -/
+def Val.key (e : Val) : Val := e.items.getD 0 (.int 0)
+
+/-- `m[k]`, or `d` (the zero value) if the map has no entry for `k`. -/
+def getEntry (m : List Val) (k d : Val) : Val :=
+  match m.find? (fun e => e.key == k) with
+  | some e => e.items.getD 1 d
+  | none => d
+
+/-- `m[k] = v`. The entries stay in the order of their keys, so two maps
+with the same entries are the same value. -/
+def setEntry : List Val → Val → Val → List Val
+  | [], k, v => [.list [k, v]]
+  | e :: rest, k, v =>
+    if e.key = k then .list [k, v] :: rest
+    else if k.toInt < e.key.toInt then .list [k, v] :: e :: rest
+    else e :: setEntry rest k v
 
 /-- An expression over the variables of a goroutine. A condition is an
 integer: 0 is false. -/
@@ -38,18 +84,57 @@ inductive Expr where
   | le (a b : Expr)
   | eq (a b : Expr)
   | not (a : Expr)
+  /-- The empty list. -/
+  | nil
+  /-- The list `a` with `v` at its end: `append(a, v)`. -/
+  | snoc (a v : Expr)
+  /-- `len(a)`. -/
+  | len (a : Expr)
+  /-- `a[i]`, or 0 if `a` has no element `i`: the translator puts a check
+  of the index, which panics, before each use. -/
+  | index (a i : Expr)
+  /-- The list `a` with `v` as its element `i`. -/
+  | update (a i v : Expr)
+  /-- `a[lo:hi]`. -/
+  | slice (a lo hi : Expr)
+  /-- `m[k]`, or `d` if the map `m` has no entry for `k`. -/
+  | mapGet (m k d : Expr)
+  /-- 1 if the map `m` has an entry for `k`. -/
+  | mapHas (m k : Expr)
+  /-- The map `m` with `m[k] = v`. -/
+  | mapSet (m k v : Expr)
+  /-- The map `m` after `delete(m, k)`. -/
+  | mapDel (m k : Expr)
   deriving Repr, DecidableEq, Inhabited, Lean.ToExpr
 
-def Expr.eval (locals : List Int) : Expr → Int
-  | .lit n => n
-  | .var i => locals.getD i 0
-  | .add a b => a.eval locals + b.eval locals
-  | .sub a b => a.eval locals - b.eval locals
-  | .mul a b => a.eval locals * b.eval locals
-  | .lt a b => if a.eval locals < b.eval locals then 1 else 0
-  | .le a b => if a.eval locals ≤ b.eval locals then 1 else 0
-  | .eq a b => if a.eval locals = b.eval locals then 1 else 0
-  | .not a => if a.eval locals = 0 then 1 else 0
+def Expr.eval (locals : List Val) : Expr → Val
+  | .lit n => .int n
+  | .var i => locals.getD i (.int 0)
+  | .add a b => .int ((a.eval locals).toInt + (b.eval locals).toInt)
+  | .sub a b => .int ((a.eval locals).toInt - (b.eval locals).toInt)
+  | .mul a b => .int ((a.eval locals).toInt * (b.eval locals).toInt)
+  | .lt a b => .int (if (a.eval locals).toInt < (b.eval locals).toInt then 1 else 0)
+  | .le a b => .int (if (a.eval locals).toInt ≤ (b.eval locals).toInt then 1 else 0)
+  | .eq a b => .int (if a.eval locals = b.eval locals then 1 else 0)
+  | .not a => .int (if (a.eval locals).toInt = 0 then 1 else 0)
+  | .nil => .nil
+  | .snoc a v => .list ((a.eval locals).items ++ [v.eval locals])
+  | .len a => .int (a.eval locals).items.length
+  | .index a i => (a.eval locals).items.getD (i.eval locals).toInt.toNat (.int 0)
+  | .update a i v => .list ((a.eval locals).items.set (i.eval locals).toInt.toNat (v.eval locals))
+  | .slice a lo hi =>
+    .list (((a.eval locals).items.take (hi.eval locals).toInt.toNat).drop (lo.eval locals).toInt.toNat)
+  | .mapGet m k d => getEntry (m.eval locals).items (k.eval locals) (d.eval locals)
+  | .mapHas m k => .int (if (m.eval locals).items.any (fun e => e.key == k.eval locals) then 1 else 0)
+  | .mapSet m k v => .list (setEntry (m.eval locals).items (k.eval locals) (v.eval locals))
+  | .mapDel m k =>
+    -- delete of a nil map (the integer 0) does nothing, and the map is nil after it
+    match m.eval locals with
+    | .int n => .int n
+    | v => .list (v.items.filter (fun e => e.key != k.eval locals))
+
+/-- The integer of an expression: a condition, a handle, an address. -/
+def Expr.int (locals : List Val) (e : Expr) : Int := (e.eval locals).toInt
 
 /-- A case of a `select`: a send or a receive, and the instruction to go to
 when the case runs. -/
@@ -128,7 +213,7 @@ variables, and the variables that get the results. -/
 structure Frame where
   fid : Nat
   pc : Nat
-  locals : List Int
+  locals : List Val
   dsts : List Nat
   deriving Repr, DecidableEq, Inhabited, Lean.ToExpr
 
@@ -137,13 +222,13 @@ is the function that the goroutine started with). -/
 structure Proc where
   fid : Nat
   pc : Nat
-  locals : List Int
+  locals : List Val
   stack : List Frame := []
   deriving Repr, DecidableEq, Inhabited, Lean.ToExpr
 
 structure Chan where
   cap : Nat
-  buf : List Int
+  buf : List Val
   closed : Bool
   deriving Repr, DecidableEq, Inhabited, Lean.ToExpr
 
@@ -153,18 +238,18 @@ structure St where
   wgs : List Int
   mutexes : List Bool
   /-- The shared memory: the cell at the address `a` is `cells[a - 1]`. -/
-  cells : List Int := []
+  cells : List Val := []
   panicked : Bool
   deriving Repr, DecidableEq, Inhabited, Lean.ToExpr
 
 def instrOf (sys : Sys) (p : Proc) : Instr :=
   ((sys.funcs.getD p.fid default).code).getD p.pc .halt
 
-def setLocal (p : Proc) (i : Nat) (v : Int) : Proc :=
+def setLocal (p : Proc) (i : Nat) (v : Val) : Proc :=
   { p with locals := p.locals.set i v }
 
 /-- Give the results `vs` of a call to the variables `dsts` of the caller. -/
-def setLocals (locals : List Int) : List Nat → List Int → List Int
+def setLocals (locals : List Val) : List Nat → List Val → List Val
   | d :: ds, v :: vs => setLocals (locals.set d v) ds vs
   | _, _ => locals
 
@@ -180,12 +265,12 @@ def runLocal (sys : Sys) : Nat → Proc → Proc
     match ((sys.funcs.getD p.fid default).code).getD p.pc .halt with
     | .assign dst e => runLocal sys fuel { p with pc := p.pc + 1, locals := p.locals.set dst (e.eval p.locals) }
     | .jmp t => runLocal sys fuel { p with pc := t }
-    | .jz c t => runLocal sys fuel (if c.eval p.locals = 0 then { p with pc := t } else { p with pc := p.pc + 1 })
+    | .jz c t => runLocal sys fuel (if c.int p.locals = 0 then { p with pc := t } else { p with pc := p.pc + 1 })
     | .call fid args dsts =>
       let f := sys.funcs.getD fid default
       runLocal sys fuel
         { fid := fid, pc := 0,
-          locals := args.map (·.eval p.locals) ++ List.replicate (f.nlocals - args.length) 0,
+          locals := args.map (·.eval p.locals) ++ List.replicate (f.nlocals - args.length) (.int 0),
           stack := { fid := p.fid, pc := p.pc + 1, locals := p.locals, dsts := dsts } :: p.stack }
     | .ret vals =>
       match p.stack with
@@ -201,7 +286,7 @@ def localFuel : Nat := 10000
 
 def mainProc (sys : Sys) : Proc :=
   let f := sys.funcs.getD sys.main default
-  runLocal sys localFuel { fid := sys.main, pc := 0, locals := List.replicate f.nlocals 0 }
+  runLocal sys localFuel { fid := sys.main, pc := 0, locals := List.replicate f.nlocals (.int 0) }
 
 def initial (sys : Sys) : St :=
   { procs := [mainProc sys], chans := [], wgs := [], mutexes := [], panicked := false }
@@ -218,14 +303,14 @@ def goto (sys : Sys) (p : Proc) (t : Nat) : Proc := runLocal sys localFuel { p w
 def idx (v : Int) : Nat := v.toNat
 
 /-- The value of the cell at the address `a`. -/
-def cellAt (s : St) (a : Int) : Int := s.cells.getD (idx (a - 1)) 0
+def cellAt (s : St) (a : Int) : Val := s.cells.getD (idx (a - 1)) (.int 0)
 
 /-- The state with `v` in the cell at the address `a`. -/
-def setCell (s : St) (a : Int) (v : Int) : St := { s with cells := s.cells.set (idx (a - 1)) v }
+def setCell (s : St) (a : Int) (v : Val) : St := { s with cells := s.cells.set (idx (a - 1)) v }
 
 /-- The states after goroutine `i` sends `v` on the channel `h` and goes to
 `t`, other than a send on an unbuffered channel, which `rendezvous` makes. -/
-def sendSteps (sys : Sys) (s : St) (i : Nat) (p : Proc) (h v : Int) (t : Nat) : List St :=
+def sendSteps (sys : Sys) (s : St) (i : Nat) (p : Proc) (h : Int) (v : Val) (t : Nat) : List St :=
   let c := s.chans.getD (idx h) default
   if h < 0 then []  -- a nil channel
   else if c.closed then [{ s with panicked := true }]
@@ -244,13 +329,14 @@ def recvSteps (sys : Sys) (s : St) (i : Nat) (p : Proc) (h : Int) (dst ok t : Na
   match c.buf with
   | v :: rest =>
     let s' := { s with chans := s.chans.set (idx h) { c with buf := rest } }
-    [setProc s' i (goto sys (setLocal (setLocal p dst v) ok 1) t)]
-  | [] => if c.closed then [setProc s i (goto sys (setLocal (setLocal p dst 0) ok 0) t)] else []
+    [setProc s' i (goto sys (setLocal (setLocal p dst v) ok (.int 1)) t)]
+  | [] => if c.closed then [setProc s i (goto sys (setLocal (setLocal p dst (.int 0)) ok (.int 0)) t)] else []
 
 /-- The states after one step of goroutine `i`, other than a send and a
 receive on an unbuffered channel as one step, which `rendezvous` makes. -/
 def stepProc (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
-  let ev := fun (e : Expr) => e.eval p.locals
+  let val := fun (e : Expr) => e.eval p.locals
+  let ev := fun (e : Expr) => e.int p.locals
   match instrOf sys p with
   | .halt => []
   | .assign _ _ => [setProc s i (runLocal sys localFuel p)]
@@ -260,15 +346,15 @@ def stepProc (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
   | .ret _ => [setProc s i (runLocal sys localFuel p)]
   | .makeChan dst cap =>
     let s' := { s with chans := s.chans ++ [{ cap := cap, buf := [], closed := false }] }
-    [setProc s' i (advanceIn sys (setLocal p dst s.chans.length))]
-  | .send ch v => sendSteps sys s i p (ev ch) (ev v) (p.pc + 1)
+    [setProc s' i (advanceIn sys (setLocal p dst (.int s.chans.length)))]
+  | .send ch v => sendSteps sys s i p (ev ch) (val v) (p.pc + 1)
   | .recv ch dst ok => recvSteps sys s i p (ev ch) dst ok (p.pc + 1)
   | .select cases dflt =>
     -- The cases that can run with the channels as they are now. A case on an
     -- unbuffered channel runs with another goroutine: see `rendezvous`.
     let ready := cases.flatMap fun c =>
       match c with
-      | .send ch v t => sendSteps sys s i p (ev ch) (ev v) t
+      | .send ch v t => sendSteps sys s i p (ev ch) (val v) t
       | .recv ch dst ok t => recvSteps sys s i p (ev ch) dst ok t
     -- The default case runs if no case can run now. A goroutine that is at
     -- a send or a receive on an unbuffered channel of a case does not stop
@@ -281,14 +367,14 @@ def stepProc (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
     if ev ch < 0 || c.closed then [{ s with panicked := true }]
     else [setProc { s with chans := s.chans.set (idx (ev ch)) { c with closed := true } } i (advanceIn sys p)]
   | .makeWG dst =>
-    [setProc { s with wgs := s.wgs ++ [0] } i (advanceIn sys (setLocal p dst s.wgs.length))]
+    [setProc { s with wgs := s.wgs ++ [0] } i (advanceIn sys (setLocal p dst (.int s.wgs.length)))]
   | .wgAdd wg n =>
     let v := s.wgs.getD (idx (ev wg)) 0 + ev n
     if v < 0 then [{ s with panicked := true }]
     else [setProc { s with wgs := s.wgs.set (idx (ev wg)) v } i (advanceIn sys p)]
   | .wgWait wg => if s.wgs.getD (idx (ev wg)) 0 = 0 then [setProc s i (advanceIn sys p)] else []
   | .makeMutex dst =>
-    [setProc { s with mutexes := s.mutexes ++ [false] } i (advanceIn sys (setLocal p dst s.mutexes.length))]
+    [setProc { s with mutexes := s.mutexes ++ [false] } i (advanceIn sys (setLocal p dst (.int s.mutexes.length)))]
   | .lock mu =>
     if s.mutexes.getD (idx (ev mu)) false then []
     else [setProc { s with mutexes := s.mutexes.set (idx (ev mu)) true } i (advanceIn sys p)]
@@ -298,40 +384,40 @@ def stepProc (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
     else [{ s with panicked := true }]
   | .panic => [{ s with panicked := true }]
   | .alloc dst inits =>
-    [setProc { s with cells := s.cells ++ inits.map ev } i
-      (advanceIn sys (setLocal p dst (s.cells.length + 1)))]
+    [setProc { s with cells := s.cells ++ inits.map val } i
+      (advanceIn sys (setLocal p dst (.int (s.cells.length + 1))))]
   | .load dst addr _ =>
     if ev addr ≤ 0 then [{ s with panicked := true }]
     else [setProc s i (advanceIn sys (setLocal p dst (cellAt s (ev addr))))]
   | .store addr v _ =>
     if ev addr ≤ 0 then [{ s with panicked := true }]
-    else [setProc (setCell s (ev addr) (ev v)) i (advanceIn sys p)]
+    else [setProc (setCell s (ev addr) (val v)) i (advanceIn sys p)]
   | .atomicAdd dst addr d =>
     if ev addr ≤ 0 then [{ s with panicked := true }]
     else
-      let v := cellAt s (ev addr) + ev d
+      let v := Val.int ((cellAt s (ev addr)).toInt + ev d)
       [setProc (setCell s (ev addr) v) i (advanceIn sys (setLocal p dst v))]
   | .cas dst addr old new =>
     if ev addr ≤ 0 then [{ s with panicked := true }]
-    else if cellAt s (ev addr) = ev old then
-      [setProc (setCell s (ev addr) (ev new)) i (advanceIn sys (setLocal p dst 1))]
-    else [setProc s i (advanceIn sys (setLocal p dst 0))]
+    else if cellAt s (ev addr) = val old then
+      [setProc (setCell s (ev addr) (val new)) i (advanceIn sys (setLocal p dst (.int 1)))]
+    else [setProc s i (advanceIn sys (setLocal p dst (.int 0)))]
   | .swap dst addr v =>
     if ev addr ≤ 0 then [{ s with panicked := true }]
-    else [setProc (setCell s (ev addr) (ev v)) i (advanceIn sys (setLocal p dst (cellAt s (ev addr))))]
+    else [setProc (setCell s (ev addr) (val v)) i (advanceIn sys (setLocal p dst (cellAt s (ev addr))))]
   | .spawn fid args =>
     let f := sys.funcs.getD fid default
-    let locals := (args.map ev) ++ List.replicate (f.nlocals - args.length) 0
+    let locals := (args.map val) ++ List.replicate (f.nlocals - args.length) (.int 0)
     [setProc { s with procs := s.procs ++ [runLocal sys localFuel { fid := fid, pc := 0, locals := locals }] } i (advanceIn sys p)]
 
 /-- The sends that a goroutine can do at its instruction: the channel, the
 value, and the instruction after. A `select` has one for each send case. -/
-def sendOffers (sys : Sys) (p : Proc) : List (Int × Int × Nat) :=
+def sendOffers (sys : Sys) (p : Proc) : List (Int × Val × Nat) :=
   match instrOf sys p with
-  | .send ch v => [(ch.eval p.locals, v.eval p.locals, p.pc + 1)]
+  | .send ch v => [(ch.int p.locals, v.eval p.locals, p.pc + 1)]
   | .select cases _ => cases.filterMap fun c =>
     match c with
-    | .send ch v t => some (ch.eval p.locals, v.eval p.locals, t)
+    | .send ch v t => some (ch.int p.locals, v.eval p.locals, t)
     | .recv _ _ _ _ => none
   | _ => []
 
@@ -339,10 +425,10 @@ def sendOffers (sys : Sys) (p : Proc) : List (Int × Int × Nat) :=
 the variables for the value and for `ok`, and the instruction after. -/
 def recvOffers (sys : Sys) (p : Proc) : List (Int × Nat × Nat × Nat) :=
   match instrOf sys p with
-  | .recv ch dst ok => [(ch.eval p.locals, dst, ok, p.pc + 1)]
+  | .recv ch dst ok => [(ch.int p.locals, dst, ok, p.pc + 1)]
   | .select cases _ => cases.filterMap fun c =>
     match c with
-    | .recv ch dst ok t => some (ch.eval p.locals, dst, ok, t)
+    | .recv ch dst ok t => some (ch.int p.locals, dst, ok, t)
     | .send _ _ _ => none
   | _ => []
 
@@ -358,7 +444,7 @@ def rendezvous (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
       let q := s.procs.getD j default
       (recvOffers sys q).filterMap fun (h', dst, ok, t') =>
         if h' = h then
-          some (setProc (setProc s i (goto sys p t)) j (goto sys (setLocal (setLocal q dst v) ok 1) t'))
+          some (setProc (setProc s i (goto sys p t)) j (goto sys (setLocal (setLocal q dst v) ok (.int 1)) t'))
         else none
 
 /-- The main goroutine (goroutine 0) is at its end: the program has ended,
@@ -388,11 +474,11 @@ abbrev Access := Int × Bool × Bool
 /-- The cell that the next instruction of a goroutine uses, if it uses one. -/
 def accessOf (sys : Sys) (p : Proc) : Option Access :=
   match instrOf sys p with
-  | .load _ addr atomic => some (addr.eval p.locals, false, atomic)
-  | .store addr _ atomic => some (addr.eval p.locals, true, atomic)
-  | .atomicAdd _ addr _ => some (addr.eval p.locals, true, true)
-  | .cas _ addr _ _ => some (addr.eval p.locals, true, true)
-  | .swap _ addr _ => some (addr.eval p.locals, true, true)
+  | .load _ addr atomic => some (addr.int p.locals, false, atomic)
+  | .store addr _ atomic => some (addr.int p.locals, true, atomic)
+  | .atomicAdd _ addr _ => some (addr.int p.locals, true, true)
+  | .cas _ addr _ _ => some (addr.int p.locals, true, true)
+  | .swap _ addr _ => some (addr.int p.locals, true, true)
   | _ => none
 
 /-- Two uses are a data race: the same cell, at least one is a write, and
@@ -487,41 +573,64 @@ inductive SExpr where
   | le (a b : SExpr)
   | eq (a b : SExpr)
   | not (a : SExpr)
+  /-- `len(a)` of a slice, an array or a map. -/
+  | len (a : SExpr)
+  /-- `a[i]`, or 0 if `a` has no element `i`. -/
+  | index (a i : SExpr)
+  /-- `m[k]`, or `d` if the map has no entry for `k`. -/
+  | mapGet (m k d : SExpr)
+  /-- 1 if the map `m` has an entry for `k`. -/
+  | mapHas (m k : SExpr)
+  /-- `forall i < n :: body`: the body is true for each `i` from 0 to
+  `n - 1`. In the body, `bound 0` is `i`. -/
+  | all (n body : SExpr)
+  /-- The variable of the quantifier number `k` around the expression,
+  from the nearest one. -/
+  | bound (k : Nat)
   deriving Repr, DecidableEq, Inhabited
 
 /-- The variables of the function that the main goroutine started with: its
 own variables, or those of its first caller if it is in a call. -/
-def mainLocals (s : St) : List Int :=
+def mainLocals (s : St) : List Val :=
   let p := s.procs.getD 0 default
   match p.stack.getLast? with
   | some fr => fr.locals
   | none => p.locals
 
-/-- The value of an expression in a state. The length and the capacity of a
-nil channel (a negative handle) are 0, as in Go. The cell of a variable that
-is not made yet (the address 0) is 0, the zero value. -/
-def SExpr.eval (s : St) : SExpr → Int
-  | .lit n => n
-  | .var i => (mainLocals s).getD i 0
+/-- The value of an expression in a state. `env` has the variables of the
+quantifiers around it. The length and the capacity of a nil channel (a
+negative handle) are 0, as in Go. The cell of a variable that is not made
+yet (the address 0) is 0, the zero value. -/
+def SExpr.eval (s : St) (env : List Int) : SExpr → Val
+  | .lit n => .int n
+  | .var i => (mainLocals s).getD i (.int 0)
   | .chanLen ch =>
-    let h := ch.eval s
-    if h < 0 then 0 else ((s.chans.getD (idx h) default).buf.length : Int)
+    let h := (ch.eval s env).toInt
+    .int (if h < 0 then 0 else ((s.chans.getD (idx h) default).buf.length : Int))
   | .chanCap ch =>
-    let h := ch.eval s
-    if h < 0 then 0 else ((s.chans.getD (idx h) default).cap : Int)
+    let h := (ch.eval s env).toInt
+    .int (if h < 0 then 0 else ((s.chans.getD (idx h) default).cap : Int))
   | .cell addr =>
-    let a := addr.eval s
-    if a ≤ 0 then 0 else cellAt s a
-  | .add a b => a.eval s + b.eval s
-  | .sub a b => a.eval s - b.eval s
-  | .mul a b => a.eval s * b.eval s
-  | .lt a b => if a.eval s < b.eval s then 1 else 0
-  | .le a b => if a.eval s ≤ b.eval s then 1 else 0
-  | .eq a b => if a.eval s = b.eval s then 1 else 0
-  | .not a => if a.eval s = 0 then 1 else 0
+    let a := (addr.eval s env).toInt
+    if a ≤ 0 then .int 0 else cellAt s a
+  | .add a b => .int ((a.eval s env).toInt + (b.eval s env).toInt)
+  | .sub a b => .int ((a.eval s env).toInt - (b.eval s env).toInt)
+  | .mul a b => .int ((a.eval s env).toInt * (b.eval s env).toInt)
+  | .lt a b => .int (if (a.eval s env).toInt < (b.eval s env).toInt then 1 else 0)
+  | .le a b => .int (if (a.eval s env).toInt ≤ (b.eval s env).toInt then 1 else 0)
+  | .eq a b => .int (if a.eval s env = b.eval s env then 1 else 0)
+  | .not a => .int (if (a.eval s env).toInt = 0 then 1 else 0)
+  | .len a => .int (a.eval s env).items.length
+  | .index a i => (a.eval s env).items.getD (i.eval s env).toInt.toNat (.int 0)
+  | .mapGet m k d => getEntry (m.eval s env).items (k.eval s env) (d.eval s env)
+  | .mapHas m k => .int (if (m.eval s env).items.any (fun e => e.key == k.eval s env) then 1 else 0)
+  | .all n body =>
+    .int (if (List.range (n.eval s env).toInt.toNat).all
+      (fun i => (body.eval s ((i : Int) :: env)).toInt != 0) then 1 else 0)
+  | .bound k => .int (env.getD k 0)
 
 /-- The condition `e` is true in the state `s`. -/
-def holds (e : SExpr) (s : St) : Bool := e.eval s != 0
+def holds (e : SExpr) (s : St) : Bool := (e.eval s []).toInt != 0
 
 /-- `P` holds in each state that the system can reach. -/
 def Always (sys : Sys) (P : St → Prop) : Prop :=
