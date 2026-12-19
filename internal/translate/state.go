@@ -93,7 +93,8 @@ func atomicFuncOp(name string) (op string, ok bool) {
 var stateWriteMethods = map[string]map[string]bool{
 	"Builder": {"WriteString": true, "WriteByte": true, "WriteRune": true, "Write": true, "Reset": true, "Grow": true},
 	"Buffer": {"WriteString": true, "WriteByte": true, "WriteRune": true, "Write": true, "Reset": true, "Grow": true,
-		"Read": true, "ReadByte": true, "ReadRune": true, "ReadBytes": true, "ReadString": true, "Next": true, "Truncate": true, "WriteTo": true},
+		"Read": true, "ReadByte": true, "ReadRune": true, "ReadBytes": true, "ReadString": true, "Next": true, "Truncate": true, "WriteTo": true,
+		"UnreadByte": true, "UnreadRune": true},
 	"StrReader": {"Read": true, "ReadByte": true, "ReadRune": true},
 	"Atomic":    {"Store": true, "Add": true, "Swap": true, "CompareAndSwap": true},
 	"SyncMap":   {"Store": true, "LoadOrStore": true, "LoadAndDelete": true, "Delete": true},
@@ -103,7 +104,7 @@ var stateWriteMethods = map[string]map[string]bool{
 // bufferReads are the methods of bytes.Buffer that take bytes from the front: they change
 // no byte of the memory, so the bytes that b.Bytes() or b.Next(n) show stay.
 var bufferReads = map[string]bool{"Read": true, "ReadByte": true, "ReadRune": true, "ReadBytes": true, "ReadString": true,
-	"Next": true, "WriteTo": true, "ReadAll": true}
+	"Next": true, "WriteTo": true, "ReadAll": true, "UnreadByte": true, "UnreadRune": true}
 
 var stateReadMethods = map[string]map[string]bool{
 	"Builder":   {"String": true, "Len": true},

@@ -85,4 +85,14 @@ theorem SendTo.correct : SendTo.spec := by
   go_verify [SendTo]
 go_spec SendTo.correct
 
+theorem Peek.correct : Peek.spec := by
+  intro s
+  go_verify [Peek]
+go_spec Peek.correct
+
+theorem Replay.correct : Replay.spec := by
+  intro s ops
+  go_verify [Replay]
+go_spec Replay.correct
+
 end examples.readers

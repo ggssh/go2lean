@@ -32,8 +32,8 @@ func Seek(r *strings.Reader) {
 	r.Seek(0, io.SeekStart)
 }
 
-func Unread(b *bytes.Buffer) error {
-	return b.UnreadByte()
+func Capacity(b *bytes.Buffer) int {
+	return b.Cap()
 }
 
 func Scan(r io.Reader) *bufio.Scanner {

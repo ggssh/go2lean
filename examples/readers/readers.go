@@ -168,3 +168,56 @@ func Send(w io.Writer, b *bytes.Buffer) (int64, error) {
 func SendTo(w io.Writer, b *bytes.Buffer) (int64, error) {
 	return b.WriteTo(w)
 }
+
+// Peek gives the first byte of s and puts it back, so the buffer still holds all of s.
+//
+//lean:ensures result1 == (len(s) > 0)
+func Peek(s string) (string, bool) {
+	b := bytes.NewBufferString(s)
+	if _, err := b.ReadByte(); err != nil {
+		return b.String(), false
+	}
+	if err := b.UnreadByte(); err != nil {
+		return "", false
+	}
+	return b.String(), true
+}
+
+// Replay runs the operations in ops on a buffer that holds s, one byte of ops for each,
+// and gives the bytes left and the number of operations that gave an error: 'b' is
+// ReadByte, 'r' ReadRune, 's' ReadString('\n'), 'u' UnreadByte, 'U' UnreadRune,
+// 'w' WriteString(""), 'x' WriteByte('x') and 't' Truncate(0).
+//
+//lean:requires len(s) < 1000 && len(ops) < 1000
+//lean:ensures result1 >= 0 && result1 <= len(ops)
+func Replay(s string, ops string) (string, int) {
+	b := bytes.NewBufferString(s)
+	errs := 0
+	//lean:invariant b != nil && i >= 0 && i <= len(ops) && errs >= 0 && errs <= i && b.Len() <= len(s) + 127*i
+	//lean:decreases len(ops) - i
+	for i := 0; i < len(ops); i++ {
+		var err error
+		switch ops[i] {
+		case 'b':
+			_, err = b.ReadByte()
+		case 'r':
+			_, _, err = b.ReadRune()
+		case 's':
+			_, err = b.ReadString('\n')
+		case 'u':
+			err = b.UnreadByte()
+		case 'U':
+			err = b.UnreadRune()
+		case 'w':
+			b.WriteString("")
+		case 'x':
+			b.WriteByte('x')
+		case 't':
+			b.Truncate(0)
+		}
+		if err != nil {
+			errs++
+		}
+	}
+	return b.String(), errs
+}

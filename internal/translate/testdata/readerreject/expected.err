@@ -9,9 +9,9 @@ input.go:23:15: unsupported: a bytes.Buffer, strings.Reader or bytes.Reader that
 input.go:32:2: strings.Reader.Seek has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=strings.Reader.Seek, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+strings.Reader.Seek
-input.go:36:9: bytes.Buffer.UnreadByte has no model in go2lean dev
+input.go:36:9: bytes.Buffer.Cap has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=bytes.Buffer.UnreadByte, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+bytes.Buffer.UnreadByte
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=bytes.Buffer.Cap, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+bytes.Buffer.Cap
 input.go:39:1: type bufio.Scanner has no model in go2lean dev
     Until it has one, use the type only in functions with //lean:trusted, whose parameters and results have types that go2lean translates.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=bufio.Scanner, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+bufio.Scanner

@@ -223,4 +223,76 @@ abbrev SendTo.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (b : (Option Go2Lean.Buffer)),
     ⦃ b ≠ none ⦄ SendTo w b ⦃ fun _ => True ⦄
 
+/-- `func Peek(s string) (string, bool)` (readers.go:175) -/
+def Peek (s : GoString) : GoM (GoString × Bool) := do
+  let mut b : (Option Go2Lean.Buffer) := (← Std.bytesNewBufferString s)
+  let r ← Std.bufferReadByteP b
+  b := r.2.2
+  let err : (Option Go2Lean.Err) := r.2.1
+  if err.isSome then
+    return ((Std.bufferStringP b), false)
+  let r_1 ← Std.bufferUnreadByteP b
+  b := r_1.2
+  let err_1 : (Option Go2Lean.Err) := r_1.1
+  if err_1.isSome then
+    return ((default : GoString), false)
+  return ((Std.bufferStringP b), true)
+
+/-- The contract of `Peek`. -/
+abbrev Peek.spec : Prop :=
+  ∀ (s : GoString),
+    ⦃ True ⦄ Peek s ⦃ fun (result0, result1) => (result1 = true) ↔ ((s.size : Int) > 0) ⦄
+
+/-- `func Replay(s string, ops string) (string, int)` (readers.go:193) -/
+def Replay (s : GoString) (ops : GoString) : GoM (GoString × Int64) := do
+  let mut b : (Option Go2Lean.Buffer) := (← Std.bytesNewBufferString s)
+  let mut errs : Int64 := 0
+  let mut i : Int64 := 0
+  while i < ops.len
+    invariant done =>
+      ((((((b ≠ none) ∧ (i.toInt ≥ 0)) ∧ (i.toInt ≤ (ops.size : Int))) ∧ (errs.toInt ≥ 0)) ∧ (errs.toInt ≤ i.toInt)) ∧ (((b.getD default).data.size : Int) ≤ ((s.size : Int) + (127 * i.toInt)))) ∧
+        (done → ¬ (i < ops.len))
+    decreasing ((ops.size : Int) - i.toInt).toNat
+  do
+    let mut err : (Option Go2Lean.Err) := none
+    let tag := (← ops.get i)
+    if tag = 98 then
+      let r ← Std.bufferReadByteP b
+      b := r.2.2
+      err := r.2.1
+    else if tag = 114 then
+      let r_1 ← Std.bufferReadRuneP b
+      b := r_1.2.2.2
+      err := r_1.2.2.1
+    else if tag = 115 then
+      let r_2 ← Std.bufferReadStringP b 10
+      b := r_2.2.2
+      err := r_2.2.1
+    else if tag = 117 then
+      let r_3 ← Std.bufferUnreadByteP b
+      b := r_3.2
+      err := r_3.1
+    else if tag = 85 then
+      let r_4 ← Std.bufferUnreadRuneP b
+      b := r_4.2
+      err := r_4.1
+    else if tag = 119 then
+      let r_5 ← Std.bufferWriteStringP b (default : GoString)
+      b := r_5.2.2
+    else if tag = 120 then
+      let r_6 ← Std.bufferWriteByteP b 120
+      b := r_6.2
+    else if tag = 116 then
+      let r_7 ← Std.bufferTruncateP b 0
+      b := r_7
+    if err.isSome then
+      errs := errs + 1
+    i := i + 1
+  return ((Std.bufferStringP b), errs)
+
+/-- The contract of `Replay`. -/
+abbrev Replay.spec : Prop :=
+  ∀ (s : GoString) (ops : GoString),
+    ⦃ ((s.size : Int) < 1000) ∧ ((ops.size : Int) < 1000) ⦄ Replay s ops ⦃ fun (result0, result1) => (result1.toInt ≥ 0) ∧ (result1.toInt ≤ (ops.size : Int)) ⦄
+
 end examples.readers

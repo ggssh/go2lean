@@ -70,3 +70,26 @@ func TestReaders(t *testing.T) {
 		t.Errorf("SendTo = %d, %v", n, err)
 	}
 }
+
+func TestUnread(t *testing.T) {
+	if got, ok := Peek("abc"); got != "abc" || !ok {
+		t.Errorf("Peek = %q, %v", got, ok)
+	}
+	for _, c := range []struct {
+		s, ops, want string
+		errs         int
+	}{
+		{"ab", "bu", "ab", 0},
+		{"ab", "uU", "ab", 2},
+		{"é!", "rU", "é!", 0},
+		{"é!", "ru", "\xa9!", 0},
+		{"a", "bwsu", "a", 1},
+		{"a", "btsu", "", 1},
+		{"a", "bxu", "x", 1},
+		{"ab", "bUu", "ab", 1}, // a failed UnreadRune leaves lastRead as it is
+	} {
+		if got, errs := Replay(c.s, c.ops); got != c.want || errs != c.errs {
+			t.Errorf("Replay(%q, %q) = %q, %d, want %q, %d", c.s, c.ops, got, errs, c.want, c.errs)
+		}
+	}
+}
