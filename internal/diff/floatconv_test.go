@@ -11,13 +11,14 @@ import (
 // (floatEdges) and on random values. A value that fits is exact in the
 // model. For a value out of range, or NaN, Go gives a value that depends on
 // the machine, and the model does not know it (floatOutInt32 and the
-// others are opaque); their compiled stand-ins give what amd64 gives, so the
-// test compares those too, on amd64. Before the fix, int32(3.6e9) was
+// others are opaque); their compiled stand-ins give what amd64 gives, or
+// what arm64 gives on arm64, so the test compares those too, on those two
+// machines. Before the fix, int32(3.6e9) was
 // -694967296 in the model, and 55 of 120 calls differed.
 func TestFloatConv(t *testing.T) {
 	lean := needLean(t)
-	if runtime.GOARCH != "amd64" {
-		t.Skip("the compiled stand-ins of a conversion out of range give what amd64 gives")
+	if runtime.GOARCH != "amd64" && runtime.GOARCH != "arm64" {
+		t.Skip("the compiled stand-ins of a conversion out of range give what amd64 or arm64 gives")
 	}
 	rep, err := Run(filepath.Join("testdata", "floatconv"), Options{LeanDir: lean, Cases: 80, Seed: 3})
 	if err != nil {

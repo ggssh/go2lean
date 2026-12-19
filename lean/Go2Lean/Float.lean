@@ -56,9 +56,10 @@ compiler can fold a conversion of a value that it knows on the machine that buil
 the program. So the model does not know that value: it is `floatOutInt64 f` (and the
 others), an `opaque` function of `f` and the type. A float `f32` is converted as
 `Float32.toFloat f32`, which is exact. The compiled code of each `floatOut…` is a
-`placeholder` that gives what `amd64` gives (`amd64Int64` and the others), so the
-differential test compares the model with Go on `amd64`, and `go2lean refute` does
-not decide with it. -/
+`placeholder` that gives what the machine that runs it gives: `arm64Int64` and the
+others on `arm64` (`System.Platform.target`), else `amd64Int64` and the others. So the
+differential test compares the model with Go on `amd64` and on `arm64`, and
+`go2lean refute` does not decide with it. -/
 
 /-- What `amd64` gives for `int64(f)` (the instruction `CVTTSD2SQ`): `MinInt64` for NaN
 and for a value out of range. Only for the compiled code of `floatOutInt64`. -/
@@ -76,22 +77,57 @@ def amd64UInt64 (f : Float) : UInt64 :=
   if f < 9223372036854775808.0 then (amd64Int64 f).toUInt64
   else (amd64Int64 (f - 9223372036854775808.0)).toUInt64 ||| 0x8000000000000000
 
+/-- What `arm64` gives for `int64(f)` (the instruction `FCVTZS`): 0 for NaN, and the
+nearest `int64` for a value out of range. Only for the compiled code of `floatOutInt64`. -/
+def arm64Int64 (f : Float) : Int64 :=
+  if f.isNaN then 0
+  else if f < -9223372036854775808.0 then Int64.minValue
+  else if f ≥ 9223372036854775808.0 then Int64.maxValue
+  else f.toInt64
+
+/-- What `arm64` gives for `int32(f)` (`FCVTZS` to a 32-bit register): 0 for NaN, and the
+nearest `int32` for a value out of range. Go converts to `int16`, `int8`, `uint16` and
+`uint8` through it. -/
+def arm64Int32 (f : Float) : Int32 :=
+  if f.isNaN then 0
+  else if f ≤ -2147483649.0 then Int32.minValue
+  else if f ≥ 2147483648.0 then Int32.maxValue
+  else f.toInt32
+
+/-- What `arm64` gives for `uint64(f)` (`FCVTZU`): 0 for NaN and for a negative value,
+and `MaxUint64` from 2^64. Go converts to `uint32` through `int64(f)` (`arm64Int64`). -/
+def arm64UInt64 (f : Float) : UInt64 :=
+  if f.isNaN ∨ f < 0.0 then 0
+  else if f ≥ 18446744073709551616.0 then UInt64.ofNat (2 ^ 64 - 1)
+  else f.toUInt64
+
+/-- The compiled code runs on `arm64` (the target of the Lean runtime). Only for the
+compiled stand-ins of `floatOutInt64` and the others: a proof cannot open them. -/
+def onArm64 : Bool :=
+  System.Platform.target.startsWith "aarch64" || System.Platform.target.startsWith "arm64"
+
+/-- `int64(f)` on the machine that runs the compiled code. -/
+def machineInt64 (f : Float) : Int64 := if onArm64 then arm64Int64 f else amd64Int64 f
+
+/-- `int32(f)` on the machine that runs the compiled code. -/
+def machineInt32 (f : Float) : Int32 := if onArm64 then arm64Int32 f else amd64Int32 f
+
 /-- `int64(f)` (and `int(f)`) out of range or NaN: a value that the model does not know. -/
-opaque floatOutInt64 : Float → Int64 := fun f => placeholder "floatOutInt64" fun _ => amd64Int64 f
+opaque floatOutInt64 : Float → Int64 := fun f => placeholder "floatOutInt64" fun _ => machineInt64 f
 /-- `int32(f)` out of range or NaN: a value that the model does not know. -/
-opaque floatOutInt32 : Float → Int32 := fun f => placeholder "floatOutInt32" fun _ => amd64Int32 f
+opaque floatOutInt32 : Float → Int32 := fun f => placeholder "floatOutInt32" fun _ => machineInt32 f
 /-- `int16(f)` out of range or NaN: a value that the model does not know. -/
-opaque floatOutInt16 : Float → Int16 := fun f => placeholder "floatOutInt16" fun _ => (conv (amd64Int32 f) : Int16)
+opaque floatOutInt16 : Float → Int16 := fun f => placeholder "floatOutInt16" fun _ => (conv (machineInt32 f) : Int16)
 /-- `int8(f)` out of range or NaN: a value that the model does not know. -/
-opaque floatOutInt8 : Float → Int8 := fun f => placeholder "floatOutInt8" fun _ => (conv (amd64Int32 f) : Int8)
+opaque floatOutInt8 : Float → Int8 := fun f => placeholder "floatOutInt8" fun _ => (conv (machineInt32 f) : Int8)
 /-- `uint64(f)` (and `uint(f)`) out of range or NaN: a value that the model does not know. -/
-opaque floatOutUInt64 : Float → UInt64 := fun f => placeholder "floatOutUInt64" fun _ => amd64UInt64 f
+opaque floatOutUInt64 : Float → UInt64 := fun f => placeholder "floatOutUInt64" fun _ => if onArm64 then arm64UInt64 f else amd64UInt64 f
 /-- `uint32(f)` out of range or NaN: a value that the model does not know. -/
-opaque floatOutUInt32 : Float → UInt32 := fun f => placeholder "floatOutUInt32" fun _ => (conv (amd64Int64 f) : UInt32)
+opaque floatOutUInt32 : Float → UInt32 := fun f => placeholder "floatOutUInt32" fun _ => (conv (machineInt64 f) : UInt32)
 /-- `uint16(f)` out of range or NaN: a value that the model does not know. -/
-opaque floatOutUInt16 : Float → UInt16 := fun f => placeholder "floatOutUInt16" fun _ => (conv (amd64Int32 f) : UInt16)
+opaque floatOutUInt16 : Float → UInt16 := fun f => placeholder "floatOutUInt16" fun _ => (conv (machineInt32 f) : UInt16)
 /-- `uint8(f)` out of range or NaN: a value that the model does not know. -/
-opaque floatOutUInt8 : Float → UInt8 := fun f => placeholder "floatOutUInt8" fun _ => (conv (amd64Int32 f) : UInt8)
+opaque floatOutUInt8 : Float → UInt8 := fun f => placeholder "floatOutUInt8" fun _ => (conv (machineInt32 f) : UInt8)
 
 /-- Go `int64(f)` and `int(f)`: `f` truncated toward zero if it fits (from -2^63 to
 2^63 - 1), else `floatOutInt64 f`. -/
