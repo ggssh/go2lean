@@ -355,4 +355,17 @@ abbrev CutAffixes.spec : Prop :=
   ∀ (s : GoString) («prefix» : GoString) (suffix : GoString),
     ⦃ True ⦄ CutAffixes s «prefix» suffix ⦃ fun _ => True ⦄
 
+/-- `func SplitAfterParts(s string, sep string, n int8) (int, int, string)` (textmore.go:321) -/
+def SplitAfterParts (s : GoString) (sep : GoString) (n : Int8) : GoM (Int64 × Int64 × GoString) := do
+  let parts : (Slice GoString) := (← Std.stringsSplitAfter s sep)
+  let mut first : GoString := (default : GoString)
+  if parts.len > 0 then
+    first := (← parts.get 0)
+  return (parts.len, (← Std.stringsSplitAfterN s sep (conv n : Int64)).len, first)
+
+/-- The contract of `SplitAfterParts`. -/
+abbrev SplitAfterParts.spec : Prop :=
+  ∀ (s : GoString) (sep : GoString) (n : Int8),
+    ⦃ (s.size : Int) < 1000000 ⦄ SplitAfterParts s sep n ⦃ fun (result0, result1, result2) => ((result0.toInt ≤ ((s.size : Int) + 1)) ∧ (result1.toInt ≤ ((s.size : Int) + 1))) ∧ (((sep.size : Int) > 0) → (result0.toInt ≥ 1)) ⦄
+
 end examples.textmore

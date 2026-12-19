@@ -250,4 +250,9 @@ theorem CutAffixes.correct : CutAffixes.spec := by
   go_verify [CutAffixes]
 go_spec CutAffixes.correct
 
+theorem SplitAfterParts.correct : SplitAfterParts.spec := by
+  intro s sep n
+  go_verify [SplitAfterParts]
+go_spec SplitAfterParts.correct
+
 end examples.textmore

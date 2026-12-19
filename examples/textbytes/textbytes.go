@@ -311,3 +311,26 @@ func Shout(s []byte) string {
 		return r
 	}, s))
 }
+
+// SplitAfterCount is the number of parts of bytes.SplitAfter and
+// bytes.SplitAfterN, and the first part, as a string.
+//
+//lean:requires len(s) < 1000000
+//lean:ensures result0 <= len(s)+1 && result1 <= len(s)+1
+//lean:ensures n == 0 ==> result1 == 0
+func SplitAfterCount(s, sep []byte, n int8) (int, int, string) {
+	parts := bytes.SplitAfter(s, sep)
+	first := ""
+	if len(parts) > 0 {
+		first = string(parts[0])
+	}
+	return len(parts), len(bytes.SplitAfterN(s, sep, int(n))), first
+}
+
+// CloneLen is bytes.Clone.
+//
+//lean:ensures result == len(s)
+func CloneLen(s []byte) int {
+	c := bytes.Clone(s)
+	return len(c)
+}

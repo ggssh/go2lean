@@ -359,4 +359,27 @@ abbrev Shout.spec : Prop :=
   ∀ (s : (Slice UInt8)),
     ⦃ (s.size : Int) < 1000000 ⦄ Shout s ⦃ fun result => (result.size : Int) ≤ (4 * (s.size : Int)) ⦄
 
+/-- `func SplitAfterCount(s []byte, sep []byte, n int8) (int, int, string)` (textbytes.go:321) -/
+def SplitAfterCount (s : (Slice UInt8)) (sep : (Slice UInt8)) (n : Int8) : GoM (Int64 × Int64 × GoString) := do
+  let parts : (Slice (Slice UInt8)) := (← Std.bytesSplitAfter s sep)
+  let mut first : GoString := (default : GoString)
+  if parts.len > 0 then
+    first := GoString.ofSlice (← parts.get 0)
+  return (parts.len, (← Std.bytesSplitAfterN s sep (conv n : Int64)).len, first)
+
+/-- The contract of `SplitAfterCount`. -/
+abbrev SplitAfterCount.spec : Prop :=
+  ∀ (s : (Slice UInt8)) (sep : (Slice UInt8)) (n : Int8),
+    ⦃ (s.size : Int) < 1000000 ⦄ SplitAfterCount s sep n ⦃ fun (result0, result1, result2) => ((result0.toInt ≤ ((s.size : Int) + 1)) ∧ (result1.toInt ≤ ((s.size : Int) + 1))) ∧ ((n.toInt = 0) → (result1.toInt = 0)) ⦄
+
+/-- `func CloneLen(s []byte) int` (textbytes.go:333) -/
+def CloneLen (s : (Slice UInt8)) : GoM Int64 := do
+  let c : (Slice UInt8) := (← Std.bytesClone s)
+  return c.len
+
+/-- The contract of `CloneLen`. -/
+abbrev CloneLen.spec : Prop :=
+  ∀ (s : (Slice UInt8)),
+    ⦃ True ⦄ CloneLen s ⦃ fun result => result.toInt = (s.size : Int) ⦄
+
 end examples.textbytes

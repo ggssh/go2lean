@@ -14,6 +14,7 @@ that no other rune of the decoding covers.
 | `strings.Compare(a, b)`, `strings.Clone(s)` | `Std.stringsCompare`, `Std.stringsClone` |
 | `strings.CutPrefix(s, prefix)`, `strings.CutSuffix(s, suffix)` | `Std.stringsCutPrefix`, `Std.stringsCutSuffix` |
 | The same functions of `bytes` that give an index or a `bool` | `Std.bytesIndexRune` and the others |
+| `strings.SplitAfter`, `strings.SplitAfterN`, and the `bytes` functions of the same names; `bytes.Clone` | `Std.stringsSplitAfterN` (the parts of `SplitN`, each but the last with the separator), `Std.bytesClone` |
 | `bytes.Cut`, `CutPrefix`, `CutSuffix`, `SplitN`, `Replace`, `ReplaceAll`, `ToValidUTF8`, `Runes`, `IndexFunc`, `LastIndexFunc`, `ContainsFunc`, `TrimFunc`, `TrimLeftFunc`, `TrimRightFunc`, `FieldsFunc`, `Map`; `strings.ContainsFunc` | `Std.bytesCut` and the others: the `strings` model on the bytes |
 -/
 import Go2Lean.StringsFunc
@@ -491,6 +492,103 @@ def bytesRunes (s : Slice UInt8) : GoM (Slice Int32) := GoString.toRunesM (Bytes
     ⦃ fun r => r = GoString.toRunes (Bytes.str s) ∧ r.data.toList = (Bytes.str s).runes.map (·.2) ∧
         r.size ≤ (Bytes.str s).size ⦄ :=
   GoString.toRunesM_spec (Bytes.str s)
+
+
+/-! ## SplitAfter, SplitAfterN, bytes.Clone -/
+
+/-- The parts of `strings.SplitAfterN` from those of `strings.SplitN`: each
+part but the last keeps the separator after it, as Go's `genSplit` with
+`sepSave = len(sep)`. -/
+def afterList (sep : GoString) : List GoString → List GoString
+  | [] => []
+  | [p] => [p]
+  | p :: q :: rest => GoString.ofBytes (p.data.toList ++ sep.data.toList) :: afterList sep (q :: rest)
+
+theorem length_afterList (sep : GoString) (l : List GoString) : (afterList sep l).length = l.length := by
+  induction l with
+  | nil => rfl
+  | cons p rest ih =>
+    cases rest with
+    | nil => rfl
+    | cons q qs => simp only [afterList, List.length_cons] at ih ⊢; rw [ih]
+
+/-- `afterList` on a slice. -/
+def afterParts (sep : GoString) (r : Slice GoString) : Slice GoString :=
+  ⟨(afterList sep r.data.toList).toArray, by
+    rw [List.size_toArray, length_afterList, Array.length_toList]; exact r.size_lt⟩
+
+@[simp, go_simp] theorem size_afterParts (sep : GoString) (r : Slice GoString) :
+    (afterParts sep r).size = r.size := by
+  simp only [afterParts, Slice.size_eq, List.size_toArray, length_afterList, Array.length_toList]
+
+/-- Go `strings.SplitAfterN(s, sep, n)`. -/
+def stringsSplitAfterN (s sep : GoString) (n : GoInt) : GoM (Slice GoString) :=
+  afterParts sep <$> stringsSplitN s sep n
+
+/-- Go `strings.SplitAfter(s, sep)`: the parts of `strings.Split`. -/
+def stringsSplitAfter (s sep : GoString) : GoM (Slice GoString) := afterParts sep <$> stringsSplit s sep
+
+@[spec] theorem stringsSplitAfterN_spec (s sep : GoString) (n : GoInt) :
+    ⦃ s.size + 1 < 2 ^ 63 ⦄ stringsSplitAfterN s sep n
+    ⦃ fun r => r = afterParts sep (Strings.splitNSlice s sep n.toInt) ∧
+        r.size ≤ s.size + 1 ∧ (n.toInt = 0 → r.size = 0) ∧
+        (0 < n.toInt → sep.size ≠ 0 → 1 ≤ r.size ∧ (r.size : Int) ≤ n.toInt) ⦄ := by
+  apply triple_of; intro hp
+  obtain ⟨t, ht, he, -, hl, h0, h1⟩ := GoM.ok_of_triple (stringsSplitN_spec s sep n) hp
+  refine ⟨_, by rw [stringsSplitAfterN, ht]; rfl, ?_⟩
+  simp only [size_afterParts]
+  exact ⟨by rw [he], hl, h0, h1⟩
+
+@[spec] theorem stringsSplitAfter_spec (s sep : GoString) :
+    ⦃ s.size + 1 < 2 ^ 63 ⦄ stringsSplitAfter s sep
+    ⦃ fun r => r = afterParts sep (Strings.splitSlice s sep) ∧ r.size ≤ s.size + 1 ∧
+        (sep.size ≠ 0 → 1 ≤ r.size) ⦄ := by
+  have hl := Strings.length_split s sep
+  apply triple_of; intro hp
+  obtain ⟨t, ht, he, h1⟩ := GoM.ok_of_triple (stringsSplit_spec s sep) hp
+  refine ⟨_, by rw [stringsSplitAfter, ht]; rfl, by rw [he], ?_, ?_⟩
+  · rw [size_afterParts, he]
+    simp only [Strings.splitSlice]
+    split
+    · simpa [Slice.size] using hl
+    · simp
+  · rw [size_afterParts]; exact h1
+
+/-- Go `bytes.SplitAfterN(s, sep, n)`: `strings` on the bytes. -/
+def bytesSplitAfterN (s sep : Slice UInt8) (n : GoInt) : GoM (Slice (Slice UInt8)) :=
+  Bytes.mapSlice GoString.toSlice <$> stringsSplitAfterN (Bytes.str s) (Bytes.str sep) n
+
+/-- Go `bytes.SplitAfter(s, sep)`: `strings` on the bytes. -/
+def bytesSplitAfter (s sep : Slice UInt8) : GoM (Slice (Slice UInt8)) :=
+  Bytes.mapSlice GoString.toSlice <$> stringsSplitAfter (Bytes.str s) (Bytes.str sep)
+
+@[spec] theorem bytesSplitAfterN_spec (s sep : Slice UInt8) (n : GoInt) :
+    ⦃ s.size + 1 < 2 ^ 63 ⦄ bytesSplitAfterN s sep n
+    ⦃ fun r => r = Bytes.mapSlice GoString.toSlice (afterParts (Bytes.str sep) (Strings.splitNSlice (Bytes.str s) (Bytes.str sep) n.toInt)) ∧
+        r.size ≤ s.size + 1 ∧ (n.toInt = 0 → r.size = 0) ∧
+        (0 < n.toInt → sep.size ≠ 0 → 1 ≤ r.size ∧ (r.size : Int) ≤ n.toInt) ⦄ := by
+  apply triple_of; intro hp
+  obtain ⟨t, ht, he, hl, h0, h1⟩ :=
+    GoM.ok_of_triple (stringsSplitAfterN_spec (Bytes.str s) (Bytes.str sep) n) hp
+  refine ⟨_, by rw [bytesSplitAfterN, ht]; rfl, ?_⟩
+  simp only [Bytes.size_mapSlice]
+  exact ⟨by rw [he], hl, h0, h1⟩
+
+@[spec] theorem bytesSplitAfter_spec (s sep : Slice UInt8) :
+    ⦃ s.size + 1 < 2 ^ 63 ⦄ bytesSplitAfter s sep
+    ⦃ fun r => r = Bytes.mapSlice GoString.toSlice (afterParts (Bytes.str sep) (Strings.splitSlice (Bytes.str s) (Bytes.str sep))) ∧
+        r.size ≤ s.size + 1 ∧ (sep.size ≠ 0 → 1 ≤ r.size) ⦄ := by
+  apply triple_of; intro hp
+  obtain ⟨t, ht, he, hl, h1⟩ := GoM.ok_of_triple (stringsSplitAfter_spec (Bytes.str s) (Bytes.str sep)) hp
+  refine ⟨_, by rw [bytesSplitAfter, ht]; rfl, ?_⟩
+  simp only [Bytes.size_mapSlice]
+  exact ⟨by rw [he], hl, h1⟩
+
+/-- Go `bytes.Clone(b)`: a copy. A slice is a value in the model. -/
+def bytesClone (b : Slice UInt8) : GoM (Slice UInt8) := pure b
+
+@[spec] theorem bytesClone_spec (b : Slice UInt8) : ⦃ True ⦄ bytesClone b ⦃ fun r => r = b ⦄ :=
+  triple_pure rfl
 
 end Std
 

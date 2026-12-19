@@ -217,4 +217,14 @@ theorem Shout.correct : Shout.spec := by
   all_goals (go_norm <;> grind)
 go_spec Shout.correct
 
+theorem SplitAfterCount.correct : SplitAfterCount.spec := by
+  intro s sep n
+  go_verify [SplitAfterCount]
+go_spec SplitAfterCount.correct
+
+theorem CloneLen.correct : CloneLen.spec := by
+  intro s
+  go_verify [CloneLen]
+go_spec CloneLen.correct
+
 end examples.textbytes

@@ -311,3 +311,18 @@ func CutAffixes(s, prefix, suffix string) (string, bool, string, bool) {
 	b, ok2 := strings.CutSuffix(s, suffix)
 	return a, ok1, b, ok2
 }
+
+// SplitAfterParts is the number of parts of strings.SplitAfter and
+// strings.SplitAfterN, and the first part of strings.SplitAfter.
+//
+//lean:requires len(s) < 1000000
+//lean:ensures result0 <= len(s)+1 && result1 <= len(s)+1
+//lean:ensures len(sep) > 0 ==> result0 >= 1
+func SplitAfterParts(s, sep string, n int8) (int, int, string) {
+	parts := strings.SplitAfter(s, sep)
+	first := ""
+	if len(parts) > 0 {
+		first = parts[0]
+	}
+	return len(parts), len(strings.SplitAfterN(s, sep, int(n))), first
+}
