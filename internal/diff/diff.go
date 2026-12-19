@@ -621,14 +621,15 @@ func (g *gen) anyValue() value {
 // space (ASCII and Unicode), upper case letters, a number at the limit of a
 // bit size, a base prefix of strconv, '_', a bool of strconv.ParseBool, "aa"
 // (for matches that overlap), or a rune that case folding takes to an ASCII
-// letter (U+212A, the Kelvin sign, and U+017F, the long s), the parts of
+// letter (U+212A, the Kelvin sign, and U+017F, the long s), U+FFFD (the
+// replacement rune, which strings.ToValidUTF8 keeps as valid), the parts of
 // a path ('/', ".", ".."), the parts of a URL ("http://", "%41", "[::1]"), and
 // the parts of a regular expression ("[a-c]", "(b|c)", "a*"), and the parts
 // of a time layout ("2006", "Jan", "15", "Z07:00", ".999").
 func (g *gen) str() value {
 	parts := []string{"0", "1", "7", "9", "a", "e", "o", "x", " ", "é", "\xff", ":", "-", "65535", "65536", "18446744073709551616",
 		"+", "\t", "\n", " ", "\u0085", " ", "　", "\xe2\x80", "A", "Z", "HTTPS", "#", "127", "128", "9223372036854775808",
-		"aa", "_", "0x", "0b", "0o", "0X", "true", "False", "k", "s", "K", "ſ"}
+		"aa", "_", "0x", "0b", "0o", "0X", "true", "False", "k", "s", "K", "ſ", "\uFFFD"}
 	n := g.rng.Intn(6)
 	if g.edge == 0 {
 		n = 0
