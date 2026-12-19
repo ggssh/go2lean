@@ -1,5 +1,5 @@
 # Run the same checks as CI.
-.PHONY: all test go lean corpus golean-corpus
+.PHONY: all test go lean corpus golean-corpus goose-semantics
 
 # The modules of the library to check: the library, and the proofs of the
 # copies of standard library packages in std/.
@@ -44,3 +44,11 @@ corpus:
 golean-corpus:
 	cd lean && lake build
 	./scripts/golean-corpus.sh
+
+# The semantics tests of goose-lang/goose at a pinned commit (issue #302):
+# run-diff on each file, and a count of agree, differ and not translated. A
+# minute or two; not a part of test. Pass --update to
+# scripts/goose-semantics.sh to rewrite corpus/goose/pass.txt.
+goose-semantics:
+	cd lean && lake build
+	./scripts/goose-semantics.sh

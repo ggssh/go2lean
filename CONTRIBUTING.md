@@ -18,6 +18,7 @@
 | `corpus/` | Popular Go modules at pinned versions, with contracts as patches and proofs ([corpus/README.md](corpus/README.md)). `make corpus` checks them; it is not a part of `make test` |
 | `scripts/corpus.sh` | The runner of `make corpus` |
 | `scripts/golean-corpus.sh`, `corpus/golean/pass.txt` | The runner of `make golean-corpus` (issue #301): the programs of [OathTech/golean](https://github.com/OathTech/golean) (Apache-2.0, fetched at a pinned commit, not copied), compared with `go run` by `run-diff`, and the list of those that agree. Slow; not a part of `make test` |
+| `scripts/goose-semantics.sh`, `corpus/goose/pass.txt` | The runner of `make goose-semantics` (issue #302): the semantics tests of [goose-lang/goose](https://github.com/goose-lang/goose) (MIT, `testdata/examples/semantics`, fetched at a pinned commit, not copied), checked with `go test` and compared with `go run` by `run-diff`, and the list of the files that agree. Not a part of `make test` |
 
 ## Build and check
 

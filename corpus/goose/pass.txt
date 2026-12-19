@@ -1,0 +1,17 @@
+# Files of goose-lang/goose at 3be88bbb (testdata/examples/semantics) that agree in Go and in the Lean model (scripts/goose-semantics.sh --update).
+block.go
+builtin.go
+comparisons.go
+conversions.go
+first_class_function.go
+int_conversions.go
+interfaces.go
+lock.go
+maps.go
+multiple_assign.go
+multiple_return.go
+operations.go
+panic.go
+precedence.go
+struct_pointers.go
+vars.go
