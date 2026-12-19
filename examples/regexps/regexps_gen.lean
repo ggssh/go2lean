@@ -37,6 +37,17 @@ abbrev AllOffsets.spec : Prop :=
   ∀ (pattern_1 : GoString) (b : (Slice UInt8)) (n : Int64) (groups : Bool),
     ⦃ True ⦄ AllOffsets pattern_1 b n groups ⦃ fun (result0, result1) => (result0.size : Int) = (result1.size : Int) ⦄
 
+/-- `func HexMatches(s string) bool` (hex.go:8) -/
+def HexMatches (s : GoString) : GoM Bool := do
+  let r ← Std.regexpMatchStringPat (GoString.ofList [91, 92, 120, 52, 49, 45, 92, 120, 123, 53, 97, 125, 93, 124, 92, 120, 123, 48, 48, 69, 57, 125, 124, 92, 120, 123, 49, 70, 54, 48, 48, 125, 124, 92, 120, 48, 48]) s
+  let ok : Bool := r.1
+  return ok
+
+/-- The contract of `HexMatches`. -/
+abbrev HexMatches.spec : Prop :=
+  ∀ (s : GoString),
+    ⦃ True ⦄ HexMatches s ⦃ fun _ => True ⦄
+
 /-- `func WhereBytes(pattern string, b []byte) []int` (index.go:8) -/
 def WhereBytes (pattern_1 : GoString) (b : (Slice UInt8)) : GoM (Slice Int64) := do
   let r ← Std.regexpCompile pattern_1

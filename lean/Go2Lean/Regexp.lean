@@ -16,10 +16,10 @@ function does not panic, `Compile` gives a value or an error, and a
 submatch slice is empty or has `NumSubexp + 1` elements.
 
 The syntax that the model knows: a literal, `.`, a class `[a-z]` (with a
-range, `^`, and the escapes `\d \D \w \W \s \S` and a character), `^`, `$`,
+range, `^`, hex escapes `\x41` and `\x{1F600}`, and the escapes `\d \D \w \W \s \S` and a character), `^`, `$`,
 `\A`, `\z`, `\b`, `\B`, a group `(…)`, `(?:…)`, `(?P<name>…)`, `(?<name>…)`,
 a choice `|`, and the repetitions `* + ? {n} {n,} {n,m}` with the lazy forms.
-Another syntax (flags such as `(?i)`, `\p{L}`, `\x41`, `[[:alpha:]]`, `\Q…\E`)
+Another syntax (flags such as `(?i)`, `\p{L}`, `[[:alpha:]]`, `\Q…\E`)
 gives a compile error in the model, which Go may accept; the translator
 rejects a constant pattern with such a syntax (see `docs/trust.md`).
 
@@ -347,11 +347,48 @@ def escapeRune (c : UInt8) : Option Nat :=
 
 def isOctB (b : UInt8) : Bool := 48 ≤ b && b ≤ 55
 
+/-- Go regexp/syntax accepts exactly two digits or a nonempty braced
+sequence. The value denotes a rune even for a two-digit escape. -/
+def hexDigit (c : UInt8) : Option Nat :=
+  if 48 ≤ c && c ≤ 57 then some (c.toNat - 48)
+  else if 65 ≤ c && c ≤ 70 then some (c.toNat - 55)
+  else if 97 ≤ c && c ≤ 102 then some (c.toNat - 87)
+  else none
+
+def hexValue : B → Nat → Option Nat
+  | [], a => if a ≤ 0x10ffff then some a else none
+  | c :: cs, a => do
+    let next := a * 16 + (← hexDigit c)
+    if next ≤ 0x10ffff then hexValue cs next else none
+
+theorem hexValue_bound (ds : B) (a n : Nat) (h : hexValue ds a = some n) :
+    n ≤ 0x10ffff := by
+  induction ds generalizing a with
+  | nil => unfold hexValue at h; split at h <;> simp_all
+  | cons c cs ih =>
+    cases hd : hexDigit c with
+    | none => simp [hexValue, hd] at h
+    | some d =>
+      by_cases hb : a * 16 + d ≤ 0x10ffff
+      · exact ih (a * 16 + d) (by simpa [hexValue, hd, hb] using h)
+      · simp [hexValue, hd, hb] at h
+
+def hexEscape (t : B) : Option (Nat × B) := do
+  let (ds, rest) ← match t with
+    | 123 :: tail =>
+      let ds := tail.takeWhile (fun c => c != 125)
+      if ds.isEmpty || ds.length == tail.length then none
+      else some (ds, tail.drop (ds.length + 1))
+    | a :: b :: rest => some ([a, b], rest)
+    | _ => none
+  return (← hexValue ds 0, rest)
+
 /-- An escape, after its `\`: the rune and the rest. The octal escapes are those of
 Go: `\0` with up to two more octal digits, and `\1` to `\7` with one or two more
 (a single digit from 1 to 7 would be a back reference, which Go does not have). -/
 def escapeAt (e : UInt8) (r : B) : Option (Nat × B) :=
-  if isOctB e then
+  if e == byte 'x' then hexEscape r
+  else if isOctB e then
     if e != byte '0' && !(match r with | d :: _ => isOctB d | [] => false) then none
     else
       let ds := (r.take 2).takeWhile isOctB
@@ -457,7 +494,7 @@ def parseClass (fuel : Nat) (t0 : B) : Except B (Re × B) :=
           | some (rg, isNeg) =>
             if isNeg then go f false (rest.drop 1) rs (rg :: ns) else go f false (rest.drop 1) (rg ++ rs) ns
           | none =>
-            if c == byte '\\' && (match rest with | e :: _ => e == byte 'p' || e == byte 'P' || e == byte 'x' || e == byte 'Q' | [] => false) then
+            if c == byte '\\' && (match rest with | e :: _ => e == byte 'p' || e == byte 'P' || e == byte 'Q' | [] => false) then
               .error (msg "unsupported: escape")
             else
               match classChar t with
@@ -557,7 +594,7 @@ def parseAtom : Nat → PS → Except B (Re × PS)
             else if e == byte 'B' then .ok (.notWordB, { ps with rest := r' })
             else if e == byte 'A' then .ok (.bot, { ps with rest := r' })
             else if e == byte 'z' then .ok (.eot, { ps with rest := r' })
-            else if e == byte 'p' || e == byte 'P' || e == byte 'x' || e == byte 'Q' || e == byte 'C' then
+            else if e == byte 'p' || e == byte 'P' || e == byte 'Q' || e == byte 'C' then
               .error (msg "unsupported: escape")
             else
               match escapeAt e r' with
@@ -678,7 +715,12 @@ def repeatsOk : Nat → B → List Nat → Nat → Nat → Bool
   | 0, _, _, _, _ => false
   | _, [], _, _, _ => true
   | f + 1, c :: r, stack, mx, last =>
-    if c == byte '\\' then repeatsOk f (r.drop 1) stack (max mx last) 0
+    if c == byte '\\' then
+      -- Braces in a hex escape are not a counted repetition.
+      let rest := match r with
+        | 120 :: tail => ((hexEscape tail).map Prod.snd).getD tail
+        | _ => r.drop 1
+      repeatsOk f rest stack (max mx last) 0
     else if c == byte '[' then
       let r' := if r.head? == some (byte '^') then r.drop 1 else r
       repeatsOk f (skipClass (r'.length + 1) true r') stack (max mx last) 0

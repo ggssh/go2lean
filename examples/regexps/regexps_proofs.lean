@@ -202,6 +202,11 @@ theorem AllOffsets.correct : AllOffsets.spec := by
   all_goals cases (‹Option Regexp›) <;> simp_all
 go_spec AllOffsets.correct
 
+theorem HexMatches.correct : HexMatches.spec := by
+  intro s
+  go_verify [HexMatches]
+go_spec HexMatches.correct
+
 end examples.regexps
 
 -- Go consumes the entire unbraced reference before deciding whether it is numeric.
@@ -210,3 +215,12 @@ end examples.regexps
 #guard (Re.extract "{1}é".toUTF8.toList).map (·.2.1) == some 1
 #guard (Re.extract "123456789".toUTF8.toList).map (·.2.1) == some 123456789
 #guard (Re.extract "1234567890".toUTF8.toList).map (·.2.1) == some (-1)
+
+-- Hexadecimal escapes stop at the closing brace or after two digits.
+#guard Re.hexEscape "4Af".toUTF8.toList == some (74, [102])
+#guard Re.hexEscape "{000010ffff}!".toUTF8.toList == some (0x10ffff, [33])
+#guard Re.hexEscape "{110000}".toUTF8.toList == none
+#guard Re.hexEscape "{}".toUTF8.toList == none
+#guard Re.hexEscape "{12".toUTF8.toList == none
+#guard Re.hexEscape "aG".toUTF8.toList == none
+#guard Re.repeatsOk 30 "\\x{1001}{2}".toUTF8.toList [] 0 0

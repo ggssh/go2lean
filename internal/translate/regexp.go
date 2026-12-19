@@ -9,7 +9,7 @@ import (
 )
 
 // The models of regexp (lean/Go2Lean/Regexp.lean) know a subset of the syntax
-// of Go: literals, ., classes with ranges and \d \w \s, ^ $ \A \z \b \B,
+// of Go: literals, ., hex escapes, classes with ranges and \d \w \s, ^ $ \A \z \b \B,
 // groups (also (?: ) and named), |, and the repetitions with their lazy forms.
 // A pattern that is a constant is checked here: a pattern with another
 // syntax gets a compile error in the model, but Go accepts it, so a proof
@@ -37,7 +37,7 @@ func regexpSubsetError(p string) string {
 	for i := 0; i < len(rs); i++ {
 		switch rs[i] {
 		case '\\':
-			if i+1 < len(rs) && strings.ContainsRune("pPxQEC", rs[i+1]) {
+			if i+1 < len(rs) && strings.ContainsRune("pPQEC", rs[i+1]) {
 				return `\` + string(rs[i+1])
 			}
 			i++
