@@ -133,6 +133,52 @@ func SortPeopleOldest(people []Person) {
 	sort.Stable(byOldest(people))
 }
 
+// SortPeopleReverse puts the oldest first with sort.Reverse of byAge.
+//
+//lean:ensures len(people) == len(old(people)) && perm(people, old(people))
+//lean:ensures forall p, q int :: 0 <= p && p <= q && q < len(people) ==> people[p].Age >= people[q].Age
+func SortPeopleReverse(people []Person) {
+	sort.Sort(sort.Reverse(byAge(people)))
+}
+
+// SortIntSlice sorts with sort.IntSlice.
+//
+//lean:ensures len(a) == len(old(a)) && perm(a, old(a))
+//lean:ensures forall p, q int :: 0 <= p && p <= q && q < len(a) ==> a[p] <= a[q]
+func SortIntSlice(a []int) {
+	sort.Sort(sort.IntSlice(a))
+}
+
+// SortIntSliceDesc sorts in decreasing order with sort.Reverse.
+//
+//lean:ensures len(a) == len(old(a)) && perm(a, old(a))
+//lean:ensures forall p, q int :: 0 <= p && p <= q && q < len(a) ==> a[p] >= a[q]
+func SortIntSliceDesc(a []int) {
+	sort.Stable(sort.Reverse(sort.IntSlice(a)))
+}
+
+// SortStringSlice sorts the names with sort.StringSlice.
+//
+//lean:ensures len(names) == len(old(names)) && perm(names, old(names))
+//lean:ensures forall p, q int :: 0 <= p && p <= q && q < len(names) ==> names[p] <= names[q]
+func SortStringSlice(names []string) {
+	sort.Sort(sort.StringSlice(names))
+}
+
+// PeopleSorted is sort.IsSorted of byAge.
+//
+//lean:ensures result == (forall p, q int :: 0 <= p && p <= q && q < len(people) ==> people[p].Age <= people[q].Age)
+func PeopleSorted(people []Person) bool {
+	return sort.IsSorted(byAge(people))
+}
+
+// IntsSortedDesc is sort.IsSorted of sort.Reverse(sort.IntSlice(a)).
+//
+//lean:ensures result == (forall p, q int :: 0 <= p && p <= q && q < len(a) ==> a[p] >= a[q])
+func IntsSortedDesc(a []int) bool {
+	return sort.IsSorted(sort.Reverse(sort.IntSlice(a)))
+}
+
 // SortDesc sorts in decreasing order.
 //
 //lean:ensures len(a) == len(old(a)) && perm(a, old(a))

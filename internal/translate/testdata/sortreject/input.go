@@ -43,9 +43,10 @@ func Var(p []Person) {
 	sort.Sort(b)
 }
 
-// An interface value that is not T(x).
-func Rev(p []Person) {
-	sort.Sort(sort.Reverse(byAge(p)))
+// sort.Float64Slice: its Less puts NaN first, and floats have no order in
+// the model.
+func Rev(f []float64) {
+	sort.Sort(sort.Reverse(sort.Float64Slice(f)))
 }
 
 // A type that does not have the standard form.

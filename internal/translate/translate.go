@@ -590,8 +590,9 @@ type stdModel struct {
 	// lessSlice: sort.Slice and sort.SliceStable. The call takes a slice
 	// and a less function that reads the slice (see lessLit).
 	lessSlice bool
-	// sortIface: sort.Sort and sort.Stable. The call takes T(x) for a slice
-	// variable x and a sort type T (see sorttype.go).
+	// sortIface: sort.Sort, sort.Stable and sort.IsSorted. The call takes
+	// T(x) for a slice variable x and a sort type T, sort.IntSlice(x),
+	// sort.StringSlice(x) or sort.Reverse of one of these (see sorttype.go).
 	sortIface bool
 }
 
@@ -700,6 +701,7 @@ var stdModels = map[string]stdModel{
 	"sort.SliceStable":                 {lean: "Std.sortSliceStable", inout: []int{0}, lessSlice: true},
 	"sort.Sort":                        {lean: "Std.sortSlice", inout: []int{0}, sortIface: true},
 	"sort.Stable":                      {lean: "Std.sortSliceStable", inout: []int{0}, sortIface: true},
+	"sort.IsSorted":                    {lean: "Std.sortSliceIsSorted", sortIface: true},
 	"slices.SortFunc":                  {lean: "Std.slicesSortFunc", inout: []int{0}},
 	"slices.SortStableFunc":            {lean: "Std.slicesSortStableFunc", inout: []int{0}},
 	"sort.Search":                      {lean: "Std.sortSearch"},

@@ -226,6 +226,41 @@ theorem SortPeopleOldest.correct : SortPeopleOldest.spec := by
   go_verify [SortPeopleOldest]
 go_spec SortPeopleOldest.correct
 
+theorem SortPeopleReverse.correct : SortPeopleReverse.spec := by
+  intro people
+  go_verify [SortPeopleReverse]
+go_spec SortPeopleReverse.correct
+
+theorem SortIntSlice.correct : SortIntSlice.spec := by
+  intro a
+  go_verify [SortIntSlice]
+go_spec SortIntSlice.correct
+
+theorem SortIntSliceDesc.correct : SortIntSliceDesc.spec := by
+  intro a
+  go_verify [SortIntSliceDesc]
+go_spec SortIntSliceDesc.correct
+
+theorem SortStringSlice.correct : SortStringSlice.spec := by
+  intro names
+  vcgen [SortStringSlice]
+  all_goals go_auto
+  -- The order of strings: not names[q] < names[p] is names[p] <= names[q].
+  go_norm
+  rename_i r p q hpq h _
+  exact (Go2Lean.GoOrdered.not_lt_iff_le _ _).1 (h.2.2 p q hpq)
+go_spec SortStringSlice.correct
+
+theorem PeopleSorted.correct : PeopleSorted.spec := by
+  intro people
+  go_verify [PeopleSorted]
+go_spec PeopleSorted.correct
+
+theorem IntsSortedDesc.correct : IntsSortedDesc.spec := by
+  intro a
+  go_verify [IntsSortedDesc]
+go_spec IntsSortedDesc.correct
+
 theorem byAge.Len.correct : byAge.Len.spec := by
   intro a
   go_verify [byAge.Len]

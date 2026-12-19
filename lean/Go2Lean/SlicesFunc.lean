@@ -11,6 +11,8 @@ function (issues #45 and #60).
 | `slices.CompactFunc(s, eq)` | `Std.slicesCompactFunc`: an append function on `s`, as `slices.Compact` |
 | `slices.BinarySearchFunc(s, t, cmp)` | `Std.slicesBinarySearchFunc`: the loop of `sort.Search` |
 | `sort.SliceIsSorted(a, less)` | `Std.sortSliceIsSorted`: `IsSortedFunc` with `less` |
+| `sort.IsSorted(T(x))` | `Std.sortSliceIsSorted` with the less function of `T`, as `sort.Sort` |
+| `sort.Reverse(T(x))` in `sort.Sort`, `sort.Stable`, `sort.IsSorted` | `Std.revLess`: the less function with its arguments swapped |
 | `sort.Find(n, cmp)` | `Std.sortFind`: the loop of `sort.Search` |
 
 Each model calls the function value on the same arguments, in the same
@@ -687,6 +689,19 @@ def sortSliceIsSorted [Inhabited α] (a : Slice α) (lt : α → α → GoM Bool
   · simpa only [ltCmp_valueD, Bool.not_eq_true] using h1
   · have := h2 (by simpa only [ltCmp_valueD] using hswo)
     simpa only [ltCmp_valueD, Bool.not_eq_true] using this
+
+/-! ## sort.Reverse -/
+
+/-- The less function of `sort.Reverse(data)`: `data.Less(j, i)`. The
+translator uses it in `sort.Sort`, `sort.Stable` and `sort.IsSorted`. -/
+def revLess (lt : α → α → GoM Bool) (x y : α) : GoM Bool := lt y x
+
+@[simp, go_simp] theorem revLess_eq (lt : α → α → GoM Bool) (x y : α) : revLess lt x y = lt y x := rfl
+
+/-- The order of `sort.IntSlice` and `sort.StringSlice` and its reverse. -/
+@[simp, go_simp] theorem isSWO_lt [GoOrdered β] : IsSWO (fun x y : β => x < y) := isSWO_ordered id
+
+@[simp, go_simp] theorem isSWO_gt [GoOrdered β] : IsSWO (fun x y : β => y < x) := isSWO_ordered_flip id
 
 /-! ## sort.Find -/
 

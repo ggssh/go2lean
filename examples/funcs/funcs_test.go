@@ -54,6 +54,31 @@ func TestSorts(t *testing.T) {
 	if people[0].Age != 10 || people[1].Age != 20 || people[3].Age != 30 {
 		t.Errorf("SortPeople = %v", people)
 	}
+	SortPeopleReverse(people)
+	if people[0].Age != 30 || people[1].Age != 30 || people[2].Age != 20 || people[3].Age != 10 {
+		t.Errorf("SortPeopleReverse = %v", people)
+	}
+	if PeopleSorted(people) {
+		t.Errorf("PeopleSorted(%v) = true", people)
+	}
+	SortPeople(people)
+	if !PeopleSorted(people) {
+		t.Errorf("PeopleSorted(%v) = false", people)
+	}
+	b := []int{3, 1, 2, 3}
+	SortIntSlice(b)
+	if !slices.Equal(b, []int{1, 2, 3, 3}) || IntsSortedDesc(b) {
+		t.Errorf("SortIntSlice = %v", b)
+	}
+	SortIntSliceDesc(b)
+	if !slices.Equal(b, []int{3, 3, 2, 1}) || !IntsSortedDesc(b) {
+		t.Errorf("SortIntSliceDesc = %v", b)
+	}
+	names := []string{"b", "c", "a"}
+	SortStringSlice(names)
+	if !slices.Equal(names, []string{"a", "b", "c"}) {
+		t.Errorf("SortStringSlice = %v", names)
+	}
 	a := []int{3, 1, 2, 3}
 	SortDesc(a)
 	if !slices.Equal(a, []int{3, 3, 2, 1}) {

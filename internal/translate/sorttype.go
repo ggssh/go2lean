@@ -15,8 +15,9 @@ import (
 //	func (a ByAge) Swap(i, j int)      { a[i], a[j] = a[j], a[i] }
 //	func (a ByAge) Less(i, j int) bool { return a[i].Age < a[j].Age }
 //
-// and the call sort.Sort(ByAge(people)) (or sort.Stable) with a slice
-// variable. The type and its three methods are not translated. The call is
+// and the call sort.Sort(ByAge(people)) (or sort.Stable or sort.IsSorted)
+// with a slice variable, sort.IntSlice(x) and sort.StringSlice(x) (with <),
+// and sort.Reverse of these (with the arguments of less swapped). The type and its three methods are not translated. The call is
 // the model of sort.Slice, with the Less method as the less function: Len
 // and Swap have the standard form, so the sort is a sort of the elements, and
 // Less must read the slice only as a[i] and a[j] (see lessLit). Another use
@@ -198,34 +199,63 @@ func recvName(fn *types.Func) string {
 	return fn.Name()
 }
 
-// sortArg gives the sort type and the slice of the argument T(x) of
-// sort.Sort, or nil.
-func (t *translator) sortArg(e ast.Expr) (*sortType, ast.Expr) {
+// sortSrc is an argument of sort.Sort that go2lean supports: T(x) for a
+// sort type T of the package, sort.IntSlice(x) or sort.StringSlice(x), or
+// sort.Reverse of one of these.
+type sortSrc struct {
+	x       ast.Expr
+	slice   types.Type // the underlying type of T, which x must have
+	st      *sortType  // T, or nil for sort.IntSlice and sort.StringSlice
+	name    string     // the name of T, for messages
+	reverse bool
+}
+
+// isSortReverse tells if e is the function sort.Reverse.
+func isSortReverse(info *types.Info, e ast.Expr) bool {
+	sel, ok := ast.Unparen(e).(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	fn, ok := info.Uses[sel.Sel].(*types.Func)
+	return ok && fn.Pkg() != nil && fn.Pkg().Path() == "sort" && fn.Name() == "Reverse"
+}
+
+// sortArg gives the argument of sort.Sort, or nil.
+func (t *translator) sortArg(e ast.Expr) *sortSrc {
 	c, ok := ast.Unparen(e).(*ast.CallExpr)
 	if !ok || len(c.Args) != 1 {
-		return nil, nil
+		return nil
+	}
+	if isSortReverse(t.info, c.Fun) {
+		if s := t.sortArg(c.Args[0]); s != nil {
+			r := *s
+			r.reverse = !r.reverse
+			return &r
+		}
+		return nil
 	}
 	tv, ok := t.info.Types[c.Fun]
 	if !ok || !tv.IsType() {
-		return nil, nil
+		return nil
 	}
 	named, ok := tv.Type.(*types.Named)
 	if !ok {
-		return nil, nil
+		return nil
 	}
 	if st := t.sortTypes[named.Obj()]; st != nil {
-		return st, c.Args[0]
+		return &sortSrc{x: c.Args[0], slice: named.Underlying(), st: st, name: named.Obj().Name()}
 	}
-	return nil, nil
+	if o := named.Obj(); o.Pkg() != nil && o.Pkg().Path() == "sort" && (o.Name() == "IntSlice" || o.Name() == "StringSlice") {
+		return &sortSrc{x: c.Args[0], slice: named.Underlying(), name: "sort." + o.Name()}
+	}
+	return nil
 }
 
 // inoutArg gives the variable that a call writes through the argument e: for
 // sort.Sort(T(x)), it is x.
 func (t *translator) inoutArg(e ast.Expr) ast.Expr {
-	if len(t.sortTypes) > 0 {
-		if st, x := t.sortArg(e); st != nil {
-			return x
-		}
+	if s := t.sortArg(e); s != nil {
+		return s.x
 	}
 	return e
 }
@@ -241,10 +271,21 @@ func (f *funcCtx) sortIfaceCall(s string, c *ast.CallExpr) string {
 	if len(c.Args) != 1 {
 		return t.unsupported(c, "this call of "+name)
 	}
-	st, x := t.sortArg(c.Args[0])
-	if st == nil {
-		return t.unsupported(c, name+" of a value that is not T(x): go2lean supports a conversion T(x) of a slice variable x to a named slice type T of the package, with the methods Len, Less and Swap in the standard form (Len: return len(a); Swap: a[i], a[j] = a[j], a[i])")
+	src := t.sortArg(c.Args[0])
+	if src == nil {
+		return t.unsupported(c, name+" of a value that is not T(x): go2lean supports a conversion T(x) of a slice variable x to sort.IntSlice, sort.StringSlice or a named slice type T of the package with the methods Len, Less and Swap in the standard form (Len: return len(a); Swap: a[i], a[j] = a[j], a[i]), and sort.Reverse of such a conversion")
 	}
+	if e := t.sortSrcSlice(name, src); e != "" {
+		return e
+	}
+	lt := f.sortLess(src)
+	return s + " " + atom(f.value(src.x.(*ast.Ident))) + " " + atom(lt)
+}
+
+// sortSrcSlice checks the slice of the argument of sort.Sort or sort.IsSorted:
+// it is a variable of the underlying type of T. It gives "" or an error.
+func (t *translator) sortSrcSlice(name string, src *sortSrc) string {
+	x := src.x
 	id, ok := ast.Unparen(x).(*ast.Ident)
 	if !ok {
 		return t.unsupported(x, name+" of a slice that is not a variable")
@@ -252,20 +293,36 @@ func (f *funcCtx) sortIfaceCall(s string, c *ast.CallExpr) string {
 	if v, ok := t.info.Uses[id].(*types.Var); !ok || v.IsField() {
 		return t.unsupported(x, name+" of a slice that is not a variable")
 	}
-	if !types.Identical(t.info.Types[x].Type, st.named.Underlying()) {
-		return t.unsupported(x, name+" of a slice whose type is not the underlying type of "+st.named.Obj().Name())
+	if !types.Identical(t.info.Types[x].Type, src.slice) {
+		return t.unsupported(x, name+" of a slice whose type is not the underlying type of "+src.name)
 	}
-	fd := st.less
-	recv := t.recvObj(fd)
-	rname := "_"
-	if recv == nil {
-		// The method does not read the slice.
-		recv = types.NewVar(token.NoPos, t.pkg, "_", st.named)
+	src.x = id
+	return ""
+}
+
+// sortLess gives the less function of the argument of sort.Sort.
+func (f *funcCtx) sortLess(src *sortSrc) string {
+	t := f.t
+	var lt string
+	if src.st == nil {
+		lt = "Std.cmpLess"
 	} else {
-		rname = recv.Name()
+		fd := src.st.less
+		recv := t.recvObj(fd)
+		rname := "_"
+		if recv == nil {
+			// The method does not read the slice.
+			recv = types.NewVar(token.NoPos, t.pkg, "_", src.st.named)
+		} else {
+			rname = recv.Name()
+		}
+		sig := t.info.Defs[fd.Name].Type().(*types.Signature)
+		lit := &ast.FuncLit{Type: fd.Type, Body: fd.Body}
+		t.info.Types[lit] = types.TypeAndValue{Type: sig}
+		lt = f.lessFunc(recv, rname, "the Less method of "+src.name, lit)
 	}
-	sig := t.info.Defs[fd.Name].Type().(*types.Signature)
-	lit := &ast.FuncLit{Type: fd.Type, Body: fd.Body}
-	t.info.Types[lit] = types.TypeAndValue{Type: sig}
-	return s + " " + atom(f.value(id)) + " " + atom(f.lessFunc(recv, rname, "the Less method of "+st.named.Obj().Name(), lit))
+	if src.reverse {
+		lt = "Std.revLess " + atom(lt)
+	}
+	return lt
 }
