@@ -151,6 +151,19 @@ func TestProofFile(t *testing.T) {
 	if ProofFile(res, second) != second {
 		t.Error("ProofFile changed a file that has all the proofs")
 	}
+	// A new //lean:always condition of a system gets a stub.
+	res.Systems = []string{"Run"}
+	res.Always = []Always{{System: "Run", N: 1, Text: "len(ch) <= 2"}}
+	withAlways := ProofFile(res, second)
+	for _, s := range []string{"theorem Run.safe ", "theorem Run.always_1 : Conc.Always Run.system (fun s => Conc.holds Run.invariant_1 s = true)", "`len(ch) <= 2`"} {
+		if !strings.Contains(withAlways, s) {
+			t.Errorf("proof file with a //lean:always has no %q:\n%s", s, withAlways)
+		}
+	}
+	if ProofFile(res, withAlways) != withAlways {
+		t.Error("ProofFile changed a file that has the proof of each condition")
+	}
+	res.Systems, res.Always = nil, nil
 	// A call of a new package imports its proofs, after the model.
 	res.Deps = []Dep{{Path: "example.com/r/n", Names: Names{GenModule: "r.n.n_gen", ProofModule: "r.n.n_proofs", Namespace: "r.n"}}}
 	third := ProofFile(res, second)

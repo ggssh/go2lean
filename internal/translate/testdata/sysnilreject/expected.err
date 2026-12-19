@@ -1,0 +1,6 @@
+input.go:11:2: unsupported: a pointer to a sync.WaitGroup or a sync.Mutex with no value in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:13:2: unsupported: a pointer to a sync.WaitGroup or a sync.Mutex with no value in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:15:8: unsupported: a channel of channels, or of pointers to a sync.WaitGroup or a sync.Mutex in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

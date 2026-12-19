@@ -148,6 +148,7 @@ If that is not sufficient, we add separation logic (`iris-lean`).
   1. Bounded check: Lean runs the state machine for all interleavings up to a limit and gives a counterexample trace with Go source positions. This is fast and needs no proof.
   2. Proof: an inductive invariant (`Init → Inv`, `Inv ∧ Next → Inv'`). This is valid for all sizes.
 - The memory model is sequentially consistent. The tool must also prove that there are no data races, because a Go program with a data race has no defined behaviour.
+- [docs/design/tla.md](docs/design/tla.md) is the plan for the parts that M6 and M7 left out: invariants, `select`, shared memory, scale, and liveness with fairness.
 
 ## 6. Command-line interface
 
@@ -1135,3 +1136,33 @@ If they are not, we change the encoding before we write the translator.
 - Tests: goldens `pkgstate` (each form of read and write, contracts with `old`, a loop, frames, `init` and a function that write one table, a function that reads an input; its output builds in Lean), `pkgstatereject` (each error above), `pkgstatecontract`, `pkgstatesystem`, `pkgvarwrite` (now translated). `initreject`, `borrowreject`, `summaryreject` and `funcfieldreject` have the new errors where a variable that changes is copied, and `initreject` no longer has the error of #134. The goldens of the heap, `examples/stack` and `spike/heap/heap_translated.lean` changed only in the place and the comment of `Mem`.
 - Left for #134: the variables that change in functions with a mutex, an atomic or a channel (the havoc of the fields of `Mem` after an acquire, as 8.63 does for a struct); a variable that changes in a function literal (the literal would run in `HeapM`); a copy of a slice or a map of a variable, and a call of a function of the package with it (the rules of shared memory between a variable and a local); a value of a variable with a call (other than `make`); variables of other packages that a function changes (`os.Args = nil`).
 - `docs/subset.md` (*Package-level variables that change*, the table, *Init functions*, *The heap*, *Not yet*), `docs/trust.md` (the table, the limit of the goroutines, *Init functions*).
+
+### 8.67 A nil channel in a concurrent program is the first channel (issue #185)
+
+- Unsound, found at the start of step 1 of `docs/design/tla.md`. A variable of a `//lean:system` program with no value was `0`, and `0` is the handle of the first channel, `WaitGroup` or mutex. So `var d chan int; d <- 1` was a send on the first channel of the program: Go deadlocks, and `explore` found no deadlock and `S.safe` was proved.
+- A nil channel is now the handle `-1` (`var ch chan T` is `.assign i (.lit (-1))`). In `Conc.stepProc` and `Conc.rendezvous`, a send or a receive on a negative handle has no step, and a `close` of it panics, as in Go.
+- Errors: `var p *sync.WaitGroup` and `var p *sync.Mutex` with no value (a nil pointer in Go, a new object in the model), and a channel of channels or of these pointers (a receive from the closed channel gives a nil value, and the model gives `0`).
+- Tests: `internal/explore/testdata/nilchan` (`explore` finds the deadlock at the send), goldens `sysnilchan` and `sysnilreject`.
+
+### 8.68 Invariants of concurrent programs: `//lean:always` (step 1 of `docs/design/tla.md`)
+
+- The exit test passes. `examples/pipeline` sends three numbers through a stage: `Run.always_1` proves `got + len(in) + len(out) <= 3` and `Run.always_2` proves `0 <= got && got <= 3` in each reachable state (44 states, about 2 seconds for the three proofs), and `Run.safe` proves that the `panic` of the order check does not run. `go2lean explore` finds the state where the condition of `internal/explore/testdata/pipelinebad` is false, and the schedule where the `panic` of `unordered` runs, with the Go positions.
+- New in `Conc.lean`: `Instr.panic`; `SExpr`, an expression over a state (the variables of goroutine 0, `chanLen`, `chanCap`); `holds`; `Always sys P`; `checkInv` and the theorem `cert_always`. `checkCert` and `cert_safe` did not change, so the proof files that people have still build. `explore` takes the conditions with their Go text.
+- Decided: a condition is over the variables of the top level of the `//lean:system` function, because the goroutines share no memory: until step 3 a worker cannot write a variable that a condition can name. The Go type checker reads the condition in the scope at the end of the body.
+- Decided: the proof of a condition checks the certificate again (`cert_always` takes the same `checkCert` proof as `cert_safe`). One shared lemma for each system would halve the kernel time, and it would put a name in the proof file that `gen` must then keep. Do it in step 5 if the time matters.
+- Decided: a variable is in the model before its declaration runs. An integer is 0 there. A channel of a condition gets `-1` (nil) at the start of the function, so `len(ch)` is 0 and not the length of channel 0 (the trap of #185).
+- Limit, in `docs/subset.md` and `docs/trust.md`: the states are the points between visible steps, so a condition can be false between two local assignments of the main goroutine.
+- Tests: goldens `sysalways` and `sysalwaysreject` (each error), `TestInvariants` and `TestPanicCall` in `internal/explore`, `TestProofFile`.
+- README table: "Concurrency" stays at 70%. The step adds a kind of property, and no Go construct except `panic`.
+
+### 8.69 `select` and calls in concurrent programs (step 2 of `docs/design/tla.md`, first part)
+
+- The exit test passes, with a `done` channel in place of a `context`. `examples/cancel` gives two jobs to two workers, and an `interrupt` goroutine can stop the program at any point. `Run.safe` proves that no schedule and no point of the stop deadlocks, and that the check at the end (`panic("a job is lost")`) does not run; `Run.always_1` proves `got <= sent && sent <= 2`. `explore` finds the job that the worker of `internal/explore/testdata/cancelbad` drops, with a trace of 21 steps through the function that `Run` calls.
+- `select` (`Instr.select`, `SelCase`): each case that can run is a successor. `rendezvous` now pairs each send offer of a goroutine (a send, or a send case) with each receive offer of another (`sendOffers`, `recvOffers`), so two selects can meet. `sendSteps` and `recvSteps` are the old send and receive rules with a target, and a send or a receive is the case with the next instruction as the target. The state counts of `pool` (228), `mutex` (250) and `pipeline` (44) did not change.
+- Decided: the `default` case runs if no case can run on a buffered or a closed channel, also when another goroutine is at the other end of an unbuffered channel. The model does not know if that goroutine waits in its operation or has not started it, and Go can do both, so the model has both steps. `testdata/selects` has a system for each rule (`DefaultWithPartner`, `CaseWithPartner`, `Both`, a nil channel in a select, a send case on a closed channel, `select {}`).
+- Calls (`Instr.call`, `Instr.ret`, `Frame`, `Proc.stack`): a call and a return are local steps of `runLocal`, so they add no state. A return with no caller puts the goroutine after its last instruction, which reads as `halt`, so `mainDone` and `allDone` did not change. `SExpr.var` reads the variables of the first frame of goroutine 0 (`mainLocals`), so a condition holds while the main function is in a call (`testdata/calls`).
+- Decided: a function that calls itself is an error (`sysRecursion`), in place of the depth limit of the plan: the error is at translation time, and the model needs no error state. A call in an expression and `defer f(x)` are errors: the first needs an order of evaluation in the model, and Go computes the arguments of the second at the `defer`.
+- Measured, for step 5: with three jobs `examples/cancel` has 769 states and its two proofs take 62 seconds; with two jobs, 305 states and 15 seconds. The kernel time grows faster than the states, as lists by index do.
+- README table: "Concurrency" is 75%. `select` is in most concurrent Go; `context`, function literals and shared memory are still missing.
+- Left of step 2: `ctx.Done()` and `cancel()`, `time.After`, `sync.RWMutex` and `sync.Once`.
+- Tests: goldens `sysselect`, `syscalls` and `syscallsreject`; `TestSelectAndCalls`, `TestSelectRules` and `TestCalls` in `internal/explore`.

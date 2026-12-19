@@ -104,6 +104,17 @@ func TerminationProofStub(name string) string {
 		"  Conc.lock_leadsTo _ %s.terminates i\n", name, name, name, name, name, name, name, name, name)
 }
 
+// AlwaysProofStub gives the proof that a //lean:always condition holds in
+// each reachable state of a concurrent program. The kernel checks the
+// certificate of the program, and the condition in each of its states.
+func AlwaysProofStub(a Always) string {
+	return fmt.Sprintf("set_option maxRecDepth 100000 in\n"+
+		"/-- In each reachable state of the program that %s starts: `%s`. -/\n"+
+		"theorem %s.always_%d : Conc.Always %s.system (fun s => Conc.holds %s.invariant_%d s = true) :=\n"+
+		"  Conc.cert_always _ (conc_cert%% %s.system) false _ (by decide +kernel) (by decide +kernel)\n",
+		a.System, docText(a.Text), a.System, a.N, a.System, a.System, a.N, a.System)
+}
+
 // ProofFile gives the content of the proof file of a package. existing is
 // the current content, or "" if there is no file. ProofFile adds a stub for
 // each function that has no theorem F.correct, before the end of the
@@ -120,6 +131,11 @@ func ProofFile(res *Result, existing string) string {
 	for _, sys := range res.Terminating {
 		if !strings.Contains(existing, "theorem "+sys+".terminates ") {
 			missing = append(missing, TerminationProofStub(sys))
+		}
+	}
+	for _, a := range res.Always {
+		if !strings.Contains(existing, fmt.Sprintf("theorem %s.always_%d ", a.System, a.N)) {
+			missing = append(missing, AlwaysProofStub(a))
 		}
 	}
 	for _, fn := range res.Funcs {

@@ -134,6 +134,8 @@ type Result struct {
 	// Terminating are the systems with //lean:terminates: every execution
 	// ends with each goroutine at its end.
 	Terminating []string
+	// Always are the //lean:always conditions of the systems.
+	Always []Always
 	// Any are the dynamic types of GoAny (see dyn.go), if the model uses it:
 	// the cases that have a value, with the Go type of each. The differential
 	// test makes inputs of type any from them.
@@ -403,10 +405,12 @@ type translator struct {
 	pkg   *types.Package
 	info  *types.Info
 	opts  Options
-	errs  []*Error
-	cur   ast.Node                   // the declaration that is translated now, for internal errors
-	scope *scope                     // which declarations must be translated
-	used  map[*ast.CommentGroup]bool // //lean: comment groups that were read
+	// always are the //lean:always conditions of the systems (system.go).
+	always []Always
+	errs   []*Error
+	cur    ast.Node                   // the declaration that is translated now, for internal errors
+	scope  *scope                     // which declarations must be translated
+	used   map[*ast.CommentGroup]bool // //lean: comment groups that were read
 
 	funcNames map[string]bool // package-level function names
 
@@ -1714,6 +1718,7 @@ func (t *translator) run() (*Result, error) {
 			}
 		}
 	}
+	res.Always = t.always
 	fmt.Fprintf(&b, "\nend %s\n", ns)
 
 	t.checkUnusedDirectives()

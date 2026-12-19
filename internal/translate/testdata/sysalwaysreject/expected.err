@@ -1,0 +1,9 @@
+input.go:11:15: //lean:always: expected operand, found 'EOF'
+input.go:12:15: //lean:always needs a condition
+input.go:13:15: //lean:always: undefined: inner (a condition is over the variables of the top level of the function body)
+input.go:14:15: //lean:always: the name total (not a variable of the function) is not permitted in a condition of a concurrent program
+input.go:15:15: //lean:always: a comparison of chan int is not permitted in a condition of a concurrent program
+input.go:16:15: //lean:always: a comparison of sync.WaitGroup is not permitted in a condition of a concurrent program
+input.go:17:15: //lean:always: this call is not permitted in a condition of a concurrent program
+input.go:18:15: //lean:always: this expression is not permitted in a condition of a concurrent program
+input.go:36:15: //lean:always is permitted only on a //lean:system function
