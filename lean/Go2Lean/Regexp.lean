@@ -2,7 +2,8 @@
 Models of `regexp` (issue #70): `regexp.Compile`, `regexp.MustCompile`,
 `regexp.MatchString`, `regexp.QuoteMeta` and the methods `Match`, `MatchString`,
 `FindString`, `FindIndex`, `FindStringIndex`, `FindStringSubmatch`, `FindSubmatchIndex`, `FindStringSubmatchIndex`,
-`FindAllString`, `FindAllStringSubmatch`, `Split`, `ReplaceAll`, `ReplaceAllString`, `ReplaceAllLiteral`, `ReplaceAllLiteralString`, `NumSubexp`
+`FindAllString`, `FindAllStringSubmatch`, `FindAllIndex`, `FindAllStringIndex`,
+`FindAllSubmatchIndex`, `FindAllStringSubmatchIndex`, `Split`, `ReplaceAll`, `ReplaceAllString`, `ReplaceAllLiteral`, `ReplaceAllLiteralString`, `NumSubexp`
 and `String` of a `*regexp.Regexp`.
 
 A `Regexp` is the pattern and its syntax tree (`Re`). The functions are
@@ -38,6 +39,8 @@ of a compile error has the message of Go and not its fragment.
 | `re.FindAllStringSubmatch(s, n)` | `Std.regexpFindAllStringSubmatch` |
 | `re.ReplaceAll(b, repl)`, `re.ReplaceAllLiteral(b, repl)` | `Std.regexpReplaceAll`, `Std.regexpReplaceAllLiteral` |
 | `re.ReplaceAllString(s, r)`, `re.ReplaceAllLiteralString(s, r)` | `Std.regexpReplaceAllString`, `Std.regexpReplaceAllLiteralString` |
+| `re.FindAllIndex(b, n)`, `re.FindAllStringIndex(s, n)` | `Std.regexpFindAllIndex`, `Std.regexpFindAllStringIndex` |
+| `re.FindAllSubmatchIndex(b, n)`, `re.FindAllStringSubmatchIndex(s, n)` | `Std.regexpFindAllSubmatchIndex`, `Std.regexpFindAllStringSubmatchIndex` |
 | `re.Split(s, n)` | `Std.regexpSplit` |
 | `re.NumSubexp()`, `re.String()` | `Std.regexpNumSubexp`, `Std.regexpString` |
 -/
@@ -1016,6 +1019,72 @@ def regexpFindAllStringSubmatch (re : Option Regexp) (s : GoString) (n : Int64) 
     ⦃ fun xs => ∀ r, re = some r → xs.size = ((stringMatches r s n).take (2 ^ 62)).length ⦄ := by
   vcgen [regexpFindAllStringSubmatch, reOrPanic]
   all_goals simp_all [matchResults_size]
+
+/-- A pair for the whole match, optionally followed by all the capture pairs. -/
+def offsetRow (r : Regexp) (groups : Bool) (c : Re.Caps) : Slice Int64 :=
+  if groups then
+    Slice.ofList (submatchIndex r c) (by rw [length_submatchIndex]; have := r.ncap_lt; omega)
+  else
+    let (a, b) := (Re.span c 0).getD (0, 0)
+    Slice.ofList [Int64.ofNat a, Int64.ofNat b]
+
+def offsetRows (r : Regexp) (s : GoString) (n : Int64) (groups : Bool) : Slice (Slice Int64) :=
+  matchResults (stringMatches r s n) (offsetRow r groups)
+
+theorem offsetRows_size (r : Regexp) (s : GoString) (n : Int64) (groups : Bool) :
+    (offsetRows r s n groups).size = ((stringMatches r s n).take (2 ^ 62)).length :=
+  matchResults_size _ _
+
+theorem offsetRows_width (r : Regexp) (s : GoString) (n : Int64) (groups : Bool)
+    (row : Slice Int64) (h : row ∈ (offsetRows r s n groups).data.toList) :
+    row.size = if groups then (r.ncap + 1) * 2 else 2 := by
+  simp only [offsetRows, matchResults, Slice.ofList, List.toList_toArray, List.mem_map] at h
+  obtain ⟨c, _, rfl⟩ := h
+  cases groups <;> simp [offsetRow, Slice.size, Slice.ofList, length_submatchIndex]
+
+/-- Go `re.FindAllStringIndex(s, n)` returns byte offsets for successive matches. -/
+def regexpFindAllStringIndex (re : Option Regexp) (s : GoString) (n : Int64) :
+    GoM (Slice (Slice Int64)) := do
+  let r ← reOrPanic re
+  pure (offsetRows r s n false)
+
+@[spec] theorem regexpFindAllStringIndex_spec (re : Option Regexp) (s : GoString) (n : Int64) :
+    ⦃ re ≠ none ⦄ regexpFindAllStringIndex re s n
+    ⦃ fun xs => ∀ r, re = some r → xs = offsetRows r s n false ⦄ := by
+  vcgen [regexpFindAllStringIndex, reOrPanic]
+  all_goals simp_all
+
+/-- Go `re.FindAllIndex(b, n)` searches the same bytes as the string method. -/
+def regexpFindAllIndex (re : Option Regexp) (b : Slice UInt8) (n : Int64) :
+    GoM (Slice (Slice Int64)) :=
+  regexpFindAllStringIndex re (GoString.ofSlice b) n
+
+@[spec] theorem regexpFindAllIndex_spec (re : Option Regexp) (b : Slice UInt8) (n : Int64) :
+    ⦃ re ≠ none ⦄ regexpFindAllIndex re b n
+    ⦃ fun xs => ∀ r, re = some r → xs = offsetRows r (GoString.ofSlice b) n false ⦄ :=
+  regexpFindAllStringIndex_spec re (GoString.ofSlice b) n
+
+/-- Go `re.FindAllStringSubmatchIndex(s, n)` returns byte offsets for successive matches. -/
+def regexpFindAllStringSubmatchIndex (re : Option Regexp) (s : GoString) (n : Int64) :
+    GoM (Slice (Slice Int64)) := do
+  let r ← reOrPanic re
+  pure (offsetRows r s n true)
+
+@[spec] theorem regexpFindAllStringSubmatchIndex_spec (re : Option Regexp) (s : GoString) (n : Int64) :
+    ⦃ re ≠ none ⦄ regexpFindAllStringSubmatchIndex re s n
+    ⦃ fun xs => ∀ r, re = some r → xs = offsetRows r s n true ⦄ := by
+  vcgen [regexpFindAllStringSubmatchIndex, reOrPanic]
+  all_goals simp_all
+
+/-- Go `re.FindAllSubmatchIndex(b, n)` searches the same bytes as the string method. -/
+def regexpFindAllSubmatchIndex (re : Option Regexp) (b : Slice UInt8) (n : Int64) :
+    GoM (Slice (Slice Int64)) :=
+  regexpFindAllStringSubmatchIndex re (GoString.ofSlice b) n
+
+@[spec] theorem regexpFindAllSubmatchIndex_spec (re : Option Regexp) (b : Slice UInt8) (n : Int64) :
+    ⦃ re ≠ none ⦄ regexpFindAllSubmatchIndex re b n
+    ⦃ fun xs => ∀ r, re = some r → xs = offsetRows r (GoString.ofSlice b) n true ⦄ :=
+  regexpFindAllStringSubmatchIndex_spec re (GoString.ofSlice b) n
 
 /-- Go `re.Split(s, n)` checks the zero limit before inspecting the receiver. -/
 def regexpSplit (re : Option Regexp) (s : GoString) (n : Int64) : GoM (Slice GoString) := do

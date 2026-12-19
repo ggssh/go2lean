@@ -21,6 +21,22 @@ abbrev AllGroups.spec : Prop :=
   ∀ (pattern_1 : GoString) (s : GoString) (n : Int64),
     ⦃ True ⦄ AllGroups pattern_1 s n ⦃ fun (result0, result1) => (result0.size : Int) = result1.toInt ⦄
 
+/-- `func AllOffsets(pattern string, b []byte, n int, groups bool) ([][]int, [][]int)` (allindex.go:9) -/
+def AllOffsets (pattern_1 : GoString) (b : (Slice UInt8)) (n : Int64) (groups : Bool) : GoM ((Slice (Slice Int64)) × (Slice (Slice Int64))) := do
+  let r ← Std.regexpCompile pattern_1
+  let re : (Option Go2Lean.Regexp) := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return ((default : (Slice (Slice Int64))), (default : (Slice (Slice Int64))))
+  if groups then
+    return ((← Std.regexpFindAllSubmatchIndex re b n), (← Std.regexpFindAllStringSubmatchIndex re (GoString.ofSlice b) n))
+  return ((← Std.regexpFindAllIndex re b n), (← Std.regexpFindAllStringIndex re (GoString.ofSlice b) n))
+
+/-- The contract of `AllOffsets`. -/
+abbrev AllOffsets.spec : Prop :=
+  ∀ (pattern_1 : GoString) (b : (Slice UInt8)) (n : Int64) (groups : Bool),
+    ⦃ True ⦄ AllOffsets pattern_1 b n groups ⦃ fun (result0, result1) => (result0.size : Int) = (result1.size : Int) ⦄
+
 /-- `func WhereBytes(pattern string, b []byte) []int` (index.go:8) -/
 def WhereBytes (pattern_1 : GoString) (b : (Slice UInt8)) : GoM (Slice Int64) := do
   let r ← Std.regexpCompile pattern_1

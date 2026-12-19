@@ -196,6 +196,12 @@ theorem AllGroups.correct : AllGroups.spec := by
   all_goals cases (‹Option Regexp›) <;> simp_all
 go_spec AllGroups.correct
 
+theorem AllOffsets.correct : AllOffsets.spec := by
+  intro pattern_1 b n groups
+  vcgen [AllOffsets]
+  all_goals cases (‹Option Regexp›) <;> simp_all
+go_spec AllOffsets.correct
+
 end examples.regexps
 
 -- Go consumes the entire unbraced reference before deciding whether it is numeric.
