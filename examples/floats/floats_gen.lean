@@ -306,4 +306,49 @@ abbrev FromBits32.spec : Prop :=
   ∀ (b : UInt32),
     ⦃ True ⦄ FromBits32 b ⦃ fun _ => True ⦄
 
+/-- `func Negative(x float64) bool` (floats.go:269) -/
+def Negative (x : Float) : GoM Bool := do
+  return (← Std.mathSignbit x)
+
+/-- The contract of `Negative`. -/
+abbrev Negative.spec : Prop :=
+  ∀ (x : Float),
+    ⦃ True ⦄ Negative x ⦃ fun _ => True ⦄
+
+/-- `func WithSign(x float64, s float64) float64` (floats.go:276) -/
+def WithSign (x : Float) (s : Float) : GoM Float := do
+  return (← Std.mathCopysign x s)
+
+/-- The contract of `WithSign`. -/
+abbrev WithSign.spec : Prop :=
+  ∀ (x : Float) (s : Float),
+    ⦃ True ⦄ WithSign x s ⦃ fun _ => True ⦄
+
+/-- `func Split(x float64) (float64, int)` (floats.go:283) -/
+def Split (x : Float) : GoM (Float × Int64) := do
+  return (← Std.mathFrexp x)
+
+/-- The contract of `Split`. -/
+abbrev Split.spec : Prop :=
+  ∀ (x : Float),
+    ⦃ True ⦄ Split x ⦃ fun _ => True ⦄
+
+/-- `func TimesPow2(x float64, n int) float64` (floats.go:290) -/
+def TimesPow2 (x : Float) (n : Int64) : GoM Float := do
+  return (← Std.mathLdexp x n)
+
+/-- The contract of `TimesPow2`. -/
+abbrev TimesPow2.spec : Prop :=
+  ∀ (x : Float) (n : Int64),
+    ⦃ True ⦄ TimesPow2 x n ⦃ fun _ => True ⦄
+
+/-- `func Parts(x float64) (float64, float64)` (floats.go:297) -/
+def Parts (x : Float) : GoM (Float × Float) := do
+  return (← Std.mathModf x)
+
+/-- The contract of `Parts`. -/
+abbrev Parts.spec : Prop :=
+  ∀ (x : Float),
+    ⦃ True ⦄ Parts x ⦃ fun _ => True ⦄
+
 end examples.floats

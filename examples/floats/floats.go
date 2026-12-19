@@ -261,3 +261,39 @@ func Bits32(x float32) uint32 {
 func FromBits32(b uint32) float32 {
 	return math.Float32frombits(b)
 }
+
+// Negative tells whether the sign bit of x is set, so also for -0 and a NaN with
+// the sign bit.
+//
+//lean:ensures true
+func Negative(x float64) bool {
+	return math.Signbit(x)
+}
+
+// WithSign gives the magnitude of x with the sign of s.
+//
+//lean:ensures true
+func WithSign(x, s float64) float64 {
+	return math.Copysign(x, s)
+}
+
+// Split gives the fraction in [0.5, 1) and the power of two of x.
+//
+//lean:ensures true
+func Split(x float64) (float64, int) {
+	return math.Frexp(x)
+}
+
+// TimesPow2 gives x times 2^n.
+//
+//lean:ensures true
+func TimesPow2(x float64, n int) float64 {
+	return math.Ldexp(x, n)
+}
+
+// Parts gives the integer part and the fraction of x, both with the sign of x.
+//
+//lean:ensures true
+func Parts(x float64) (float64, float64) {
+	return math.Modf(x)
+}
