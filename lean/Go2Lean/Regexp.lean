@@ -2,7 +2,7 @@
 Models of `regexp` (issue #70): `regexp.Compile`, `regexp.MustCompile`,
 `regexp.MatchString`, `regexp.QuoteMeta` and the methods `Match`, `MatchString`,
 `FindString`, `FindIndex`, `FindStringIndex`, `FindStringSubmatch`, `FindSubmatchIndex`, `FindStringSubmatchIndex`,
-`FindAllString`, `Split`, `ReplaceAllString`, `ReplaceAllLiteralString`, `NumSubexp`
+`FindAllString`, `Split`, `ReplaceAllString`, `ReplaceAllLiteral`, `ReplaceAllLiteralString`, `NumSubexp`
 and `String` of a `*regexp.Regexp`.
 
 A `Regexp` is the pattern and its syntax tree (`Re`). The functions are
@@ -35,6 +35,7 @@ of a compile error has the message of Go and not its fragment.
 | `re.FindIndex(b)`, `re.FindSubmatchIndex(b)` | `Std.regexpFindIndex`, `Std.regexpFindSubmatchIndex` |
 | `re.FindStringIndex(s)`, `re.FindStringSubmatchIndex(s)` | `Std.regexpFindStringIndex`, `Std.regexpFindStringSubmatchIndex` |
 | `re.FindStringSubmatch(s)`, `re.FindAllString(s, n)` | `Std.regexpFindStringSubmatch`, `Std.regexpFindAllString` |
+| `re.ReplaceAllLiteral(b, repl)` | `Std.regexpReplaceAllLiteral` |
 | `re.ReplaceAllString(s, r)`, `re.ReplaceAllLiteralString(s, r)` | `Std.regexpReplaceAllString`, `Std.regexpReplaceAllLiteralString` |
 | `re.Split(s, n)` | `Std.regexpSplit` |
 | `re.NumSubexp()`, `re.String()` | `Std.regexpNumSubexp`, `Std.regexpString` |
@@ -1003,9 +1004,24 @@ def regexpReplaceAllLiteralString (re : Option Regexp) (src repl : GoString) : G
   all_goals simp_all
 
 @[spec] theorem regexpReplaceAllLiteralString_spec (re : Option Regexp) (src repl : GoString) :
-    ⦃ re ≠ none ⦄ regexpReplaceAllLiteralString re src repl ⦃ fun _ => True ⦄ := by
+    ⦃ re ≠ none ⦄ regexpReplaceAllLiteralString re src repl
+    ⦃ fun out => ∀ r, re = some r →
+      out = GoString.ofBytes (Re.replaceAll r src.data (fun _ => repl.data.toList)) ⦄ := by
   vcgen [regexpReplaceAllLiteralString, reOrPanic]
   all_goals simp_all
+
+/-- Go `re.ReplaceAllLiteral(src, repl)` copies the replacement bytes without expanding groups. -/
+def regexpReplaceAllLiteral (re : Option Regexp) (src repl : Slice UInt8) : GoM (Slice UInt8) := do
+  let out ← regexpReplaceAllLiteralString re (GoString.ofSlice src) (GoString.ofSlice repl)
+  pure out.toSlice
+
+@[spec] theorem regexpReplaceAllLiteral_spec (re : Option Regexp) (src repl : Slice UInt8) :
+    ⦃ re ≠ none ⦄ regexpReplaceAllLiteral re src repl
+    ⦃ fun out => ∀ r, re = some r →
+      GoString.ofSlice out = GoString.ofBytes (Re.replaceAll r src.data (fun _ => repl.data.toList)) ⦄ := by
+  vcgen [regexpReplaceAllLiteral]
+  rename_i h r hr
+  exact h r hr
 
 /-- Go `re.NumSubexp()`. -/
 def regexpNumSubexp (re : Option Regexp) : GoM Int64 := do
