@@ -222,6 +222,18 @@ func Replay(s string, ops string) (string, int) {
 	return b.String(), errs
 }
 
+// Flush writes s to w through a bytes.Buffer, and gives the count that WriteTo gives, the
+// bytes left in the buffer, and the error. The writer can fail or write less (issue #210):
+// then the error is not nil, and the bytes not written stay in the buffer.
+//
+//lean:ensures result0 >= 0 && int(result0) + result1 == len(s) && (result2 != nil || result1 == 0)
+func Flush(w io.Writer, s string) (int64, int, error) {
+	var b bytes.Buffer
+	b.WriteString(s)
+	n, err := b.WriteTo(w)
+	return n, b.Len(), err
+}
+
 // ReplayReader runs the operations in ops on a strings.Reader of s, one byte of ops for each: 'b' is ReadByte, 'r' ReadRune, 'u'
 // UnreadByte, 'U' UnreadRune, 'S' Seek(0, io.SeekStart), 'E' Seek(-1, io.SeekEnd), 'C'
 // Seek(-1, io.SeekCurrent), 'P' Seek(2, io.SeekEnd) (past the end), 'W' Seek(0, 7) (an

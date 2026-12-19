@@ -94,7 +94,7 @@ abbrev Cut.spec : Prop :=
     ⦃ True ⦄ Cut b n ⦃ fun _ => True ⦄
 
 /-- `func Send(w io.Writer, b *bytes.Buffer) (int64, error)` (input.go:42) -/
-def Send (w : Go2Lean.Writer) (b : (Option Go2Lean.Buffer)) : GoM (Int64 × (Option Go2Lean.Err) × (Option Go2Lean.Buffer)) := do
+def Send (w : Go2Lean.Writer) (b : (Option Go2Lean.Buffer)) : GoIO (Int64 × (Option Go2Lean.Err) × (Option Go2Lean.Buffer)) := do
   let mut b_1 := b
   let r ← Std.bufferWriteToP b_1 w
   b_1 := r.2.2
@@ -103,10 +103,10 @@ def Send (w : Go2Lean.Writer) (b : (Option Go2Lean.Buffer)) : GoM (Int64 × (Opt
 /-- The contract of `Send`. -/
 abbrev Send.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (b : (Option Go2Lean.Buffer)),
-    ⦃ True ⦄ Send w b ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Send w b ⦃ fun _ _ => True ⦄
 
 /-- `func Copy(w io.Writer, b *bytes.Buffer) (int64, error)` (input.go:46) -/
-def Copy (w : Go2Lean.Writer) (b : (Option Go2Lean.Buffer)) : GoM (Int64 × (Option Go2Lean.Err) × (Option Go2Lean.Buffer)) := do
+def Copy (w : Go2Lean.Writer) (b : (Option Go2Lean.Buffer)) : GoIO (Int64 × (Option Go2Lean.Err) × (Option Go2Lean.Buffer)) := do
   let mut b_1 := b
   let r ← Std.bufferWriteToP b_1 w
   b_1 := r.2.2
@@ -115,7 +115,7 @@ def Copy (w : Go2Lean.Writer) (b : (Option Go2Lean.Buffer)) : GoM (Int64 × (Opt
 /-- The contract of `Copy`. -/
 abbrev Copy.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (b : (Option Go2Lean.Buffer)),
-    ⦃ True ⦄ Copy w b ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Copy w b ⦃ fun _ _ => True ⦄
 
 /-- `func All(b *bytes.Buffer) ([]byte, error)` (input.go:50) -/
 def All (b : (Option Go2Lean.Buffer)) : GoM ((Slice UInt8) × (Option Go2Lean.Err) × (Option Go2Lean.Buffer)) := do

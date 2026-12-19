@@ -35,9 +35,11 @@ import (
 func (t *translator) inputCall(c *ast.CallExpr) bool {
 	if op := t.stateOpOf(c); op != nil {
 		// r.Read(p) on an io.Reader or an *os.File; a buffer or a
-		// strings.Reader is a value of the program. An atomic or a
-		// sync.Map that another goroutine can reach (sharedSync).
-		return op.typ == "Reader" || t.sharedSync(op)
+		// strings.Reader is a value of the program. b.WriteTo(w) and
+		// io.Copy(w, &b) write to an opaque writer, whose count and error
+		// the model does not know (issue #210). An atomic or a sync.Map
+		// that another goroutine can reach (sharedSync).
+		return op.typ == "Reader" || op.method == "WriteTo" || t.sharedSync(op)
 	}
 	if place, _ := t.lockHavoc(c); place != nil {
 		// A Lock of a mutex in a struct that another goroutine can reach.

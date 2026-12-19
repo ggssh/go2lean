@@ -94,6 +94,39 @@ func TestUnread(t *testing.T) {
 	}
 }
 
+// shortWriter writes at most max bytes a call, and then gives err.
+type shortWriter struct {
+	max int
+	err error
+}
+
+func (w shortWriter) Write(p []byte) (int, error) {
+	if len(p) <= w.max {
+		return len(p), nil
+	}
+	return w.max, w.err
+}
+
+func TestFlush(t *testing.T) {
+	for _, c := range []struct {
+		w     io.Writer
+		s     string
+		n     int64
+		left  int
+		isErr error
+	}{
+		{io.Discard, "hello", 5, 0, nil},
+		{shortWriter{2, io.ErrClosedPipe}, "hello", 2, 3, io.ErrClosedPipe},
+		{shortWriter{0, nil}, "hello", 0, 5, io.ErrShortWrite},
+		{shortWriter{0, nil}, "", 0, 0, nil},
+	} {
+		n, left, err := Flush(c.w, c.s)
+		if n != c.n || left != c.left || err != c.isErr {
+			t.Errorf("Flush(%v, %q) = %d, %d, %v", c.w, c.s, n, left, err)
+		}
+	}
+}
+
 func TestReplayReader(t *testing.T) {
 	for _, c := range []struct {
 		s, ops  string

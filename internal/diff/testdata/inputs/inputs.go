@@ -7,6 +7,7 @@
 package inputs
 
 import (
+	"bytes"
 	"io"
 	"os"
 	"time"
@@ -71,4 +72,17 @@ func now() time.Time { return time.Now() }
 //lean:ensures result
 func SameNowCall() bool {
 	return now().Equal(now())
+}
+
+// SameWriteTo writes the same bytes to w two times (issue #210).
+//
+//lean:ensures result
+func SameWriteTo(w io.Writer) bool {
+	var b bytes.Buffer
+	b.WriteString("x")
+	n1, _ := b.WriteTo(w)
+	var c bytes.Buffer
+	c.WriteString("x")
+	n2, _ := c.WriteTo(w)
+	return n1 == n2
 }

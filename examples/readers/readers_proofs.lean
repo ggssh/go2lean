@@ -95,6 +95,11 @@ theorem Replay.correct : Replay.spec := by
   go_verify [Replay]
 go_spec Replay.correct
 
+theorem Flush.correct : Flush.spec := by
+  intro w s
+  go_verify [Flush]
+go_spec Flush.correct
+
 theorem ReplayReader.correct : ReplayReader.spec := by
   intro s ops
   go_verify [ReplayReader]

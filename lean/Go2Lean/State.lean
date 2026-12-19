@@ -35,7 +35,7 @@ or a `bytes.Reader`; `strings.NewReader(s)` gives a pointer to one.
 |---|---|
 | `b.Read(p)`, `b.ReadByte()`, `b.ReadRune()` of a `bytes.Buffer` | `Std.bufferRead`, `bufferReadByte`, `bufferReadRune` |
 | `b.ReadBytes(d)`, `b.ReadString(d)`, `b.Next(n)`, `b.Truncate(n)` | `Std.bufferReadBytes`, `bufferReadString`, `bufferNext`, `bufferTruncate` |
-| `b.WriteTo(w)`, `io.ReadAll(&b)` | `Std.bufferWriteTo`, `bufferReadAll` |
+| `b.WriteTo(w)`, `io.ReadAll(&b)` | `Std.bufferWriteTo` (an input: `GoIO`, issue #210), `bufferReadAll` |
 | `b.UnreadByte()`, `b.UnreadRune()` | `Std.bufferUnreadByte`, `bufferUnreadRune` (exact: the buffer keeps the bytes read and Go's `lastRead`) |
 | `bytes.NewBuffer(buf)` | `Std.bytesNewBuffer` |
 | `strings.NewReader(s)`, `bytes.NewReader(b)` | `Std.stringsNewReader`, `bytesNewReader` |
@@ -801,16 +801,44 @@ def bufferTruncate (b : Buffer) (n : Int64) : GoM Buffer :=
     omega
   · simp [Slice.takeN]
 
-/-- Go `b.WriteTo(w)`: writes all the unread bytes to `w` (the model does not know the
-writer), and empties the buffer. The results are the count, the error and the new buffer. -/
-def bufferWriteTo (b : Buffer) (_w : Writer) : GoM (Int64 × Option Err × Buffer) :=
-  pure (b.data.len, none, {})
+/-- The count that one `Write` of `n` bytes to `w` at the tick `k` gives. The model does not
+know it, and cuts it to `n`: an `io.Writer` must not give more (Go's `WriteTo` panics if it
+does; docs/trust.md). The compiled stand-in writes all the bytes. -/
+opaque writerCount : Nat → Writer → Nat → Nat := fun _ _ n => placeholder "writerCount" fun _ => n
+
+/-- The error that one `Write` to `w` at the tick `k` gives. The model does not know it; the
+compiled stand-in gives none. -/
+opaque writerError : Nat → Writer → Option Err := fun _ _ => placeholder "writerError" fun _ => none
+
+/-- Go `b.WriteTo(w)` (issue #210): one `w.Write` of the unread bytes, if there are any. The
+writer is opaque, so each call has a new tick, and the model does not know the count `m` or
+the error. The buffer drops the `m` bytes written; then it gives the error of the writer,
+`io.ErrShortWrite` if `m` is not all the bytes, or no error and an empty buffer. The results
+are the count, the error and the new buffer. -/
+def bufferWriteTo (b : Buffer) (w : Writer) : GoIO (Int64 × Option Err × Buffer) := do
+  if b.data.size = 0 then return (0, none, {})
+  let k ← World.fresh
+  let m := min (writerCount k w b.data.size) b.data.size
+  let b' : Buffer := { data := b.data.dropN m, back := b.back ++ b.data.data.extract 0 m, lastRead := 0 }
+  match writerError k w with
+  | some e => return (Int64.ofNat m, some e, b')
+  | none => if m = b.data.size then return (Int64.ofNat m, none, {}) else return (Int64.ofNat m, Io.errShortWrite, b')
 
 @[spec] theorem bufferWriteTo_spec (b : Buffer) (w : Writer) :
-    ⦃ True ⦄ bufferWriteTo b w
-    ⦃ fun (n, e, b') => n.toInt = b.data.size ∧ e = none ∧ b'.data.size = 0 ⦄ := by
-  vcgen [bufferWriteTo]
-  simp
+    ⦃ fun _ => True ⦄ bufferWriteTo b w
+    ⦃ fun (n, e, b') _ => 0 ≤ n.toInt ∧ n.toInt ≤ b.data.size ∧ n.toInt + b'.data.size = b.data.size ∧
+        (e = none → b'.data.size = 0) ⦄ := by
+  have hs := b.data.size_lt
+  vcgen [bufferWriteTo, World.fresh]
+  all_goals try generalize writerCount _ w _ = c at *
+  all_goals first
+    | (simp_all; done)
+    | (have hm : (Int64.ofNat (min c b.data.data.size)).toInt = ((min c b.data.data.size : Nat) : Int) :=
+         toInt_ofNat_lt _ (by omega)
+       simp [hm, Slice.dropN, Io.errShortWrite]
+       first
+         | (simp_all; done)
+         | exact ⟨Nat.min_le_right _ _, by rw [← Int.natCast_add, Nat.add_sub_cancel' (Nat.min_le_right _ _)]⟩)
 
 /-- Go `io.ReadAll(&b)`: all the unread bytes, and the new (empty) buffer. -/
 def bufferReadAll (b : Buffer) : GoM (Slice UInt8 × Option Err × Buffer) :=
@@ -938,7 +966,7 @@ def bytesNewBuffer (buf : Slice UInt8) : GoM (Option Buffer) := pure (some { dat
   let b ← Ptr.get p
   return some (← bufferTruncate b n)
 
-@[spec] def bufferWriteToP (p : Option Buffer) (w : Writer) : GoM (Int64 × Option Err × Option Buffer) := do
+@[spec] def bufferWriteToP (p : Option Buffer) (w : Writer) : GoIO (Int64 × Option Err × Option Buffer) := do
   let b ← Ptr.get p
   let r ← bufferWriteTo b w
   return (r.1, r.2.1, some r.2.2)
