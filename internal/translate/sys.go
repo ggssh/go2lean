@@ -470,7 +470,7 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 		return "Std.url" + name + " " + atom(f.valueRecv(sel)), sysValue, true
 	case "regexp.Regexp.Match", "regexp.Regexp.MatchString", "regexp.Regexp.FindString", "regexp.Regexp.FindIndex", "regexp.Regexp.FindStringIndex",
 		"regexp.Regexp.FindStringSubmatch", "regexp.Regexp.FindSubmatchIndex", "regexp.Regexp.FindStringSubmatchIndex",
-		"regexp.Regexp.FindAllString", "regexp.Regexp.Split",
+		"regexp.Regexp.FindAllString", "regexp.Regexp.FindAllStringSubmatch", "regexp.Regexp.Split",
 		"regexp.Regexp.ReplaceAll", "regexp.Regexp.ReplaceAllString", "regexp.Regexp.ReplaceAllLiteral", "regexp.Regexp.ReplaceAllLiteralString", "regexp.Regexp.NumSubexp", "regexp.Regexp.String":
 		if sl := t.info.Selections[sel]; sl != nil && len(sl.Index()) > 1 {
 			return t.unsupported(c, "a promoted "+name+" method"), sysValue, true

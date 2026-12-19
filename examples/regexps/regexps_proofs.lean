@@ -190,6 +190,12 @@ theorem ExpandBytes.correct : ExpandBytes.spec := by
   all_goals cases (‹Option Regexp›) <;> simp_all
 go_spec ExpandBytes.correct
 
+theorem AllGroups.correct : AllGroups.spec := by
+  intro pattern_1 s n
+  vcgen [AllGroups]
+  all_goals cases (‹Option Regexp›) <;> simp_all
+go_spec AllGroups.correct
+
 end examples.regexps
 
 -- Go consumes the entire unbraced reference before deciding whether it is numeric.

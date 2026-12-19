@@ -7,6 +7,20 @@ set_option linter.unusedVariables false
 
 namespace examples.regexps
 
+/-- `func AllGroups(pattern string, s string, n int) ([][]string, int)` (allgroups.go:8) -/
+def AllGroups (pattern_1 : GoString) (s : GoString) (n : Int64) : GoM ((Slice (Slice GoString)) × Int64) := do
+  let r ← Std.regexpCompile pattern_1
+  let re : (Option Go2Lean.Regexp) := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return ((default : (Slice (Slice GoString))), 0)
+  return ((← Std.regexpFindAllStringSubmatch re s n), (← Std.regexpFindAllString re s n).len)
+
+/-- The contract of `AllGroups`. -/
+abbrev AllGroups.spec : Prop :=
+  ∀ (pattern_1 : GoString) (s : GoString) (n : Int64),
+    ⦃ True ⦄ AllGroups pattern_1 s n ⦃ fun (result0, result1) => (result0.size : Int) = result1.toInt ⦄
+
 /-- `func WhereBytes(pattern string, b []byte) []int` (index.go:8) -/
 def WhereBytes (pattern_1 : GoString) (b : (Slice UInt8)) : GoM (Slice Int64) := do
   let r ← Std.regexpCompile pattern_1

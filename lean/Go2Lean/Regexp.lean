@@ -2,7 +2,7 @@
 Models of `regexp` (issue #70): `regexp.Compile`, `regexp.MustCompile`,
 `regexp.MatchString`, `regexp.QuoteMeta` and the methods `Match`, `MatchString`,
 `FindString`, `FindIndex`, `FindStringIndex`, `FindStringSubmatch`, `FindSubmatchIndex`, `FindStringSubmatchIndex`,
-`FindAllString`, `Split`, `ReplaceAll`, `ReplaceAllString`, `ReplaceAllLiteral`, `ReplaceAllLiteralString`, `NumSubexp`
+`FindAllString`, `FindAllStringSubmatch`, `Split`, `ReplaceAll`, `ReplaceAllString`, `ReplaceAllLiteral`, `ReplaceAllLiteralString`, `NumSubexp`
 and `String` of a `*regexp.Regexp`.
 
 A `Regexp` is the pattern and its syntax tree (`Re`). The functions are
@@ -35,6 +35,7 @@ of a compile error has the message of Go and not its fragment.
 | `re.FindIndex(b)`, `re.FindSubmatchIndex(b)` | `Std.regexpFindIndex`, `Std.regexpFindSubmatchIndex` |
 | `re.FindStringIndex(s)`, `re.FindStringSubmatchIndex(s)` | `Std.regexpFindStringIndex`, `Std.regexpFindStringSubmatchIndex` |
 | `re.FindStringSubmatch(s)`, `re.FindAllString(s, n)` | `Std.regexpFindStringSubmatch`, `Std.regexpFindAllString` |
+| `re.FindAllStringSubmatch(s, n)` | `Std.regexpFindAllStringSubmatch` |
 | `re.ReplaceAll(b, repl)`, `re.ReplaceAllLiteral(b, repl)` | `Std.regexpReplaceAll`, `Std.regexpReplaceAllLiteral` |
 | `re.ReplaceAllString(s, r)`, `re.ReplaceAllLiteralString(s, r)` | `Std.regexpReplaceAllString`, `Std.regexpReplaceAllLiteralString` |
 | `re.Split(s, n)` | `Std.regexpSplit` |
@@ -971,23 +972,50 @@ def regexpFindIndex (re : Option Regexp) (b : Slice UInt8) : GoM (Slice Int64) :
     ⦃ re ≠ none ⦄ regexpFindIndex re b ⦃ fun xs => xs.size = 0 ∨ xs.size = 2 ⦄ :=
   regexpFindStringIndex_spec re (GoString.ofSlice b)
 
+/-- Shared sequence of matches for the string FindAll methods. A negative
+limit allows one match at every byte boundary, including the final one. -/
+def stringMatches (r : Regexp) (s : GoString) (n : Int64) : List Re.Caps :=
+  let limit := if n < 0 then s.data.size + 1 else n.toInt.toNat
+  Re.allMatches r s.data limit
+
+private def matchResults {α : Type} (cs : List Re.Caps) (f : Re.Caps → α) : Slice α :=
+  Slice.ofList ((cs.take (2 ^ 62)).map f) (by rw [List.length_map]; exact take_length_lt _)
+
+private theorem matchResults_size {α : Type} (cs : List Re.Caps) (f : Re.Caps → α) :
+    (matchResults cs f).size = (cs.take (2 ^ 62)).length := by
+  simp [matchResults, Slice.size, Slice.ofList]
+
 /-- Go `re.FindAllString(s, n)`. -/
 def regexpFindAllString (re : Option Regexp) (s : GoString) (n : Int64) : GoM (Slice GoString) := do
   let r ← reOrPanic re
-  if n == 0 then pure default
-  else
-    let limit := if n < 0 then s.data.size + 1 else (n.toInt).toNat
-    let l := (Re.allMatches r s.data limit).map fun c =>
-      match Re.span c 0 with | some (a, b) => Re.sub s.data a b | none => default
-    mkSlice (l.take (2 ^ 62))
+  pure (matchResults (stringMatches r s n) fun c =>
+    match Re.span c 0 with | some (a, b) => Re.sub s.data a b | none => default)
 
 @[spec] theorem regexpFindAllString_spec (re : Option Regexp) (s : GoString) (n : Int64) :
-    ⦃ re ≠ none ⦄ regexpFindAllString re s n ⦃ fun _ => True ⦄ := by
+    ⦃ re ≠ none ⦄ regexpFindAllString re s n
+    ⦃ fun xs => ∀ r, re = some r → xs.size = ((stringMatches r s n).take (2 ^ 62)).length ⦄ := by
   vcgen [regexpFindAllString, reOrPanic]
-  all_goals first
-    | (simp; done)
-    | (simp_all; done)
-    | exact take_length_lt _
+  all_goals simp_all [matchResults_size]
+
+/-- A row begins with the whole match, followed by one string per group. -/
+def submatchRow (r : Regexp) (s : GoString) (c : Re.Caps) : Slice GoString :=
+  Slice.ofList (submatches r s c) (by rw [length_submatches]; have := r.ncap_lt; omega)
+
+theorem submatchRow_size (r : Regexp) (s : GoString) (c : Re.Caps) :
+    (submatchRow r s c).size = r.ncap + 1 := by
+  simp [submatchRow, Slice.size, Slice.ofList, length_submatches]
+
+/-- Go `re.FindAllStringSubmatch(s, n)` includes unmatched groups as empty strings. -/
+def regexpFindAllStringSubmatch (re : Option Regexp) (s : GoString) (n : Int64) :
+    GoM (Slice (Slice GoString)) := do
+  let r ← reOrPanic re
+  pure (matchResults (stringMatches r s n) (submatchRow r s))
+
+@[spec] theorem regexpFindAllStringSubmatch_spec (re : Option Regexp) (s : GoString) (n : Int64) :
+    ⦃ re ≠ none ⦄ regexpFindAllStringSubmatch re s n
+    ⦃ fun xs => ∀ r, re = some r → xs.size = ((stringMatches r s n).take (2 ^ 62)).length ⦄ := by
+  vcgen [regexpFindAllStringSubmatch, reOrPanic]
+  all_goals simp_all [matchResults_size]
 
 /-- Go `re.Split(s, n)` checks the zero limit before inspecting the receiver. -/
 def regexpSplit (re : Option Regexp) (s : GoString) (n : Int64) : GoM (Slice GoString) := do
