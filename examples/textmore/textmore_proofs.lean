@@ -225,4 +225,29 @@ theorem ToValidUTF8.correct : ToValidUTF8.spec := by
   go_verify [ToValidUTF8]
 go_spec ToValidUTF8.correct
 
+theorem IndexRune.correct : IndexRune.spec := by
+  intro s r
+  go_verify [IndexRune]
+go_spec IndexRune.correct
+
+theorem IndexAny.correct : IndexAny.spec := by
+  intro s chars r
+  go_verify [IndexAny]
+go_spec IndexAny.correct
+
+theorem LastIndexAny.correct : LastIndexAny.spec := by
+  intro s chars c
+  go_verify [LastIndexAny]
+go_spec LastIndexAny.correct
+
+theorem Compare.correct : Compare.spec := by
+  intro a b
+  go_verify [Compare]
+go_spec Compare.correct
+
+theorem CutAffixes.correct : CutAffixes.spec := by
+  intro s «prefix» suffix
+  go_verify [CutAffixes]
+go_spec CutAffixes.correct
+
 end examples.textmore

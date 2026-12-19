@@ -274,3 +274,40 @@ func Slug(s string) string {
 func ToValidUTF8(s, repl string) string {
 	return strings.ToValidUTF8(s, repl)
 }
+
+// IndexRune is strings.IndexRune.
+//
+//lean:ensures -1 <= result && result < len(s)
+func IndexRune(s string, r rune) int {
+	return strings.IndexRune(s, r)
+}
+
+// IndexAny is strings.IndexAny, with strings.ContainsAny and strings.ContainsRune.
+//
+//lean:ensures -1 <= result0 && result0 < len(s)
+func IndexAny(s, chars string, r rune) (int, bool, bool) {
+	return strings.IndexAny(s, chars), strings.ContainsAny(s, chars), strings.ContainsRune(s, r)
+}
+
+// LastIndexAny is strings.LastIndexAny and strings.LastIndexByte.
+//
+//lean:ensures -1 <= result0 && result0 < len(s) && -1 <= result1 && result1 < len(s)
+func LastIndexAny(s, chars string, c byte) (int, int) {
+	return strings.LastIndexAny(s, chars), strings.LastIndexByte(s, c)
+}
+
+// Compare is strings.Compare, with strings.Clone.
+//
+//lean:ensures -1 <= result0 && result0 <= 1 && result1 == a
+func Compare(a, b string) (int, string) {
+	return strings.Compare(a, b), strings.Clone(a)
+}
+
+// CutAffixes is strings.CutPrefix and strings.CutSuffix.
+//
+//lean:ensures true
+func CutAffixes(s, prefix, suffix string) (string, bool, string, bool) {
+	a, ok1 := strings.CutPrefix(s, prefix)
+	b, ok2 := strings.CutSuffix(s, suffix)
+	return a, ok1, b, ok2
+}

@@ -222,3 +222,13 @@ func ToUpper(s []byte) string {
 func EqualFold(s, t []byte) bool {
 	return bytes.EqualFold(s, t)
 }
+
+// RuneSearch is bytes.IndexRune, bytes.ContainsRune, bytes.IndexAny, bytes.ContainsAny,
+// bytes.LastIndexAny and bytes.LastIndexByte.
+//
+//lean:ensures -1 <= result0 && result0 < len(s) && -1 <= result2 && result2 < len(s)
+//lean:ensures -1 <= result4 && result4 < len(s) && -1 <= result5 && result5 < len(s)
+func RuneSearch(s []byte, r rune, chars string, c byte) (int, bool, int, bool, int, int) {
+	return bytes.IndexRune(s, r), bytes.ContainsRune(s, r), bytes.IndexAny(s, chars),
+		bytes.ContainsAny(s, chars), bytes.LastIndexAny(s, chars), bytes.LastIndexByte(s, c)
+}

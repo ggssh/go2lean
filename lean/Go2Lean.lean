@@ -11,6 +11,7 @@ import Go2Lean.Slices
 import Go2Lean.Bytes
 import Go2Lean.Funcs
 import Go2Lean.StringsFunc
+import Go2Lean.Runes
 import Go2Lean.Errors
 import Go2Lean.Sys
 import Go2Lean.Os

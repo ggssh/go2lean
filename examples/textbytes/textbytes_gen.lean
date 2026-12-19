@@ -258,4 +258,13 @@ abbrev EqualFold.spec : Prop :=
   ∀ (s : (Slice UInt8)) (t : (Slice UInt8)),
     ⦃ True ⦄ EqualFold s t ⦃ fun result => ((result = true) ↔ ((Bytes.equalFold t s) = true)) ∧ (((Bytes.equal s t) = true) → (result = true)) ⦄
 
+/-- `func RuneSearch(s []byte, r rune, chars string, c byte) (int, bool, int, bool, int, int)` (textbytes.go:231) -/
+def RuneSearch (s : (Slice UInt8)) (r : Int32) (chars : GoString) (c : UInt8) : GoM (Int64 × Bool × Int64 × Bool × Int64 × Int64) := do
+  return ((← Std.bytesIndexRune s r), (← Std.bytesContainsRune s r), (← Std.bytesIndexAny s chars), (← Std.bytesContainsAny s chars), (← Std.bytesLastIndexAny s chars), (← Std.bytesLastIndexByte s c))
+
+/-- The contract of `RuneSearch`. -/
+abbrev RuneSearch.spec : Prop :=
+  ∀ (s : (Slice UInt8)) (r : Int32) (chars : GoString) (c : UInt8),
+    ⦃ True ⦄ RuneSearch s r chars c ⦃ fun (result0, result1, result2, result3, result4, result5) => (((((-1) ≤ result0.toInt) ∧ (result0.toInt < (s.size : Int))) ∧ ((-1) ≤ result2.toInt)) ∧ (result2.toInt < (s.size : Int))) ∧ (((((-1) ≤ result4.toInt) ∧ (result4.toInt < (s.size : Int))) ∧ ((-1) ≤ result5.toInt)) ∧ (result5.toInt < (s.size : Int))) ⦄
+
 end examples.textbytes

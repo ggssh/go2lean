@@ -304,4 +304,55 @@ abbrev ToValidUTF8.spec : Prop :=
   ∀ (s : GoString) (repl : GoString),
     ⦃ (s.size : Int) < 1000000000000 ⦄ ToValidUTF8 s repl ⦃ fun result => ((repl.size : Int) = 0) → ((result.size : Int) ≤ (s.size : Int)) ⦄
 
+/-- `func IndexRune(s string, r rune) int` (textmore.go:281) -/
+def IndexRune (s : GoString) (r : Int32) : GoM Int64 := do
+  return (← Std.stringsIndexRune s r)
+
+/-- The contract of `IndexRune`. -/
+abbrev IndexRune.spec : Prop :=
+  ∀ (s : GoString) (r : Int32),
+    ⦃ True ⦄ IndexRune s r ⦃ fun result => ((-1) ≤ result.toInt) ∧ (result.toInt < (s.size : Int)) ⦄
+
+/-- `func IndexAny(s string, chars string, r rune) (int, bool, bool)` (textmore.go:288) -/
+def IndexAny (s : GoString) (chars : GoString) (r : Int32) : GoM (Int64 × Bool × Bool) := do
+  return ((← Std.stringsIndexAny s chars), (← Std.stringsContainsAny s chars), (← Std.stringsContainsRune s r))
+
+/-- The contract of `IndexAny`. -/
+abbrev IndexAny.spec : Prop :=
+  ∀ (s : GoString) (chars : GoString) (r : Int32),
+    ⦃ True ⦄ IndexAny s chars r ⦃ fun (result0, result1, result2) => ((-1) ≤ result0.toInt) ∧ (result0.toInt < (s.size : Int)) ⦄
+
+/-- `func LastIndexAny(s string, chars string, c byte) (int, int)` (textmore.go:295) -/
+def LastIndexAny (s : GoString) (chars : GoString) (c : UInt8) : GoM (Int64 × Int64) := do
+  return ((← Std.stringsLastIndexAny s chars), (← Std.stringsLastIndexByte s c))
+
+/-- The contract of `LastIndexAny`. -/
+abbrev LastIndexAny.spec : Prop :=
+  ∀ (s : GoString) (chars : GoString) (c : UInt8),
+    ⦃ True ⦄ LastIndexAny s chars c ⦃ fun (result0, result1) => ((((-1) ≤ result0.toInt) ∧ (result0.toInt < (s.size : Int))) ∧ ((-1) ≤ result1.toInt)) ∧ (result1.toInt < (s.size : Int)) ⦄
+
+/-- `func Compare(a string, b string) (int, string)` (textmore.go:302) -/
+def Compare (a : GoString) (b : GoString) : GoM (Int64 × GoString) := do
+  return ((← Std.stringsCompare a b), (← Std.stringsClone a))
+
+/-- The contract of `Compare`. -/
+abbrev Compare.spec : Prop :=
+  ∀ (a : GoString) (b : GoString),
+    ⦃ True ⦄ Compare a b ⦃ fun (result0, result1) => (((-1) ≤ result0.toInt) ∧ (result0.toInt ≤ 1)) ∧ (result1 = a) ⦄
+
+/-- `func CutAffixes(s string, prefix string, suffix string) (string, bool, string, bool)` (textmore.go:309) -/
+def CutAffixes (s : GoString) («prefix» : GoString) (suffix : GoString) : GoM (GoString × Bool × GoString × Bool) := do
+  let r ← Std.stringsCutPrefix s «prefix»
+  let a : GoString := r.1
+  let ok1 : Bool := r.2
+  let r_1 ← Std.stringsCutSuffix s suffix
+  let b : GoString := r_1.1
+  let ok2 : Bool := r_1.2
+  return (a, ok1, b, ok2)
+
+/-- The contract of `CutAffixes`. -/
+abbrev CutAffixes.spec : Prop :=
+  ∀ (s : GoString) («prefix» : GoString) (suffix : GoString),
+    ⦃ True ⦄ CutAffixes s «prefix» suffix ⦃ fun _ => True ⦄
+
 end examples.textmore

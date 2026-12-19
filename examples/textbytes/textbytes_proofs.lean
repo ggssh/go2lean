@@ -169,4 +169,9 @@ theorem EqualFold.correct : EqualFold.spec := by
   go_verify [EqualFold]
 go_spec EqualFold.correct
 
+theorem RuneSearch.correct : RuneSearch.spec := by
+  intro s r chars c
+  go_verify [RuneSearch]
+go_spec RuneSearch.correct
+
 end examples.textbytes
