@@ -7,7 +7,7 @@ set_option linter.unusedVariables false
 
 namespace examples.textbytes
 
-/-- `func Equal(a []byte, b []byte) bool` (textbytes.go:17) -/
+/-- `func Equal(a []byte, b []byte) bool` (textbytes.go:21) -/
 def Equal (a : (Slice UInt8)) (b : (Slice UInt8)) : GoM Bool := do
   return (← Std.bytesEqual a b)
 
@@ -16,7 +16,7 @@ abbrev Equal.spec : Prop :=
   ∀ (a : (Slice UInt8)) (b : (Slice UInt8)),
     ⦃ True ⦄ Equal a b ⦃ fun result => ((result = true) ↔ ((Bytes.equal b a) = true)) ∧ ((result = true) → ((a.size : Int) = (b.size : Int))) ⦄
 
-/-- `func Compare(a []byte, b []byte) int` (textbytes.go:27) -/
+/-- `func Compare(a []byte, b []byte) int` (textbytes.go:31) -/
 def Compare (a : (Slice UInt8)) (b : (Slice UInt8)) : GoM Int64 := do
   return (← Std.bytesCompare a b)
 
@@ -25,7 +25,7 @@ abbrev Compare.spec : Prop :=
   ∀ (a : (Slice UInt8)) (b : (Slice UInt8)),
     ⦃ True ⦄ Compare a b ⦃ fun result => (((-1) ≤ result.toInt) ∧ (result.toInt ≤ 1)) ∧ (result.toInt = (-((Bytes.compare b a).toInt))) ∧ ((result.toInt = 0) → ((Bytes.equal a b) = true)) ∧ (((Bytes.equal a b) = true) → (result.toInt = 0)) ⦄
 
-/-- `func SameText(a []byte, b []byte) bool` (textbytes.go:35) -/
+/-- `func SameText(a []byte, b []byte) bool` (textbytes.go:39) -/
 def SameText (a : (Slice UInt8)) (b : (Slice UInt8)) : GoM Bool := do
   return decide ((← Std.bytesCompare a b) = 0)
 
@@ -34,7 +34,7 @@ abbrev SameText.spec : Prop :=
   ∀ (a : (Slice UInt8)) (b : (Slice UInt8)),
     ⦃ True ⦄ SameText a b ⦃ fun result => (result = true) ↔ ((Bytes.equal a b) = true) ⦄
 
-/-- `func HasPrefix(s []byte, prefix []byte) bool` (textbytes.go:43) -/
+/-- `func HasPrefix(s []byte, prefix []byte) bool` (textbytes.go:47) -/
 def HasPrefix (s : (Slice UInt8)) («prefix» : (Slice UInt8)) : GoM Bool := do
   return (← Std.bytesHasPrefix s «prefix»)
 
@@ -43,7 +43,7 @@ abbrev HasPrefix.spec : Prop :=
   ∀ (s : (Slice UInt8)) («prefix» : (Slice UInt8)),
     ⦃ True ⦄ HasPrefix s «prefix» ⦃ fun result => ((result = true) → ((«prefix».size : Int) ≤ (s.size : Int))) ∧ ((result = true) ↔ ((Bytes.hasPrefix s «prefix») = true)) ⦄
 
-/-- `func HasSuffix(s []byte, suffix []byte) bool` (textbytes.go:50) -/
+/-- `func HasSuffix(s []byte, suffix []byte) bool` (textbytes.go:54) -/
 def HasSuffix (s : (Slice UInt8)) (suffix : (Slice UInt8)) : GoM Bool := do
   return (← Std.bytesHasSuffix s suffix)
 
@@ -52,7 +52,7 @@ abbrev HasSuffix.spec : Prop :=
   ∀ (s : (Slice UInt8)) (suffix : (Slice UInt8)),
     ⦃ True ⦄ HasSuffix s suffix ⦃ fun result => (result = true) → ((suffix.size : Int) ≤ (s.size : Int)) ⦄
 
-/-- `func Contains(s []byte, sub []byte) bool` (textbytes.go:58) -/
+/-- `func Contains(s []byte, sub []byte) bool` (textbytes.go:62) -/
 def Contains (s : (Slice UInt8)) (sub : (Slice UInt8)) : GoM Bool := do
   return (← Std.bytesContains s sub)
 
@@ -61,7 +61,7 @@ abbrev Contains.spec : Prop :=
   ∀ (s : (Slice UInt8)) (sub : (Slice UInt8)),
     ⦃ True ⦄ Contains s sub ⦃ fun result => ((result = true) → ((sub.size : Int) ≤ (s.size : Int))) ∧ ((result = true) ↔ (((Bytes.index s sub).toInt) ≥ 0)) ⦄
 
-/-- `func Index(s []byte, sep []byte) int` (textbytes.go:66) -/
+/-- `func Index(s []byte, sep []byte) int` (textbytes.go:70) -/
 def Index (s : (Slice UInt8)) (sep : (Slice UInt8)) : GoM Int64 := do
   return (← Std.bytesIndex s sep)
 
@@ -70,7 +70,7 @@ abbrev Index.spec : Prop :=
   ∀ (s : (Slice UInt8)) (sep : (Slice UInt8)),
     ⦃ True ⦄ Index s sep ⦃ fun result => (result.toInt ≥ (-1)) ∧ ((result.toInt ≥ 0) → ((result.toInt + (sep.size : Int)) ≤ (s.size : Int))) ⦄
 
-/-- `func LastIndex(s []byte, sep []byte) int` (textbytes.go:74) -/
+/-- `func LastIndex(s []byte, sep []byte) int` (textbytes.go:78) -/
 def LastIndex (s : (Slice UInt8)) (sep : (Slice UInt8)) : GoM Int64 := do
   return (← Std.bytesLastIndex s sep)
 
@@ -79,7 +79,7 @@ abbrev LastIndex.spec : Prop :=
   ∀ (s : (Slice UInt8)) (sep : (Slice UInt8)),
     ⦃ True ⦄ LastIndex s sep ⦃ fun result => (result.toInt ≥ (-1)) ∧ ((result.toInt ≥ 0) → ((result.toInt + (sep.size : Int)) ≤ (s.size : Int))) ⦄
 
-/-- `func IndexByte(s []byte, c byte) int` (textbytes.go:82) -/
+/-- `func IndexByte(s []byte, c byte) int` (textbytes.go:86) -/
 def IndexByte (s : (Slice UInt8)) (c : UInt8) : GoM Int64 := do
   return (← Std.bytesIndexByte s c)
 
@@ -88,7 +88,7 @@ abbrev IndexByte.spec : Prop :=
   ∀ (s : (Slice UInt8)) (c : UInt8),
     ⦃ True ⦄ IndexByte s c ⦃ fun result => (result.toInt ≥ (-1)) ∧ ((result.toInt ≥ 0) → ((result.toInt < (s.size : Int)) ∧ (((s.at! result.toInt.toNat).toNat : Int) = (c.toNat : Int)))) ⦄
 
-/-- `func Count(s []byte, sep []byte) int` (textbytes.go:91) -/
+/-- `func Count(s []byte, sep []byte) int` (textbytes.go:95) -/
 def Count (s : (Slice UInt8)) (sep : (Slice UInt8)) : GoM Int64 := do
   return (← Std.bytesCount s sep)
 
@@ -97,7 +97,7 @@ abbrev Count.spec : Prop :=
   ∀ (s : (Slice UInt8)) (sep : (Slice UInt8)),
     ⦃ (s.size : Int) < 1000000000000 ⦄ Count s sep ⦃ fun result => ((0 ≤ result.toInt) ∧ (result.toInt ≤ ((s.size : Int) + 1))) ∧ (((sep.size : Int) > 0) → (result.toInt ≤ (s.size : Int))) ⦄
 
-/-- `func TrimSpaceLen(s []byte) int` (textbytes.go:99) -/
+/-- `func TrimSpaceLen(s []byte) int` (textbytes.go:103) -/
 def TrimSpaceLen (s : (Slice UInt8)) : GoM Int64 := do
   return (← Std.bytesTrimSpace s).len
 
@@ -106,7 +106,7 @@ abbrev TrimSpaceLen.spec : Prop :=
   ∀ (s : (Slice UInt8)),
     ⦃ True ⦄ TrimSpaceLen s ⦃ fun result => (result.toInt ≤ (s.size : Int)) ∧ (result.toInt = ((Bytes.trimSpace s).size : Int)) ⦄
 
-/-- `func TrimSpace(s []byte) string` (textbytes.go:106) -/
+/-- `func TrimSpace(s []byte) string` (textbytes.go:110) -/
 def TrimSpace (s : (Slice UInt8)) : GoM GoString := do
   return GoString.ofSlice (← Std.bytesTrimSpace s)
 
@@ -115,7 +115,7 @@ abbrev TrimSpace.spec : Prop :=
   ∀ (s : (Slice UInt8)),
     ⦃ True ⦄ TrimSpace s ⦃ fun result => (result.size : Int) ≤ (s.size : Int) ⦄
 
-/-- `func TrimPrefixLen(s []byte, prefix []byte) int` (textbytes.go:114) -/
+/-- `func TrimPrefixLen(s []byte, prefix []byte) int` (textbytes.go:118) -/
 def TrimPrefixLen (s : (Slice UInt8)) («prefix» : (Slice UInt8)) : GoM Int64 := do
   return (← Std.bytesTrimPrefix s «prefix»).len
 
@@ -124,7 +124,7 @@ abbrev TrimPrefixLen.spec : Prop :=
   ∀ (s : (Slice UInt8)) («prefix» : (Slice UInt8)),
     ⦃ True ⦄ TrimPrefixLen s «prefix» ⦃ fun result => (((Bytes.hasPrefix s «prefix») = true) → (result.toInt = ((s.size : Int) - («prefix».size : Int)))) ∧ ((¬ ((Bytes.hasPrefix s «prefix») = true)) → (result.toInt = (s.size : Int))) ⦄
 
-/-- `func TrimSuffixLen(s []byte, suffix []byte) int` (textbytes.go:122) -/
+/-- `func TrimSuffixLen(s []byte, suffix []byte) int` (textbytes.go:126) -/
 def TrimSuffixLen (s : (Slice UInt8)) (suffix : (Slice UInt8)) : GoM Int64 := do
   return (← Std.bytesTrimSuffix s suffix).len
 
@@ -133,7 +133,7 @@ abbrev TrimSuffixLen.spec : Prop :=
   ∀ (s : (Slice UInt8)) (suffix : (Slice UInt8)),
     ⦃ True ⦄ TrimSuffixLen s suffix ⦃ fun result => (((Bytes.hasSuffix s suffix) = true) → (result.toInt = ((s.size : Int) - (suffix.size : Int)))) ∧ ((¬ ((Bytes.hasSuffix s suffix) = true)) → (result.toInt = (s.size : Int))) ⦄
 
-/-- `func TrimSuffix(s []byte, suffix []byte) string` (textbytes.go:129) -/
+/-- `func TrimSuffix(s []byte, suffix []byte) string` (textbytes.go:133) -/
 def TrimSuffix (s : (Slice UInt8)) (suffix : (Slice UInt8)) : GoM GoString := do
   return GoString.ofSlice (← Std.bytesTrimSuffix s suffix)
 
@@ -142,7 +142,7 @@ abbrev TrimSuffix.spec : Prop :=
   ∀ (s : (Slice UInt8)) (suffix : (Slice UInt8)),
     ⦃ True ⦄ TrimSuffix s suffix ⦃ fun result => (result.size : Int) ≤ (s.size : Int) ⦄
 
-/-- `func Trim(s []byte, cutset string) string` (textbytes.go:137) -/
+/-- `func Trim(s []byte, cutset string) string` (textbytes.go:141) -/
 def Trim (s : (Slice UInt8)) (cutset : GoString) : GoM GoString := do
   return GoString.ofSlice (← Std.bytesTrim s cutset)
 
@@ -151,7 +151,7 @@ abbrev Trim.spec : Prop :=
   ∀ (s : (Slice UInt8)) (cutset : GoString),
     ⦃ True ⦄ Trim s cutset ⦃ fun result => ((result.size : Int) ≤ (s.size : Int)) ∧ ((cutset = (default : GoString)) → ((result.size : Int) = (s.size : Int))) ⦄
 
-/-- `func TrimLeft(s []byte, cutset string) string` (textbytes.go:144) -/
+/-- `func TrimLeft(s []byte, cutset string) string` (textbytes.go:148) -/
 def TrimLeft (s : (Slice UInt8)) (cutset : GoString) : GoM GoString := do
   return GoString.ofSlice (← Std.bytesTrimLeft s cutset)
 
@@ -160,7 +160,7 @@ abbrev TrimLeft.spec : Prop :=
   ∀ (s : (Slice UInt8)) (cutset : GoString),
     ⦃ True ⦄ TrimLeft s cutset ⦃ fun result => (result.size : Int) ≤ (s.size : Int) ⦄
 
-/-- `func TrimRight(s []byte, cutset string) string` (textbytes.go:151) -/
+/-- `func TrimRight(s []byte, cutset string) string` (textbytes.go:155) -/
 def TrimRight (s : (Slice UInt8)) (cutset : GoString) : GoM GoString := do
   return GoString.ofSlice (← Std.bytesTrimRight s cutset)
 
@@ -169,7 +169,7 @@ abbrev TrimRight.spec : Prop :=
   ∀ (s : (Slice UInt8)) (cutset : GoString),
     ⦃ True ⦄ TrimRight s cutset ⦃ fun result => (result.size : Int) ≤ (s.size : Int) ⦄
 
-/-- `func SplitCount(s []byte, sep []byte) int` (textbytes.go:160) -/
+/-- `func SplitCount(s []byte, sep []byte) int` (textbytes.go:164) -/
 def SplitCount (s : (Slice UInt8)) (sep : (Slice UInt8)) : GoM Int64 := do
   return (← Std.bytesSplit s sep).len
 
@@ -178,7 +178,7 @@ abbrev SplitCount.spec : Prop :=
   ∀ (s : (Slice UInt8)) (sep : (Slice UInt8)),
     ⦃ (s.size : Int) < 1000000000000 ⦄ SplitCount s sep ⦃ fun result => (result.toInt ≤ ((s.size : Int) + 1)) ∧ (((sep.size : Int) > 0) → (result.toInt ≥ 1)) ⦄
 
-/-- `func FirstField(s []byte, sep []byte) string` (textbytes.go:167) -/
+/-- `func FirstField(s []byte, sep []byte) string` (textbytes.go:171) -/
 def FirstField (s : (Slice UInt8)) (sep : (Slice UInt8)) : GoM GoString := do
   let parts : (Slice (Slice UInt8)) := (← Std.bytesSplit s sep)
   return GoString.ofSlice (← parts.get 0)
@@ -188,7 +188,7 @@ abbrev FirstField.spec : Prop :=
   ∀ (s : (Slice UInt8)) (sep : (Slice UInt8)),
     ⦃ ((s.size : Int) < 1000000000000) ∧ ((sep.size : Int) > 0) ⦄ FirstField s sep ⦃ fun _ => True ⦄
 
-/-- `func Words(s []byte) int` (textbytes.go:175) -/
+/-- `func Words(s []byte) int` (textbytes.go:179) -/
 def Words (s : (Slice UInt8)) : GoM Int64 := do
   let fs : (Slice (Slice UInt8)) := (← Std.bytesFields s)
   let mut n : Int64 := 0
@@ -213,7 +213,7 @@ abbrev Words.spec : Prop :=
   ∀ (s : (Slice UInt8)),
     ⦃ True ⦄ Words s ⦃ fun result => (0 ≤ result.toInt) ∧ (result.toInt ≤ (s.size : Int)) ⦄
 
-/-- `func Join2(a string, b string, sep []byte) []byte` (textbytes.go:192) -/
+/-- `func Join2(a string, b string, sep []byte) []byte` (textbytes.go:196) -/
 def Join2 (a : GoString) (b : GoString) (sep : (Slice UInt8)) : GoM (Slice UInt8) := do
   return (← Std.bytesJoin (Slice.ofList [GoString.toSlice a, GoString.toSlice b] : (Slice (Slice UInt8))) sep)
 
@@ -222,7 +222,7 @@ abbrev Join2.spec : Prop :=
   ∀ (a : GoString) (b : GoString) (sep : (Slice UInt8)),
     ⦃ (((a.size : Int) < 1000000) ∧ ((b.size : Int) < 1000000)) ∧ ((sep.size : Int) < 1000000) ⦄ Join2 a b sep ⦃ fun result => (result.size : Int) = (((a.size : Int) + (sep.size : Int)) + (b.size : Int)) ⦄
 
-/-- `func Repeat(s []byte, n uint8) []byte` (textbytes.go:200) -/
+/-- `func Repeat(s []byte, n uint8) []byte` (textbytes.go:204) -/
 def Repeat (s : (Slice UInt8)) (n : UInt8) : GoM (Slice UInt8) := do
   return (← Std.bytesRepeat s (conv n : Int64))
 
@@ -231,7 +231,7 @@ abbrev Repeat.spec : Prop :=
   ∀ (s : (Slice UInt8)) (n : UInt8),
     ⦃ (s.size : Int) < 1000000 ⦄ Repeat s n ⦃ fun result => (result.size : Int) = ((s.size : Int) * (n.toNat : Int)) ⦄
 
-/-- `func ToLower(s []byte) string` (textbytes.go:207) -/
+/-- `func ToLower(s []byte) string` (textbytes.go:211) -/
 def ToLower (s : (Slice UInt8)) : GoM GoString := do
   return GoString.ofSlice (← Std.bytesToLower s)
 
@@ -240,7 +240,7 @@ abbrev ToLower.spec : Prop :=
   ∀ (s : (Slice UInt8)),
     ⦃ True ⦄ ToLower s ⦃ fun result => ((s.size : Int) = 0) → ((result.size : Int) = 0) ⦄
 
-/-- `func ToUpper(s []byte) string` (textbytes.go:214) -/
+/-- `func ToUpper(s []byte) string` (textbytes.go:218) -/
 def ToUpper (s : (Slice UInt8)) : GoM GoString := do
   return GoString.ofSlice (← Std.bytesToUpper s)
 
@@ -249,7 +249,7 @@ abbrev ToUpper.spec : Prop :=
   ∀ (s : (Slice UInt8)),
     ⦃ True ⦄ ToUpper s ⦃ fun result => ((s.size : Int) = 0) → ((result.size : Int) = 0) ⦄
 
-/-- `func EqualFold(s []byte, t []byte) bool` (textbytes.go:222) -/
+/-- `func EqualFold(s []byte, t []byte) bool` (textbytes.go:226) -/
 def EqualFold (s : (Slice UInt8)) (t : (Slice UInt8)) : GoM Bool := do
   return (← Std.bytesEqualFold s t)
 
@@ -258,7 +258,7 @@ abbrev EqualFold.spec : Prop :=
   ∀ (s : (Slice UInt8)) (t : (Slice UInt8)),
     ⦃ True ⦄ EqualFold s t ⦃ fun result => ((result = true) ↔ ((Bytes.equalFold t s) = true)) ∧ (((Bytes.equal s t) = true) → (result = true)) ⦄
 
-/-- `func RuneSearch(s []byte, r rune, chars string, c byte) (int, bool, int, bool, int, int)` (textbytes.go:231) -/
+/-- `func RuneSearch(s []byte, r rune, chars string, c byte) (int, bool, int, bool, int, int)` (textbytes.go:235) -/
 def RuneSearch (s : (Slice UInt8)) (r : Int32) (chars : GoString) (c : UInt8) : GoM (Int64 × Bool × Int64 × Bool × Int64 × Int64) := do
   return ((← Std.bytesIndexRune s r), (← Std.bytesContainsRune s r), (← Std.bytesIndexAny s chars), (← Std.bytesContainsAny s chars), (← Std.bytesLastIndexAny s chars), (← Std.bytesLastIndexByte s c))
 
@@ -266,5 +266,97 @@ def RuneSearch (s : (Slice UInt8)) (r : Int32) (chars : GoString) (c : UInt8) : 
 abbrev RuneSearch.spec : Prop :=
   ∀ (s : (Slice UInt8)) (r : Int32) (chars : GoString) (c : UInt8),
     ⦃ True ⦄ RuneSearch s r chars c ⦃ fun (result0, result1, result2, result3, result4, result5) => (((((-1) ≤ result0.toInt) ∧ (result0.toInt < (s.size : Int))) ∧ ((-1) ≤ result2.toInt)) ∧ (result2.toInt < (s.size : Int))) ∧ (((((-1) ≤ result4.toInt) ∧ (result4.toInt < (s.size : Int))) ∧ ((-1) ≤ result5.toInt)) ∧ (result5.toInt < (s.size : Int))) ⦄
+
+/-- `func CutAll(s []byte, sep []byte) (string, string, bool, string, bool, string, bool)` (textbytes.go:241) -/
+def CutAll (s : (Slice UInt8)) (sep : (Slice UInt8)) : GoM (GoString × GoString × Bool × GoString × Bool × GoString × Bool) := do
+  let r ← Std.bytesCut s sep
+  let before : (Slice UInt8) := r.1
+  let after : (Slice UInt8) := r.2.1
+  let found : Bool := r.2.2
+  let r_1 ← Std.bytesCutPrefix s sep
+  let rest : (Slice UInt8) := r_1.1
+  let hasPre : Bool := r_1.2
+  let r_2 ← Std.bytesCutSuffix s sep
+  let head : (Slice UInt8) := r_2.1
+  let hasSuf : Bool := r_2.2
+  return ((GoString.ofSlice before), (GoString.ofSlice after), found, (GoString.ofSlice rest), hasPre, (GoString.ofSlice head), hasSuf)
+
+/-- The contract of `CutAll`. -/
+abbrev CutAll.spec : Prop :=
+  ∀ (s : (Slice UInt8)) (sep : (Slice UInt8)),
+    ⦃ True ⦄ CutAll s sep ⦃ fun _ => True ⦄
+
+/-- `func SplitNCount(s []byte, sep []byte, n int8) (int, string)` (textbytes.go:253) -/
+def SplitNCount (s : (Slice UInt8)) (sep : (Slice UInt8)) (n : Int8) : GoM (Int64 × GoString) := do
+  let parts : (Slice (Slice UInt8)) := (← Std.bytesSplitN s sep (conv n : Int64))
+  if parts.len = 0 then
+    return (0, (default : GoString))
+  return (parts.len, (GoString.ofSlice (← parts.get 0)))
+
+/-- The contract of `SplitNCount`. -/
+abbrev SplitNCount.spec : Prop :=
+  ∀ (s : (Slice UInt8)) (sep : (Slice UInt8)) (n : Int8),
+    ⦃ (s.size : Int) < 1000000 ⦄ SplitNCount s sep n ⦃ fun (result0, result1) => ((n.toInt = 0) → (result0.toInt = 0)) ∧ (result0.toInt ≤ ((s.size : Int) + 1)) ⦄
+
+/-- `func ReplaceBytes(s []byte, old []byte, new []byte, n int8) (string, string)` (textbytes.go:265) -/
+def ReplaceBytes (s : (Slice UInt8)) (old : (Slice UInt8)) (new : (Slice UInt8)) (n : Int8) : GoM (GoString × GoString) := do
+  return ((GoString.ofSlice (← Std.bytesReplace s old new (conv n : Int64))), (GoString.ofSlice (← Std.bytesReplaceAll s old new)))
+
+/-- The contract of `ReplaceBytes`. -/
+abbrev ReplaceBytes.spec : Prop :=
+  ∀ (s : (Slice UInt8)) (old : (Slice UInt8)) (new : (Slice UInt8)) (n : Int8),
+    ⦃ ((s.size : Int) < 1000) ∧ ((new.size : Int) < 1000) ⦄ ReplaceBytes s old new n ⦃ fun (result0, result1) => (n.toInt = 0) → ((result0.size : Int) = (s.size : Int)) ⦄
+
+/-- `func Valid(s []byte, r []byte) string` (textbytes.go:272) -/
+def Valid (s : (Slice UInt8)) (r : (Slice UInt8)) : GoM GoString := do
+  return GoString.ofSlice (← Std.bytesToValidUTF8 s r)
+
+/-- The contract of `Valid`. -/
+abbrev Valid.spec : Prop :=
+  ∀ (s : (Slice UInt8)) (r : (Slice UInt8)),
+    ⦃ True ⦄ Valid s r ⦃ fun result => ((r.size : Int) = 0) → ((result.size : Int) ≤ (s.size : Int)) ⦄
+
+/-- `func RuneCount(s []byte) int` (textbytes.go:279) -/
+def RuneCount (s : (Slice UInt8)) : GoM Int64 := do
+  return (← Std.bytesRunes s).len
+
+/-- The contract of `RuneCount`. -/
+abbrev RuneCount.spec : Prop :=
+  ∀ (s : (Slice UInt8)),
+    ⦃ True ⦄ RuneCount s ⦃ fun result => result.toInt ≤ (s.size : Int) ⦄
+
+/-- `func SpaceSearch(s []byte) (int, int, bool, bool)` (textbytes.go:288) -/
+def SpaceSearch (s : (Slice UInt8)) : GoM (Int64 × Int64 × Bool × Bool) := do
+  let isSpace : (Int32 → GoM Bool) := fun (r : Int32) => do
+      return decide ((r = 32) ∨ (r = 9))
+  return ((← Std.bytesIndexFunc s isSpace), (← Std.bytesLastIndexFunc s isSpace), (← Std.bytesContainsFunc s isSpace), (← Std.stringsContainsFunc (GoString.ofSlice s) isSpace))
+
+/-- The contract of `SpaceSearch`. -/
+abbrev SpaceSearch.spec : Prop :=
+  ∀ (s : (Slice UInt8)),
+    ⦃ True ⦄ SpaceSearch s ⦃ fun (result0, result1, result2, result3) => (((((-1) ≤ result0.toInt) ∧ (result0.toInt < (s.size : Int))) ∧ ((-1) ≤ result1.toInt)) ∧ (result1.toInt < (s.size : Int))) ∧ ((result2 = true) ↔ (result3 = true)) ⦄
+
+/-- `func TrimSpaces(s []byte) (string, string, string, int)` (textbytes.go:296) -/
+def TrimSpaces (s : (Slice UInt8)) : GoM (GoString × GoString × GoString × Int64) := do
+  let isSpace : (Int32 → GoM Bool) := fun (r : Int32) => do
+      return decide ((r = 32) ∨ (r = 9))
+  return ((GoString.ofSlice (← Std.bytesTrimFunc s isSpace)), (GoString.ofSlice (← Std.bytesTrimLeftFunc s isSpace)), (GoString.ofSlice (← Std.bytesTrimRightFunc s isSpace)), (← Std.bytesFieldsFunc s isSpace).len)
+
+/-- The contract of `TrimSpaces`. -/
+abbrev TrimSpaces.spec : Prop :=
+  ∀ (s : (Slice UInt8)),
+    ⦃ True ⦄ TrimSpaces s ⦃ fun _ => True ⦄
+
+/-- `func Shout(s []byte) string` (textbytes.go:306) -/
+def Shout (s : (Slice UInt8)) : GoM GoString := do
+  return GoString.ofSlice (← Std.bytesMap (fun (r : Int32) => do
+      if (97 ≤ r) ∧ (r ≤ 122) then
+        return (r - 97) + 65
+      return r) s)
+
+/-- The contract of `Shout`. -/
+abbrev Shout.spec : Prop :=
+  ∀ (s : (Slice UInt8)),
+    ⦃ (s.size : Int) < 1000000 ⦄ Shout s ⦃ fun result => (result.size : Int) ≤ (4 * (s.size : Int)) ⦄
 
 end examples.textbytes

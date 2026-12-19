@@ -7,7 +7,7 @@ import (
 	"unicode"
 )
 
-func Cut(a, b []byte) bool { _, _, ok := bytes.Cut(a, b); return ok }
+func SplitAfter(a, b []byte) int { return len(bytes.SplitAfter(a, b)) }
 
 func Title(s string) string { return strings.Title(s) }
 

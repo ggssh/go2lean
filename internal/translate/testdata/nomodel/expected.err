@@ -1,6 +1,6 @@
-input.go:10:42: bytes.Cut has no model in go2lean dev
+input.go:10:47: bytes.SplitAfter has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=bytes.Cut, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+bytes.Cut
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=bytes.SplitAfter, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+bytes.SplitAfter
 input.go:12:38: strings.Title has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=strings.Title, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+strings.Title

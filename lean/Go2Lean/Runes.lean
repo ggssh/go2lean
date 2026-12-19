@@ -14,6 +14,7 @@ that no other rune of the decoding covers.
 | `strings.Compare(a, b)`, `strings.Clone(s)` | `Std.stringsCompare`, `Std.stringsClone` |
 | `strings.CutPrefix(s, prefix)`, `strings.CutSuffix(s, suffix)` | `Std.stringsCutPrefix`, `Std.stringsCutSuffix` |
 | The same functions of `bytes` that give an index or a `bool` | `Std.bytesIndexRune` and the others |
+| `bytes.Cut`, `CutPrefix`, `CutSuffix`, `SplitN`, `Replace`, `ReplaceAll`, `ToValidUTF8`, `Runes`, `IndexFunc`, `LastIndexFunc`, `ContainsFunc`, `TrimFunc`, `TrimLeftFunc`, `TrimRightFunc`, `FieldsFunc`, `Map`; `strings.ContainsFunc` | `Std.bytesCut` and the others: the `strings` model on the bytes |
 -/
 import Go2Lean.StringsFunc
 import Go2Lean.Bytes
@@ -273,6 +274,223 @@ def bytesLastIndexByte (s : Slice UInt8) (c : UInt8) : GoM GoInt := stringsLastI
     | exact this.1
     | exact this.2
     | rfl
+
+/-- Go `bytes.Cut(s, sep)`: `strings` on the bytes. -/
+def bytesCut (s sep : Slice UInt8) : GoM (Slice UInt8 × Slice UInt8 × Bool) :=
+  (fun c => (GoString.toSlice c.1, GoString.toSlice c.2.1, c.2.2)) <$> stringsCut (Bytes.str s) (Bytes.str sep)
+
+@[spec] theorem bytesCut_spec (s sep : Slice UInt8) :
+    ⦃ True ⦄ bytesCut s sep
+    ⦃ fun r => r = (GoString.toSlice (Strings.cut (Bytes.str s) (Bytes.str sep)).1,
+        GoString.toSlice (Strings.cut (Bytes.str s) (Bytes.str sep)).2.1, (Strings.cut (Bytes.str s) (Bytes.str sep)).2.2) ⦄ := by
+  apply triple_of; intro _
+  obtain ⟨c, hc, h⟩ := GoM.ok_of_triple (stringsCut_spec (Bytes.str s) (Bytes.str sep)) trivial
+  exact ⟨_, by rw [bytesCut, hc]; rfl, by subst h; rfl⟩
+
+/-- Go `bytes.CutPrefix(s, prefix)`: `strings` on the bytes. -/
+def bytesCutPrefix (s pre : Slice UInt8) : GoM (Slice UInt8 × Bool) :=
+  (fun c => (GoString.toSlice c.1, c.2)) <$> stringsCutPrefix (Bytes.str s) (Bytes.str pre)
+
+@[spec] theorem bytesCutPrefix_spec (s pre : Slice UInt8) :
+    ⦃ True ⦄ bytesCutPrefix s pre
+    ⦃ fun r => r = (GoString.toSlice (Strings.trimPrefix (Bytes.str s) (Bytes.str pre)), Strings.hasPrefix (Bytes.str s) (Bytes.str pre)) ⦄ := by
+  apply triple_of; intro _
+  obtain ⟨c, hc, h⟩ := GoM.ok_of_triple (stringsCutPrefix_spec (Bytes.str s) (Bytes.str pre)) trivial
+  exact ⟨_, by rw [bytesCutPrefix, hc]; rfl, by subst h; rfl⟩
+
+/-- Go `bytes.CutSuffix(s, suffix)`: `strings` on the bytes. -/
+def bytesCutSuffix (s suf : Slice UInt8) : GoM (Slice UInt8 × Bool) :=
+  (fun c => (GoString.toSlice c.1, c.2)) <$> stringsCutSuffix (Bytes.str s) (Bytes.str suf)
+
+@[spec] theorem bytesCutSuffix_spec (s suf : Slice UInt8) :
+    ⦃ True ⦄ bytesCutSuffix s suf
+    ⦃ fun r => r = (GoString.toSlice (Strings.trimSuffix (Bytes.str s) (Bytes.str suf)), Strings.hasSuffix (Bytes.str s) (Bytes.str suf)) ⦄ := by
+  apply triple_of; intro _
+  obtain ⟨c, hc, h⟩ := GoM.ok_of_triple (stringsCutSuffix_spec (Bytes.str s) (Bytes.str suf)) trivial
+  exact ⟨_, by rw [bytesCutSuffix, hc]; rfl, by subst h; rfl⟩
+
+/-- Go `bytes.SplitN(s, sep, n)`: `strings` on the bytes. -/
+def bytesSplitN (s sep : Slice UInt8) (n : GoInt) : GoM (Slice (Slice UInt8)) :=
+  Bytes.mapSlice GoString.toSlice <$> stringsSplitN (Bytes.str s) (Bytes.str sep) n
+
+@[spec] theorem bytesSplitN_spec (s sep : Slice UInt8) (n : GoInt) :
+    ⦃ s.size + 1 < 2 ^ 63 ⦄ bytesSplitN s sep n
+    ⦃ fun r => r = Bytes.mapSlice GoString.toSlice (Strings.splitNSlice (Bytes.str s) (Bytes.str sep) n.toInt) ∧
+        r.size ≤ s.size + 1 ∧ (n.toInt = 0 → r.size = 0) ∧
+        (0 < n.toInt → sep.size ≠ 0 → 1 ≤ r.size ∧ (r.size : Int) ≤ n.toInt) ⦄ := by
+  apply triple_of; intro hp
+  obtain ⟨t, ht, he, -, hl, h0, h1⟩ := GoM.ok_of_triple (stringsSplitN_spec (Bytes.str s) (Bytes.str sep) n) hp
+  refine ⟨_, by rw [bytesSplitN, ht]; rfl, ?_⟩
+  simp only [Bytes.size_mapSlice]
+  exact ⟨by rw [he], hl, h0, h1⟩
+
+/-- Go `bytes.Replace(s, old, new, n)`: `strings` on the bytes. -/
+def bytesReplace (s old new : Slice UInt8) (n : GoInt) : GoM (Slice UInt8) :=
+  GoString.toSlice <$> stringsReplace (Bytes.str s) (Bytes.str old) (Bytes.str new) n
+
+@[spec] theorem bytesReplace_spec (s old new : Slice UInt8) (n : GoInt) :
+    ⦃ ((Bytes.str s).size + 1) * ((Bytes.str new).size + 1) < 2 ^ 63 ∨ ((Bytes.str s).size < 2 ^ 31 ∧ (Bytes.str new).size < 2 ^ 31) ∨
+        ((Bytes.str new).size ≤ (Bytes.str old).size ∧ (Bytes.str old).size ≠ 0) ⦄ bytesReplace s old new n
+    ⦃ fun r => r = GoString.toSlice (Strings.replace (Bytes.str s) (Bytes.str old) (Bytes.str new) n.toInt) ∧
+        (n.toInt = 0 → r = s) ∧ (Bytes.str old = Bytes.str new → r = s) ∧
+        (new.size ≤ old.size → old.size ≠ 0 → r.size ≤ s.size) ⦄ := by
+  apply triple_of; intro hp
+  obtain ⟨t, ht, he, h0, h1, h2⟩ := GoM.ok_of_triple (stringsReplace_spec (Bytes.str s) (Bytes.str old) (Bytes.str new) n) hp
+  refine ⟨_, by rw [bytesReplace, ht]; rfl, ?_⟩
+  exact ⟨by rw [he], fun h => by rw [h0 h]; rfl, fun h => by rw [h1 h]; rfl, h2⟩
+
+/-- Go `bytes.ReplaceAll(s, old, new)`: `strings` on the bytes. -/
+def bytesReplaceAll (s old new : Slice UInt8) : GoM (Slice UInt8) :=
+  GoString.toSlice <$> stringsReplaceAll (Bytes.str s) (Bytes.str old) (Bytes.str new)
+
+@[spec] theorem bytesReplaceAll_spec (s old new : Slice UInt8) :
+    ⦃ ((Bytes.str s).size + 1) * ((Bytes.str new).size + 1) < 2 ^ 63 ∨ ((Bytes.str s).size < 2 ^ 31 ∧ (Bytes.str new).size < 2 ^ 31) ∨
+        ((Bytes.str new).size ≤ (Bytes.str old).size ∧ (Bytes.str old).size ≠ 0) ⦄ bytesReplaceAll s old new
+    ⦃ fun r => r = GoString.toSlice (Strings.replaceAll (Bytes.str s) (Bytes.str old) (Bytes.str new)) ∧
+        (Bytes.str old = Bytes.str new → r = s) ∧ (new.size ≤ old.size → old.size ≠ 0 → r.size ≤ s.size) ⦄ := by
+  apply triple_of; intro hp
+  obtain ⟨t, ht, he, h1, h2⟩ := GoM.ok_of_triple (stringsReplaceAll_spec (Bytes.str s) (Bytes.str old) (Bytes.str new)) hp
+  refine ⟨_, by rw [bytesReplaceAll, ht]; rfl, ?_⟩
+  exact ⟨by rw [he], fun h => by rw [h1 h]; rfl, h2⟩
+
+/-- Go `bytes.ToValidUTF8(s, replacement)`: `strings` on the bytes. -/
+def bytesToValidUTF8 (s repl : Slice UInt8) : GoM (Slice UInt8) :=
+  GoString.toSlice <$> stringsToValidUTF8 (Bytes.str s) (Bytes.str repl)
+
+@[spec] theorem bytesToValidUTF8_spec (s repl : Slice UInt8) :
+    ⦃ True ⦄ bytesToValidUTF8 s repl
+    ⦃ fun r => r = GoString.toSlice (Strings.toValidUTF8 (Bytes.str s) (Bytes.str repl)) ∧ (repl.size = 0 → r.size ≤ s.size) ∧
+        ((∀ j, ∀ hj : j < s.data.size, s.data[j] < 128) → r = s) ⦄ := by
+  apply triple_of; intro _
+  obtain ⟨t, ht, he, h1, h2⟩ := GoM.ok_of_triple (stringsToValidUTF8_spec (Bytes.str s) (Bytes.str repl)) trivial
+  refine ⟨_, by rw [bytesToValidUTF8, ht]; rfl, ?_⟩
+  exact ⟨by rw [he], h1, fun h => by rw [h2 h]; rfl⟩
+
+/-- Go `bytes.TrimFunc(s, f)`: `strings` on the bytes. -/
+def bytesTrimFunc (s : Slice UInt8) (f : Int32 → GoM Bool) : GoM (Slice UInt8) :=
+  GoString.toSlice <$> stringsTrimFunc (Bytes.str s) f
+
+@[spec] theorem bytesTrimFunc_spec (s : Slice UInt8) (f : Int32 → GoM Bool) :
+    ⦃ ∀ c, (f c).Returns ⦄ bytesTrimFunc s f
+    ⦃ fun r => (Bytes.str r).size ≤ (Bytes.str s).size ∧ ∃ a b, (Bytes.str s).data.toList = a ++ (Bytes.str r).data.toList ++ b ⦄ := by
+  apply triple_of; intro hp
+  obtain ⟨t, ht, h⟩ := GoM.ok_of_triple (stringsTrimFunc_spec (Bytes.str s) f) hp
+  exact ⟨GoString.toSlice t, by rw [bytesTrimFunc, ht]; rfl, h⟩
+
+/-- Go `bytes.TrimLeftFunc(s, f)`: `strings` on the bytes. -/
+def bytesTrimLeftFunc (s : Slice UInt8) (f : Int32 → GoM Bool) : GoM (Slice UInt8) :=
+  GoString.toSlice <$> stringsTrimLeftFunc (Bytes.str s) f
+
+@[spec] theorem bytesTrimLeftFunc_spec (s : Slice UInt8) (f : Int32 → GoM Bool) :
+    ⦃ ∀ c, (f c).Returns ⦄ bytesTrimLeftFunc s f
+    ⦃ fun r => (Bytes.str r).size ≤ (Bytes.str s).size ∧ ∃ k, k ≤ (Bytes.str s).size ∧ (Bytes.str r).data.toList = (Bytes.str s).data.toList.drop k ∧
+        (∀ e ∈ (Bytes.str s).runes, e.1.toInt < k → GoM.valueD (f e.2) false = true) ∧
+        (k < (Bytes.str s).size → ∃ c, (Int64.ofNat k, c) ∈ (Bytes.str s).runes ∧ GoM.valueD (f c) false = false) ⦄ := by
+  apply triple_of; intro hp
+  obtain ⟨t, ht, h⟩ := GoM.ok_of_triple (stringsTrimLeftFunc_spec (Bytes.str s) f) hp
+  exact ⟨GoString.toSlice t, by rw [bytesTrimLeftFunc, ht]; rfl, h⟩
+
+/-- Go `bytes.TrimRightFunc(s, f)`: `strings` on the bytes. -/
+def bytesTrimRightFunc (s : Slice UInt8) (f : Int32 → GoM Bool) : GoM (Slice UInt8) :=
+  GoString.toSlice <$> stringsTrimRightFunc (Bytes.str s) f
+
+@[spec] theorem bytesTrimRightFunc_spec (s : Slice UInt8) (f : Int32 → GoM Bool) :
+    ⦃ ∀ c, (f c).Returns ⦄ bytesTrimRightFunc s f
+    ⦃ fun r => (Bytes.str r).size ≤ (Bytes.str s).size ∧ ∃ k, k ≤ (Bytes.str s).size ∧ (Bytes.str r).data.toList = (Bytes.str s).data.toList.take k ∧
+        (∀ e ∈ Strings.lastRunes (Bytes.str s), k ≤ e.1.toInt → GoM.valueD (f e.2) false = true) ∧
+        (0 < k → ∃ e ∈ Strings.lastRunes (Bytes.str s), e.1.toInt < k ∧ GoM.valueD (f e.2) false = false) ∧
+        (k = 0 → ∀ e ∈ Strings.lastRunes (Bytes.str s), GoM.valueD (f e.2) false = true) ⦄ := by
+  apply triple_of; intro hp
+  obtain ⟨t, ht, h⟩ := GoM.ok_of_triple (stringsTrimRightFunc_spec (Bytes.str s) f) hp
+  exact ⟨GoString.toSlice t, by rw [bytesTrimRightFunc, ht]; rfl, h⟩
+
+/-- Go `bytes.FieldsFunc(s, f)`: `strings` on the bytes. -/
+def bytesFieldsFunc (s : Slice UInt8) (f : Int32 → GoM Bool) : GoM (Slice (Slice UInt8)) :=
+  Bytes.mapSlice GoString.toSlice <$> stringsFieldsFunc (Bytes.str s) f
+
+@[spec] theorem bytesFieldsFunc_spec (s : Slice UInt8) (f : Int32 → GoM Bool) :
+    ⦃ ∀ c, (f c).Returns ⦄ bytesFieldsFunc s f
+    ⦃ fun r => r.size ≤ s.size ∧ ∃ t : Slice GoString, r = Bytes.mapSlice GoString.toSlice t ∧
+        ∀ i : Int, 0 ≤ i ∧ i < t.size →
+          0 < (t.at! i.toNat).size ∧ (t.at! i.toNat).data.toList <:+: (Bytes.str s).data.toList ⦄ := by
+  apply triple_of; intro hp
+  obtain ⟨t, ht, h1, h2⟩ := GoM.ok_of_triple (stringsFieldsFunc_spec (Bytes.str s) f) hp
+  refine ⟨_, by rw [bytesFieldsFunc, ht]; rfl, ?_⟩
+  exact ⟨by rw [Bytes.size_mapSlice]; exact h1, t, rfl, h2⟩
+
+/-- Go `bytes.Map(mapping, s)`: `strings` on the bytes. -/
+def bytesMap (f : Int32 → GoM Int32) (s : Slice UInt8) : GoM (Slice UInt8) :=
+  GoString.toSlice <$> stringsMap f (Bytes.str s)
+
+@[spec] theorem bytesMap_spec (f : Int32 → GoM Int32) (s : Slice UInt8) :
+    ⦃ (∀ c, (f c).Returns) ∧ 4 * s.size < 2 ^ 63 ⦄ bytesMap f s
+    ⦃ fun r => (Bytes.str r).data.toList = mapBytes (fun c => GoM.valueD (f c) 0) ((Bytes.str s).runes.map (·.2)) ∧
+        (Bytes.str r).size ≤ 4 * (Bytes.str s).size ⦄ := by
+  apply triple_of; intro hp
+  obtain ⟨t, ht, h⟩ := GoM.ok_of_triple (stringsMap_spec f (Bytes.str s)) hp
+  exact ⟨GoString.toSlice t, by rw [bytesMap, ht]; rfl, h⟩
+
+/-- Go `bytes.IndexFunc(s, f)`: `strings` on the bytes. -/
+def bytesIndexFunc (s : Slice UInt8) (f : Int32 → GoM Bool) : GoM GoInt := stringsIndexFunc (Bytes.str s) f
+
+@[spec] theorem bytesIndexFunc_spec (s : Slice UInt8) (f : Int32 → GoM Bool) :
+    ⦃ ∀ c, (f c).Returns ⦄ bytesIndexFunc s f
+    ⦃ fun r => (-1 ≤ r.toInt ∧ r.toInt < (s.size : Int)) ∧
+        (r.toInt = -1 → ∀ e ∈ (Bytes.str s).runes, GoM.valueD (f e.2) false = false) ∧
+        (0 ≤ r.toInt → ∃ c, (r, c) ∈ (Bytes.str s).runes ∧ GoM.valueD (f c) false = true ∧
+          ∀ e ∈ (Bytes.str s).runes, e.1.toInt < r.toInt → GoM.valueD (f e.2) false = false) ⦄ :=
+  stringsIndexFunc_spec (Bytes.str s) f
+
+/-- Go `bytes.LastIndexFunc(s, f)`: `strings` on the bytes. -/
+def bytesLastIndexFunc (s : Slice UInt8) (f : Int32 → GoM Bool) : GoM GoInt := stringsLastIndexFunc (Bytes.str s) f
+
+@[spec] theorem bytesLastIndexFunc_spec (s : Slice UInt8) (f : Int32 → GoM Bool) :
+    ⦃ ∀ c, (f c).Returns ⦄ bytesLastIndexFunc s f
+    ⦃ fun r => (-1 ≤ r.toInt ∧ r.toInt < (s.size : Int)) ∧
+        (r.toInt = -1 → ∀ e ∈ Strings.lastRunes (Bytes.str s), GoM.valueD (f e.2) false = false) ∧
+        (0 ≤ r.toInt → ∃ c, (r, c) ∈ Strings.lastRunes (Bytes.str s) ∧ GoM.valueD (f c) false = true ∧
+          ∀ e ∈ Strings.lastRunes (Bytes.str s), r.toInt < e.1.toInt → GoM.valueD (f e.2) false = false) ⦄ :=
+  stringsLastIndexFunc_spec (Bytes.str s) f
+
+/-- Go `strings.ContainsFunc(s, f)`: `IndexFunc(s, f) >= 0`. -/
+def stringsContainsFunc (s : GoString) (f : Int32 → GoM Bool) : GoM Bool := do
+  let i ← stringsIndexFunc s f
+  pure (decide (0 ≤ i.toInt))
+
+@[spec] theorem stringsContainsFunc_spec (s : GoString) (f : Int32 → GoM Bool) :
+    ⦃ ∀ c, (f c).Returns ⦄ stringsContainsFunc s f
+    ⦃ fun r => r = true ↔ ∃ e ∈ s.runes, GoM.valueD (f e.2) false = true ⦄ := by
+  vcgen [stringsContainsFunc]
+  · exact ‹∀ c, GoM.Returns (f c)› _
+  · rename_i h
+    obtain ⟨⟨hlo, _⟩, hneg, hpos⟩ := h
+    simp only [decide_eq_true_eq]
+    constructor
+    · intro hi
+      obtain ⟨c, hc, hf, _⟩ := hpos hi
+      exact ⟨_, hc, hf⟩
+    · rintro ⟨e, he, hf⟩
+      refine Classical.byContradiction fun hi => ?_
+      have := hneg (by omega) e he
+      rw [hf] at this
+      exact Bool.noConfusion this
+
+/-- Go `bytes.ContainsFunc(s, f)`. -/
+def bytesContainsFunc (s : Slice UInt8) (f : Int32 → GoM Bool) : GoM Bool := stringsContainsFunc (Bytes.str s) f
+
+@[spec] theorem bytesContainsFunc_spec (s : Slice UInt8) (f : Int32 → GoM Bool) :
+    ⦃ ∀ c, (f c).Returns ⦄ bytesContainsFunc s f
+    ⦃ fun r => r = true ↔ ∃ e ∈ (Bytes.str s).runes, GoM.valueD (f e.2) false = true ⦄ :=
+  stringsContainsFunc_spec (Bytes.str s) f
+
+/-- Go `bytes.Runes(s)`: the runes of the bytes, as `[]rune(string(s))`. -/
+def bytesRunes (s : Slice UInt8) : GoM (Slice Int32) := GoString.toRunesM (Bytes.str s)
+
+@[spec] theorem bytesRunes_spec (s : Slice UInt8) :
+    ⦃ True ⦄ bytesRunes s
+    ⦃ fun r => r = GoString.toRunes (Bytes.str s) ∧ r.data.toList = (Bytes.str s).runes.map (·.2) ∧
+        r.size ≤ (Bytes.str s).size ⦄ :=
+  GoString.toRunesM_spec (Bytes.str s)
 
 end Std
 

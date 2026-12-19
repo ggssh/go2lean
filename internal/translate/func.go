@@ -1490,6 +1490,12 @@ func (f *funcCtx) checkAliasing() {
 							mark(n.Lhs[i])
 						}
 					}
+				} else if len(n.Rhs) == 1 && isView(n.Rhs[0]) {
+					// b, a, ok := bytes.Cut(s, sep): each slice result
+					// shares memory with s.
+					for _, l := range n.Lhs {
+						mark(l)
+					}
 				}
 			case *ast.ValueSpec:
 				for i, r := range n.Values {

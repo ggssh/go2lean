@@ -3,12 +3,16 @@
 // functions in Go and in Lean, so it compares each model with Go.
 //
 // In Go, the results of bytes.TrimSpace, TrimPrefix, TrimSuffix, Trim,
-// TrimLeft, TrimRight, Split and Fields share memory with the argument. The
+// TrimLeft, TrimRight, Split, Fields, Cut, CutPrefix, CutSuffix, SplitN,
+// TrimFunc, TrimLeftFunc, TrimRightFunc and FieldsFunc share memory with the argument. The
 // model gives a copy, so these functions only read the results, and return a
 // length, a string or a bool.
 package textbytes
 
-import "bytes"
+import (
+	"bytes"
+	"strings"
+)
 
 // Equal is bytes.Equal.
 //
@@ -231,4 +235,79 @@ func EqualFold(s, t []byte) bool {
 func RuneSearch(s []byte, r rune, chars string, c byte) (int, bool, int, bool, int, int) {
 	return bytes.IndexRune(s, r), bytes.ContainsRune(s, r), bytes.IndexAny(s, chars),
 		bytes.ContainsAny(s, chars), bytes.LastIndexAny(s, chars), bytes.LastIndexByte(s, c)
+}
+
+// CutAll is bytes.Cut, bytes.CutPrefix and bytes.CutSuffix, as strings.
+func CutAll(s, sep []byte) (string, string, bool, string, bool, string, bool) {
+	before, after, found := bytes.Cut(s, sep)
+	rest, hasPre := bytes.CutPrefix(s, sep)
+	head, hasSuf := bytes.CutSuffix(s, sep)
+	return string(before), string(after), found, string(rest), hasPre, string(head), hasSuf
+}
+
+// SplitNCount is the number of parts of bytes.SplitN, and the first.
+//
+//lean:requires len(s) < 1000000
+//lean:ensures n == 0 ==> result0 == 0
+//lean:ensures result0 <= len(s)+1
+func SplitNCount(s, sep []byte, n int8) (int, string) {
+	parts := bytes.SplitN(s, sep, int(n))
+	if len(parts) == 0 {
+		return 0, ""
+	}
+	return len(parts), string(parts[0])
+}
+
+// ReplaceBytes is bytes.Replace and bytes.ReplaceAll, as strings.
+//
+//lean:requires len(s) < 1000 && len(new) < 1000
+//lean:ensures n == 0 ==> len(result0) == len(s)
+func ReplaceBytes(s, old, new []byte, n int8) (string, string) {
+	return string(bytes.Replace(s, old, new, int(n))), string(bytes.ReplaceAll(s, old, new))
+}
+
+// Valid is bytes.ToValidUTF8, as a string.
+//
+//lean:ensures len(r) == 0 ==> len(result) <= len(s)
+func Valid(s, r []byte) string {
+	return string(bytes.ToValidUTF8(s, r))
+}
+
+// RuneCount is the length of bytes.Runes.
+//
+//lean:ensures result <= len(s)
+func RuneCount(s []byte) int {
+	return len(bytes.Runes(s))
+}
+
+// SpaceSearch is bytes.IndexFunc, bytes.LastIndexFunc, bytes.ContainsFunc and
+// strings.ContainsFunc with a test for a space.
+//
+//lean:ensures -1 <= result0 && result0 < len(s) && -1 <= result1 && result1 < len(s)
+//lean:ensures result2 == result3
+func SpaceSearch(s []byte) (int, int, bool, bool) {
+	isSpace := func(r rune) bool { return r == ' ' || r == '\t' }
+	return bytes.IndexFunc(s, isSpace), bytes.LastIndexFunc(s, isSpace),
+		bytes.ContainsFunc(s, isSpace), strings.ContainsFunc(string(s), isSpace)
+}
+
+// TrimSpaces is bytes.TrimFunc, bytes.TrimLeftFunc, bytes.TrimRightFunc and
+// bytes.FieldsFunc with a test for a space, as strings.
+func TrimSpaces(s []byte) (string, string, string, int) {
+	isSpace := func(r rune) bool { return r == ' ' || r == '\t' }
+	return string(bytes.TrimFunc(s, isSpace)), string(bytes.TrimLeftFunc(s, isSpace)),
+		string(bytes.TrimRightFunc(s, isSpace)), len(bytes.FieldsFunc(s, isSpace))
+}
+
+// Shout is bytes.Map with a rune made upper case, as a string.
+//
+//lean:requires len(s) < 1000000
+//lean:ensures len(result) <= 4*len(s)
+func Shout(s []byte) string {
+	return string(bytes.Map(func(r rune) rune {
+		if 'a' <= r && r <= 'z' {
+			return r - 'a' + 'A'
+		}
+		return r
+	}, s))
 }
