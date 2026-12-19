@@ -1,6 +1,19 @@
 # go2lean: project plan
 
-Status: draft 11, 2026-12-07, with the M0 to M7 results, issue #12, unicode/utf8, string functions and tranche 1 of the library models (sections 8.1 to 8.12). All the milestones are done. Alex can overrule each line that starts with "Decided:".
+Status: draft 12, 2026-12-19. Milestones M0 to M7 are done, and section 8 records their results. Section 0 says what comes next. Alex can overrule each line that starts with "Decided:".
+
+## 0. What to work on next
+
+Work from the top of this list, in your areas (AGENTS.md). Skip an item that has an open claim, and take the next one. Each step links its issues.
+
+1. **Unsound translations.** An open `bug` issue for a translation that proves something false about the Go code comes before everything else.
+2. **Soundness tests from outside corpora** (section 3.4): the programs of `OathTech/golean` (#301), then Goose's semantics tests (#302). Each difference they find is a step 1 issue.
+3. **Guardrail, version 1** (#299): `contracts.lock`, so that a changed contract fails the build. It is what makes go2lean a guardrail for agents (README, "Use it as a guardrail").
+4. **The GA bar** (#255), in the order it lists its items.
+5. **The model of Go** (section 3.4): the inventory of the standard library (#303), a status for each part of the model (#304), the four rules for the hand-written models (#305, with #306 first, and the per-model difference tests of #189), new packages by translation of Go's own source (#188 for `net/url`, and the claims #243, #244 and #248), and a guide to the library (#307).
+6. **Guardrail, version 2** (#300): accept a stronger contract and reject a weaker one.
+
+When a step is done, or the order changes, update this list in the same PR.
 
 ## 1. Goal
 
@@ -23,8 +36,16 @@ The result is verifiable Go code: a `go2lean check` command passes only if Lean 
 | Gobra (Go to Viper) | Separation logic contracts, SMT automation. | The contract vocabulary: `requires`, `ensures`, `invariant`. |
 | Lean `Std.WP` and `vcgen` | Hoare triples, loop invariants and a verification condition generator for monadic Lean programs. | The proof engine. We do not write our own. (`Std.Do` and `mvcgen` are deprecated in Lean 4.36; see section 8.1.) |
 
-A general Go to Lean 4 translator does not exist at this time.
-The nearest tool is `reilabs/lean-circuit-compiler`, which translates only gnark circuits.
+Other projects that join Go and Lean 4 (December 2026). None is a general model of Go that you can prove things about:
+
+| Project | What it does | What we take |
+|---|---|---|
+| `guidoiaquinti/go-formalization` (Apache-2.0, not maintained) | Hand-written Lean models of 1,375 of 6,423 standard library declarations, each checked against compiled Go. Each file chooses its own types (`List Nat`, `String`, `BitVec 64`, …). | A complete spec for each model, a link to the Go source of each definition, a difference test for each model, and an inventory of the standard library. We learn from it and do not use its code (section 3.4). |
+| `OathTech/golean` (Apache-2.0) | An executable semantics of Go in Lean (an interpreter), checked against `go run` on 2,782 programs. No program logic and no proofs of programs. | Its corpus, as soundness tests of the translator. |
+| `frederik-jatzkowski/go-lean` | Translates a narrow subset of Go (no pointers, interfaces, loops or plain slices and maps) into Lean. You write the proofs in Lean. | Nothing new. It shows the cost of a subset that makes users rewrite their code. |
+| `fooexec/go2lean` | A bug finder: an interpreter of Go SSA (and of LLVM IR) in Lean, a search for counterexamples, and replay in Go. | A status for each operation of the model: exact, havoc, assumption or rejected. |
+| `s-celles/go-in-lean` | Bit-precise Lean models to find bugs in the Go standard library. | Nothing new. |
+| `reilabs/gnark-lean-extractor` | Translates only gnark circuits. | Nothing new. |
 
 ## 3. How it works
 
@@ -119,6 +140,35 @@ which Lean removes when it runs the code:
 Items 2 and 3 are not proved. We decrease the risk with differential tests:
 the generated Lean is executable, thus we run the Go code and the Lean code on the same inputs (Go fuzzing) and compare the results.
 We also run the applicable parts of the Go specification tests through the translator.
+
+### 3.4 The Go2Lean library: an accurate, reusable model of Go
+
+The `Go2Lean` Lean library (`lean/Go2Lean`) is our model of Go. Each user's project requires it, and it is item 2 of section 3.3. The goal is one model of Go in Lean that is accurate, that covers all of Go and the standard library that real code uses, and that other projects can reuse. For everything that it does not model, it says so.
+
+- Decided: the core stays the shallow embedding of section 3.2. An interpreter of Go (as in `OathTech/golean`) is better for a proof that the translator is correct, but it makes the proofs of user code much longer. A reference semantics of that kind can come later, next to the core, without slowing users' proofs.
+- Decided: we keep our own types (`GoString`, `Slice`, `Int64`, `GoM`, …) and do not take the code of other projects. Their types are looser than Go (a `List Nat` is not a byte string with a bounded length, and an `Int` does not wrap), and each of their files chooses its own. We learn from their designs, specs and tests. Where we port a proof closely, the file credits the source.
+- Decided: a standard library package is translated from Go's own source by default, as `std/` and `Go2Lean.Gen` already do for `math/bits`, `unicode` and `unicode/utf8`. The model is then the Go code, so it cannot drift from what Go does, and each new feature of the translator adds models.
+- Decided: a model is written by hand only where translation cannot work: system calls and `os`, the clock, the runtime, assembly and `unsafe`, and code that the translator cannot read yet and that users need now.
+
+Each hand-written model meets four rules:
+
+1. **A complete spec.** A theorem that fixes the result for every input, not only bounds on it. For example, the spec of `strings.LastIndex` must say that the result is the *last* match and that -1 means no match. Today `lastIndexGo_spec` says only that it is *a* match.
+2. **A link to the Go source.** The doc comment names the Go version, the file and the lines that the model follows, so that a reviewer can compare them and a new Go version shows what to check again.
+3. **A difference test.** The model and compiled Go run on the same generated inputs, with the edge cases of the type (empty, the largest and smallest values, invalid UTF-8), and give the same results.
+4. **A status.** Each function and each operation of the library is *exact* (it computes what Go computes), *havoc* (any value of the right type: a `//lean:trusted` function, or a value that the model does not know), *assumption* (one of the behaviours that Go permits, named in the axiom check), or *rejected* (not modelled, and `go2lean needs` gives the reason). Nothing in between.
+
+Two more things make the model honest about its coverage and its faults:
+
+- **An inventory of the standard library.** A command lists each exported declaration of the standard library at the pinned Go version, with its status: translated, modelled by hand, havoc, rejected or not yet. The standard library percentage in the README comes from this list, not from an estimate.
+- **Outside corpora as soundness tests.** The 2,782 programs of `OathTech/golean` and the semantics tests of Goose run through the translator and `go2lean run-diff`, and the result is compared with `go run`. Each difference is an unsound translation: it gets an issue, and the owner of the area fixes it before other work (AGENTS.md).
+
+Order of work:
+
+1. The corpora as soundness tests, because an unsound translation comes first (#301, #302).
+2. The inventory, and the README percentages from it (#303), and the status of each part (#304).
+3. The four rules for the existing hand-written models, `strings` and `bytes` first. Complete the specs that are not complete, such as `LastIndex` (#305, #306).
+4. New packages by the default route, translation of Go's source, where the translator can read them. The open claims for `path/filepath`, `encoding/binary` and `encoding/hex` (#243, #244, #248) try that route first.
+5. A short guide to the library for other projects: the types, the names that are stable, and how to require it (#307).
 
 ## 4. Go subset, by stage
 
@@ -453,7 +503,7 @@ If they are not, we change the encoding before we write the translator.
 
 | Risk | Answer |
 |---|---|
-| The model of Go semantics is incorrect. | Differential tests from M3. Small, readable Lean library. Each semantic rule cites the Go specification. |
+| The model of Go semantics is incorrect. | Differential tests from M3. Small, readable Lean library. Each semantic rule cites the Go specification. Standard library packages translated from Go's own source, the four rules of section 3.4 for hand-written models, and the outside corpora of section 3.4 as soundness tests. |
 | Proofs are too much work for normal Go programmers. | Strong default tactic. Bounded check before proof. Proof files are a good task for an AI agent, and Lean checks the result. |
 | Aliasing makes stage C proofs very long. | Value semantics where the tool can show there is no aliasing. Separation logic only as a last step. |
 | Lean versions change `Std.WP` and `vcgen`. They are experimental in Lean 4.36, and `Std.Do` was deprecated in the same release. | Pin the toolchain in `lean-toolchain`. Update on a schedule. Keep the encoding in the `Go2Lean` library, so that the translator does not change when the proof engine changes. |
