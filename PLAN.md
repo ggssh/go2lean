@@ -1255,3 +1255,23 @@ If they are not, we change the encoding before we write the translator.
 - Blockers, for the owners of the areas: the round trip `Parse(u.String()) == u` needs the model of `encoding/hex.Encode` (in another PR); `ParseBytes` needs `fmt.Errorf` with a `[]byte` argument. Both are standard library models.
 - Left: a CI job (nightly, and on each PR that changes the translator); the other five modules of #255; a check of the patch by Go tokens (the line check would accept a `//` line in a raw string); a `go_simp` lemma for the size of a slice literal, and the length of an array in the model, so that the uuid proofs need fewer lemmas.
 - README table: no change. The corpus measures the tools, and adds no Go construct or model.
+
+### 8.73 Standard library models and remaining work (#139 and #148)
+
+This updates the open items in sections 8.58 and 8.61. Check the open claims before picking a function. The API boundaries are in [docs/subset.md](docs/subset.md) and the proof assumptions are in [docs/trust.md](docs/trust.md).
+
+**Input, output and flags (#139)**
+
+- Done. Direct calls to all four `bufio` split functions (#251, #281, #294), `flag.NewFlagSet`, read-only `FlagSet` methods and read-only `Lookup` metadata (#269, #273).
+- Left. Model the state of `bufio.Scanner` across calls. For flags, cover registration, mutation and parsing, including `Var`, `Set` and custom `flag.Value` methods. The current lookup model exposes only presence, name, usage and default text. Recheck `urfave/cli` with `go2lean needs -all` as these land. Also cover package-level `flag.Var`, `flag.NFlag` and `flag.Usage`.
+- Also open in #139. Model per-call counts and errors for `fmt.Fprintf`, `Write` and `io.Copy`, filesystem errors and operations (coordinate with #249), logger getters, `sync.OnceFunc` and `sync.OnceValue`. Check mutex misuse across function boundaries.
+
+**URLs, regular expressions and shared state (#148)**
+
+- Done. `URL.Redacted`, regexp splitting, byte matching, index searches, byte replacements and `FindAllStringSubmatch` (#192, #197, #200, #204, #207, #247). Hexadecimal escapes and capture names are supported (#258, #276).
+- Left. Coordinate `net/url` with #188 for `Values`, `Query`, `ResolveReference`, `JoinPath` and `*url.Error`. For regexp, cover flags, Unicode and POSIX classes, byte results that alias the input (including `FindAllSubmatch`), `ReplaceAllStringFunc`, `Longest` and package-level `MustCompile`.
+- Also open in #148. Cover `sync.Map` fields and its `Range`, `Swap`, `CompareAndSwap` and `Clear` methods, plus `atomic.Value`, `atomic.Pointer` and pointers to atomics. Check that regenerating `lakefile.toml` preserves comments in `roots`.
+
+**Proof coverage (#189, #304, #305)**
+
+The split proofs bound the advance and rule out returned errors under their preconditions. They do not establish the exact token for every input. Add full result specifications and pinned Go source references. Keep the duplicate capture name differential test and make the separate comparisons for partial UTF-8, Unicode whitespace and populated flag sets part of the regular suite. Record each model's status separately from the list of supported calls.
