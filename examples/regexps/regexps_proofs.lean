@@ -184,4 +184,17 @@ theorem LiteralBytes.correct : LiteralBytes.spec := by
   all_goals cases (‹Option Regexp›) <;> simp_all
 go_spec LiteralBytes.correct
 
+theorem ExpandBytes.correct : ExpandBytes.spec := by
+  intro pattern_1 src repl
+  vcgen [ExpandBytes]
+  all_goals cases (‹Option Regexp›) <;> simp_all
+go_spec ExpandBytes.correct
+
 end examples.regexps
+
+-- Go consumes the entire unbraced reference before deciding whether it is numeric.
+#guard (Re.extract "1é".toUTF8.toList).map (·.2.1) == some (-1)
+#guard (Re.extract "1٢".toUTF8.toList).map (·.2.1) == some (-1)
+#guard (Re.extract "{1}é".toUTF8.toList).map (·.2.1) == some 1
+#guard (Re.extract "123456789".toUTF8.toList).map (·.2.1) == some 123456789
+#guard (Re.extract "1234567890".toUTF8.toList).map (·.2.1) == some (-1)

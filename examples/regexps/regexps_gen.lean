@@ -548,4 +548,18 @@ abbrev LiteralBytes.spec : Prop :=
   ∀ (pattern_1 : GoString) (src : (Slice UInt8)) (repl : (Slice UInt8)),
     ⦃ True ⦄ LiteralBytes pattern_1 src repl ⦃ fun (result0, result1) => result0 = result1 ⦄
 
+/-- `func ExpandBytes(pattern string, src []byte, repl []byte) (string, string)` (replace.go:19) -/
+def ExpandBytes (pattern_1 : GoString) (src : (Slice UInt8)) (repl : (Slice UInt8)) : GoM (GoString × GoString) := do
+  let r ← Std.regexpCompile pattern_1
+  let re : (Option Go2Lean.Regexp) := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return ((default : GoString), (default : GoString))
+  return ((GoString.ofSlice (← Std.regexpReplaceAll re src repl)), (← Std.regexpReplaceAllString re (GoString.ofSlice src) (GoString.ofSlice repl)))
+
+/-- The contract of `ExpandBytes`. -/
+abbrev ExpandBytes.spec : Prop :=
+  ∀ (pattern_1 : GoString) (src : (Slice UInt8)) (repl : (Slice UInt8)),
+    ⦃ True ⦄ ExpandBytes pattern_1 src repl ⦃ fun (result0, result1) => result0 = result1 ⦄
+
 end examples.regexps

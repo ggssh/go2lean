@@ -1481,7 +1481,14 @@ func (t *translator) run() (*Result, error) {
 	var b strings.Builder
 	b.WriteString(GenHeader)
 	fmt.Fprintf(&b, "-- The model of package %s. `go2lean gen` overwrites this file.\n", t.pkg.Name())
-	b.WriteString("import Go2Lean\n@@DEPS@@\nopen Go2Lean Std.WP\n\n")
+	// The regexp model uses the Unicode tables for replacement names.
+	// Import only the prerequisites here to avoid a cycle through Go2Lean.
+	if t.opts.Lib && t.pkg.Name() == "unicode" {
+		b.WriteString("import Go2Lean.Unsigned\nimport Go2Lean.Sub\nimport Go2Lean.Tactic\n")
+	} else {
+		b.WriteString("import Go2Lean\n")
+	}
+	b.WriteString("@@DEPS@@\nopen Go2Lean Std.WP\n\n")
 	b.WriteString("set_option linter.unusedVariables false\n\n")
 	fmt.Fprintf(&b, "namespace %s\n", ns)
 

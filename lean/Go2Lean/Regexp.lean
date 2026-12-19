@@ -2,7 +2,7 @@
 Models of `regexp` (issue #70): `regexp.Compile`, `regexp.MustCompile`,
 `regexp.MatchString`, `regexp.QuoteMeta` and the methods `Match`, `MatchString`,
 `FindString`, `FindIndex`, `FindStringIndex`, `FindStringSubmatch`, `FindSubmatchIndex`, `FindStringSubmatchIndex`,
-`FindAllString`, `Split`, `ReplaceAllString`, `ReplaceAllLiteral`, `ReplaceAllLiteralString`, `NumSubexp`
+`FindAllString`, `Split`, `ReplaceAll`, `ReplaceAllString`, `ReplaceAllLiteral`, `ReplaceAllLiteralString`, `NumSubexp`
 and `String` of a `*regexp.Regexp`.
 
 A `Regexp` is the pattern and its syntax tree (`Re`). The functions are
@@ -35,11 +35,12 @@ of a compile error has the message of Go and not its fragment.
 | `re.FindIndex(b)`, `re.FindSubmatchIndex(b)` | `Std.regexpFindIndex`, `Std.regexpFindSubmatchIndex` |
 | `re.FindStringIndex(s)`, `re.FindStringSubmatchIndex(s)` | `Std.regexpFindStringIndex`, `Std.regexpFindStringSubmatchIndex` |
 | `re.FindStringSubmatch(s)`, `re.FindAllString(s, n)` | `Std.regexpFindStringSubmatch`, `Std.regexpFindAllString` |
-| `re.ReplaceAllLiteral(b, repl)` | `Std.regexpReplaceAllLiteral` |
+| `re.ReplaceAll(b, repl)`, `re.ReplaceAllLiteral(b, repl)` | `Std.regexpReplaceAll`, `Std.regexpReplaceAllLiteral` |
 | `re.ReplaceAllString(s, r)`, `re.ReplaceAllLiteralString(s, r)` | `Std.regexpReplaceAllString`, `Std.regexpReplaceAllLiteralString` |
 | `re.Split(s, n)` | `Std.regexpSplit` |
 | `re.NumSubexp()`, `re.String()` | `Std.regexpNumSubexp`, `Std.regexpString` |
 -/
+import Go2Lean.Gen.Unicode
 import Go2Lean.Monad
 import Go2Lean.Int
 import Go2Lean.Str
@@ -223,13 +224,30 @@ def allMatches (re : Regexp) (inp : Array UInt8) (limit : Nat) : List Caps :=
 
 def isNameByte (b : UInt8) : Bool := isWordByte b
 
+/-- Capture declarations are ASCII, but replacement references consume
+Unicode letters and decimal digits as well as underscores. -/
+def referenceLength (t : Array UInt8) : Nat :=
+  let rec scan : Nat → Nat → Nat
+    | 0, i => i
+    | fuel + 1, i =>
+      if h : i < t.size then
+        if t[i] < 128 then
+          if isNameByte t[i] then scan fuel (i + 1) else i
+        else
+          let (r, width) := GoString.decodeAt t i
+          if (Unicode.IsLetter r).toOption == some true || (Unicode.IsDigit r).toOption == some true then
+            scan fuel (i + width)
+          else i
+      else i
+  scan t.size 0
+
 /-- Go `extract`: a name or number after `$`, and the rest. -/
 def extract (t : B) : Option (B × Int × B) :=
   if t.isEmpty then none
   else
     let brace := t.head? == some (byte '{')
     let t1 := if brace then t.drop 1 else t
-    let name := t1.takeWhile isNameByte
+    let name := t1.take (referenceLength t1.toArray)
     if name.isEmpty then none
     else
       let after := t1.drop name.length
@@ -238,7 +256,7 @@ def extract (t : B) : Option (B × Int × B) :=
         let rest := if brace then after.drop 1 else after
         let digits := name.all fun b => 48 ≤ b && b ≤ 57
         let num : Int :=
-          if !digits || name.length > 8 then -1
+          if !digits || name.length > 9 then -1
           else if name.head? == some (byte '0') && name.length > 1 then -1
           else name.foldl (fun n b => n * 10 + (b.toNat - 48 : Nat)) 0
         some (name, num, rest)
@@ -987,11 +1005,15 @@ def regexpSplit (re : Option Regexp) (s : GoString) (n : Int64) : GoM (Slice GoS
     | (apply Nat.lt_of_le_of_lt (Re.split_length _ _ _); unfold Re.splitLimit; split <;> have := n.toInt_lt <;> omega)
     | (rename_i xs hx; have h := Re.split_length ‹Regexp› s n; rw [← hx, Array.length_toList] at h; exact h)
 
+/-- Expand each template against its own match, using the source byte offsets. -/
+def expandedReplacement (r : Regexp) (src repl : Array UInt8) : GoString :=
+  let t := repl.toList
+  GoString.ofBytes (Re.replaceAll r src (fun c => Re.expand r src c (t.length + 1) t))
+
 /-- Go `re.ReplaceAllString(src, repl)`: `$1` and `${name}` in `repl` are the groups. -/
 def regexpReplaceAllString (re : Option Regexp) (src repl : GoString) : GoM GoString := do
   let r ← reOrPanic re
-  let t := repl.data.toList
-  pure (GoString.ofBytes (Re.replaceAll r src.data (fun c => Re.expand r src.data c (t.length + 1) t)))
+  pure (expandedReplacement r src.data repl.data)
 
 /-- Go `re.ReplaceAllLiteralString(src, repl)`. -/
 def regexpReplaceAllLiteralString (re : Option Regexp) (src repl : GoString) : GoM GoString := do
@@ -999,7 +1021,8 @@ def regexpReplaceAllLiteralString (re : Option Regexp) (src repl : GoString) : G
   pure (GoString.ofBytes (Re.replaceAll r src.data (fun _ => repl.data.toList)))
 
 @[spec] theorem regexpReplaceAllString_spec (re : Option Regexp) (src repl : GoString) :
-    ⦃ re ≠ none ⦄ regexpReplaceAllString re src repl ⦃ fun _ => True ⦄ := by
+    ⦃ re ≠ none ⦄ regexpReplaceAllString re src repl
+    ⦃ fun out => ∀ r, re = some r → out = expandedReplacement r src.data repl.data ⦄ := by
   vcgen [regexpReplaceAllString, reOrPanic]
   all_goals simp_all
 
@@ -1009,6 +1032,18 @@ def regexpReplaceAllLiteralString (re : Option Regexp) (src repl : GoString) : G
       out = GoString.ofBytes (Re.replaceAll r src.data (fun _ => repl.data.toList)) ⦄ := by
   vcgen [regexpReplaceAllLiteralString, reOrPanic]
   all_goals simp_all
+
+/-- Go `re.ReplaceAll(src, repl)` expands group references in the replacement bytes. -/
+def regexpReplaceAll (re : Option Regexp) (src repl : Slice UInt8) : GoM (Slice UInt8) := do
+  let out ← regexpReplaceAllString re (GoString.ofSlice src) (GoString.ofSlice repl)
+  pure out.toSlice
+
+@[spec] theorem regexpReplaceAll_spec (re : Option Regexp) (src repl : Slice UInt8) :
+    ⦃ re ≠ none ⦄ regexpReplaceAll re src repl
+    ⦃ fun out => ∀ r, re = some r → GoString.ofSlice out = expandedReplacement r src.data repl.data ⦄ := by
+  vcgen [regexpReplaceAll]
+  rename_i h r hr
+  exact h r hr
 
 /-- Go `re.ReplaceAllLiteral(src, repl)` copies the replacement bytes without expanding groups. -/
 def regexpReplaceAllLiteral (re : Option Regexp) (src repl : Slice UInt8) : GoM (Slice UInt8) := do
