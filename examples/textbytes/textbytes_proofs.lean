@@ -237,4 +237,17 @@ theorem ScanByte.correct : ScanByte.spec := by
   go_verify [ScanByte]
 go_spec ScanByte.correct
 
+theorem ScanRune.correct : ScanRune.spec := by
+  intro data eof
+  go_verify [ScanRune]
+go_spec ScanRune.correct
+
 end examples.textbytes
+
+-- Missing continuation bytes can still complete the maximum Unicode scalar.
+#guard Std.incompleteRune #[0xf4, 0x8f, 0xbf]
+#guard !Std.incompleteRune #[0xf4, 0x90]
+#guard !Std.incompleteRune #[0xf0, 0x90, 0x7f]
+#guard !Std.incompleteRune #[0xed, 0xa0]
+#guard !Std.incompleteRune #[0xe0, 0x9f]
+#guard !Std.incompleteRune #[0xf0, 0x90, 0x80, 0x80]

@@ -785,6 +785,7 @@ var stdModels = map[string]stdModel{
 	"bytes.Fields":          {lean: "Std.bytesFields", contract: "Bytes.fieldsSlice", alias: true},
 	"bufio.ScanBytes":       {lean: "Std.bufioScanBytes", alias: true},
 	"bufio.ScanLines":       {lean: "Std.bufioScanLines", alias: true},
+	"bufio.ScanRunes":       {lean: "Std.bufioScanRunes", alias: true},
 	"bytes.Cut":             {lean: "Std.bytesCut", alias: true},
 	"bytes.SplitAfter":      {lean: "Std.bytesSplitAfter", alias: true},
 	"bytes.SplitAfterN":     {lean: "Std.bytesSplitAfterN", alias: true},

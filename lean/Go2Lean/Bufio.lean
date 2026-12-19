@@ -2,6 +2,7 @@
 returned token as a view of data, like the results of bytes.Cut. -/
 import Go2Lean.Bytes
 import Go2Lean.Errors
+import Go2Lean.State
 
 open Std.WP
 
@@ -59,5 +60,45 @@ def bufioScanLines (data : Slice UInt8) (eof : Bool) : GoM (Int64 × Slice UInt8
   all_goals simp only [splitResult, Slice.toInt_len, Int64.toInt_zero, and_true] <;> try omega
   rw [small _ (by omega)]
   omega
+
+/-- A nonempty prefix that can still become a valid UTF-8 rune. Check the
+second byte before waiting, including the surrogate and scalar limits. -/
+def incompleteRune (b : Array UInt8) : Bool :=
+  let x := b.getD 0 0
+  let y := b.getD 1 0
+  let z := b.getD 2 0
+  let lo := if x == 0xe0 then 0xa0 else if x == 0xf0 then 0x90 else 0x80
+  let hi := if x == 0xed then 0x9f else if x == 0xf4 then 0x8f else 0xbf
+  0xc2 ≤ x && x ≤ 0xf4 &&
+    (b.size == 1 || (0xe0 ≤ x && lo ≤ y && y ≤ hi &&
+      (b.size == 2 || (0xf0 ≤ x && b.size == 3 && 0x80 ≤ z && z ≤ 0xbf))))
+
+/-- ScanRunes emits U+FFFD for a bad byte, consuming just that byte. -/
+def bufioScanRunes (data : Slice UInt8) (eof : Bool) : GoM (Int64 × Slice UInt8 × Option Err) :=
+  if data.size = 0 then
+    if eof then pure (0, default, none) else throw (.panic "index out of range")
+  else if !eof && incompleteRune data.data then pure (0, default, none)
+  else
+    let w := (GoString.decodeAt data.data 0).2
+    if w = 1 ∧ 0x80 ≤ data.data.getD 0 0 then
+      pure (1, Slice.ofList [0xef, 0xbf, 0xbd], none)
+    else pure (Int64.ofNat w, Slice.ofList (data.data.toList.take w) (by
+      have := data.size_lt
+      simp only [List.length_take, Array.length_toList]
+      omega), none)
+
+@[spec] theorem bufioScanRunes_spec (data : Slice UInt8) (eof : Bool) :
+    ⦃ data.size ≠ 0 ∨ eof = true ⦄ bufioScanRunes data eof
+    ⦃ fun r => splitResult data r ∧ r.1.toInt ≤ 4 ⦄ := by
+  have size_eq : data.size = data.data.size := rfl
+  have width (h : data.size ≠ 0) := GoString.decodeAt_width data.data 0 (by omega)
+  vcgen [bufioScanRunes]
+  all_goals try simp only [splitResult, Slice.size, Int64.toInt_zero, Int64.toInt_one, and_true]
+  all_goals try omega
+  all_goals try solve | simp_all
+  all_goals
+    have hw := width (by omega)
+    rw [Int64.toInt_ofNat', Int64.size, Int.bmod_eq_of_le (by omega) (by omega)]
+    omega
 
 end Go2Lean.Std

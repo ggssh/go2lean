@@ -13,3 +13,8 @@ func Mutate(data []byte) {
 		token[0] = 1
 	}
 }
+
+func EscapeRune(data []byte) []byte {
+	_, token, _ := bufio.ScanRunes(data, true)
+	return token
+}

@@ -22,3 +22,15 @@ func ScanByte(data []byte, eof bool) (int, string, bool) {
 	n, token, err := bufio.ScanBytes(data, eof)
 	return n, string(token), err == nil
 }
+
+// ScanRune waits for input on an empty buffer before EOF, as Scanner does.
+//
+//lean:ensures 0 <= result0 && result0 <= len(data) && result0 <= 4
+//lean:ensures result2
+func ScanRune(data []byte, eof bool) (int, string, bool) {
+	if len(data) == 0 && !eof {
+		return 0, "", true
+	}
+	n, token, err := bufio.ScanRunes(data, eof)
+	return n, string(token), err == nil
+}
