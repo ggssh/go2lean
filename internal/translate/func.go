@@ -136,6 +136,14 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 	for n := range t.funcNames {
 		f.usedNames[leanName(n)] = true
 	}
+	// A parameter or a local with the name of a type of the package would
+	// hide the type in the binders and the namespace of its methods (issue
+	// #270): declare gives it another name.
+	for _, n := range t.pkg.Scope().Names() {
+		if _, ok := t.pkg.Scope().Lookup(n).(*types.TypeName); ok {
+			f.usedNames[leanName(n)] = true
+		}
+	}
 	name := t.funcLeanName(obj)
 	t.ns = recvNamed(sig)
 	defer func() { t.ns = nil }()
