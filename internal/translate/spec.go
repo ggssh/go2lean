@@ -109,12 +109,18 @@ func (f *funcCtx) contracts() (requires, ensures []string) {
 			f.trusted = true
 		case "may_panic":
 			f.mayPanic = true
+		case "weak":
+			// The contract says little on purpose (issue #186): go2lean
+			// mutate does not test it. The model does not change.
+			if d.text == "" {
+				t.errorf(d.pos, "//lean:weak needs a reason: say why the contract says no more, as //lean:weak only the absence of a panic matters")
+			}
 		case "terminates":
 			t.errorf(d.pos, "//lean:terminates is permitted only on a //lean:system function")
 		case "always":
 			t.errorf(d.pos, "//lean:always is permitted only on a //lean:system function")
 		default:
-			t.errorf(d.pos, "//lean:%s is not permitted on a function; use requires, ensures, trusted or may_panic", d.kind)
+			t.errorf(d.pos, "//lean:%s is not permitted on a function; use requires, ensures, trusted, may_panic or weak", d.kind)
 		}
 	}
 	return requires, ensures

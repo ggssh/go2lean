@@ -4,9 +4,10 @@
 
 | Path | What it is |
 |---|---|
-| `cmd/go2lean` | The command: `init`, `gen`, `check`, `needs`, `run-diff`, `explore` and `refute` |
+| `cmd/go2lean` | The command: `init`, `gen`, `check`, `needs`, `run-diff`, `explore`, `refute` and `mutate` |
 | `internal/translate` | The translator, and its golden tests in `testdata/` |
 | `internal/diff` | The differential test (`run-diff`), and `refute` |
+| `internal/mutate` | The mutants of a Go function, for `mutate` |
 | `internal/golden` | The golden test harness for the translator |
 | `examples/` | Go examples with `//lean:` contracts |
 | `lean/Go2Lean/` | The Lean library: the `GoM` monad, Go integers and operations, slices, pointers, the `go_verify` tactic, and the concurrency model (`Conc.lean`) |

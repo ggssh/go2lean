@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/kitproj/go2lean/internal/translate"
 )
@@ -345,7 +346,9 @@ func (p *project) check(pkgs []*goPackage, stdout, stderr io.Writer) error {
 		return err
 	}
 	for _, s := range [][]string{build, axioms} {
-		var buf bytes.Buffer
+		// The command writes its output and its errors at one time, from
+		// two goroutines: the buffer needs a lock.
+		var buf lockedBuffer
 		cmd := exec.Command(s[0], s[1:]...)
 		cmd.Dir = p.dir
 		cmd.Stdout = io.MultiWriter(stdout, &buf)
@@ -369,6 +372,24 @@ func (p *project) check(pkgs []*goPackage, stdout, stderr io.Writer) error {
 		}
 	}
 	return nil
+}
+
+// lockedBuffer is a buffer that two goroutines can write.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }
 
 // genAndCheck runs gen (and check, if check is true) on the packages, with

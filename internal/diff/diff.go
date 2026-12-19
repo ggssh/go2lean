@@ -61,7 +61,6 @@ func Run(dir string, opts Options) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	rng := rand.New(rand.NewSource(opts.Seed))
 	rep := &Report{}
 	// The Go and the Lean sources name the types relative to testPkg:
 	// make them under testPkgMu, then run them both at once without it.
@@ -74,80 +73,14 @@ func Run(dir string, opts Options) (*Report, error) {
 		}
 	}
 	defer unlock()
-	testPkg = res.Package
-
-	type call struct {
-		fn   translate.Func
-		args []value
-	}
-	var calls []call
-	var anyCases []translate.AnyCase
-	for _, c := range res.Any {
-		// Only the types that the test can make: a struct with a pointer
-		// field has no inputs.
-		if supported(c.Type) {
-			anyCases = append(anyCases, c)
-		}
-	}
-	for _, fn := range res.Funcs {
-		params := allParams(fn.Obj.Type().(*types.Signature))
-		ok := true
-		for _, p := range params {
-			if !supportedIn(p.Type(), true) {
-				ok = false
-			}
-		}
-		sig := fn.Obj.Type().(*types.Signature)
-		for i := 0; i < sig.Results().Len(); i++ {
-			// A float result is printed by its bits: only as a result of its
-			// own, not inside a slice or a struct, which fmt prints in decimal.
-			rt := sig.Results().At(i).Type()
-			if !supported(rt) && !isFloatType(rt) {
-				ok = false
-			}
-		}
-		for _, i := range fn.InOut {
-			if i < len(params) && !supported(params[i].Type()) {
-				ok = false
-			}
-		}
-		if !ok || fn.Trusted {
-			rep.Skipped = append(rep.Skipped, fn.Name)
-			continue
-		}
-		for k := 0; k < opts.Cases; k++ {
-			g := &gen{rng: rng, small: fn.HasLoop, edge: k, anyCases: anyCases}
-			var args []value
-			for _, p := range params {
-				args = append(args, g.value(p.Type()))
-			}
-			calls = append(calls, call{fn, args})
-		}
-	}
+	calls, skipped := makeCalls(res, opts, "")
+	rep.Skipped = skipped
 	if len(calls) == 0 {
 		return rep, nil
 	}
-	if res.State {
-		// Package-level variables that change (issue #134): the calls of
-		// the functions mix, so that one reads what another wrote.
-		rng.Shuffle(len(calls), func(i, j int) { calls[i], calls[j] = calls[j], calls[i] })
-	}
 
 	// Go.
-	var goTest strings.Builder
-	fmt.Fprintf(&goTest, "package %s\n\nimport (\n\t\"bufio\"\n\t\"bytes\"\n\t\"errors\"\n\t\"fmt\"\n\t\"math\"\n\t\"os\"\n\t\"os/exec\"\n\t\"strconv\"\n\t\"strings\"\n\t\"testing\"\n\t\"time\"\n)\n\n", res.Package.Name())
-	goTest.WriteString(goHelpers)
-	goTest.WriteString(goChildHelpers)
-	goTest.WriteString(goShowHelper)
-	// With package-level variables that change (issue #134), a panic ends
-	// the program in the model: the next call runs in a new process, from
-	// the state at the start, and the Lean side starts from {} again.
-	fmt.Fprintf(&goTest, "var go2leanReset = %v\n\n", res.State)
-	goTest.WriteString("func TestGo2LeanDiff(t *testing.T) {\n\tgo2leanMain(t, []func() string{\n")
-	for i, c := range calls {
-		fmt.Fprintf(&goTest, "\t\t// %d\n\t\tfunc() string {\n%s\t\t},\n", i, goCall(c.fn, c.args))
-	}
-	goTest.WriteString("\t})\n}\n")
+	goSrc := goTestSource(res, calls)
 
 	// Lean.
 	var lean strings.Builder
@@ -220,7 +153,7 @@ func Run(dir string, opts Options) (*Report, error) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		goOut, goErr = runGo(dir, goTest.String())
+		goOut, goErr = runGo(dir, goSrc, nil)
 	}()
 	leanOut, leanErr := runLean(opts.LeanDir, lean.String())
 	wg.Wait()
@@ -246,6 +179,128 @@ func Run(dir string, opts Options) (*Report, error) {
 		}
 	}
 	return rep, nil
+}
+
+// A call is one call of the test: a function and its arguments.
+type call struct {
+	fn   translate.Func
+	args []value
+}
+
+// makeCalls sets testPkg (call it with testPkgMu held, and make the sources
+// before you unlock) and makes the calls of the test: opts.Cases inputs for each function
+// (only for the function named only, if it is not ""). It gives the
+// functions that have no calls too.
+func makeCalls(res *translate.Result, opts Options, only string) (calls []call, skipped []string) {
+	rng := rand.New(rand.NewSource(opts.Seed))
+	testPkg = res.Package
+	var anyCases []translate.AnyCase
+	for _, c := range res.Any {
+		// Only the types that the test can make: a struct with a pointer
+		// field has no inputs.
+		if supported(c.Type) {
+			anyCases = append(anyCases, c)
+		}
+	}
+	for _, fn := range res.Funcs {
+		if only != "" && fn.Name != only {
+			continue
+		}
+		params := allParams(fn.Obj.Type().(*types.Signature))
+		ok := true
+		for _, p := range params {
+			if !supportedIn(p.Type(), true) {
+				ok = false
+			}
+		}
+		sig := fn.Obj.Type().(*types.Signature)
+		for i := 0; i < sig.Results().Len(); i++ {
+			// A float result is printed by its bits: only as a result of its
+			// own, not inside a slice or a struct, which fmt prints in decimal.
+			rt := sig.Results().At(i).Type()
+			if !supported(rt) && !isFloatType(rt) {
+				ok = false
+			}
+		}
+		for _, i := range fn.InOut {
+			if i < len(params) && !supported(params[i].Type()) {
+				ok = false
+			}
+		}
+		if !ok || fn.Trusted {
+			skipped = append(skipped, fn.Name)
+			continue
+		}
+		for k := 0; k < opts.Cases; k++ {
+			g := &gen{rng: rng, small: fn.HasLoop, edge: k, anyCases: anyCases}
+			var args []value
+			for _, p := range params {
+				args = append(args, g.value(p.Type()))
+			}
+			calls = append(calls, call{fn, args})
+		}
+	}
+	if res.State {
+		// Package-level variables that change (issue #134): the calls of
+		// the functions mix, so that one reads what another wrote.
+		rng.Shuffle(len(calls), func(i, j int) { calls[i], calls[j] = calls[j], calls[i] })
+	}
+	return calls, skipped
+}
+
+// goTestSource gives the test file of the Go side: it runs the calls and
+// prints the result of each.
+func goTestSource(res *translate.Result, calls []call) string {
+	var goTest strings.Builder
+	fmt.Fprintf(&goTest, "package %s\n\nimport (\n\t\"bufio\"\n\t\"bytes\"\n\t\"errors\"\n\t\"fmt\"\n\t\"math\"\n\t\"os\"\n\t\"os/exec\"\n\t\"strconv\"\n\t\"strings\"\n\t\"testing\"\n\t\"time\"\n)\n\n", res.Package.Name())
+	goTest.WriteString(goHelpers)
+	goTest.WriteString(goChildHelpers)
+	goTest.WriteString(goShowHelper)
+	// With package-level variables that change (issue #134), a panic ends
+	// the program in the model: the next call runs in a new process, from
+	// the state at the start, and the Lean side starts from {} again.
+	fmt.Fprintf(&goTest, "var go2leanReset = %v\n\n", res.State)
+	goTest.WriteString("func TestGo2LeanDiff(t *testing.T) {\n\tgo2leanMain(t, []func() string{\n")
+	for i, c := range calls {
+		fmt.Fprintf(&goTest, "\t\t// %d\n\t\tfunc() string {\n%s\t\t},\n", i, goCall(c.fn, c.args))
+	}
+	goTest.WriteString("\t})\n}\n")
+	return goTest.String()
+}
+
+// GoResults runs the function fn of the package in dir in Go, on the inputs
+// that Run makes for it, and gives the result of each call. res is the
+// translation of the package. The files of replace (by path) take the place
+// of the files of the package, with -overlay: the directory does not change.
+// The result is nil if the test cannot make inputs for fn. go2lean mutate
+// uses it to tell if a mutant of fn does what fn does.
+func GoResults(dir string, res *translate.Result, fn string, opts Options, replace map[string][]byte) ([]string, error) {
+	if opts.Cases == 0 {
+		opts.Cases = 40
+	}
+	testPkgMu.Lock()
+	calls, _ := makeCalls(res, opts, fn)
+	src := ""
+	if len(calls) > 0 {
+		src = goTestSource(res, calls)
+	}
+	testPkgMu.Unlock()
+	if len(calls) == 0 {
+		return nil, nil
+	}
+	m, err := runGo(dir, src, replace)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, len(calls))
+	for i := range calls {
+		g, ok := m[i]
+		if !ok {
+			g = "<no result>"
+		}
+		out[i] = g
+	}
+	return out, nil
 }
 
 // unknownText is how the Lean side prints text that the model does not
@@ -1115,8 +1170,9 @@ func leanShowInstance(s *types.TypeName) string {
 	return fmt.Sprintf("\ninstance : GoShow %s := ⟨fun x => %s⟩\n", s.Name(), body)
 }
 
-// runGo adds the test file to the package with -overlay and runs it.
-func runGo(dir, src string) (map[int]string, error) {
+// runGo adds the test file to the package with -overlay and runs it. The
+// files of replace (by path) take the place of files of the package.
+func runGo(dir, src string, replace map[string][]byte) (map[int]string, error) {
 	tmp, err := os.MkdirTemp("", "go2lean-diff")
 	if err != nil {
 		return nil, err
@@ -1130,12 +1186,26 @@ func runGo(dir, src string) (map[int]string, error) {
 	if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
 		return nil, err
 	}
-	overlay, _ := json.Marshal(map[string]any{"Replace": map[string]string{abs: file}})
+	files := map[string]string{abs: file}
+	n := 0
+	for path, content := range replace {
+		p, err := filepath.Abs(path)
+		if err != nil {
+			return nil, err
+		}
+		n++
+		f := filepath.Join(tmp, fmt.Sprintf("replace%d.go", n))
+		if err := os.WriteFile(f, content, 0o644); err != nil {
+			return nil, err
+		}
+		files[p] = f
+	}
+	overlay, _ := json.Marshal(map[string]any{"Replace": files})
 	ov := filepath.Join(tmp, "overlay.json")
 	if err := os.WriteFile(ov, overlay, 0o644); err != nil {
 		return nil, err
 	}
-	cmd := exec.Command("go", "test", "-overlay", ov, "-run", "^TestGo2LeanDiff$", "-count=1", "-v", ".")
+	cmd := exec.Command("go", "test", "-vet=off", "-overlay", ov, "-run", "^TestGo2LeanDiff$", "-count=1", "-v", ".")
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err != nil {

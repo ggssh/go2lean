@@ -195,7 +195,7 @@ func Refute(dir, name string, args []string, leanDir string) (*Refutation, error
 	goTest.WriteString(goShowHelper)
 	goTest.WriteString(goRefuteHelper)
 	fmt.Fprintf(&goTest, "func TestGo2LeanDiff(t *testing.T) {\n\tgo2leanRefute(func() string {\n%s\t})\n}\n", goCall(*fn, vals))
-	goOut, err := runGo(dir, goTest.String())
+	goOut, err := runGo(dir, goTest.String(), nil)
 	if err != nil {
 		return nil, err
 	}
