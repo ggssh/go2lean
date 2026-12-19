@@ -111,3 +111,15 @@ func TestSlicesFuncs(t *testing.T) {
 		t.Errorf("FindAge = %d, %v", i, ok)
 	}
 }
+
+func TestSortFind(t *testing.T) {
+	if !AgesSorted([]Person{{"a", 1}, {"b", 1}, {"c", 2}}) || AgesSorted([]Person{{"a", 2}, {"b", 1}}) {
+		t.Errorf("AgesSorted")
+	}
+	if i, ok := FindAt([]int{1, 3, 3, 5}, 3); i != 1 || !ok {
+		t.Errorf("FindAt = %d, %v", i, ok)
+	}
+	if i, ok := FindAt([]int{1, 3, 5}, 4); i != 2 || ok {
+		t.Errorf("FindAt = %d, %v", i, ok)
+	}
+}

@@ -15,6 +15,9 @@ Models of the `slices` and `sort` functions on ordered values (issue #60):
 | `slices.Compact(s)` | `Std.slicesCompact`: an append function on `s`, as `slices.Delete` |
 | `slices.Concat(ss...)` | `Std.slicesConcat` |
 | `slices.Repeat(s, n)` | `Std.slicesRepeat` |
+| `slices.Replace(s, i, j, vs...)` | `Std.slicesReplace`: an append function on `s`, as `slices.Insert` |
+| `slices.Grow(s, n)`, `slices.Clip(s)` | `Std.slicesGrow`, `Std.slicesClip`: the model has no capacity, so the same elements |
+| `cmp.Less(x, y)` | `Std.cmpLess` |
 -/
 import Go2Lean.Slices
 
@@ -40,6 +43,14 @@ theorem le_of_not_lt {a b : α} (h : ¬ a < b) : b ≤ a := (le_iff b a).2 h
 end GoOrdered
 
 /-- The elements of a slice literal. -/
+theorem Slice.ofList_data_size {α : Type} (l : List α) (h : l.length < 2 ^ 63) :
+    (Slice.ofList l h).data.size = l.length := by
+  simp [Slice.ofList]
+
+theorem Slice.ofList_data_getElem! {α : Type} [Inhabited α] (l : List α) (h : l.length < 2 ^ 63)
+    (k : Nat) : (Slice.ofList l h).data[k]! = l[k]! := by
+  simp [Slice.ofList]
+
 @[simp, go_simp] theorem Slice.ofList_data_toList {α : Type} (l : List α) (h : l.length < 2 ^ 63) :
     (Slice.ofList l h).data.toList = l := by
   simp [Slice.ofList]
@@ -467,6 +478,68 @@ theorem eq_iff_not_lt [GoOrdered α] (a b : α) : (¬ a < b ∧ ¬ b < a) ↔ a 
   · obtain ⟨h3, h4⟩ := h2 hs
     rw [he]
     exact ⟨fun k hk => h3 _ (by omega), fun k hk => h4 _ (by omega) (by omega)⟩
+
+/-! ## Replace, Clip, Grow, cmp.Less -/
+
+/-- Go `slices.Replace(s, i, j, vs...)`: `s[:i]`, then `vs`, then `s[j:]`. It
+panics unless `0 <= i <= j <= len(s)`. Go writes the result into `s` when it
+fits, so the translator treats it as `slices.Insert`: the result replaces
+`s`. -/
+def slicesReplace (s : Slice α) (i j : GoInt) (vs : Slice α) : GoM (Slice α) := do
+  let d ← slicesDelete s i j
+  slicesInsert d i vs
+
+@[spec] theorem slicesReplace_spec [Inhabited α] (s : Slice α) (i j : GoInt) (vs : Slice α) :
+    ⦃ (0 ≤ i.toInt ∧ i.toInt ≤ j.toInt ∧ j.toInt ≤ s.size) ∧
+        s.size - (j.toInt - i.toInt) + vs.size < 2 ^ 63 ⦄ slicesReplace s i j vs
+    ⦃ fun r => (r.size : Int) = s.size - (j.toInt - i.toInt) + vs.size ∧
+        ∀ k : Nat, r.at! k = if k < i.toInt.toNat then s.at! k
+          else if k < i.toInt.toNat + vs.size then vs.at! (k - i.toInt.toNat)
+          else s.at! (k - vs.size + (j.toInt - i.toInt).toNat) ⦄ := by
+  refine triple_of fun ⟨h1, h2⟩ => ?_
+  obtain ⟨d, hd, hd1, hd2⟩ := GoM.ok_of_triple (slicesDelete_spec s i j) h1
+  obtain ⟨r, hr, hr1, hr2⟩ := GoM.ok_of_triple (slicesInsert_spec d i vs) ⟨⟨h1.1, by omega⟩, by omega⟩
+  refine ⟨r, by simp only [slicesReplace, hd, hr, bind, Except.bind]; rfl, by omega, fun k => ?_⟩
+  rw [hr2 k]
+  by_cases hk : k < i.toInt.toNat
+  · simp only [hk, ↓reduceIte, hd2]
+  · simp only [hk, ↓reduceIte]
+    by_cases hk2 : k < i.toInt.toNat + vs.size
+    · simp only [hk2, ↓reduceIte]
+    · simp only [hk2, ↓reduceIte, hd2]
+      have : ¬ (k - vs.size < i.toInt.toNat) := by omega
+      simp only [this, ↓reduceIte]
+
+/-- Go `slices.Clip(s)`: `s[:len(s):len(s)]`. The model has no capacity, so
+it is `s`; the result shares the memory of `s`. -/
+def slicesClip (s : Slice α) : GoM (Slice α) := pure s
+
+@[spec] theorem slicesClip_spec (s : Slice α) : ⦃ True ⦄ slicesClip s ⦃ fun r => r = s ⦄ :=
+  triple_pure rfl
+
+/-- Go `slices.Grow(s, n)`: `s` with room for `n` more elements. The model
+has no capacity, so it is `s`. It panics if `n` is negative, and if the
+length would be more than the largest `int` (Go runs out of memory first).
+Go gives new memory or the memory of `s`, so the translator treats it as
+`slices.Insert`: the result replaces `s`. -/
+def slicesGrow (s : Slice α) (n : GoInt) : GoM (Slice α) :=
+  if n.toInt < 0 then throw (.panic "cannot be negative")
+  else if s.size + n.toInt < 2 ^ 63 then pure s
+  else throw (.panic "growslice: len out of range")
+
+@[spec] theorem slicesGrow_spec (s : Slice α) (n : GoInt) :
+    ⦃ 0 ≤ n.toInt ∧ s.size + n.toInt < 2 ^ 63 ⦄ slicesGrow s n ⦃ fun r => r = s ⦄ := by
+  refine triple_of fun ⟨h1, h2⟩ => ⟨s, ?_, rfl⟩
+  simp only [slicesGrow, show ¬ n.toInt < 0 by omega, h2, ↓reduceIte]; try rfl
+
+/-- Go `cmp.Less(x, y)` on a type that is not a float. -/
+def cmpLess [GoOrdered α] (x y : α) : GoM Bool := pure (decide (x < y))
+
+@[simp, go_simp] theorem cmpLess_eq [GoOrdered α] (x y : α) : cmpLess x y = pure (decide (x < y)) := rfl
+
+@[spec] theorem cmpLess_spec [GoOrdered α] (x y : α) :
+    ⦃ True ⦄ cmpLess x y ⦃ fun r => r = true ↔ x < y ⦄ :=
+  triple_pure (by simp)
 
 end Std
 

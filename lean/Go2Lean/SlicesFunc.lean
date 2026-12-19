@@ -10,6 +10,8 @@ function (issues #45 and #60).
 | `slices.CompareFunc(s1, s2, cmp)` | `Std.slicesCompareFunc`: the first `cmp` that is not 0, as Go gives it |
 | `slices.CompactFunc(s, eq)` | `Std.slicesCompactFunc`: an append function on `s`, as `slices.Compact` |
 | `slices.BinarySearchFunc(s, t, cmp)` | `Std.slicesBinarySearchFunc`: the loop of `sort.Search` |
+| `sort.SliceIsSorted(a, less)` | `Std.sortSliceIsSorted`: `IsSortedFunc` with `less` |
+| `sort.Find(n, cmp)` | `Std.sortFind`: the loop of `sort.Search` |
 
 Each model calls the function value on the same arguments, in the same
 order, as Go. Its spec has the hypothesis that each call returns a value
@@ -645,6 +647,121 @@ first, the elements before the index are those. -/
   · refine ⟨(i, false), ?_, ⟨h1, hile⟩, by simp [hin], hmonoPart⟩
     simp only [slicesBinarySearchFunc]
     show (do let i ← sortSearch s.len f; _) = _
+    simp only [hi, hin, bind, Except.bind, ↓reduceIte]; try rfl
+
+/-! ## sort.SliceIsSorted -/
+
+/-- A `less` function as a comparison: -1 if `less(x, y)`, else 0. It calls
+`less` once, so `IsSortedFunc` with it calls `less` as Go's
+`sort.SliceIsSorted` does. -/
+def ltCmp (lt : α → α → GoM Bool) (x y : α) : GoM GoInt := do
+  let b ← lt x y
+  pure (if b then -1 else 0)
+
+theorem ltCmp_valueD (lt : α → α → GoM Bool) (x y : α) :
+    (GoM.valueD (ltCmp lt x y) 0).toInt < 0 ↔ ltb lt x y = true := by
+  unfold ltCmp ltb
+  cases h : lt x y with
+  | error e => simp [bind, Except.bind, GoM.valueD]; try decide
+  | ok b => cases b <;> simp [bind, Except.bind, pure, Except.pure, GoM.valueD] <;> decide
+
+theorem ltCmp_returns (lt : α → α → GoM Bool) (x y : α) (h : (lt x y).Returns) : (ltCmp lt x y).Returns := by
+  obtain ⟨b, hb⟩ := h
+  exact ⟨_, by simp only [ltCmp, hb, bind, Except.bind]; rfl⟩
+
+/-- Go `sort.SliceIsSorted(a, less)`: `less(a[i], a[i-1])` for `i` from the
+end, as `slices.IsSortedFunc`. The translator permits a `less` that reads
+the slice only as `a[i]` and `a[j]`, as for `sort.Slice`. -/
+def sortSliceIsSorted [Inhabited α] (a : Slice α) (lt : α → α → GoM Bool) : GoM Bool :=
+  slicesIsSortedFunc a (ltCmp lt)
+
+@[spec] theorem sortSliceIsSorted_spec [Inhabited α] (a : Slice α) (lt : α → α → GoM Bool) :
+    ⦃ ∀ x ∈ a.data.toList, ∀ y ∈ a.data.toList, (lt x y).Returns ⦄ sortSliceIsSorted a lt
+    ⦃ fun r => (r = true ↔ ∀ i : Int, 0 < i ∧ i < a.size → ltb lt (a.at! i.toNat) (a.at! (i - 1).toNat) = false) ∧
+        (IsSWO (fun x y => ltb lt x y = true) →
+          (r = true ↔ ∀ p q : Int, (0 ≤ p ∧ p ≤ q) ∧ q < a.size → ltb lt (a.at! q.toNat) (a.at! p.toNat) = false)) ⦄ := by
+  refine triple_of fun hp => ?_
+  obtain ⟨r, hr, h1, h2⟩ := GoM.ok_of_triple (slicesIsSortedFunc_spec a (ltCmp lt))
+    (fun x hx y hy => ltCmp_returns lt x y (hp x hx y hy))
+  refine ⟨r, hr, ?_, fun hswo => ?_⟩
+  · simpa only [ltCmp_valueD, Bool.not_eq_true] using h1
+  · have := h2 (by simpa only [ltCmp_valueD] using hswo)
+    simpa only [ltCmp_valueD, Bool.not_eq_true] using this
+
+/-! ## sort.Find -/
+
+/-- Go `sort.Find(n, cmp)`: the loop of `sort.Search` with `cmp(h) <= 0`,
+and whether `cmp` of the index is 0. -/
+def sortFind (n : GoInt) (cmp : GoInt → GoM GoInt) : GoM (GoInt × Bool) := do
+  let i ← sortSearch n (fun h => do
+    let c ← cmp h
+    pure (decide (c.toInt ≤ 0)))
+  if i.toInt < n.toInt then do
+    let c ← cmp i
+    pure (i, decide (c.toInt = 0))
+  else pure (i, false)
+
+/-- `sort.Find`: the index is from 0 to `n`; the flag says if `cmp` there is
+0; and if `cmp` is more than 0 and then not, the index is the first where it
+is not more than 0. -/
+@[spec] theorem sortFind_spec (n : GoInt) (cmp : GoInt → GoM GoInt) :
+    ⦃ ∀ k : Int, 0 ≤ k → k < n.toInt → (cmp (Int64.ofInt k)).Returns ⦄ sortFind n cmp
+    ⦃ fun r => 0 ≤ r.1.toInt ∧ (0 ≤ n.toInt → r.1.toInt ≤ n.toInt) ∧ (n.toInt ≤ 0 → r.1.toInt = 0) ∧
+        (r.2 = true ↔ r.1.toInt < n.toInt ∧ (GoM.valueD (cmp r.1) 0).toInt = 0) ∧
+        ((∀ k1 k2 : Int, 0 ≤ k1 → k1 ≤ k2 → k2 < n.toInt →
+            (GoM.valueD (cmp (Int64.ofInt k1)) 0).toInt ≤ 0 → (GoM.valueD (cmp (Int64.ofInt k2)) 0).toInt ≤ 0) →
+          (∀ k : Int, 0 ≤ k → k < r.1.toInt → 0 < (GoM.valueD (cmp (Int64.ofInt k)) 0).toInt) ∧
+          (r.1.toInt < n.toInt → (GoM.valueD (cmp r.1) 0).toInt ≤ 0)) ⦄ := by
+  refine triple_of fun hp => ?_
+  let f : GoInt → GoM Bool := fun h => do
+    let c ← cmp h
+    pure (decide (c.toInt ≤ 0))
+  have hfv : ∀ k : Int, 0 ≤ k → k < n.toInt →
+      GoM.valueD (f (Int64.ofInt k)) false = decide ((GoM.valueD (cmp (Int64.ofInt k)) 0).toInt ≤ 0) := by
+    intro k h0 h1
+    obtain ⟨c, hc⟩ := hp k h0 h1
+    simp only [f, hc, bind, Except.bind]; rfl
+  have hret : ∀ k : Int, 0 ≤ k → k < n.toInt → (f (Int64.ofInt k)).Returns := by
+    intro k h0 h1
+    obtain ⟨c, hc⟩ := hp k h0 h1
+    exact ⟨_, by simp only [f, hc, bind, Except.bind]; rfl⟩
+  obtain ⟨i, hi, h1, h2, h3, h4⟩ := GoM.ok_of_triple (sortSearch_spec n f) hret
+  have hn1 := n.toInt_lt
+  have hn2 := n.le_toInt
+  have hii : ∀ k : Int, 0 ≤ k → k < n.toInt → Int64.ofInt k = i → k = i.toInt := by
+    intro k h0 h1 e; rw [← e]; exact (Int64.toInt_ofInt_of_le (by omega) (by omega)).symm
+  have hmonoPart : (∀ k1 k2 : Int, 0 ≤ k1 → k1 ≤ k2 → k2 < n.toInt →
+      (GoM.valueD (cmp (Int64.ofInt k1)) 0).toInt ≤ 0 → (GoM.valueD (cmp (Int64.ofInt k2)) 0).toInt ≤ 0) →
+      (∀ k : Int, 0 ≤ k → k < i.toInt → 0 < (GoM.valueD (cmp (Int64.ofInt k)) 0).toInt) ∧
+      (i.toInt < n.toInt → (GoM.valueD (cmp i) 0).toInt ≤ 0) := by
+    intro hmono
+    have hm' : ∀ k1 k2 : Int, 0 ≤ k1 → k1 ≤ k2 → k2 < n.toInt →
+        GoM.valueD (f (Int64.ofInt k1)) false = true → GoM.valueD (f (Int64.ofInt k2)) false = true := by
+      intro k1 k2 h0 h12 h2'
+      rw [hfv k1 h0 (by omega), hfv k2 (by omega) h2']
+      simp only [decide_eq_true_eq]
+      exact hmono k1 k2 h0 h12 h2'
+    obtain ⟨h5, h6⟩ := h4 hm'
+    refine ⟨fun k hk0 hk1 => ?_, fun hin => ?_⟩
+    · have := h5 k hk0 hk1
+      rw [hfv k hk0 (by have := h2 (by omega); omega)] at this
+      simp only [decide_eq_false_iff_not] at this
+      omega
+    · have := h6 hin
+      rw [hfv i.toInt h1 hin, Int64.ofInt_toInt] at this
+      simpa using this
+  by_cases hin : i.toInt < n.toInt
+  · obtain ⟨c, hc⟩ := hp i.toInt h1 hin
+    rw [Int64.ofInt_toInt] at hc
+    have hv : GoM.valueD (cmp i) 0 = c := GoM.valueD_eq_of hc
+    refine ⟨(i, decide (c.toInt = 0)), ?_, h1, h2, h3, ?_, hmonoPart⟩
+    · simp only [sortFind]
+      show (do let i ← sortSearch n f; _) = _
+      simp only [hi, hin, hc, bind, Except.bind, ↓reduceIte, pure, Except.pure]
+    · simp only [hv, hin, decide_eq_true_eq, true_and]
+  · refine ⟨(i, false), ?_, h1, h2, h3, by simp [hin], hmonoPart⟩
+    simp only [sortFind]
+    show (do let i ← sortSearch n f; _) = _
     simp only [hi, hin, bind, Except.bind, ↓reduceIte]; try rfl
 
 end Std

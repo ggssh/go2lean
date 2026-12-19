@@ -324,4 +324,45 @@ abbrev Tile.spec : Prop :=
   ∀ (a : (Slice Int64)) (n : UInt8),
     ⦃ (a.size : Int) < 1000000 ⦄ Tile a n ⦃ fun result => ((result.size : Int) = ((a.size : Int) * (n.toNat : Int))) ∧ (∀ (k : Int), ((0 ≤ k) ∧ (k < (result.size : Int))) → (((result.at! k.toNat).toInt) = ((a.at! (Int.tmod k (a.size : Int)).toNat).toInt))) ⦄
 
+/-- `func ReplaceRange(a []int, i int, j int) []int` (collections.go:299) -/
+def ReplaceRange (a : (Slice Int64)) (i : Int64) (j : Int64) : GoM (Slice Int64) := do
+  let mut v : (Slice Int64) := (← Std.slicesClone a)
+  v := (← Std.slicesReplace v i j (Slice.ofList [7, 8] : (Slice Int64)))
+  return v
+
+/-- The contract of `ReplaceRange`. -/
+abbrev ReplaceRange.spec : Prop :=
+  ∀ (a : (Slice Int64)) (i : Int64) (j : Int64),
+    ⦃ (((0 ≤ i.toInt) ∧ (i.toInt ≤ j.toInt)) ∧ (j.toInt ≤ (a.size : Int))) ∧ ((a.size : Int) < 1000000) ⦄ ReplaceRange a i j ⦃ fun result => ((result.size : Int) = (((a.size : Int) - (j.toInt - i.toInt)) + 2)) ∧ (∀ (k : Int), ((0 ≤ k) ∧ (k < i.toInt)) → (((result.at! k.toNat).toInt) = ((a.at! k.toNat).toInt))) ∧ ((((result.at! i.toInt.toNat).toInt) = 7) ∧ (((result.at! (i.toInt + 1).toNat).toInt) = 8)) ⦄
+
+/-- `func Grow(a []int) []int` (collections.go:310) -/
+def Grow (a : (Slice Int64)) : GoM (Slice Int64) := do
+  let mut v : (Slice Int64) := (← Std.slicesClone a)
+  v := (← Std.slicesGrow v 10)
+  return v
+
+/-- The contract of `Grow`. -/
+abbrev Grow.spec : Prop :=
+  ∀ (a : (Slice Int64)),
+    ⦃ (a.size : Int) < 1000000 ⦄ Grow a ⦃ fun result => ((result.size : Int) = (a.size : Int)) ∧ (∀ (k : Int), ((0 ≤ k) ∧ (k < (a.size : Int))) → (((result.at! k.toNat).toInt) = ((a.at! k.toNat).toInt))) ⦄
+
+/-- `func ClipFirst(a []int) int` (collections.go:320) -/
+def ClipFirst (a : (Slice Int64)) : GoM Int64 := do
+  let c : (Slice Int64) := (← Std.slicesClip a)
+  return (← c.get 0) + c.len
+
+/-- The contract of `ClipFirst`. -/
+abbrev ClipFirst.spec : Prop :=
+  ∀ (a : (Slice Int64)),
+    ⦃ ((((a.size : Int) > 0) ∧ ((a.size : Int) < 1000000)) ∧ (((a.at! (Int.toNat 0)).toInt) > (-1000000))) ∧ (((a.at! (Int.toNat 0)).toInt) < 1000000) ⦄ ClipFirst a ⦃ fun result => result.toInt = (((a.at! (Int.toNat 0)).toInt) + (a.size : Int)) ⦄
+
+/-- `func Less(x int, y int) bool` (collections.go:328) -/
+def Less (x : Int64) (y : Int64) : GoM Bool := do
+  return (← Std.cmpLess x y)
+
+/-- The contract of `Less`. -/
+abbrev Less.spec : Prop :=
+  ∀ (x : Int64) (y : Int64),
+    ⦃ True ⦄ Less x y ⦃ fun result => (result = true) ↔ (x.toInt < y.toInt) ⦄
+
 end examples.collections

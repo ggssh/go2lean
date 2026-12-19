@@ -426,4 +426,24 @@ abbrev FindAge.spec : Prop :=
   ∀ (people : (Slice Person)) (age : Int64),
     ⦃ ∀ (p : Int) (q : Int), (((0 ≤ p) ∧ (p ≤ q)) ∧ (q < (people.size : Int))) → (((people.at! p.toNat).Age.toInt) ≤ ((people.at! q.toNat).Age.toInt)) ⦄ FindAge people age ⦃ fun (result0, result1) => ((0 ≤ result0.toInt) ∧ (result0.toInt ≤ (people.size : Int))) ∧ ((result1 = true) ↔ ((result0.toInt < (people.size : Int)) ∧ (((people.at! result0.toInt.toNat).Age.toInt) = age.toInt))) ∧ (∀ (k : Int), ((0 ≤ k) ∧ (k < result0.toInt)) → (((people.at! k.toNat).Age.toInt) < age.toInt)) ∧ (∀ (k : Int), ((result0.toInt ≤ k) ∧ (k < (people.size : Int))) → (((people.at! k.toNat).Age.toInt) ≥ age.toInt)) ⦄
 
+/-- `func AgesSorted(people []Person) bool` (funcs.go:322) -/
+def AgesSorted (people : (Slice Person)) : GoM Bool := do
+  return (← Std.sortSliceIsSorted people (fun (x : Person) (y : Person) => do
+      return decide (x.Age < y.Age)))
+
+/-- The contract of `AgesSorted`. -/
+abbrev AgesSorted.spec : Prop :=
+  ∀ (people : (Slice Person)),
+    ⦃ True ⦄ AgesSorted people ⦃ fun result => (result = true) ↔ (∀ (p : Int) (q : Int), (((0 ≤ p) ∧ (p ≤ q)) ∧ (q < (people.size : Int))) → (((people.at! p.toNat).Age.toInt) ≤ ((people.at! q.toNat).Age.toInt))) ⦄
+
+/-- `func FindAt(a []int, x int) (int, bool)` (funcs.go:332) -/
+def FindAt (a : (Slice Int64)) (x : Int64) : GoM (Int64 × Bool) := do
+  return (← Std.sortFind a.len (fun (i : Int64) => do
+      return (← Std.cmpCompare x (← a.get i))))
+
+/-- The contract of `FindAt`. -/
+abbrev FindAt.spec : Prop :=
+  ∀ (a : (Slice Int64)) (x : Int64),
+    ⦃ ∀ (p : Int) (q : Int), (((0 ≤ p) ∧ (p ≤ q)) ∧ (q < (a.size : Int))) → (((a.at! p.toNat).toInt) ≤ ((a.at! q.toNat).toInt)) ⦄ FindAt a x ⦃ fun (result0, result1) => ((0 ≤ result0.toInt) ∧ (result0.toInt ≤ (a.size : Int))) ∧ ((result1 = true) ↔ ((result0.toInt < (a.size : Int)) ∧ (((a.at! result0.toInt.toNat).toInt) = x.toInt))) ∧ (∀ (k : Int), ((0 ≤ k) ∧ (k < result0.toInt)) → (((a.at! k.toNat).toInt) < x.toInt)) ⦄
+
 end examples.funcs

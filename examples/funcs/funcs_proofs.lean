@@ -292,4 +292,63 @@ theorem FindAge.correct : FindAge.spec := by
   go_verify [FindAge]
 go_spec FindAge.correct
 
+theorem AgesSorted.correct : AgesSorted.spec := by
+  intro people
+  go_verify [AgesSorted]
+go_spec AgesSorted.correct
+
+/-- `cmp.Compare(x, a[k])` for an index in range. -/
+theorem FindAt.cmp (a : Slice Int64) (x : Int64) (k : Int) (h0 : 0 ≤ k) (h1 : k < a.size) :
+    GoM.valueD (a.get (Int64.ofInt k) >>= Std.cmpCompare x) 0 = Std.compare x (a.at! k.toNat) := by
+  rw [Std.slice_get_ofInt a k h0 h1]; rfl
+
+set_option maxHeartbeats 1000000 in
+theorem FindAt.correct : FindAt.spec := by
+  intro a x
+  vcgen [FindAt]
+  -- cmp.Compare(x, a[i]) does not panic for an index in range.
+  case vc1 =>
+    rename_i k h0 h1
+    simp only [Slice.toInt_len] at h1
+    rw [Std.slice_get_ofInt a k h0 h1]
+    exact ⟨_, rfl⟩
+  case vc2 =>
+    rename_i hs r b hpost
+    simp only [Slice.toInt_len] at hpost
+    obtain ⟨h1, h2, _, h4, h5⟩ := hpost
+    have hsz : (a.size : Int) = a.data.size := rfl
+    have h2 := h2 (by omega)
+    have hle : ∀ y z : Int64, (Std.compare y z).toInt ≤ 0 ↔ ¬ z < y := fun y z => by
+      rw [← Std.compare_gt_iff, Int.not_lt]
+    -- The calls are 0 or less and then more than 0, because a is sorted.
+    have hmono : ∀ k1 k2 : Int, 0 ≤ k1 → k1 ≤ k2 → k2 < (a.size : Int) →
+        (GoM.valueD (a.get (Int64.ofInt k1) >>= Std.cmpCompare x) 0).toInt ≤ 0 →
+        (GoM.valueD (a.get (Int64.ofInt k2) >>= Std.cmpCompare x) 0).toInt ≤ 0 := by
+      intro k1 k2 a1 a2 a3 hv
+      rw [FindAt.cmp a x k1 a1 (by omega), hle] at hv
+      rw [FindAt.cmp a x k2 (by omega) a3, hle]
+      have := hs k1 k2 ⟨⟨a1, a2⟩, by omega⟩
+      simp only [Int64.lt_iff_toInt_lt, Slice.at!] at hv ⊢
+      omega
+    obtain ⟨h6, _⟩ := h5 hmono
+    have hr : ∀ hr : r.toInt < a.size, GoM.valueD (a.get r >>= Std.cmpCompare x) 0 = Std.compare x (a.at! r.toInt.toNat) := by
+      intro hr
+      have := FindAt.cmp a x r.toInt h1 hr
+      rwa [Int64.ofInt_toInt] at this
+    refine ⟨⟨h1, by omega⟩, ?_, fun k hk => ?_⟩
+    · rw [h4]
+      constructor
+      · rintro ⟨hlt, hc⟩
+        rw [hr (by omega), Std.compare_eq_zero_iff] at hc
+        exact ⟨by omega, by simp only [Slice.at!] at hc; rw [← hc]⟩
+      · rintro ⟨hlt, hc⟩
+        refine ⟨by omega, ?_⟩
+        rw [hr (by omega), Std.compare_eq_zero_iff]
+        simp only [Slice.at!]
+        exact (Int64.toInt_inj.1 hc).symm
+    · have := h6 k hk.1 hk.2
+      rw [FindAt.cmp a x k hk.1 (by omega), Std.compare_gt_iff] at this
+      simpa [Int64.lt_iff_toInt_lt, Slice.at!] using this
+go_spec FindAt.correct
+
 end examples.funcs

@@ -289,3 +289,42 @@ func Join2(a, b []int) []int {
 func Tile(a []int, n uint8) []int {
 	return slices.Repeat(a, int(n))
 }
+
+// ReplaceRange is slices.Replace: a[i:j] becomes 7, 8.
+//
+//lean:requires 0 <= i && i <= j && j <= len(a) && len(a) < 1000000
+//lean:ensures len(result) == len(a) - (j - i) + 2
+//lean:ensures forall k int :: 0 <= k && k < i ==> result[k] == a[k]
+//lean:ensures result[i] == 7 && result[i+1] == 8
+func ReplaceRange(a []int, i, j int) []int {
+	v := slices.Clone(a)
+	v = slices.Replace(v, i, j, 7, 8)
+	return v
+}
+
+// Grow is slices.Grow: the elements do not change.
+//
+//lean:requires len(a) < 1000000
+//lean:ensures len(result) == len(a)
+//lean:ensures forall k int :: 0 <= k && k < len(a) ==> result[k] == a[k]
+func Grow(a []int) []int {
+	v := slices.Clone(a)
+	v = slices.Grow(v, 10)
+	return v
+}
+
+// ClipFirst is slices.Clip: the elements do not change.
+//
+//lean:requires len(a) > 0 && len(a) < 1000000 && a[0] > -1000000 && a[0] < 1000000
+//lean:ensures result == a[0] + len(a)
+func ClipFirst(a []int) int {
+	c := slices.Clip(a)
+	return c[0] + len(c)
+}
+
+// Less is cmp.Less.
+//
+//lean:ensures result == (x < y)
+func Less(x, y int) bool {
+	return cmp.Less(x, y)
+}

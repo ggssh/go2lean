@@ -315,3 +315,20 @@ func OnePerAge(people []Person) []Person {
 func FindAge(people []Person, age int) (int, bool) {
 	return slices.BinarySearchFunc(people, age, func(p Person, t int) int { return cmp.Compare(p.Age, t) })
 }
+
+// AgesSorted is sort.SliceIsSorted: the people are in increasing order of age.
+//
+//lean:ensures result == (forall p, q int :: 0 <= p && p <= q && q < len(people) ==> people[p].Age <= people[q].Age)
+func AgesSorted(people []Person) bool {
+	return sort.SliceIsSorted(people, func(i, j int) bool { return people[i].Age < people[j].Age })
+}
+
+// FindAt is sort.Find on a sorted slice.
+//
+//lean:requires forall p, q int :: 0 <= p && p <= q && q < len(a) ==> a[p] <= a[q]
+//lean:ensures 0 <= result0 && result0 <= len(a)
+//lean:ensures result1 == (result0 < len(a) && a[result0] == x)
+//lean:ensures forall k int :: 0 <= k && k < result0 ==> a[k] < x
+func FindAt(a []int, x int) (int, bool) {
+	return sort.Find(len(a), func(i int) int { return cmp.Compare(x, a[i]) })
+}

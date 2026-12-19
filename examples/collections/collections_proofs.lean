@@ -263,4 +263,46 @@ theorem Tile.correct : Tile.spec := by
   all_goals go_auto
 go_spec Tile.correct
 
+section
+-- The elements of the slice literal that slices.Replace inserts.
+attribute [local simp, local go_simp] Slice.ofList_data_size Slice.ofList_data_getElem!
+
+theorem ReplaceRange.correct : ReplaceRange.spec := by
+  intro a i j
+  vcgen [ReplaceRange]
+  -- The two new elements: the spec of slices.Replace at i and i + 1.
+  case vc7 =>
+    go_norm
+    obtain ⟨_, h⟩ : _ ∧ ∀ k : Nat, _ := by assumption
+    have := h i.toInt.toNat
+    simpa using this
+  case vc8 =>
+    go_norm
+    obtain ⟨_, h⟩ : _ ∧ ∀ k : Nat, _ := by assumption
+    have := h (i.toInt.toNat + 1)
+    have e : (i.toInt + 1).toNat = i.toInt.toNat + 1 := by omega
+    rw [e]
+    generalize i.toInt.toNat = n at this ⊢
+    have hn : ¬ (n + 1 < n) := by omega
+    simpa [hn] using this
+  all_goals go_auto
+go_spec ReplaceRange.correct
+
+end
+
+theorem Grow.correct : Grow.spec := by
+  intro a
+  go_verify [Grow]
+go_spec Grow.correct
+
+theorem ClipFirst.correct : ClipFirst.spec := by
+  intro a
+  go_verify [ClipFirst]
+go_spec ClipFirst.correct
+
+theorem Less.correct : Less.spec := by
+  intro x y
+  go_verify [Less]
+go_spec Less.correct
+
 end examples.collections

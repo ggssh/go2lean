@@ -78,3 +78,18 @@ func TestCmp(t *testing.T) {
 		t.Error("IndexOf")
 	}
 }
+
+func TestReplaceGrowClip(t *testing.T) {
+	if got := ReplaceRange([]int{1, 2, 3, 4}, 1, 3); !slices.Equal(got, []int{1, 7, 8, 4}) {
+		t.Errorf("ReplaceRange = %v", got)
+	}
+	if got := Grow([]int{1, 2}); !slices.Equal(got, []int{1, 2}) {
+		t.Errorf("Grow = %v", got)
+	}
+	if got := ClipFirst([]int{5, 6}); got != 7 {
+		t.Errorf("ClipFirst = %d", got)
+	}
+	if !Less(1, 2) || Less(2, 2) {
+		t.Errorf("Less")
+	}
+}
