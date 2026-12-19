@@ -318,3 +318,17 @@ func Excess(x, y float64) float64 {
 func Exponent(x float64) (float64, int) {
 	return math.Logb(x), math.Ilogb(x)
 }
+
+// Rem gives the IEEE 754 remainder of x by y: x - n*y, with n the integer nearest to x/y.
+//
+//lean:ensures true
+func Rem(x, y float64) float64 {
+	return math.Remainder(x, y)
+}
+
+// MulAdd gives x*y + z with one rounding.
+//
+//lean:ensures true
+func MulAdd(x, y, z float64) float64 {
+	return math.FMA(x, y, z)
+}

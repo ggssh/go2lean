@@ -180,4 +180,14 @@ theorem Exponent.correct : Exponent.spec := by
   go_verify [Exponent]
 go_spec Exponent.correct
 
+theorem Rem.correct : Rem.spec := by
+  intro x y
+  go_verify [Rem]
+go_spec Rem.correct
+
+theorem MulAdd.correct : MulAdd.spec := by
+  intro x y z
+  go_verify [MulAdd]
+go_spec MulAdd.correct
+
 end examples.floats

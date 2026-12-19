@@ -378,4 +378,22 @@ abbrev Exponent.spec : Prop :=
   ∀ (x : Float),
     ⦃ True ⦄ Exponent x ⦃ fun _ => True ⦄
 
+/-- `func Rem(x float64, y float64) float64` (floats.go:325) -/
+def Rem (x : Float) (y : Float) : GoM Float := do
+  return (← Std.mathRemainder x y)
+
+/-- The contract of `Rem`. -/
+abbrev Rem.spec : Prop :=
+  ∀ (x : Float) (y : Float),
+    ⦃ True ⦄ Rem x y ⦃ fun _ => True ⦄
+
+/-- `func MulAdd(x float64, y float64, z float64) float64` (floats.go:332) -/
+def MulAdd (x : Float) (y : Float) (z : Float) : GoM Float := do
+  return (← Std.mathFMA x y z)
+
+/-- The contract of `MulAdd`. -/
+abbrev MulAdd.spec : Prop :=
+  ∀ (x : Float) (y : Float) (z : Float),
+    ⦃ True ⦄ MulAdd x y z ⦃ fun _ => True ⦄
+
 end examples.floats

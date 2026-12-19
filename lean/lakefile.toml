@@ -1,5 +1,5 @@
 name = "go2lean"
-version = "0.19.0"
+version = "0.20.0"
 defaultTargets = ["Go2Lean"]
 
 [leanOptions]

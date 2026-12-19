@@ -34,6 +34,7 @@ are `opaque` functions of their arguments, as `sprintfText` is.
 | `math.Signbit(x)`, `math.Copysign(x, s)` | `Std.mathSignbit`, `Std.mathCopysign` (exact, from the bit patterns) |
 | `math.Frexp(f)`, `math.Ldexp(frac, exp)`, `math.Modf(f)` | `Std.mathFrexp`, `Std.mathLdexp`, `Std.mathModf` (exact: ports of the Go code with the bit patterns) |
 | `math.Nextafter(x, y)`, `math.Dim(x, y)`, `math.Logb(x)`, `math.Ilogb(x)` | `Std.mathNextafter`, `Std.mathDim`, `Std.mathLogb`, `Std.mathIlogb` (exact: ports of the Go code) |
+| `math.Remainder(x, y)`, `math.FMA(x, y, z)` | `Std.mathRemainder` (exact: a port of the Go code), `Std.mathFMA` (exact: the sum, rounded once) |
 | `math.Erf(x)`, `math.Erfc(x)`, `math.Gamma(x)` | `Std.mathErf`, `Std.mathErfc`, `Std.mathGamma` (opaque values) |
 | `math.Pow(x, y)`, `math.Exp(x)`, `math.Log(x)`, `math.Log2(x)`, `math.Log10(x)` | `Std.mathPow`, `Std.mathExp`, `Std.mathLog`, `Std.mathLog2`, `Std.mathLog10` (`opaque` values: see below) |
 | `strconv.FormatFloat(f, fmt, prec, bitSize)` | `Std.strconvFormatFloat` |
@@ -362,6 +363,78 @@ def floatMod (x y : Float) : Float :=
     let rf := Float.scaleB (Float.ofNat r) m
     if x < 0.0 then -rf else rf
 
+/-- `math.Remainder(x, y)`: the IEEE 754 remainder, `x - n*y` with `n` the integer nearest to
+`x/y` (ties to even). A port of Go's `remainder`, with `floatMod`. -/
+def floatRemainder (x y : Float) : Float :=
+  if x.isNaN || y.isNaN || x.isInf || y == 0.0 then 0.0 / 0.0
+  else if y.isInf then x
+  else
+    let sign := x < 0.0
+    let x := if x < 0.0 then -x else x
+    let y := if y < 0.0 then -y else y
+    if x == y then (if sign then -0.0 else 0.0)
+    else
+      -- HalfMax = MaxFloat64 / 2 and Tiny = 0x0020000000000000.
+      let x := if y ≤ Float.ofBits 0x7FDFFFFFFFFFFFFF then floatMod x (y + y) else x
+      let x :=
+        if y < Float.ofBits 0x0020000000000000 then
+          if x + x > y then (let x := x - y; if x + x ≥ y then x - y else x) else x
+        else
+          let yHalf := 0.5 * y
+          if x > yHalf then (let x := x - y; if x ≥ yHalf then x - y else x) else x
+      if sign then -x else x
+
+/-- A finite float as a sign, a mantissa and an exponent: the value is `±m * 2^e`. -/
+def floatDecode (x : Float) : Bool × Nat × Int :=
+  let b := x.toBits
+  let e := ((b >>> 52) &&& 0x7FF).toNat
+  let f := (b &&& 0xFFFFFFFFFFFFF).toNat
+  ((b >>> 63) != 0, if e = 0 then (f, -1074) else (f + 2 ^ 52, (e : Int) - 1075))
+
+/-- The float nearest to `±m * 2^e` (ties to even), with the sign `neg`: `±Inf` past the
+largest float, and `±0` below the smallest. -/
+def floatRound (neg : Bool) (m : Nat) (e : Int) : Float :=
+  let sgn : UInt64 := if neg then 0x8000000000000000 else 0
+  if m = 0 then Float.ofBits sgn
+  else
+    -- The exponent of the last bit that the float keeps.
+    let q : Int := max ((Nat.log2 m : Int) + e - 52) (-1074)
+    let k := q - e
+    let r : Nat :=
+      if k ≤ 0 then m * 2 ^ (-k).toNat
+      else
+        let d := 2 ^ k.toNat
+        let t := m / d
+        let rem := m % d
+        if 2 * rem > d ∨ (2 * rem = d ∧ t % 2 = 1) then t + 1 else t
+    let (r, q) := if r = 2 ^ 53 then (2 ^ 52, q + 1) else (r, q)
+    if r < 2 ^ 52 then Float.ofBits (sgn ||| UInt64.ofNat r)
+    else
+      let be := q + 1075
+      if be ≥ 2047 then Float.ofBits (sgn ||| 0x7FF0000000000000)
+      else Float.ofBits (sgn ||| (UInt64.ofNat be.toNat <<< 52) ||| UInt64.ofNat (r - 2 ^ 52))
+
+/-- `math.FMA(x, y, z)`: `x*y + z` with one rounding. With a zero, an infinity or a NaN among
+`x` and `y`, or a zero `z`, the product is exact and this is `x*y + z`; with an infinite or
+NaN `z`, it is `z`. Otherwise the exact sum, rounded once (an exact zero is `+0`), which is
+what the FMA instruction that Go uses gives. -/
+def floatFMA (x y z : Float) : Float :=
+  if x == 0.0 || y == 0.0 || x.isInf || x.isNaN || y.isInf || y.isNaN then x * y + z
+  else if z.isInf || z.isNaN then z
+  else
+    let (sx, mx, ex) := floatDecode x
+    let (sy, my, ey) := floatDecode y
+    let sp := sx != sy
+    if z == 0.0 then floatRound sp (mx * my) (ex + ey)
+    else
+      let (sz, mz, ez) := floatDecode z
+      let ep := ex + ey
+      let e0 := min ep ez
+      let p : Int := (if sp then -1 else 1) * ((mx * my * 2 ^ (ep - e0).toNat : Nat) : Int)
+      let q : Int := (if sz then -1 else 1) * ((mz * 2 ^ (ez - e0).toNat : Nat) : Int)
+      let t := p + q
+      floatRound (t < 0) t.natAbs e0
+
 /-- `math.Max(x, y)`: `+Inf` if one is `+Inf`, else NaN if one is NaN, and `+0` for `+0` and `-0`. -/
 def floatMax (x y : Float) : Float :=
   if x == 1.0 / 0.0 || y == 1.0 / 0.0 then 1.0 / 0.0
@@ -605,6 +678,18 @@ def mathDim (x y : Float) : GoM Float := pure (floatDim x y)
 
 @[spec] theorem mathDim_spec (x y : Float) : ⦃ True ⦄ mathDim x y ⦃ fun r => r = floatDim x y ⦄ := by
   vcgen [mathDim]
+
+/-- Go `math.Remainder(x, y)`. -/
+def mathRemainder (x y : Float) : GoM Float := pure (floatRemainder x y)
+
+@[spec] theorem mathRemainder_spec (x y : Float) : ⦃ True ⦄ mathRemainder x y ⦃ fun r => r = floatRemainder x y ⦄ := by
+  vcgen [mathRemainder]
+
+/-- Go `math.FMA(x, y, z)`. -/
+def mathFMA (x y z : Float) : GoM Float := pure (floatFMA x y z)
+
+@[spec] theorem mathFMA_spec (x y z : Float) : ⦃ True ⦄ mathFMA x y z ⦃ fun r => r = floatFMA x y z ⦄ := by
+  vcgen [mathFMA]
 
 /-- Go `math.Ilogb(x)`. -/
 def mathIlogb (x : Float) : GoM Int64 := pure (floatIlogb x)

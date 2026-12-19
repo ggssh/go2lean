@@ -718,6 +718,8 @@ var stdModels = map[string]stdModel{
 	"math.Modf":             {lean: "Std.mathModf"},
 	"math.Nextafter":        {lean: "Std.mathNextafter"},
 	"math.Dim":              {lean: "Std.mathDim"},
+	"math.Remainder":        {lean: "Std.mathRemainder"},
+	"math.FMA":              {lean: "Std.mathFMA"},
 	"math.Logb":             {lean: "Std.mathLogb"},
 	"math.Ilogb":            {lean: "Std.mathIlogb"},
 	"math.Erf":              {lean: "Std.mathErf"},

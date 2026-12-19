@@ -147,3 +147,12 @@ func TestNext(t *testing.T) {
 		t.Errorf("Exponent(0) = %v, %v", f, i)
 	}
 }
+
+func TestRemMulAdd(t *testing.T) {
+	if Rem(5, 3) != -1 || Rem(7, 2) != -1 || Rem(9, 2) != 1 || !math.IsNaN(Rem(1, 0)) || Rem(-3, math.Inf(1)) != -3 {
+		t.Error("Rem")
+	}
+	if MulAdd(0.1, 10, -1) != 5.551115123125783e-17 || MulAdd(2, 3, 4) != 10 || !math.Signbit(MulAdd(-1e-300, 1e-300, 0)) {
+		t.Error("MulAdd")
+	}
+}
