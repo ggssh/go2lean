@@ -101,6 +101,15 @@ func (f *funcCtx) fmtArgs(c *ast.CallExpr, name string, args []ast.Expr, verbs [
 		if verbs != nil && i < len(verbs) && verbs[i].verb == 'w' {
 			return t.unsupported(a, "a %w verb with an argument that is not an error"), false
 		}
+		if sl, ok := types.Unalias(at).(*types.Slice); ok && name != "Sprint" && verbs != nil && len(verbs) == len(args) && verbs[i].verb == 'q' && verbs[i].flags == "" {
+			// %q of an unnamed []byte prints the quoted text of the bytes,
+			// as %q of the string of them. A named slice type can have a
+			// String or Format method, so it is not accepted.
+			if e, ok := types.Unalias(sl.Elem()).(*types.Basic); ok && e.Kind() == types.Byte {
+				out = append(out, "fmtArg \"string\" (GoString.ofSlice "+atom(f.value(a))+")")
+				continue
+			}
+		}
 		b, ok := types.Unalias(at).(*types.Basic)
 		if !ok || (!isInteger(b) && !isString(b) && !isBool(b) && !isFloat(b)) {
 			return t.unsupported(a, "an argument of fmt."+name+" of type "+types.TypeString(at, t.qualifier)), false

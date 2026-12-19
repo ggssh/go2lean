@@ -18,3 +18,8 @@ func Text(a int8, b uint16, c int32, t bool, s string) string {
 func Spaces(n int, s string, t bool) string {
 	return fmt.Sprint(n, t, s, n)
 }
+
+// %q of a []byte prints the quoted text of the bytes, as in uuid.ParseBytes.
+func QuotedBytes(b []byte) error {
+	return fmt.Errorf("invalid UUID %q", b[:9])
+}

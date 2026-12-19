@@ -25,4 +25,13 @@ abbrev Spaces.spec : Prop :=
   ∀ (n : Int64) (s : GoString) (t : Bool),
     ⦃ (s.size : Int) < 1000000000000 ⦄ Spaces n s t ⦃ fun result => (result.size : Int) ≤ ((s.size : Int) + 100) ⦄
 
+/-- `func QuotedBytes(b []byte) error` (input.go:23) -/
+def QuotedBytes (b : (Slice UInt8)) : GoM (Option Go2Lean.Err) := do
+  return errorf (GoString.ofList [105, 110, 118, 97, 108, 105, 100, 32, 85, 85, 73, 68, 32, 37, 113]) [fmtArg "string" (GoString.ofSlice (← b.slice 0 9))]
+
+/-- The contract of `QuotedBytes`. -/
+abbrev QuotedBytes.spec : Prop :=
+  ∀ (b : (Slice UInt8)),
+    ⦃ True ⦄ QuotedBytes b ⦃ fun _ => True ⦄
+
 end fmttext

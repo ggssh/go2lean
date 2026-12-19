@@ -42,3 +42,16 @@ func Ok(s string, n int, err error) error {
 	_ = fmt.Sprintf("%5.2v %%", errors.New(s))
 	return fmt.Errorf("%q %d: %w", s, n, err)
 }
+
+// Other verbs of a []byte, and a named byte slice, are not.
+func BytesVerb(b []byte) error {
+	return fmt.Errorf("%v", b)
+}
+
+type Raw []byte
+
+func (Raw) String() string { return "raw" }
+
+func NamedBytes(r Raw) error {
+	return fmt.Errorf("%q", r)
+}

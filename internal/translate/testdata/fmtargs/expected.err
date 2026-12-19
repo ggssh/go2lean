@@ -10,3 +10,7 @@ input.go:31:27: unsupported: an error argument of fmt.Errorf with a format that 
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40
 input.go:36:23: unsupported: an error argument of fmt.Errorf with a format that is not a constant with one %v, %s or %q (or %w in fmt.Errorf) for each argument
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40
+input.go:48:26: unsupported: an argument of fmt.Errorf of type []byte
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:56:26: unsupported: an argument of fmt.Errorf of type Raw
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
