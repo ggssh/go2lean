@@ -28,6 +28,7 @@ inputs: they have one value for the run (see below).
 | `os.Stat(name)`, `fi.Name()`, `fi.Size()`, `fi.IsDir()` | `Std.osStat`, `fileInfoName`, `fileInfoSize`, `fileInfoIsDir` |
 | `os.Remove(name)`, `os.Mkdir(name, perm)`, `os.MkdirAll(name, perm)` | `Std.osRemove`, `osMkdir`, `osMkdirAll` |
 | `os.Getwd()`, `os.Environ()` | `Std.osGetwd`, `osEnviron` |
+| `os.Getuid()`, `os.Getgid()` | `Std.osGetuid`, `osGetgid` |
 | `os.LookupEnv(key)`, `os.Setenv(key, value)`, `os.Unsetenv(key)` | `Std.osLookupEnv`, `osSetenv`, `osUnsetenv` |
 | `os.Args` | `Go2Lean.osArgs` |
 | `flag.Args()`, `flag.Arg(i)`, `flag.NArg()` | `Std.flagArgs`, `flagArg`, `flagNArg` |
@@ -108,6 +109,12 @@ opaque statInfo : Nat → GoString → FileInfo := fun _ _ => placeholder "statI
 
 /-- The directory that `os.Getwd()` gives at a tick. -/
 opaque getwdText : Nat → GoString := fun _ => placeholder "getwdText" fun _ => default
+
+/-- The caller's real user ID at a tick. -/
+opaque uidAt : Nat → Int64 := fun _ => placeholder "uidAt" fun _ => -1
+
+/-- The caller's real group ID at a tick. -/
+opaque gidAt : Nat → Int64 := fun _ => placeholder "gidAt" fun _ => -1
 
 /-- Whether the environment variable `key` is set. -/
 opaque envSet : GoString → Bool := fun _ => placeholder "envSet" fun _ => false
@@ -293,6 +300,34 @@ def osGetwd : GoIO (GoString × Option Err) := do
 
 @[spec] theorem osGetwd_spec : ⦃ fun _ => True ⦄ osGetwd ⦃ fun _ _ => True ⦄ := by
   vcgen [osGetwd, World.fresh]
+
+/-! ## Process credentials
+
+The caller's real user and group IDs are system inputs. A value of -1 is
+possible on Windows. No proof may depend on the IDs being nonnegative or
+on two calls reading the same credentials. -/
+
+/-- Go [`os.Getuid`](https://github.com/golang/go/blob/go1.24.11/src/os/proc.go#L28-L31).
+Status: havoc. The real user ID at the current tick. -/
+def osGetuid : GoIO Int64 := do
+  return uidAt (← World.fresh)
+
+theorem osGetuid_run (w : World) :
+    osGetuid.run w = .ok (uidAt w.tick, { tick := w.tick + 1 }) := rfl
+
+@[spec] theorem osGetuid_spec : ⦃ fun _ => True ⦄ osGetuid ⦃ fun _ _ => True ⦄ := by
+  vcgen [osGetuid, World.fresh]
+
+/-- Go [`os.Getgid`](https://github.com/golang/go/blob/go1.24.11/src/os/proc.go#L38-L41).
+Status: havoc. The real group ID at the current tick. -/
+def osGetgid : GoIO Int64 := do
+  return gidAt (← World.fresh)
+
+theorem osGetgid_run (w : World) :
+    osGetgid.run w = .ok (gidAt w.tick, { tick := w.tick + 1 }) := rfl
+
+@[spec] theorem osGetgid_spec : ⦃ fun _ => True ⦄ osGetgid ⦃ fun _ _ => True ⦄ := by
+  vcgen [osGetgid, World.fresh]
 
 /-! ## The environment -/
 
