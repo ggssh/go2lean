@@ -104,3 +104,41 @@ func TestReplaceGrowClip(t *testing.T) {
 		t.Errorf("Less")
 	}
 }
+
+func TestSeqs(t *testing.T) {
+	m := map[int]int{3: 30, 1: 10, 2: 20}
+	if got := SortedKeys(m); !slices.Equal(got, []int{1, 2, 3}) {
+		t.Errorf("SortedKeys = %v", got)
+	}
+	if got := SortedKeys(nil); len(got) != 0 {
+		t.Errorf("SortedKeys(nil) = %v", got)
+	}
+	if got := KeyCount(map[string]int{"a": 1, "b": 2}); got != 2 {
+		t.Errorf("KeyCount = %d", got)
+	}
+	if got := SortedValues(map[string]int{"a": 2, "b": 1, "c": 2}); !slices.Equal(got, []int{1, 2, 2}) {
+		t.Errorf("SortedValues = %v", got)
+	}
+	if got := ValueCount(map[int]string{1: "x", 2: "x"}); got != 2 {
+		t.Errorf("ValueCount = %d", got)
+	}
+	a := []int{3, 1, 2}
+	if got := SortedCopy(a); !slices.Equal(got, []int{1, 2, 3}) || !slices.Equal(a, []int{3, 1, 2}) {
+		t.Errorf("SortedCopy = %v, a = %v", got, a)
+	}
+	if got := CopyAll([]string{"x", "y"}); !slices.Equal(got, []string{"x", "y"}) {
+		t.Errorf("CopyAll = %v", got)
+	}
+}
+
+func TestSortedFuncs(t *testing.T) {
+	if got := KeysByValue(map[string]int{"a": 2, "b": 1, "c": 2}); !slices.Equal(got, []string{"b", "a", "c"}) {
+		t.Errorf("KeysByValue = %v", got)
+	}
+	if got := ValuesDesc(map[int]int{1: 5, 2: 7, 3: 5}); !slices.Equal(got, []int{7, 5, 5}) {
+		t.Errorf("ValuesDesc = %v", got)
+	}
+	if got := Descending([]int{1, 3, 2}); !slices.Equal(got, []int{3, 2, 1}) {
+		t.Errorf("Descending = %v", got)
+	}
+}

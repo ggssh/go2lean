@@ -352,3 +352,78 @@ func ClipFirst(a []int) int {
 func Less(x, y int) bool {
 	return cmp.Less(x, y)
 }
+
+// SortedKeys is slices.Sorted(maps.Keys(m)): each key of m once, in
+// increasing order. (As many keys as m has, each a key of m and each
+// different, so each key of m is there.)
+//
+//lean:ensures len(result) == len(m)
+//lean:ensures forall i int :: 0 <= i && i < len(result) ==> has(m, result[i])
+//lean:ensures forall i, j int :: 0 <= i && i < j && j < len(result) ==> result[i] < result[j]
+func SortedKeys(m map[int]int) []int {
+	return slices.Sorted(maps.Keys(m))
+}
+
+// KeyCount collects the keys in the order of range, which Go does not fix.
+//
+//lean:ensures result == len(m)
+func KeyCount(m map[string]int) int {
+	return len(slices.Collect(maps.Keys(m)))
+}
+
+// SortedValues is slices.Sorted(maps.Values(m)).
+//
+//lean:ensures len(result) == len(m)
+//lean:ensures forall p, q int :: 0 <= p && p <= q && q < len(result) ==> result[p] <= result[q]
+func SortedValues(m map[string]int) []int {
+	return slices.Sorted(maps.Values(m))
+}
+
+// ValueCount collects the values in the order of range.
+//
+//lean:ensures result == len(m)
+func ValueCount(m map[int]string) int {
+	return len(slices.Collect(maps.Values(m)))
+}
+
+// SortedCopy is slices.Sorted(slices.Values(a)): a sorted copy.
+//
+//lean:ensures len(result) == len(a) && perm(result, a)
+//lean:ensures forall p, q int :: 0 <= p && p <= q && q < len(result) ==> result[p] <= result[q]
+func SortedCopy(a []int) []int {
+	return slices.Sorted(slices.Values(a))
+}
+
+// CopyAll is slices.Collect(slices.Values(a)).
+//
+//lean:ensures len(result) == len(a)
+//lean:ensures forall i int :: 0 <= i && i < len(a) ==> result[i] == a[i]
+func CopyAll(a []string) []string {
+	return slices.Collect(slices.Values(a))
+}
+
+// KeysByValue sorts the keys by their values, and by key for equal values.
+//
+//lean:ensures len(result) == len(m)
+//lean:ensures forall i int :: 0 <= i && i < len(result) ==> has(m, result[i])
+func KeysByValue(m map[string]int) []string {
+	return slices.SortedFunc(maps.Keys(m), func(a, b string) int {
+		return cmp.Or(cmp.Compare(m[a], m[b]), cmp.Compare(a, b))
+	})
+}
+
+// ValuesDesc is slices.SortedFunc of maps.Values, in decreasing order.
+//
+//lean:ensures len(result) == len(m)
+//lean:ensures forall p, q int :: 0 <= p && p <= q && q < len(result) ==> result[p] >= result[q]
+func ValuesDesc(m map[int]int) []int {
+	return slices.SortedFunc(maps.Values(m), func(x, y int) int { return cmp.Compare(y, x) })
+}
+
+// Descending is slices.SortedStableFunc of slices.Values.
+//
+//lean:ensures len(result) == len(a) && perm(result, a)
+//lean:ensures forall p, q int :: 0 <= p && p <= q && q < len(result) ==> result[p] >= result[q]
+func Descending(a []int) []int {
+	return slices.SortedStableFunc(slices.Values(a), func(x, y int) int { return cmp.Compare(y, x) })
+}

@@ -397,4 +397,88 @@ abbrev Less.spec : Prop :=
   ∀ (x : Int64) (y : Int64),
     ⦃ True ⦄ Less x y ⦃ fun result => (result = true) ↔ (x.toInt < y.toInt) ⦄
 
+/-- `func SortedKeys(m map[int]int) []int` (collections.go:363) -/
+def SortedKeys (m : (GoMap Int64 Int64)) : GoM (Slice Int64) := do
+  return (← Std.mapsKeysSorted m)
+
+/-- The contract of `SortedKeys`. -/
+abbrev SortedKeys.spec : Prop :=
+  ∀ (m : (GoMap Int64 Int64)),
+    ⦃ True ⦄ SortedKeys m ⦃ fun result => ((result.size : Int) = (m.size : Int)) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (result.size : Int))) → (m.has (Int64.ofInt ((result.at! i.toNat).toInt)) = true)) ∧ (∀ (i : Int) (j : Int), (((0 ≤ i) ∧ (i < j)) ∧ (j < (result.size : Int))) → (((result.at! i.toNat).toInt) < ((result.at! j.toNat).toInt))) ⦄
+
+/-- `func KeyCount(m map[string]int) int` (collections.go:370) -/
+def KeyCount (m : (GoMap GoString Int64)) : GoM Int64 := do
+  return (← Std.mapsKeysCollect m).len
+
+/-- The contract of `KeyCount`. -/
+abbrev KeyCount.spec : Prop :=
+  ∀ (m : (GoMap GoString Int64)),
+    ⦃ True ⦄ KeyCount m ⦃ fun result => result.toInt = (m.size : Int) ⦄
+
+/-- `func SortedValues(m map[string]int) []int` (collections.go:378) -/
+def SortedValues (m : (GoMap GoString Int64)) : GoM (Slice Int64) := do
+  return (← Std.mapsValuesSorted m)
+
+/-- The contract of `SortedValues`. -/
+abbrev SortedValues.spec : Prop :=
+  ∀ (m : (GoMap GoString Int64)),
+    ⦃ True ⦄ SortedValues m ⦃ fun result => ((result.size : Int) = (m.size : Int)) ∧ (∀ (p : Int) (q : Int), (((0 ≤ p) ∧ (p ≤ q)) ∧ (q < (result.size : Int))) → (((result.at! p.toNat).toInt) ≤ ((result.at! q.toNat).toInt))) ⦄
+
+/-- `func ValueCount(m map[int]string) int` (collections.go:385) -/
+def ValueCount (m : (GoMap Int64 GoString)) : GoM Int64 := do
+  return (← Std.mapsValuesCollect m).len
+
+/-- The contract of `ValueCount`. -/
+abbrev ValueCount.spec : Prop :=
+  ∀ (m : (GoMap Int64 GoString)),
+    ⦃ True ⦄ ValueCount m ⦃ fun result => result.toInt = (m.size : Int) ⦄
+
+/-- `func SortedCopy(a []int) []int` (collections.go:393) -/
+def SortedCopy (a : (Slice Int64)) : GoM (Slice Int64) := do
+  return (← Std.slicesSort a)
+
+/-- The contract of `SortedCopy`. -/
+abbrev SortedCopy.spec : Prop :=
+  ∀ (a : (Slice Int64)),
+    ⦃ True ⦄ SortedCopy a ⦃ fun result => (((result.size : Int) = (a.size : Int)) ∧ (result.data.toList.Perm a.data.toList)) ∧ (∀ (p : Int) (q : Int), (((0 ≤ p) ∧ (p ≤ q)) ∧ (q < (result.size : Int))) → (((result.at! p.toNat).toInt) ≤ ((result.at! q.toNat).toInt))) ⦄
+
+/-- `func CopyAll(a []string) []string` (collections.go:401) -/
+def CopyAll (a : (Slice GoString)) : GoM (Slice GoString) := do
+  return (← Std.slicesClone a)
+
+/-- The contract of `CopyAll`. -/
+abbrev CopyAll.spec : Prop :=
+  ∀ (a : (Slice GoString)),
+    ⦃ True ⦄ CopyAll a ⦃ fun result => ((result.size : Int) = (a.size : Int)) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (a.size : Int))) → ((result.at! i.toNat) = (a.at! i.toNat))) ⦄
+
+/-- `func KeysByValue(m map[string]int) []string` (collections.go:409) -/
+def KeysByValue (m : (GoMap GoString Int64)) : GoM (Slice GoString) := do
+  return (← Std.mapsKeysSortedFunc m (fun (a : GoString) (b : GoString) => do
+      return (← Std.cmpOr (Slice.ofList [(← Std.cmpCompare (m.find a) (m.find b)), (← Std.cmpCompare a b)] : (Slice Int64)))))
+
+/-- The contract of `KeysByValue`. -/
+abbrev KeysByValue.spec : Prop :=
+  ∀ (m : (GoMap GoString Int64)),
+    ⦃ True ⦄ KeysByValue m ⦃ fun result => ((result.size : Int) = (m.size : Int)) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (result.size : Int))) → (m.has (result.at! i.toNat) = true)) ⦄
+
+/-- `func ValuesDesc(m map[int]int) []int` (collections.go:419) -/
+def ValuesDesc (m : (GoMap Int64 Int64)) : GoM (Slice Int64) := do
+  return (← Std.mapsValuesSortedFunc m (fun (x : Int64) (y : Int64) => do
+      return (← Std.cmpCompare y x)))
+
+/-- The contract of `ValuesDesc`. -/
+abbrev ValuesDesc.spec : Prop :=
+  ∀ (m : (GoMap Int64 Int64)),
+    ⦃ True ⦄ ValuesDesc m ⦃ fun result => ((result.size : Int) = (m.size : Int)) ∧ (∀ (p : Int) (q : Int), (((0 ≤ p) ∧ (p ≤ q)) ∧ (q < (result.size : Int))) → (((result.at! p.toNat).toInt) ≥ ((result.at! q.toNat).toInt))) ⦄
+
+/-- `func Descending(a []int) []int` (collections.go:427) -/
+def Descending (a : (Slice Int64)) : GoM (Slice Int64) := do
+  return (← Std.slicesSortStableFunc a (fun (x : Int64) (y : Int64) => do
+      return (← Std.cmpCompare y x)))
+
+/-- The contract of `Descending`. -/
+abbrev Descending.spec : Prop :=
+  ∀ (a : (Slice Int64)),
+    ⦃ True ⦄ Descending a ⦃ fun result => (((result.size : Int) = (a.size : Int)) ∧ (result.data.toList.Perm a.data.toList)) ∧ (∀ (p : Int) (q : Int), (((0 ≤ p) ∧ (p ≤ q)) ∧ (q < (result.size : Int))) → (((result.at! p.toNat).toInt) ≥ ((result.at! q.toNat).toInt))) ⦄
+
 end examples.collections

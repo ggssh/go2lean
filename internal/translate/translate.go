@@ -601,6 +601,10 @@ type stdModel struct {
 	// T(x) for a slice variable x and a sort type T, sort.IntSlice(x),
 	// sort.StringSlice(x) or sort.Reverse of one of these (see sorttype.go).
 	sortIface bool
+	// seq: slices.Collect and slices.Sorted. The argument must be a call of
+	// one of the functions of the map, which gives the model, and the model
+	// takes the argument of that call (see seqCall).
+	seq map[string]string
 }
 
 // stdModels are the standard library functions that have a Lean model.
@@ -709,33 +713,41 @@ var stdModels = map[string]stdModel{
 	"sort.Sort":                        {lean: "Std.sortSlice", inout: []int{0}, sortIface: true},
 	"sort.Stable":                      {lean: "Std.sortSliceStable", inout: []int{0}, sortIface: true},
 	"sort.IsSorted":                    {lean: "Std.sortSliceIsSorted", sortIface: true},
-	"slices.SortFunc":                  {lean: "Std.slicesSortFunc", inout: []int{0}},
-	"slices.SortStableFunc":            {lean: "Std.slicesSortStableFunc", inout: []int{0}},
-	"sort.Search":                      {lean: "Std.sortSearch"},
-	"slices.IndexFunc":                 {lean: "Std.slicesIndexFunc"},
-	"slices.ContainsFunc":              {lean: "Std.slicesContainsFunc"},
-	"slices.DeleteFunc":                {lean: "Std.slicesDeleteFunc", appendArg: true},
-	"slices.MaxFunc":                   {lean: "Std.slicesMaxFunc"},
-	"slices.MinFunc":                   {lean: "Std.slicesMinFunc"},
-	"slices.IsSortedFunc":              {lean: "Std.slicesIsSortedFunc"},
-	"slices.EqualFunc":                 {lean: "Std.slicesEqualFunc"},
-	"slices.CompareFunc":               {lean: "Std.slicesCompareFunc"},
-	"slices.CompactFunc":               {lean: "Std.slicesCompactFunc", appendArg: true},
-	"slices.BinarySearchFunc":          {lean: "Std.slicesBinarySearchFunc"},
-	"sort.SliceIsSorted":               {lean: "Std.sortSliceIsSorted", lessSlice: true},
-	"sort.Find":                        {lean: "Std.sortFind"},
-	"slices.Replace":                   {lean: "Std.slicesReplace", variadic: true, appendArg: true},
-	"slices.Clip":                      {lean: "Std.slicesClip", alias: true},
-	"slices.Grow":                      {lean: "Std.slicesGrow", appendArg: true},
-	"cmp.Less":                         {lean: "Std.cmpLess"},
-	"cmp.Or":                           {lean: "Std.cmpOr", variadic: true},
-	"strings.IndexFunc":                {lean: "Std.stringsIndexFunc"},
-	"strings.LastIndexFunc":            {lean: "Std.stringsLastIndexFunc"},
-	"strings.TrimLeftFunc":             {lean: "Std.stringsTrimLeftFunc"},
-	"strings.TrimRightFunc":            {lean: "Std.stringsTrimRightFunc"},
-	"strings.TrimFunc":                 {lean: "Std.stringsTrimFunc"},
-	"strings.Map":                      {lean: "Std.stringsMap"},
-	"strings.FieldsFunc":               {lean: "Std.stringsFieldsFunc"},
+	"slices.Collect": {lean: "slices.Collect", seq: map[string]string{
+		"maps.Keys": "Std.mapsKeysCollect", "maps.Values": "Std.mapsValuesCollect", "slices.Values": "Std.slicesClone"}},
+	"slices.Sorted": {lean: "slices.Sorted", seq: map[string]string{
+		"maps.Keys": "Std.mapsKeysSorted", "maps.Values": "Std.mapsValuesSorted", "slices.Values": "Std.slicesSort"}},
+	"slices.SortedFunc": {lean: "slices.SortedFunc", seq: map[string]string{
+		"maps.Keys": "Std.mapsKeysSortedFunc", "maps.Values": "Std.mapsValuesSortedFunc", "slices.Values": "Std.slicesSortFunc"}},
+	"slices.SortedStableFunc": {lean: "slices.SortedStableFunc", seq: map[string]string{
+		"maps.Keys": "Std.mapsKeysSortedFunc", "maps.Values": "Std.mapsValuesSortedFunc", "slices.Values": "Std.slicesSortStableFunc"}},
+	"slices.SortFunc":         {lean: "Std.slicesSortFunc", inout: []int{0}},
+	"slices.SortStableFunc":   {lean: "Std.slicesSortStableFunc", inout: []int{0}},
+	"sort.Search":             {lean: "Std.sortSearch"},
+	"slices.IndexFunc":        {lean: "Std.slicesIndexFunc"},
+	"slices.ContainsFunc":     {lean: "Std.slicesContainsFunc"},
+	"slices.DeleteFunc":       {lean: "Std.slicesDeleteFunc", appendArg: true},
+	"slices.MaxFunc":          {lean: "Std.slicesMaxFunc"},
+	"slices.MinFunc":          {lean: "Std.slicesMinFunc"},
+	"slices.IsSortedFunc":     {lean: "Std.slicesIsSortedFunc"},
+	"slices.EqualFunc":        {lean: "Std.slicesEqualFunc"},
+	"slices.CompareFunc":      {lean: "Std.slicesCompareFunc"},
+	"slices.CompactFunc":      {lean: "Std.slicesCompactFunc", appendArg: true},
+	"slices.BinarySearchFunc": {lean: "Std.slicesBinarySearchFunc"},
+	"sort.SliceIsSorted":      {lean: "Std.sortSliceIsSorted", lessSlice: true},
+	"sort.Find":               {lean: "Std.sortFind"},
+	"slices.Replace":          {lean: "Std.slicesReplace", variadic: true, appendArg: true},
+	"slices.Clip":             {lean: "Std.slicesClip", alias: true},
+	"slices.Grow":             {lean: "Std.slicesGrow", appendArg: true},
+	"cmp.Less":                {lean: "Std.cmpLess"},
+	"cmp.Or":                  {lean: "Std.cmpOr", variadic: true},
+	"strings.IndexFunc":       {lean: "Std.stringsIndexFunc"},
+	"strings.LastIndexFunc":   {lean: "Std.stringsLastIndexFunc"},
+	"strings.TrimLeftFunc":    {lean: "Std.stringsTrimLeftFunc"},
+	"strings.TrimRightFunc":   {lean: "Std.stringsTrimRightFunc"},
+	"strings.TrimFunc":        {lean: "Std.stringsTrimFunc"},
+	"strings.Map":             {lean: "Std.stringsMap"},
+	"strings.FieldsFunc":      {lean: "Std.stringsFieldsFunc"},
 
 	"bytes.Equal":           {lean: "Std.bytesEqual", contract: "Bytes.equal"},
 	"bytes.Compare":         {lean: "Std.bytesCompare", contract: "Bytes.compare"},

@@ -923,6 +923,9 @@ func (f *funcCtx) stdCall(s string, m stdModel, c *ast.CallExpr) string {
 	if m.sortIface {
 		return f.sortIfaceCall(s, c)
 	}
+	if m.seq != nil {
+		return f.seqCall(s, m.seq, c)
+	}
 	if m.lessSlice {
 		a, ok := ast.Unparen(c.Args[0]).(*ast.Ident)
 		if len(c.Args) != 2 || !ok {
@@ -1296,4 +1299,30 @@ func (f *funcCtx) partIdx(se *ast.SliceExpr, k ast.Expr) string {
 	x := atom(f.value(se.X))
 	lo, hi := f.partBounds(se, x)
 	return fmt.Sprintf("%s.partIdx %s %s %s", x, lo, hi, f.index(k))
+}
+
+// seqCall translates slices.Collect(g(x)), slices.Sorted(g(x)),
+// slices.SortedFunc(g(x), cmp) and slices.SortedStableFunc(g(x), cmp), where name
+// is the Go function and g is a function of seq: maps.Keys, maps.Values or
+// slices.Values. go2lean has no model of iter.Seq (#68), so the sequence must
+// be the call g(x) itself, and the model of the pair takes x.
+func (f *funcCtx) seqCall(name string, seq map[string]string, c *ast.CallExpr) string {
+	t := f.t
+	if len(c.Args) >= 1 {
+		if in, ok := ast.Unparen(c.Args[0]).(*ast.CallExpr); ok && len(in.Args) == 1 && !in.Ellipsis.IsValid() {
+			if sel, ok := ast.Unparen(in.Fun).(*ast.SelectorExpr); ok {
+				if fn, ok := t.info.Uses[sel.Sel].(*types.Func); ok && fn.Pkg() != nil {
+					if lean, ok := seq[fn.Pkg().Path()+"."+fn.Name()]; ok {
+						s := lean + " " + atom(f.value(in.Args[0]))
+						// The cmp function of SortedFunc and SortedStableFunc.
+						for _, a := range c.Args[1:] {
+							s += " " + atom(f.value(a))
+						}
+						return s
+					}
+				}
+			}
+		}
+	}
+	return t.unsupported(c, name+" of a sequence that is not maps.Keys(m), maps.Values(m) or slices.Values(s): go2lean has no model of iter.Seq")
 }

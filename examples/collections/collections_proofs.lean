@@ -330,4 +330,53 @@ theorem PruneNegative.correct : PruneNegative.spec := by
     | some v => by_cases hv : v.toInt < 0 <;> simp_all [Option.filter] <;> omega
 go_spec PruneNegative.correct
 
+theorem SortedKeys.correct : SortedKeys.spec := by
+  intro m
+  go_verify [SortedKeys]
+go_spec SortedKeys.correct
+
+theorem KeyCount.correct : KeyCount.spec := by
+  intro m
+  go_verify [KeyCount]
+go_spec KeyCount.correct
+
+theorem SortedValues.correct : SortedValues.spec := by
+  intro m
+  go_verify [SortedValues]
+go_spec SortedValues.correct
+
+theorem ValueCount.correct : ValueCount.spec := by
+  intro m
+  go_verify [ValueCount]
+go_spec ValueCount.correct
+
+theorem SortedCopy.correct : SortedCopy.spec := by
+  intro a
+  go_verify [SortedCopy]
+go_spec SortedCopy.correct
+
+theorem CopyAll.correct : CopyAll.spec := by
+  intro a
+  go_verify [CopyAll]
+go_spec CopyAll.correct
+
+theorem KeysByValue.correct : KeysByValue.spec := by
+  intro m
+  vcgen [KeysByValue]
+  all_goals (try go_nodeep go_fn_inst)
+  -- The comparison returns: cmp.Or of two values.
+  all_goals try (simp only [Std.cmpOr, pure_bind]; exact GoM.returns_pure _)
+  go_vcs
+go_spec KeysByValue.correct
+
+theorem ValuesDesc.correct : ValuesDesc.spec := by
+  intro m
+  go_verify [ValuesDesc]
+go_spec ValuesDesc.correct
+
+theorem Descending.correct : Descending.spec := by
+  intro a
+  go_verify [Descending]
+go_spec Descending.correct
+
 end examples.collections
