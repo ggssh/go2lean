@@ -422,3 +422,11 @@ func Split(pattern, s string, n int) []string {
 func SplitEmpty(s string, n int) []string {
 	return regexp.MustCompile("").Split(s, n)
 }
+
+// SplitZero returns before reading the receiver, even when it is nil.
+//
+//lean:ensures len(result) == 0
+func SplitZero(s string) []string {
+	var re *regexp.Regexp
+	return re.Split(s, 0)
+}

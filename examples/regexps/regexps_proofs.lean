@@ -157,4 +157,9 @@ theorem SplitEmpty.correct : SplitEmpty.spec := by
   vcgen [SplitEmpty] <;> first | decide +kernel | simp_all
 go_spec SplitEmpty.correct
 
+theorem SplitZero.correct : SplitZero.spec := by
+  intro s
+  vcgen [SplitZero] <;> simp_all [Re.splitLimit]
+go_spec SplitZero.correct
+
 end examples.regexps

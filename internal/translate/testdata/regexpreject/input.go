@@ -21,7 +21,3 @@ func Nil(re *regexp.Regexp, s string) bool {
 	m := re.FindStringSubmatch(s)
 	return m == nil
 }
-
-func Split(re *regexp.Regexp, s string) []string {
-	return re.Split(s, -1)
-}

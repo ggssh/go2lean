@@ -482,4 +482,14 @@ abbrev SplitEmpty.spec : Prop :=
   ∀ (s : GoString) (n : Int64),
     ⦃ True ⦄ SplitEmpty s n ⦃ fun _ => True ⦄
 
+/-- `func SplitZero(s string) []string` (regexps.go:429) -/
+def SplitZero (s : GoString) : GoM (Slice GoString) := do
+  let re : (Option Go2Lean.Regexp) := default
+  return (← Std.regexpSplit re s 0)
+
+/-- The contract of `SplitZero`. -/
+abbrev SplitZero.spec : Prop :=
+  ∀ (s : GoString),
+    ⦃ True ⦄ SplitZero s ⦃ fun result => (result.size : Int) = 0 ⦄
+
 end examples.regexps
