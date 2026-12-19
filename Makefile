@@ -3,7 +3,7 @@
 
 # The modules of the library to check: the library, and the proofs of the
 # copies of standard library packages in std/.
-LIB = Go2Lean Go2Lean.Proofs.Bits Go2Lean.Proofs.Unicode Go2Lean.Proofs.Utf8
+LIB = Go2Lean Go2Lean.Proofs.Bits Go2Lean.Proofs.Unicode Go2Lean.Proofs.Utf8 Go2Lean.Proofs.Url
 # The heap spike (#89): Lean written by hand, so not named _gen and _proofs,
 # and the default check of CheckAxioms does not find it.
 SPIKE = spike/heap/heap_verify.lean spike/heap/heap_diff.lean

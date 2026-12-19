@@ -45,7 +45,7 @@ jobs:
         run: lake build
       - name: Fail on sorry and on axioms other than the standard three, in the library
         working-directory: lean
-        run: lake env lean --run scripts/CheckAxioms.lean Go2Lean Go2Lean.Proofs.Bits Go2Lean.Proofs.Unicode Go2Lean.Proofs.Utf8
+        run: lake env lean --run scripts/CheckAxioms.lean Go2Lean Go2Lean.Proofs.Bits Go2Lean.Proofs.Unicode Go2Lean.Proofs.Utf8 Go2Lean.Proofs.Url
       - name: Build the examples (the Lean files next to their Go code) and check their proofs
         run: lake build
       - name: Fail on sorry and on axioms other than the standard three, in the examples
