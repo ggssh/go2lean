@@ -8,9 +8,8 @@ input.go:12:45: flag.FlagSet.Parse has no model in go2lean dev
 input.go:14:1: type flag.Flag has no model in go2lean dev
     Until it has one, use the type only in functions with //lean:trusted, whose parameters and results have types that go2lean translates.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.Flag, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.Flag
-input.go:14:51: flag.FlagSet.Lookup has no model in go2lean dev
-    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.Lookup, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.Lookup
+input.go:14:51: unsupported: flag.FlagSet.Lookup outside a nil check or read-only metadata access
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:16:34: unsupported: the Usage callback of flag.FlagSet
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:16:34: unsupported: assignment to this expression
@@ -20,3 +19,19 @@ input.go:18:1: type flag.ErrorHandling has no model in go2lean dev
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.ErrorHandling, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.ErrorHandling
 input.go:18:86: unsupported: a nonconstant error handling policy for flag.NewFlagSet
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:20:39: unsupported: flag.FlagSet.Lookup outside a nil check or read-only metadata access
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:22:54: unsupported: the address of a variable (two names for one value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:22:55: unsupported: flag.FlagSet.Lookup outside a nil check or read-only metadata access
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:24:45: unsupported: flag.FlagSet.Lookup outside a nil check or read-only metadata access
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:24:68: flag.Value.String has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.Value.String, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.Value.String
+input.go:26:44: unsupported: flag.FlagSet.Lookup outside a nil check or read-only metadata access
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:26:60: type flag.Flag has no model in go2lean dev
+    Until it has one, use the type only in functions with //lean:trusted, whose parameters and results have types that go2lean translates.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.Flag, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.Flag

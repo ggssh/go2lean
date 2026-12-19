@@ -410,6 +410,11 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 	}
 	rpath, rname, _ := sysNamed(sig.Recv().Type())
 	switch rpath + "." + rname + "." + name {
+	case "flag.FlagSet.Lookup":
+		if len(t.info.Selections[sel].Index()) > 1 || !f.flagLookupAllowed(c) {
+			return t.unsupported(c, "flag.FlagSet.Lookup outside a nil check or read-only metadata access"), sysValue, true
+		}
+		return "Std.flagSetLookup " + atom(f.valueRecv(sel)) + " " + atom(f.valueAs(c.Args[0], types.Typ[types.String])), sysValue, true
 	case "flag.FlagSet.Name", "flag.FlagSet.Parsed", "flag.FlagSet.NFlag", "flag.FlagSet.NArg", "flag.FlagSet.Args", "flag.FlagSet.Arg":
 		if s := t.info.Selections[sel]; s != nil && len(s.Index()) > 1 {
 			return t.unsupported(c, "a promoted flag.FlagSet method"), sysValue, true
@@ -685,5 +690,6 @@ func (t *translator) flagSetUsage(e *ast.SelectorExpr) bool {
 		return false
 	}
 	obj := s.Obj()
-	return obj.Pkg() != nil && obj.Pkg().Path() == "flag"
+	_, callback := obj.Type().Underlying().(*types.Signature)
+	return callback && obj.Pkg() != nil && obj.Pkg().Path() == "flag"
 }

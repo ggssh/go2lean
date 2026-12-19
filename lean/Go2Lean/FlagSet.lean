@@ -7,11 +7,18 @@ open Std.WP
 
 namespace Go2Lean
 
+/-- The three inert fields. Value may contain arbitrary user code. -/
+structure Flag where
+  Name : GoString
+  Usage : GoString
+  DefValue : GoString
+  deriving Repr, DecidableEq, Inhabited
+
 structure FlagSet where
   name : GoString := default
   parsed : Bool := false
   args : Slice GoString := default
-  registered : Slice GoString := default
+  registered : Slice (GoString × Flag) := default
   actual : Slice GoString := default
   deriving Repr, DecidableEq, Inhabited
 
@@ -54,11 +61,23 @@ def flagSetArgs (fs : FlagSet) : GoM (Slice GoString) := pure (fs.args)
     ⦃ True ⦄ flagSetArgs fs ⦃ fun r => r = fs.args ⦄ := by
   vcgen [flagSetArgs]
 
-def flagSetHas (fs : FlagSet) (name : GoString) : GoM (Bool) := pure (fs.registered.data.contains name)
+/-- The original registration key can differ from the current Name field. -/
+def flagLookup (fs : FlagSet) (key : GoString) : Option Flag :=
+  (fs.registered.data.toList.find? (fun entry => entry.1 == key)).map Prod.snd
 
-@[spec] theorem flagSetHas_spec (fs : FlagSet) (name : GoString) :
-    ⦃ True ⦄ flagSetHas fs name ⦃ fun r => r = fs.registered.data.contains name ⦄ := by
-  vcgen [flagSetHas]
+theorem flagLookup_mem (fs : FlagSet) (key : GoString) (flag : Flag)
+    (h : flagLookup fs key = some flag) : (key, flag) ∈ fs.registered.data.toList := by
+  obtain ⟨⟨k, v⟩, hfind, rfl⟩ := Option.map_eq_some_iff.mp h
+  have hk : k = key := by simpa using List.find?_some hfind
+  subst k
+  exact List.mem_of_find?_eq_some hfind
+
+def flagSetLookup (fs : FlagSet) (key : GoString) : GoM (Option Flag) :=
+  pure (flagLookup fs key)
+
+@[spec] theorem flagSetLookup_spec (fs : FlagSet) (key : GoString) :
+    ⦃ True ⦄ flagSetLookup fs key ⦃ fun r => r = flagLookup fs key ⦄ := by
+  vcgen [flagSetLookup]
 
 /-- Arg checks the sign before accessing the receiver, even for nil. -/
 def flagSetArg (fs : Option FlagSet) (i : Int64) : GoM GoString := do

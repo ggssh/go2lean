@@ -812,6 +812,12 @@ func (f *funcCtx) let(obj types.Object, at ast.Node, value string, ind int) {
 	if f.mut[obj] {
 		kw = "let mut"
 	}
+	// Only a checked Lookup local has this type. General *flag.Flag
+	// values would allow an untracked alias of the registered flag.
+	if f.flagLookupLocal(obj, at) {
+		f.line(ind, fmt.Sprintf("let %s : Option Go2Lean.Flag := %s", n, strip(value)))
+		return
+	}
 	f.line(ind, fmt.Sprintf("%s %s : %s := %s", kw, n, f.t.leanType(obj.Type(), at), strip(value)))
 }
 
