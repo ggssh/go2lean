@@ -95,7 +95,7 @@ var stateWriteMethods = map[string]map[string]bool{
 	"Buffer": {"WriteString": true, "WriteByte": true, "WriteRune": true, "Write": true, "Reset": true, "Grow": true,
 		"Read": true, "ReadByte": true, "ReadRune": true, "ReadBytes": true, "ReadString": true, "Next": true, "Truncate": true, "WriteTo": true,
 		"UnreadByte": true, "UnreadRune": true},
-	"StrReader": {"Read": true, "ReadByte": true, "ReadRune": true},
+	"StrReader": {"Read": true, "ReadByte": true, "ReadRune": true, "UnreadByte": true, "UnreadRune": true, "Seek": true},
 	"Atomic":    {"Store": true, "Add": true, "Swap": true, "CompareAndSwap": true},
 	"SyncMap":   {"Store": true, "LoadOrStore": true, "LoadAndDelete": true, "Delete": true},
 	"Once":      {"Do": true},

@@ -28,8 +28,8 @@ func Total(r io.Reader) (int, error) {
 	return len(data), err
 }
 
-func Seek(r *strings.Reader) {
-	r.Seek(0, io.SeekStart)
+func ReadAt(r *strings.Reader) {
+	r.ReadAt(make([]byte, 1), 0)
 }
 
 func Capacity(b *bytes.Buffer) int {

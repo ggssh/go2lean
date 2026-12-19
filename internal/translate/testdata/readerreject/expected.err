@@ -6,9 +6,9 @@ input.go:19:15: unsupported: a bytes.Buffer, strings.Reader or bytes.Reader that
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:23:15: unsupported: a bytes.Buffer, strings.Reader or bytes.Reader that has a name, as an io.Reader (a read changes it, and the model cannot give the change back through an interface: use a new reader, such as strings.NewReader(s), or the argument of io.ReadAll or io.Copy, or read it with its own methods)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:32:2: strings.Reader.Seek has no model in go2lean dev
+input.go:32:2: strings.Reader.ReadAt has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=strings.Reader.Seek, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+strings.Reader.Seek
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=strings.Reader.ReadAt, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+strings.Reader.ReadAt
 input.go:36:9: bytes.Buffer.Cap has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=bytes.Buffer.Cap, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+bytes.Buffer.Cap

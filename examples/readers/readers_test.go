@@ -93,3 +93,34 @@ func TestUnread(t *testing.T) {
 		}
 	}
 }
+
+func TestReplayReader(t *testing.T) {
+	for _, c := range []struct {
+		s, ops  string
+		asBytes bool
+		rest    string
+		errs    int
+		last    string
+	}{
+		{"héllo", "brU", false, "éllo", 0, ""},
+		{"héllo", "brU", true, "éllo", 0, ""},
+		{"ab", "u", false, "ab", 1, "strings.Reader.UnreadByte: at beginning of string"},
+		{"ab", "u", true, "ab", 1, "bytes.Reader.UnreadByte: at beginning of slice"},
+		{"ab", "bU", false, "b", 1, "strings.Reader.UnreadRune: previous operation was not ReadRune"},
+		{"ab", "Puu", false, "", 0, ""},
+		{"ab", "Puuu", false, "b", 0, ""},
+		{"abc", "EC", false, "bc", 0, ""},
+		{"ab", "WN", true, "ab", 2, "bytes.Reader.Seek: negative position"},
+		{"ab", "W", false, "ab", 1, "strings.Reader.Seek: invalid whence"},
+		{"abc", "bbSr", false, "bc", 0, ""},
+	} {
+		f := ReplayReader
+		if c.asBytes {
+			f = ReplayBytes
+		}
+		rest, errs, last := f(c.s, c.ops)
+		if rest != c.rest || errs != c.errs || last != c.last {
+			t.Errorf("Replay(%q, %q, %v) = %q, %d, %q", c.s, c.ops, c.asBytes, rest, errs, last)
+		}
+	}
+}

@@ -295,4 +295,140 @@ abbrev Replay.spec : Prop :=
   ∀ (s : GoString) (ops : GoString),
     ⦃ ((s.size : Int) < 1000) ∧ ((ops.size : Int) < 1000) ⦄ Replay s ops ⦃ fun (result0, result1) => (result1.toInt ≥ 0) ∧ (result1.toInt ≤ (ops.size : Int)) ⦄
 
+/-- `func ReplayReader(s string, ops string) (string, int, string)` (readers.go:234) -/
+def ReplayReader (s : GoString) (ops : GoString) : GoM (GoString × Int64 × GoString) := do
+  let mut r : (Option Go2Lean.StrReader) := (← Std.stringsNewReader s)
+  let mut errs : Int64 := 0
+  let mut last : GoString := (default : GoString)
+  let mut i : Int64 := 0
+  while i < ops.len
+    invariant done =>
+      (((((r ≠ none) ∧ (i.toInt ≥ 0)) ∧ (i.toInt ≤ (ops.size : Int))) ∧ (errs.toInt ≥ 0)) ∧ (errs.toInt ≤ i.toInt)) ∧
+        (done → ¬ (i < ops.len))
+    decreasing ((ops.size : Int) - i.toInt).toNat
+  do
+    let mut err : (Option Go2Lean.Err) := none
+    let tag := (← ops.get i)
+    if tag = 98 then
+      let r_1 ← Std.strReaderReadByteP r
+      r := r_1.2.2
+      err := r_1.2.1
+    else if tag = 114 then
+      let r_2 ← Std.strReaderReadRuneP r
+      r := r_2.2.2.2
+      err := r_2.2.2.1
+    else if tag = 117 then
+      let r_3 ← Std.strReaderUnreadByteP r
+      r := r_3.2
+      err := r_3.1
+    else if tag = 85 then
+      let r_4 ← Std.strReaderUnreadRuneP r
+      r := r_4.2
+      err := r_4.1
+    else if tag = 83 then
+      let r_5 ← Std.strReaderSeekP r 0 0
+      r := r_5.2.2
+      err := r_5.2.1
+    else if tag = 69 then
+      let r_6 ← Std.strReaderSeekP r (-1) 2
+      r := r_6.2.2
+      err := r_6.2.1
+    else if tag = 67 then
+      let r_7 ← Std.strReaderSeekP r (-1) 1
+      r := r_7.2.2
+      err := r_7.2.1
+    else if tag = 80 then
+      let r_8 ← Std.strReaderSeekP r 2 2
+      r := r_8.2.2
+      err := r_8.2.1
+    else if tag = 87 then
+      let r_9 ← Std.strReaderSeekP r 0 7
+      r := r_9.2.2
+      err := r_9.2.1
+    else if tag = 78 then
+      let r_10 ← Std.strReaderSeekP r (-5) 0
+      r := r_10.2.2
+      err := r_10.2.1
+    if err.isSome then
+      errs := errs + 1
+      last := (← Err.error err)
+    i := i + 1
+  let r_11 ← Std.strReaderReadAllP r
+  r := r_11.2.2
+  let rest : (Slice UInt8) := r_11.1
+  return ((GoString.ofSlice rest), errs, last)
+
+/-- The contract of `ReplayReader`. -/
+abbrev ReplayReader.spec : Prop :=
+  ∀ (s : GoString) (ops : GoString),
+    ⦃ (ops.size : Int) < 1000 ⦄ ReplayReader s ops ⦃ fun (result0, result1, result2) => (result1.toInt ≥ 0) ∧ (result1.toInt ≤ (ops.size : Int)) ⦄
+
+/-- `func ReplayBytes(s string, ops string) (string, int, string)` (readers.go:277) -/
+def ReplayBytes (s : GoString) (ops : GoString) : GoM (GoString × Int64 × GoString) := do
+  let mut r : (Option Go2Lean.StrReader) := (← Std.bytesNewReader (GoString.toSlice s))
+  let mut errs : Int64 := 0
+  let mut last : GoString := (default : GoString)
+  let mut i : Int64 := 0
+  while i < ops.len
+    invariant done =>
+      (((((r ≠ none) ∧ (i.toInt ≥ 0)) ∧ (i.toInt ≤ (ops.size : Int))) ∧ (errs.toInt ≥ 0)) ∧ (errs.toInt ≤ i.toInt)) ∧
+        (done → ¬ (i < ops.len))
+    decreasing ((ops.size : Int) - i.toInt).toNat
+  do
+    let mut err : (Option Go2Lean.Err) := none
+    let tag := (← ops.get i)
+    if tag = 98 then
+      let r_1 ← Std.strReaderReadByteP r
+      r := r_1.2.2
+      err := r_1.2.1
+    else if tag = 114 then
+      let r_2 ← Std.strReaderReadRuneP r
+      r := r_2.2.2.2
+      err := r_2.2.2.1
+    else if tag = 117 then
+      let r_3 ← Std.strReaderUnreadByteP r
+      r := r_3.2
+      err := r_3.1
+    else if tag = 85 then
+      let r_4 ← Std.strReaderUnreadRuneP r
+      r := r_4.2
+      err := r_4.1
+    else if tag = 83 then
+      let r_5 ← Std.strReaderSeekP r 0 0
+      r := r_5.2.2
+      err := r_5.2.1
+    else if tag = 69 then
+      let r_6 ← Std.strReaderSeekP r (-1) 2
+      r := r_6.2.2
+      err := r_6.2.1
+    else if tag = 67 then
+      let r_7 ← Std.strReaderSeekP r (-1) 1
+      r := r_7.2.2
+      err := r_7.2.1
+    else if tag = 80 then
+      let r_8 ← Std.strReaderSeekP r 2 2
+      r := r_8.2.2
+      err := r_8.2.1
+    else if tag = 87 then
+      let r_9 ← Std.strReaderSeekP r 0 7
+      r := r_9.2.2
+      err := r_9.2.1
+    else if tag = 78 then
+      let r_10 ← Std.strReaderSeekP r (-5) 0
+      r := r_10.2.2
+      err := r_10.2.1
+    if err.isSome then
+      errs := errs + 1
+      last := (← Err.error err)
+    i := i + 1
+  let r_11 ← Std.strReaderReadAllP r
+  r := r_11.2.2
+  let rest : (Slice UInt8) := r_11.1
+  return ((GoString.ofSlice rest), errs, last)
+
+/-- The contract of `ReplayBytes`. -/
+abbrev ReplayBytes.spec : Prop :=
+  ∀ (s : GoString) (ops : GoString),
+    ⦃ (ops.size : Int) < 1000 ⦄ ReplayBytes s ops ⦃ fun (result0, result1, result2) => (result1.toInt ≥ 0) ∧ (result1.toInt ≤ (ops.size : Int)) ⦄
+
 end examples.readers

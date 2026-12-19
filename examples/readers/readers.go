@@ -221,3 +221,94 @@ func Replay(s string, ops string) (string, int) {
 	}
 	return b.String(), errs
 }
+
+// ReplayReader runs the operations in ops on a strings.Reader of s, one byte of ops for each: 'b' is ReadByte, 'r' ReadRune, 'u'
+// UnreadByte, 'U' UnreadRune, 'S' Seek(0, io.SeekStart), 'E' Seek(-1, io.SeekEnd), 'C'
+// Seek(-1, io.SeekCurrent), 'P' Seek(2, io.SeekEnd) (past the end), 'W' Seek(0, 7) (an
+// invalid whence) and 'N' Seek(-5, io.SeekStart) (a negative position). It gives the
+// unread bytes, the number of operations that gave an error, and the text of the last
+// error.
+//
+//lean:requires len(ops) < 1000
+//lean:ensures result1 >= 0 && result1 <= len(ops)
+func ReplayReader(s string, ops string) (string, int, string) {
+	r := strings.NewReader(s)
+	errs := 0
+	last := ""
+	//lean:invariant r != nil && i >= 0 && i <= len(ops) && errs >= 0 && errs <= i
+	//lean:decreases len(ops) - i
+	for i := 0; i < len(ops); i++ {
+		var err error
+		switch ops[i] {
+		case 'b':
+			_, err = r.ReadByte()
+		case 'r':
+			_, _, err = r.ReadRune()
+		case 'u':
+			err = r.UnreadByte()
+		case 'U':
+			err = r.UnreadRune()
+		case 'S':
+			_, err = r.Seek(0, io.SeekStart)
+		case 'E':
+			_, err = r.Seek(-1, io.SeekEnd)
+		case 'C':
+			_, err = r.Seek(-1, io.SeekCurrent)
+		case 'P':
+			_, err = r.Seek(2, io.SeekEnd)
+		case 'W':
+			_, err = r.Seek(0, 7)
+		case 'N':
+			_, err = r.Seek(-5, io.SeekStart)
+		}
+		if err != nil {
+			errs++
+			last = err.Error()
+		}
+	}
+	rest, _ := io.ReadAll(r)
+	return string(rest), errs, last
+}
+
+// ReplayBytes is ReplayReader on a bytes.Reader.
+//
+//lean:requires len(ops) < 1000
+//lean:ensures result1 >= 0 && result1 <= len(ops)
+func ReplayBytes(s string, ops string) (string, int, string) {
+	r := bytes.NewReader([]byte(s))
+	errs := 0
+	last := ""
+	//lean:invariant r != nil && i >= 0 && i <= len(ops) && errs >= 0 && errs <= i
+	//lean:decreases len(ops) - i
+	for i := 0; i < len(ops); i++ {
+		var err error
+		switch ops[i] {
+		case 'b':
+			_, err = r.ReadByte()
+		case 'r':
+			_, _, err = r.ReadRune()
+		case 'u':
+			err = r.UnreadByte()
+		case 'U':
+			err = r.UnreadRune()
+		case 'S':
+			_, err = r.Seek(0, io.SeekStart)
+		case 'E':
+			_, err = r.Seek(-1, io.SeekEnd)
+		case 'C':
+			_, err = r.Seek(-1, io.SeekCurrent)
+		case 'P':
+			_, err = r.Seek(2, io.SeekEnd)
+		case 'W':
+			_, err = r.Seek(0, 7)
+		case 'N':
+			_, err = r.Seek(-5, io.SeekStart)
+		}
+		if err != nil {
+			errs++
+			last = err.Error()
+		}
+	}
+	rest, _ := io.ReadAll(r)
+	return string(rest), errs, last
+}

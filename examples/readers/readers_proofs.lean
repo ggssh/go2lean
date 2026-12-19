@@ -95,4 +95,14 @@ theorem Replay.correct : Replay.spec := by
   go_verify [Replay]
 go_spec Replay.correct
 
+theorem ReplayReader.correct : ReplayReader.spec := by
+  intro s ops
+  go_verify [ReplayReader]
+go_spec ReplayReader.correct
+
+theorem ReplayBytes.correct : ReplayBytes.spec := by
+  intro s ops
+  go_verify [ReplayBytes]
+go_spec ReplayBytes.correct
+
 end examples.readers
