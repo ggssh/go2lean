@@ -256,4 +256,40 @@ theorem byOldest.Less.correct : byOldest.Less.spec := by
   go_verify [byOldest.Less]
 go_spec byOldest.Less.correct
 
+theorem Oldest.correct : Oldest.spec := by
+  intro people
+  go_verify [Oldest]
+go_spec Oldest.correct
+
+theorem Youngest.correct : Youngest.spec := by
+  intro people
+  go_verify [Youngest]
+go_spec Youngest.correct
+
+theorem IsSortedDesc.correct : IsSortedDesc.spec := by
+  intro a
+  go_verify [IsSortedDesc]
+go_spec IsSortedDesc.correct
+
+theorem HasAges.correct : HasAges.spec := by
+  intro people ages
+  go_verify [HasAges]
+go_spec HasAges.correct
+
+theorem CompareAges.correct : CompareAges.spec := by
+  intro a b
+  go_verify [CompareAges]
+go_spec CompareAges.correct
+
+theorem OnePerAge.correct : OnePerAge.spec := by
+  intro people
+  go_verify [OnePerAge]
+go_spec OnePerAge.correct
+
+set_option maxHeartbeats 1000000 in
+theorem FindAge.correct : FindAge.spec := by
+  intro people age
+  go_verify [FindAge]
+go_spec FindAge.correct
+
 end examples.funcs

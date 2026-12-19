@@ -354,4 +354,76 @@ abbrev DoubleThenInc.spec : Prop :=
   ∀ (x : Int64),
     ⦃ (x.toInt ≤ 1000) ∧ (x.toInt ≥ (-1000)) ⦄ DoubleThenInc x ⦃ fun result => result.toInt = ((2 * x.toInt) + 1) ⦄
 
+/-- `func Oldest(people []Person) Person` (funcs.go:263) -/
+def Oldest (people : (Slice Person)) : GoM Person := do
+  return (← Std.slicesMaxFunc people (fun (a : Person) (b : Person) => do
+      return (← Std.cmpCompare a.Age b.Age)))
+
+/-- The contract of `Oldest`. -/
+abbrev Oldest.spec : Prop :=
+  ∀ (people : (Slice Person)),
+    ⦃ (people.size : Int) > 0 ⦄ Oldest people ⦃ fun result => (∃ (i : Int), ((0 ≤ i) ∧ (i < (people.size : Int))) ∧ (((people.at! i.toNat).Age.toInt) = result.Age.toInt)) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (people.size : Int))) → (((people.at! i.toNat).Age.toInt) ≤ result.Age.toInt)) ⦄
+
+/-- `func Youngest(people []Person) Person` (funcs.go:272) -/
+def Youngest (people : (Slice Person)) : GoM Person := do
+  return (← Std.slicesMinFunc people (fun (a : Person) (b : Person) => do
+      return (← Std.cmpCompare a.Age b.Age)))
+
+/-- The contract of `Youngest`. -/
+abbrev Youngest.spec : Prop :=
+  ∀ (people : (Slice Person)),
+    ⦃ (people.size : Int) > 0 ⦄ Youngest people ⦃ fun result => (∃ (i : Int), ((0 ≤ i) ∧ (i < (people.size : Int))) ∧ (((people.at! i.toNat).Age.toInt) = result.Age.toInt)) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (people.size : Int))) → (result.Age.toInt ≤ ((people.at! i.toNat).Age.toInt))) ⦄
+
+/-- `func IsSortedDesc(a []int) bool` (funcs.go:279) -/
+def IsSortedDesc (a : (Slice Int64)) : GoM Bool := do
+  return (← Std.slicesIsSortedFunc a (fun (x : Int64) (y : Int64) => do
+      return (← Std.cmpCompare y x)))
+
+/-- The contract of `IsSortedDesc`. -/
+abbrev IsSortedDesc.spec : Prop :=
+  ∀ (a : (Slice Int64)),
+    ⦃ True ⦄ IsSortedDesc a ⦃ fun result => (result = true) ↔ (∀ (p : Int) (q : Int), (((0 ≤ p) ∧ (p ≤ q)) ∧ (q < (a.size : Int))) → (((a.at! p.toNat).toInt) ≥ ((a.at! q.toNat).toInt))) ⦄
+
+/-- `func HasAges(people []Person, ages []int) bool` (funcs.go:286) -/
+def HasAges (people : (Slice Person)) (ages : (Slice Int64)) : GoM Bool := do
+  return (← Std.slicesEqualFunc people ages (fun (p : Person) (n : Int64) => do
+      return decide (p.Age = n)))
+
+/-- The contract of `HasAges`. -/
+abbrev HasAges.spec : Prop :=
+  ∀ (people : (Slice Person)) (ages : (Slice Int64)),
+    ⦃ True ⦄ HasAges people ages ⦃ fun result => (result = true) ↔ (((people.size : Int) = (ages.size : Int)) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (people.size : Int))) → (((people.at! i.toNat).Age.toInt) = ((ages.at! i.toNat).toInt)))) ⦄
+
+/-- `func CompareAges(a []Person, b []Person) int` (funcs.go:294) -/
+def CompareAges (a : (Slice Person)) (b : (Slice Person)) : GoM Int64 := do
+  return (← Std.slicesCompareFunc a b (fun (p : Person) (q : Person) => do
+      return (← Std.cmpCompare p.Age q.Age)))
+
+/-- The contract of `CompareAges`. -/
+abbrev CompareAges.spec : Prop :=
+  ∀ (a : (Slice Person)) (b : (Slice Person)),
+    ⦃ True ⦄ CompareAges a b ⦃ fun result => (((-1) ≤ result.toInt) ∧ (result.toInt ≤ 1)) ∧ ((result.toInt = 0) ↔ (((a.size : Int) = (b.size : Int)) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (a.size : Int))) → (((a.at! i.toNat).Age.toInt) = ((b.at! i.toNat).Age.toInt))))) ⦄
+
+/-- `func OnePerAge(people []Person) []Person` (funcs.go:302) -/
+def OnePerAge (people : (Slice Person)) : GoM (Slice Person) := do
+  let mut v : (Slice Person) := (← Std.slicesClone people)
+  v := (← Std.slicesCompactFunc v (fun (p : Person) (q : Person) => do
+      return decide (p.Age = q.Age)))
+  return v
+
+/-- The contract of `OnePerAge`. -/
+abbrev OnePerAge.spec : Prop :=
+  ∀ (people : (Slice Person)),
+    ⦃ True ⦄ OnePerAge people ⦃ fun result => ((result.size : Int) ≤ (people.size : Int)) ∧ (((people.size : Int) > 0) → (((result.size : Int) > 0) ∧ (((result.at! (Int.toNat 0)).Name) = ((people.at! (Int.toNat 0)).Name)))) ⦄
+
+/-- `func FindAge(people []Person, age int) (int, bool)` (funcs.go:315) -/
+def FindAge (people : (Slice Person)) (age : Int64) : GoM (Int64 × Bool) := do
+  return (← Std.slicesBinarySearchFunc people age (fun (p : Person) (t : Int64) => do
+      return (← Std.cmpCompare p.Age t)))
+
+/-- The contract of `FindAge`. -/
+abbrev FindAge.spec : Prop :=
+  ∀ (people : (Slice Person)) (age : Int64),
+    ⦃ ∀ (p : Int) (q : Int), (((0 ≤ p) ∧ (p ≤ q)) ∧ (q < (people.size : Int))) → (((people.at! p.toNat).Age.toInt) ≤ ((people.at! q.toNat).Age.toInt)) ⦄ FindAge people age ⦃ fun (result0, result1) => ((0 ≤ result0.toInt) ∧ (result0.toInt ≤ (people.size : Int))) ∧ ((result1 = true) ↔ ((result0.toInt < (people.size : Int)) ∧ (((people.at! result0.toInt.toNat).Age.toInt) = age.toInt))) ∧ (∀ (k : Int), ((0 ≤ k) ∧ (k < result0.toInt)) → (((people.at! k.toNat).Age.toInt) < age.toInt)) ∧ (∀ (k : Int), ((result0.toInt ≤ k) ∧ (k < (people.size : Int))) → (((people.at! k.toNat).Age.toInt) ≥ age.toInt)) ⦄
+
 end examples.funcs
