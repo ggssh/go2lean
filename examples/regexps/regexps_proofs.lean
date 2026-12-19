@@ -10,6 +10,11 @@ open Go2Lean Std.WP
 
 namespace examples.regexps
 
+theorem WhereBytes.correct : WhereBytes.spec := by
+  intro pattern_1 b
+  go_verify [WhereBytes]
+go_spec WhereBytes.correct
+
 theorem Valid.correct : Valid.spec := by
   intro pattern
   go_verify [Valid]

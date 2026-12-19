@@ -1,7 +1,7 @@
 /-
 Models of `regexp` (issue #70): `regexp.Compile`, `regexp.MustCompile`,
 `regexp.MatchString`, `regexp.QuoteMeta` and the methods `MatchString`,
-`FindString`, `FindStringIndex`, `FindStringSubmatch`, `FindStringSubmatchIndex`,
+`FindString`, `FindIndex`, `FindStringIndex`, `FindStringSubmatch`, `FindStringSubmatchIndex`,
 `FindAllString`, `ReplaceAllString`, `ReplaceAllLiteralString`, `NumSubexp`
 and `String` of a `*regexp.Regexp`.
 
@@ -31,6 +31,7 @@ of a compile error has the message of Go and not its fragment.
 | `regexp.Compile(p)`, `regexp.MustCompile(p)` | `Std.regexpCompile`, `Std.regexpMustCompile` |
 | `regexp.MatchString(p, s)`, `regexp.QuoteMeta(s)` | `Std.regexpMatchStringPat`, `Std.regexpQuoteMeta` |
 | `re.MatchString(s)`, `re.FindString(s)` | `Std.regexpMatchString`, `Std.regexpFindString` |
+| `re.FindIndex(b)` | `Std.regexpFindIndex` |
 | `re.FindStringIndex(s)`, `re.FindStringSubmatchIndex(s)` | `Std.regexpFindStringIndex`, `Std.regexpFindStringSubmatchIndex` |
 | `re.FindStringSubmatch(s)`, `re.FindAllString(s, n)` | `Std.regexpFindStringSubmatch`, `Std.regexpFindAllString` |
 | `re.ReplaceAllString(s, r)`, `re.ReplaceAllLiteralString(s, r)` | `Std.regexpReplaceAllString`, `Std.regexpReplaceAllLiteralString` |
@@ -40,6 +41,7 @@ import Go2Lean.Monad
 import Go2Lean.Int
 import Go2Lean.Str
 import Go2Lean.Slice
+import Go2Lean.Sub
 import Go2Lean.Strings
 import Go2Lean.Errors
 
@@ -857,12 +859,23 @@ def regexpFindStringIndex (re : Option Regexp) (s : GoString) : GoM (Slice Int64
     | (rw [length_submatchIndex]; have h := Regexp.ncap_lt ‹Regexp›; omega)
 
 @[spec] theorem regexpFindStringIndex_spec (re : Option Regexp) (s : GoString) :
-    ⦃ re ≠ none ⦄ regexpFindStringIndex re s ⦃ fun _ => True ⦄ := by
+    ⦃ re ≠ none ⦄ regexpFindStringIndex re s ⦃ fun xs => xs.size = 0 ∨ xs.size = 2 ⦄ := by
   vcgen [regexpFindStringIndex, reOrPanic]
   all_goals first
     | (simp; done)
     | (simp_all; done)
-    | (split <;> simp)
+    | (split <;> simp; done)
+    | (rename_i h
+       have len := congrArg List.length h
+       split at len <;> simp only [Array.length_toList, List.length_cons, List.length_nil] at len <;> omega)
+
+/-- Go `re.FindIndex(b)` returns byte offsets, even for invalid UTF-8. -/
+def regexpFindIndex (re : Option Regexp) (b : Slice UInt8) : GoM (Slice Int64) :=
+  regexpFindStringIndex re (GoString.ofSlice b)
+
+@[spec] theorem regexpFindIndex_spec (re : Option Regexp) (b : Slice UInt8) :
+    ⦃ re ≠ none ⦄ regexpFindIndex re b ⦃ fun xs => xs.size = 0 ∨ xs.size = 2 ⦄ :=
+  regexpFindStringIndex_spec re (GoString.ofSlice b)
 
 /-- Go `re.FindAllString(s, n)`. -/
 def regexpFindAllString (re : Option Regexp) (s : GoString) (n : Int64) : GoM (Slice GoString) := do

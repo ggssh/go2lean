@@ -7,6 +7,20 @@ set_option linter.unusedVariables false
 
 namespace examples.regexps
 
+/-- `func WhereBytes(pattern string, b []byte) []int` (index.go:8) -/
+def WhereBytes (pattern_1 : GoString) (b : (Slice UInt8)) : GoM (Slice Int64) := do
+  let r ← Std.regexpCompile pattern_1
+  let re : (Option Go2Lean.Regexp) := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return (default : (Slice Int64))
+  return (← Std.regexpFindIndex re b)
+
+/-- The contract of `WhereBytes`. -/
+abbrev WhereBytes.spec : Prop :=
+  ∀ (pattern_1 : GoString) (b : (Slice UInt8)),
+    ⦃ True ⦄ WhereBytes pattern_1 b ⦃ fun result => ((result.size : Int) = 0) ∨ ((result.size : Int) = 2) ⦄
+
 /-- `func Valid(pattern string) bool` (regexps.go:17) -/
 def Valid (pattern_1 : GoString) : GoM Bool := do
   let r ← Std.regexpCompile pattern_1
