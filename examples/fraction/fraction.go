@@ -11,6 +11,7 @@ import "github.com/kitproj/go2lean/examples/numbers"
 //
 //lean:requires n >= 0 && d > 0
 //lean:ensures  rd >= 0 && rn >= 0
+//lean:weak the contract of Gcd does not say that its result divides n and d: the example is a call of another package
 func Reduce(n, d int) (rn, rd int) {
 	g := numbers.Gcd(n, d)
 	return n / g, d / g

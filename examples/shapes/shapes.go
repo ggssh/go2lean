@@ -43,6 +43,7 @@ func Kind(s Shape) int {
 // SideOf gives the side of a square, and false for other shapes.
 //
 //lean:ensures !ok ==> side == 0
+//lean:ensures s == nil ==> !ok
 func SideOf(s Shape) (side int, ok bool) {
 	sq, ok := s.(Square)
 	if !ok {

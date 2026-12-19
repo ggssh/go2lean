@@ -63,7 +63,7 @@ abbrev Kind.spec : Prop :=
   ∀ (s : Shape),
     ⦃ True ⦄ Kind s ⦃ fun result => ((0 ≤ result.toInt) ∧ (result.toInt ≤ 2)) ∧ ((s = Shape.nil) ↔ (result.toInt = 0)) ⦄
 
-/-- `func SideOf(s Shape) (side int, ok bool)` (shapes.go:46) -/
+/-- `func SideOf(s Shape) (side int, ok bool)` (shapes.go:47) -/
 def SideOf (s : Shape) : GoM (Int64 × Bool) := do
   let mut side : Int64 := 0
   let mut ok : Bool := false
@@ -77,7 +77,7 @@ def SideOf (s : Shape) : GoM (Int64 × Bool) := do
 /-- The contract of `SideOf`. -/
 abbrev SideOf.spec : Prop :=
   ∀ (s : Shape),
-    ⦃ True ⦄ SideOf s ⦃ fun (side, ok) => (¬ (ok = true)) → (side.toInt = 0) ⦄
+    ⦃ True ⦄ SideOf s ⦃ fun (side, ok) => ((¬ (ok = true)) → (side.toInt = 0)) ∧ ((s = Shape.nil) → (¬ (ok = true))) ⦄
 
 /-- The dispatch of `Shape.Area` to the implementations. -/
 @[spec] def Shape.Area (x : Shape) : GoM Int64 :=
@@ -86,7 +86,7 @@ abbrev SideOf.spec : Prop :=
   | .Rect v => Rect.Area v
   | .Square v => Square.Area v
 
-/-- `func UnitArea() int` (shapes.go:57) -/
+/-- `func UnitArea() int` (shapes.go:58) -/
 def UnitArea : GoM Int64 := do
   let s : Shape := Shape.Square ({ S := 1 } : Square)
   return (← Shape.Area s)

@@ -55,6 +55,8 @@ func (p *Port) Unstring(s string) error {
 //
 //lean:requires len(s) < 1000000000000
 //lean:ensures result1 == nil && len(strings.Split(s, ":")) == 1 ==> result0.HostPort == result0.ContainerPort
+//lean:ensures result1 == nil ==> int(result0.ContainerPort) == decimal(strings.Split(s, ":")[0])
+//lean:ensures result1 == nil && len(strings.Split(s, ":")) == 2 ==> int(result0.HostPort) == decimal(strings.Split(s, ":")[1])
 func Parse(s string) (Port, error) {
 	p := &Port{}
 	err := p.Unstring(s)

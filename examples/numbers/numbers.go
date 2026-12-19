@@ -22,12 +22,18 @@ func Gcd(a, b int) int {
 // The loop condition is i <= n/i, not i*i <= n: for n near MaxInt64,
 // i*i overflows and the loop does not stop where it must.
 //
-//lean:ensures !result || n >= 2
+// The contract says what trial division finds: a prime has no divisor d
+// from 2 with d <= n/d, and a number from 2 that is not a prime has one.
+//
+//lean:ensures result ==> n >= 2
+//lean:ensures result ==> forall d int :: 2 <= d && d <= n/d ==> n%d != 0
+//lean:ensures !result && n >= 2 ==> exists d int :: 2 <= d && d <= n/d && n%d == 0
 func IsPrime(n int) bool {
 	if n < 2 {
 		return false
 	}
 	//lean:invariant 2 <= i && i <= n
+	//lean:invariant forall d int :: 2 <= d && d < i ==> n%d != 0
 	//lean:decreases n - i
 	for i := 2; i <= n/i; i++ {
 		if n%i == 0 {

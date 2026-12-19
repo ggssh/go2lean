@@ -130,8 +130,10 @@ func AppendEntry(b []byte, k, v string) []byte {
 //lean:requires len(b) < 100 && len(ks) < 8
 //lean:requires forall i int :: 0 <= i && i < len(ks) ==> len(ks[i]) < 100
 //lean:ensures len(result) >= len(b) + 2*len(ks)
+//lean:ensures len(ks) > 0 ==> len(result) >= len(b) + 3*len(ks) - 1
 func AppendKeys(b []byte, ks []string) []byte {
 	//lean:invariant len(entry(b)) + 2*i <= len(b) && len(b) <= len(entry(b)) + 103*i
+	//lean:invariant i > 0 ==> len(entry(b)) + 3*i - 1 <= len(b)
 	for i, k := range ks {
 		if i > 0 {
 			b = append(b, '.')
@@ -145,7 +147,8 @@ func AppendKeys(b []byte, ks []string) []byte {
 // result of each call in the same variable.
 //
 //lean:requires len(name) < 100 && len(k) < 100 && len(v) < 100
-//lean:ensures len(result) >= len(name) + len(k) + 6
+//lean:ensures len(v) == 0 ==> len(result) == len(name) + len(k) + 7
+//lean:ensures len(v) > 0 ==> len(result) == len(name) + len(k) + len(v) + 10
 func Table(name, k, v string) []byte {
 	var b []byte
 	b = append(b, '[')

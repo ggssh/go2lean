@@ -41,7 +41,7 @@ abbrev Port.Unstring.spec : Prop :=
   ∀ (p : (Option Port)) (s : GoString),
     ⦃ (p ≠ none) ∧ ((s.size : Int) < 1000000000000) ⦄ Port.Unstring p s ⦃ fun (result, p') => (p' ≠ none) ∧ ((result = none) ↔ ((((((Strings.splitSlice s (GoString.ofList [58])).size : Int) ≤ 2) ∧ (0 ≤ (Strconv.decimal ((Strings.splitSlice s (GoString.ofList [58])).at! (Int.toNat 0))))) ∧ ((Strconv.decimal ((Strings.splitSlice s (GoString.ofList [58])).at! (Int.toNat 0))) ≤ 65535)) ∧ ((((Strings.splitSlice s (GoString.ofList [58])).size : Int) = 2) → ((0 ≤ (Strconv.decimal ((Strings.splitSlice s (GoString.ofList [58])).at! (Int.toNat 1)))) ∧ ((Strconv.decimal ((Strings.splitSlice s (GoString.ofList [58])).at! (Int.toNat 1))) ≤ 65535))))) ∧ ((result = none) → (((p'.getD default).ContainerPort.toNat : Int) = (Strconv.decimal ((Strings.splitSlice s (GoString.ofList [58])).at! (Int.toNat 0))))) ∧ (((result = none) ∧ (((Strings.splitSlice s (GoString.ofList [58])).size : Int) = 1)) → (((p'.getD default).HostPort.toNat : Int) = ((p'.getD default).ContainerPort.toNat : Int))) ∧ (((result = none) ∧ (((Strings.splitSlice s (GoString.ofList [58])).size : Int) = 2)) → (((p'.getD default).HostPort.toNat : Int) = (Strconv.decimal ((Strings.splitSlice s (GoString.ofList [58])).at! (Int.toNat 1))))) ∧ ((((Strings.splitSlice s (GoString.ofList [58])).size : Int) > 2) → (result ≠ none)) ⦄
 
-/-- `func Parse(s string) (Port, error)` (port.go:58) -/
+/-- `func Parse(s string) (Port, error)` (port.go:60) -/
 def Parse (s : GoString) : GoM (Port × (Option Go2Lean.Err)) := do
   let mut p : (Option Port) := some ({} : Port)
   let r ← Port.Unstring p s
@@ -52,6 +52,6 @@ def Parse (s : GoString) : GoM (Port × (Option Go2Lean.Err)) := do
 /-- The contract of `Parse`. -/
 abbrev Parse.spec : Prop :=
   ∀ (s : GoString),
-    ⦃ (s.size : Int) < 1000000000000 ⦄ Parse s ⦃ fun (result0, result1) => ((result1 = none) ∧ (((Strings.splitSlice s (GoString.ofList [58])).size : Int) = 1)) → ((result0.HostPort.toNat : Int) = (result0.ContainerPort.toNat : Int)) ⦄
+    ⦃ (s.size : Int) < 1000000000000 ⦄ Parse s ⦃ fun (result0, result1) => (((result1 = none) ∧ (((Strings.splitSlice s (GoString.ofList [58])).size : Int) = 1)) → ((result0.HostPort.toNat : Int) = (result0.ContainerPort.toNat : Int))) ∧ ((result1 = none) → ((result0.ContainerPort.toNat : Int) = (Strconv.decimal ((Strings.splitSlice s (GoString.ofList [58])).at! (Int.toNat 0))))) ∧ (((result1 = none) ∧ (((Strings.splitSlice s (GoString.ofList [58])).size : Int) = 2)) → ((result0.HostPort.toNat : Int) = (Strconv.decimal ((Strings.splitSlice s (GoString.ofList [58])).at! (Int.toNat 1))))) ⦄
 
 end examples.port

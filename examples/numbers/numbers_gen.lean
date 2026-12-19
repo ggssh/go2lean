@@ -29,7 +29,7 @@ abbrev Gcd.spec : Prop :=
   ∀ (a : Int64) (b : Int64),
     ⦃ (a.toInt ≥ 0) ∧ (b.toInt ≥ 0) ⦄ Gcd a b ⦃ fun result => (result.toInt ≥ 0) ∧ ((result.toInt = 0) ↔ ((a.toInt = 0) ∧ (b.toInt = 0))) ⦄
 
-/-- `func IsPrime(n int) bool` (numbers.go:26) -/
+/-- `func IsPrime(n int) bool` (numbers.go:31) -/
 def IsPrime (n : Int64) : GoM Bool := do
   let mut ret : Option Bool := none
   if n < 2 then
@@ -38,7 +38,8 @@ def IsPrime (n : Int64) : GoM Bool := do
   while true
     invariant done =>
       ((2 ≤ i.toInt) ∧ (i.toInt ≤ n.toInt)) ∧
-        (match ret with | none => True | some result => (¬ (result = true)) ∨ (n.toInt ≥ 2)) ∧
+        (∀ (d : Int), ((2 ≤ d) ∧ (d < i.toInt)) → ((Int.tmod n.toInt d) ≠ 0)) ∧
+        (match ret with | none => True | some result => ((result = true) → (n.toInt ≥ 2)) ∧ ((result = true) → (∀ (d : Int), ((2 ≤ d) ∧ (d ≤ (Int.tdiv n.toInt d))) → ((Int.tmod n.toInt d) ≠ 0))) ∧ (((¬ (result = true)) ∧ (n.toInt ≥ 2)) → (∃ (d : Int), ((2 ≤ d) ∧ (d ≤ (Int.tdiv n.toInt d))) ∧ ((Int.tmod n.toInt d) = 0)))) ∧
         (done → ret = none → ¬ (i ≤ (n / i)))
     decreasing (n.toInt - i.toInt).toNat
   do
@@ -56,9 +57,9 @@ def IsPrime (n : Int64) : GoM Bool := do
 /-- The contract of `IsPrime`. -/
 abbrev IsPrime.spec : Prop :=
   ∀ (n : Int64),
-    ⦃ True ⦄ IsPrime n ⦃ fun result => (¬ (result = true)) ∨ (n.toInt ≥ 2) ⦄
+    ⦃ True ⦄ IsPrime n ⦃ fun result => ((result = true) → (n.toInt ≥ 2)) ∧ ((result = true) → (∀ (d : Int), ((2 ≤ d) ∧ (d ≤ (Int.tdiv n.toInt d))) → ((Int.tmod n.toInt d) ≠ 0))) ∧ (((¬ (result = true)) ∧ (n.toInt ≥ 2)) → (∃ (d : Int), ((2 ≤ d) ∧ (d ≤ (Int.tdiv n.toInt d))) ∧ ((Int.tmod n.toInt d) = 0))) ⦄
 
-/-- `func Isqrt(n int) int` (numbers.go:44) -/
+/-- `func Isqrt(n int) int` (numbers.go:50) -/
 def Isqrt (n : Int64) : GoM Int64 := do
   let mut r : Int64 := 0
   while true

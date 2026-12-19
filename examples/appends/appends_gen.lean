@@ -125,18 +125,20 @@ abbrev AppendEntry.spec : Prop :=
   ∀ (b : (Slice UInt8)) (k : GoString) (v : GoString),
     ⦃ (((b.size : Int) < 1000) ∧ ((k.size : Int) < 1000)) ∧ ((v.size : Int) < 1000) ⦄ AppendEntry b k v ⦃ fun result => (((v.size : Int) = 0) → ((result.size : Int) = (((b.size : Int) + (k.size : Int)) + 2))) ∧ (((v.size : Int) > 0) → ((result.size : Int) = ((((b.size : Int) + (k.size : Int)) + 5) + (v.size : Int)))) ⦄
 
-/-- `func AppendKeys(b []byte, ks []string) []byte` (appends.go:133) -/
+/-- `func AppendKeys(b []byte, ks []string) []byte` (appends.go:134) -/
 def AppendKeys (b : (Slice UInt8)) (ks : (Slice GoString)) : GoM (Slice UInt8) := do
   let mut b_1 := b
   let n := ks.len
   let mut i : Int64 := 0
   let b_1_entry := b_1
   let b_1_entry_1 := b_1
+  let b_1_entry_2 := b_1
   while i < n
     invariant done =>
       (0 ≤ i.toInt ∧ i.toInt ≤ n.toInt) ∧
         ((ks.size : Int) = n.toInt) ∧
         ((((b_1_entry.size : Int) + (2 * i.toInt)) ≤ (b_1.size : Int)) ∧ ((b_1.size : Int) ≤ ((b_1_entry_1.size : Int) + (103 * i.toInt)))) ∧
+        ((i.toInt > 0) → ((((b_1_entry_2.size : Int) + (3 * i.toInt)) - 1) ≤ (b_1.size : Int))) ∧
         (done → ¬ i < n)
     decreasing (n.toInt - i.toInt).toNat
   do
@@ -151,9 +153,9 @@ def AppendKeys (b : (Slice UInt8)) (ks : (Slice GoString)) : GoM (Slice UInt8) :
 /-- The contract of `AppendKeys`. -/
 abbrev AppendKeys.spec : Prop :=
   ∀ (b : (Slice UInt8)) (ks : (Slice GoString)),
-    ⦃ (((b.size : Int) < 100) ∧ ((ks.size : Int) < 8)) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (ks.size : Int))) → (((ks.at! i.toNat).size : Int) < 100)) ⦄ AppendKeys b ks ⦃ fun result => (result.size : Int) ≥ ((b.size : Int) + (2 * (ks.size : Int))) ⦄
+    ⦃ (((b.size : Int) < 100) ∧ ((ks.size : Int) < 8)) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (ks.size : Int))) → (((ks.at! i.toNat).size : Int) < 100)) ⦄ AppendKeys b ks ⦃ fun result => ((result.size : Int) ≥ ((b.size : Int) + (2 * (ks.size : Int)))) ∧ (((ks.size : Int) > 0) → ((result.size : Int) ≥ (((b.size : Int) + (3 * (ks.size : Int))) - 1))) ⦄
 
-/-- `func Table(name string, k string, v string) []byte` (appends.go:149) -/
+/-- `func Table(name string, k string, v string) []byte` (appends.go:152) -/
 def Table (name : GoString) (k : GoString) (v : GoString) : GoM (Slice UInt8) := do
   let mut b : (Slice UInt8) := default
   b ← b.push 91
@@ -166,6 +168,6 @@ def Table (name : GoString) (k : GoString) (v : GoString) : GoM (Slice UInt8) :=
 /-- The contract of `Table`. -/
 abbrev Table.spec : Prop :=
   ∀ (name : GoString) (k : GoString) (v : GoString),
-    ⦃ (((name.size : Int) < 100) ∧ ((k.size : Int) < 100)) ∧ ((v.size : Int) < 100) ⦄ Table name k v ⦃ fun result => (result.size : Int) ≥ (((name.size : Int) + (k.size : Int)) + 6) ⦄
+    ⦃ (((name.size : Int) < 100) ∧ ((k.size : Int) < 100)) ∧ ((v.size : Int) < 100) ⦄ Table name k v ⦃ fun result => (((v.size : Int) = 0) → ((result.size : Int) = (((name.size : Int) + (k.size : Int)) + 7))) ∧ (((v.size : Int) > 0) → ((result.size : Int) = ((((name.size : Int) + (k.size : Int)) + (v.size : Int)) + 10))) ⦄
 
 end examples.appends

@@ -7,7 +7,7 @@ set_option linter.unusedVariables false
 
 namespace examples.abs
 
-/-- `func Abs(x int64) int64` (abs.go:15) -/
+/-- `func Abs(x int64) int64` (abs.go:16) -/
 def Abs (x : Int64) : GoM Int64 := do
   if x < 0 then
     return -x
@@ -16,6 +16,6 @@ def Abs (x : Int64) : GoM Int64 := do
 /-- The contract of `Abs`. -/
 abbrev Abs.spec : Prop :=
   ∀ (x : Int64),
-    ⦃ x.toInt ≠ (-9223372036854775808) ⦄ Abs x ⦃ fun result => result.toInt ≥ 0 ⦄
+    ⦃ x.toInt ≠ (-9223372036854775808) ⦄ Abs x ⦃ fun result => (result.toInt ≥ 0) ∧ ((result.toInt = x.toInt) ∨ (result.toInt = (-x.toInt))) ⦄
 
 end examples.abs

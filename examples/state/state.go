@@ -89,6 +89,7 @@ func Append(b *strings.Builder, s string) {
 //
 //lean:requires w != nil
 //lean:ensures true
+//lean:weak the text that fmt.Fprintf writes is not in the model: the contract says that the calls do not panic
 func Report(w *bytes.Buffer, name string, n int) {
 	fmt.Fprintf(w, "%s: %d\n", name, n)
 	fmt.Fprintln(w, "done")
@@ -142,6 +143,7 @@ func FromString(s string) int {
 //
 //lean:requires n >= 0 && n < 1099511627776
 //lean:ensures len(result) == 0
+//lean:weak Grow changes the capacity of the builder, which is not in the model
 func Grow(n int) string {
 	var b strings.Builder
 	b.Grow(n)

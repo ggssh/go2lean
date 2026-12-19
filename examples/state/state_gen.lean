@@ -113,7 +113,7 @@ abbrev Append.spec : Prop :=
   ∀ (b : (Option Go2Lean.Builder)) (s : GoString),
     ⦃ ((b ≠ none) ∧ (((b.getD default).data.size : Int) < 1000)) ∧ ((s.size : Int) < 1000) ⦄ Append b s ⦃ fun b' => ((b'.getD default).data.size : Int) = (((b.getD default).data.size : Int) + (s.size : Int)) ⦄
 
-/-- `func Report(w *bytes.Buffer, name string, n int)` (state.go:92) -/
+/-- `func Report(w *bytes.Buffer, name string, n int)` (state.go:93) -/
 def Report (w : (Option Go2Lean.Buffer)) (name : GoString) (n : Int64) : GoM (Option Go2Lean.Buffer) := do
   let mut w_1 := w
   let r ← Std.bufferFprintfP w_1 (GoString.ofList [37, 115, 58, 32, 37, 100, 10]) [fmtArg "string" name, fmtArg "int" n]
@@ -127,7 +127,7 @@ abbrev Report.spec : Prop :=
   ∀ (w : (Option Go2Lean.Buffer)) (name : GoString) (n : Int64),
     ⦃ w ≠ none ⦄ Report w name n ⦃ fun _ => True ⦄
 
-/-- `func (s *Sink) Line(text string)` (state.go:107) -/
+/-- `func (s *Sink) Line(text string)` (state.go:108) -/
 def Sink.Line (s : (Option Sink)) (text : GoString) : GoM (Option Sink) := do
   let mut s_1 := s
   let r ← Std.bufferWriteString ((← Ptr.get s_1).buf) text
@@ -143,7 +143,7 @@ abbrev Sink.Line.spec : Prop :=
   ∀ (s : (Option Sink)) (text : GoString),
     ⦃ (((s ≠ none) ∧ ((text.size : Int) < 1000)) ∧ ((((s.getD default).buf).data.size : Int) < 1000)) ∧ (((s.getD default).lines.toInt) < 1000) ⦄ Sink.Line s text ⦃ fun s' => (((s'.getD default).lines.toInt) = (((s.getD default).lines.toInt) + 1)) ∧ ((((s'.getD default).buf).data.size : Int) = (((((s.getD default).buf).data.size : Int) + (text.size : Int)) + 1)) ⦄
 
-/-- `func (s *Sink) Text() string` (state.go:117) -/
+/-- `func (s *Sink) Text() string` (state.go:118) -/
 def Sink.Text (s : (Option Sink)) : GoM GoString := do
   return Std.bufferString ((← Ptr.get s).buf)
 
@@ -152,7 +152,7 @@ abbrev Sink.Text.spec : Prop :=
   ∀ (s : (Option Sink)),
     ⦃ s ≠ none ⦄ Sink.Text s ⦃ fun result => (result.size : Int) = (((s.getD default).buf).data.size : Int) ⦄
 
-/-- `func Reset(b *strings.Builder) string` (state.go:125) -/
+/-- `func Reset(b *strings.Builder) string` (state.go:126) -/
 def Reset (b : (Option Go2Lean.Builder)) : GoM (GoString × (Option Go2Lean.Builder)) := do
   let mut b_1 := b
   let s : GoString := Std.builderString (← Ptr.get b_1)
@@ -165,7 +165,7 @@ abbrev Reset.spec : Prop :=
   ∀ (b : (Option Go2Lean.Builder)),
     ⦃ b ≠ none ⦄ Reset b ⦃ fun (result, b') => ((result.size : Int) = ((b.getD default).data.size : Int)) ∧ (((b'.getD default).data.size : Int) = 0) ⦄
 
-/-- `func FromString(s string) int` (state.go:135) -/
+/-- `func FromString(s string) int` (state.go:136) -/
 def FromString (s : GoString) : GoM Int64 := do
   let mut b : (Option Go2Lean.Buffer) := (← Std.bytesNewBufferString s)
   let r ← Std.bufferWriteByteP b 33
@@ -177,7 +177,7 @@ abbrev FromString.spec : Prop :=
   ∀ (s : GoString),
     ⦃ (s.size : Int) < 1000 ⦄ FromString s ⦃ fun result => result.toInt = ((s.size : Int) + 1) ⦄
 
-/-- `func Grow(n int) string` (state.go:145) -/
+/-- `func Grow(n int) string` (state.go:147) -/
 def Grow (n : Int64) : GoM GoString := do
   let mut b : Go2Lean.Builder := {}
   let r ← Std.builderGrow b n

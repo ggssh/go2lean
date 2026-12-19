@@ -23,6 +23,7 @@ func Count(words []string) map[string]int {
 //
 //lean:requires len(counts) <= 1000000
 //lean:ensures  result >= 0
+//lean:weak a contract cannot say the sum of the values of a map: the example is a range over a map
 func Total(counts map[string]int) int {
 	t := 0
 	//lean:invariant 0 <= t

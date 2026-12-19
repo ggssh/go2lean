@@ -8,7 +8,7 @@ set_option linter.unusedVariables false
 
 namespace examples.fraction
 
-/-- `func Reduce(n int, d int) (rn int, rd int)` (fraction.go:14) -/
+/-- `func Reduce(n int, d int) (rn int, rd int)` (fraction.go:15) -/
 def Reduce (n : Int64) (d : Int64) : GoM (Int64 × Int64) := do
   let mut rn : Int64 := 0
   let mut rd : Int64 := 0
@@ -20,7 +20,7 @@ abbrev Reduce.spec : Prop :=
   ∀ (n : Int64) (d : Int64),
     ⦃ (n.toInt ≥ 0) ∧ (d.toInt > 0) ⦄ Reduce n d ⦃ fun (rn, rd) => (rd.toInt ≥ 0) ∧ (rn.toInt ≥ 0) ⦄
 
-/-- `func Shared(examples int, d int) int` (fraction.go:26) -/
+/-- `func Shared(examples int, d int) int` (fraction.go:27) -/
 def Shared (examples : Int64) (d : Int64) : GoM Int64 := do
   return (← _root_.examples.numbers.Gcd examples d)
 

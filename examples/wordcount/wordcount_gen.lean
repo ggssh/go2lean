@@ -34,7 +34,7 @@ abbrev Count.spec : Prop :=
   ∀ (words : (Slice GoString)),
     ⦃ True ⦄ Count words ⦃ fun result => ((result.size : Int) ≤ (words.size : Int)) ∧ (∀ (j : Int), ((0 ≤ j) ∧ (j < (words.size : Int))) → (result.has (words.at! j.toNat) = true)) ∧ (∀ (j : Int), ((0 ≤ j) ∧ (j < (words.size : Int))) → ((1 ≤ ((result.find (words.at! j.toNat)).toInt)) ∧ (((result.find (words.at! j.toNat)).toInt) ≤ (words.size : Int)))) ⦄
 
-/-- `func Total(counts map[string]int) int` (wordcount.go:26) -/
+/-- `func Total(counts map[string]int) int` (wordcount.go:27) -/
 def Total (counts : (GoMap GoString Int64)) : GoM Int64 := do
   let mut t : Int64 := 0
   let xs := counts.orderSlice

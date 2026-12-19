@@ -12,6 +12,7 @@ package abs
 //
 //lean:requires x != -1 << 63
 //lean:ensures  result >= 0
+//lean:ensures  result == x || result == -x
 func Abs(x int64) int64 {
 	if x < 0 {
 		return -x
