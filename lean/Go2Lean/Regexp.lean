@@ -1,7 +1,7 @@
 /-
 Models of `regexp` (issue #70): `regexp.Compile`, `regexp.MustCompile`,
 `regexp.MatchString`, `regexp.QuoteMeta` and the methods `Match`, `MatchString`,
-`FindString`, `FindIndex`, `FindStringIndex`, `FindStringSubmatch`, `FindStringSubmatchIndex`,
+`FindString`, `FindIndex`, `FindStringIndex`, `FindStringSubmatch`, `FindSubmatchIndex`, `FindStringSubmatchIndex`,
 `FindAllString`, `Split`, `ReplaceAllString`, `ReplaceAllLiteralString`, `NumSubexp`
 and `String` of a `*regexp.Regexp`.
 
@@ -32,7 +32,7 @@ of a compile error has the message of Go and not its fragment.
 | `regexp.MatchString(p, s)`, `regexp.QuoteMeta(s)` | `Std.regexpMatchStringPat`, `Std.regexpQuoteMeta` |
 | `re.Match(b)` | `Std.regexpMatch` |
 | `re.MatchString(s)`, `re.FindString(s)` | `Std.regexpMatchString`, `Std.regexpFindString` |
-| `re.FindIndex(b)` | `Std.regexpFindIndex` |
+| `re.FindIndex(b)`, `re.FindSubmatchIndex(b)` | `Std.regexpFindIndex`, `Std.regexpFindSubmatchIndex` |
 | `re.FindStringIndex(s)`, `re.FindStringSubmatchIndex(s)` | `Std.regexpFindStringIndex`, `Std.regexpFindStringSubmatchIndex` |
 | `re.FindStringSubmatch(s)`, `re.FindAllString(s, n)` | `Std.regexpFindStringSubmatch`, `Std.regexpFindAllString` |
 | `re.ReplaceAllString(s, r)`, `re.ReplaceAllLiteralString(s, r)` | `Std.regexpReplaceAllString`, `Std.regexpReplaceAllLiteralString` |
@@ -910,12 +910,28 @@ def regexpFindStringIndex (re : Option Regexp) (s : GoString) : GoM (Slice Int64
   | none => pure default
 
 @[spec] theorem regexpFindStringSubmatchIndex_spec (re : Option Regexp) (s : GoString) :
-    ⦃ re ≠ none ⦄ regexpFindStringSubmatchIndex re s ⦃ fun _ => True ⦄ := by
+    ⦃ re ≠ none ⦄ regexpFindStringSubmatchIndex re s
+    ⦃ fun xs => xs.size = 0 ∨ xs.size = (numSubexp re + 1) * 2 ⦄ := by
   vcgen [regexpFindStringSubmatchIndex, reOrPanic]
   all_goals first
     | (simp; done)
     | (simp_all; done)
     | (rw [length_submatchIndex]; have h := Regexp.ncap_lt ‹Regexp›; omega)
+    | (rename_i hpre hr c hc sl hsl
+       right
+       have h := congrArg List.length hsl
+       rw [length_submatchIndex] at h
+       simpa [numSubexp, hr] using h)
+    | (left; rfl)
+
+/-- Go `re.FindSubmatchIndex(b)` uses byte offsets and pads absent groups with (-1, -1). -/
+def regexpFindSubmatchIndex (re : Option Regexp) (b : Slice UInt8) : GoM (Slice Int64) :=
+  regexpFindStringSubmatchIndex re (GoString.ofSlice b)
+
+@[spec] theorem regexpFindSubmatchIndex_spec (re : Option Regexp) (b : Slice UInt8) :
+    ⦃ re ≠ none ⦄ regexpFindSubmatchIndex re b
+    ⦃ fun xs => xs.size = 0 ∨ xs.size = (numSubexp re + 1) * 2 ⦄ :=
+  regexpFindStringSubmatchIndex_spec re (GoString.ofSlice b)
 
 @[spec] theorem regexpFindStringIndex_spec (re : Option Regexp) (s : GoString) :
     ⦃ re ≠ none ⦄ regexpFindStringIndex re s ⦃ fun xs => xs.size = 0 ∨ xs.size = 2 ⦄ := by

@@ -173,4 +173,9 @@ theorem MatchBytes.correct : MatchBytes.spec := by
   all_goals cases (‹Option Regexp›) <;> simp_all [GoString.ofSlice]
 go_spec MatchBytes.correct
 
+theorem GroupOffsets.correct : GroupOffsets.spec := by
+  intro pattern_1 b
+  go_verify [GroupOffsets]
+go_spec GroupOffsets.correct
+
 end examples.regexps
