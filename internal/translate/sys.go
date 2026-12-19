@@ -455,9 +455,17 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 			term += " " + atom(f.valueAs(a, sig.Params().At(i).Type()))
 		}
 		return term, sysValue, true
-	case "net/url.URL.String", "net/url.URL.Hostname", "net/url.URL.Port", "net/url.URL.EscapedPath", "net/url.URL.IsAbs":
+	case "net/url.URL.Redacted", "net/url.URL.String", "net/url.URL.Hostname", "net/url.URL.Port", "net/url.URL.EscapedPath", "net/url.URL.IsAbs":
 		if sl := t.info.Selections[sel]; sl != nil && len(sl.Index()) > 1 {
 			return t.unsupported(c, "a promoted "+name+" method"), sysValue, true
+		}
+		if name == "Redacted" {
+			// A nil *URL returns "". Go takes the address of a URL value.
+			recv := f.value(sel.X)
+			if !t.isPointer(sel.X) {
+				recv = "some " + atom(recv)
+			}
+			return "Std.urlRedacted " + atom(recv), sysValue, true
 		}
 		return "Std.url" + name + " " + atom(f.valueRecv(sel)), sysValue, true
 	case "regexp.Regexp.MatchString", "regexp.Regexp.FindString", "regexp.Regexp.FindStringIndex",

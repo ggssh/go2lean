@@ -100,4 +100,14 @@ theorem Path.correct : Path.spec := by
   go_verify [Path]
 go_spec Path.correct
 
+theorem Redacted.correct : Redacted.spec := by
+  intro raw
+  go_verify [Redacted]
+go_spec Redacted.correct
+
+theorem RedactUser.correct : RedactUser.spec := by
+  intro name password hasPassword
+  vcgen [RedactUser] <;> simp_all [Url.redacted]
+go_spec RedactUser.correct
+
 end examples.urls
