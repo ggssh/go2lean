@@ -200,3 +200,22 @@ func Path(raw string) string {
 	}
 	return u.EscapedPath()
 }
+
+// Redacted also covers a nil URL when parsing fails.
+//
+//lean:ensures true
+func Redacted(raw string) string {
+	u, _ := url.Parse(raw)
+	return u.Redacted()
+}
+
+// RedactUser shows both the masked URL and the unchanged original.
+//
+//lean:ensures !hasPassword ==> result0 == result1
+func RedactUser(name, password string, hasPassword bool) (string, string) {
+	u := url.URL{Scheme: "https", Host: "example.org", User: url.User(name)}
+	if hasPassword {
+		u.User = url.UserPassword(name, password)
+	}
+	return u.Redacted(), u.String()
+}

@@ -455,18 +455,26 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 			term += " " + atom(f.valueAs(a, sig.Params().At(i).Type()))
 		}
 		return term, sysValue, true
-	case "net/url.URL.String", "net/url.URL.Hostname", "net/url.URL.Port", "net/url.URL.EscapedPath", "net/url.URL.IsAbs":
+	case "net/url.URL.Redacted", "net/url.URL.String", "net/url.URL.Hostname", "net/url.URL.Port", "net/url.URL.EscapedPath", "net/url.URL.IsAbs":
 		if sl := t.info.Selections[sel]; sl != nil && len(sl.Index()) > 1 {
 			return t.unsupported(c, "a promoted "+name+" method"), sysValue, true
 		}
+		if name == "Redacted" {
+			// A nil *URL returns "". Go takes the address of a URL value.
+			recv := f.value(sel.X)
+			if !t.isPointer(sel.X) {
+				recv = "some " + atom(recv)
+			}
+			return "Std.urlRedacted " + atom(recv), sysValue, true
+		}
 		return "Std.url" + name + " " + atom(f.valueRecv(sel)), sysValue, true
-	case "regexp.Regexp.MatchString", "regexp.Regexp.FindString", "regexp.Regexp.FindStringIndex",
-		"regexp.Regexp.FindStringSubmatch", "regexp.Regexp.FindStringSubmatchIndex", "regexp.Regexp.FindAllString",
+	case "regexp.Regexp.Match", "regexp.Regexp.MatchString", "regexp.Regexp.FindString", "regexp.Regexp.FindIndex", "regexp.Regexp.FindStringIndex",
+		"regexp.Regexp.FindStringSubmatch", "regexp.Regexp.FindStringSubmatchIndex", "regexp.Regexp.FindAllString", "regexp.Regexp.Split",
 		"regexp.Regexp.ReplaceAllString", "regexp.Regexp.ReplaceAllLiteralString", "regexp.Regexp.NumSubexp", "regexp.Regexp.String":
 		if sl := t.info.Selections[sel]; sl != nil && len(sl.Index()) > 1 {
 			return t.unsupported(c, "a promoted "+name+" method"), sysValue, true
 		}
-		// The receiver is a pointer: the models panic if it is nil.
+		// Keep the pointer: Split with a zero limit accepts a nil receiver.
 		term := "Std.regexp" + name + " " + atom(f.value(sel.X))
 		for i, a := range c.Args {
 			term += " " + atom(f.valueAs(a, sig.Params().At(i).Type()))

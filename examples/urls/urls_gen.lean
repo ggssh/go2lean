@@ -253,4 +253,28 @@ abbrev Path.spec : Prop :=
   ∀ (raw : GoString),
     ⦃ True ⦄ Path raw ⦃ fun _ => True ⦄
 
+/-- `func Redacted(raw string) string` (urls.go:207) -/
+def Redacted (raw : GoString) : GoM GoString := do
+  let r ← Std.urlParse raw
+  let u : (Option Go2Lean.URL) := r.1
+  return (← Std.urlRedacted u)
+
+/-- The contract of `Redacted`. -/
+abbrev Redacted.spec : Prop :=
+  ∀ (raw : GoString),
+    ⦃ True ⦄ Redacted raw ⦃ fun _ => True ⦄
+
+/-- `func RedactUser(name string, password string, hasPassword bool) (string, string)` (urls.go:215) -/
+def RedactUser (name : GoString) (password : GoString) (hasPassword : Bool) : GoM (GoString × GoString) := do
+  let mut u : Go2Lean.URL := ({ Scheme := (GoString.ofList [104, 116, 116, 112, 115]), Host := (GoString.ofList [101, 120, 97, 109, 112, 108, 101, 46, 111, 114, 103]), User := (← Std.urlUser name) } : Go2Lean.URL)
+  if hasPassword then
+    let v := (← Std.urlUserPassword name password)
+    u := { u with User := v }
+  return ((← Std.urlRedacted (some u)), (← Std.urlString u))
+
+/-- The contract of `RedactUser`. -/
+abbrev RedactUser.spec : Prop :=
+  ∀ (name : GoString) (password : GoString) (hasPassword : Bool),
+    ⦃ True ⦄ RedactUser name password hasPassword ⦃ fun (result0, result1) => (¬ (hasPassword = true)) → (result0 = result1) ⦄
+
 end examples.urls

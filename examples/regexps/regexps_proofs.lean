@@ -10,6 +10,11 @@ open Go2Lean Std.WP
 
 namespace examples.regexps
 
+theorem WhereBytes.correct : WhereBytes.spec := by
+  intro pattern_1 b
+  go_verify [WhereBytes]
+go_spec WhereBytes.correct
+
 theorem Valid.correct : Valid.spec := by
   intro pattern
   go_verify [Valid]
@@ -140,5 +145,32 @@ go_spec limitPattern.correct
 theorem Limits.correct : Limits.spec := by
   go_verify [Limits]
 go_spec Limits.correct
+
+theorem Split.correct : Split.spec := by
+  intro pattern_1 s n
+  vcgen [Split]
+  all_goals first | (simp_all; done) | omega | skip
+  rename_i h hn
+  rw [Re.splitLimit, ite_eq_right (by omega)] at h
+  have bound := Int.ofNat_le.mpr h
+  rw [Int.toNat_of_nonneg hn] at bound
+  exact bound
+go_spec Split.correct
+
+theorem SplitEmpty.correct : SplitEmpty.spec := by
+  intro s n
+  vcgen [SplitEmpty] <;> first | decide +kernel | simp_all
+go_spec SplitEmpty.correct
+
+theorem SplitZero.correct : SplitZero.spec := by
+  intro s
+  vcgen [SplitZero] <;> simp_all [Re.splitLimit]
+go_spec SplitZero.correct
+
+theorem MatchBytes.correct : MatchBytes.spec := by
+  intro pattern_1 b
+  vcgen [MatchBytes]
+  all_goals cases (‹Option Regexp›) <;> simp_all [GoString.ofSlice]
+go_spec MatchBytes.correct
 
 end examples.regexps

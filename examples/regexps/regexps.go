@@ -404,3 +404,40 @@ func Limits() []bool {
 	}
 	return out
 }
+
+// Split gives at most n fields for a nonnegative limit.
+//
+//lean:ensures n >= 0 ==> len(result) <= n
+func Split(pattern, s string, n int) []string {
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		return nil
+	}
+	return re.Split(s, n)
+}
+
+// SplitEmpty separates runes, including invalid UTF-8 bytes.
+//
+//lean:ensures true
+func SplitEmpty(s string, n int) []string {
+	return regexp.MustCompile("").Split(s, n)
+}
+
+// SplitZero returns before reading the receiver, even when it is nil.
+//
+//lean:ensures len(result) == 0
+func SplitZero(s string) []string {
+	var re *regexp.Regexp
+	return re.Split(s, 0)
+}
+
+// MatchBytes compares the byte and string methods on the same input.
+//
+//lean:ensures result0 == result1
+func MatchBytes(pattern string, b []byte) (bool, bool) {
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		return false, false
+	}
+	return re.Match(b), re.MatchString(string(b))
+}
