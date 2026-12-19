@@ -622,6 +622,7 @@ func writeAliasPkg(t *testing.T, dir string, cases []aliasCase) {
 // TestAliasing is the differential test of aliasing (issue #104). The
 // cases of summary_test.go call helpers (issue #88).
 func TestAliasing(t *testing.T) {
+	t.Parallel()
 	lean := needLean(t)
 	cases := append(aliasCases(), placeCases()...)
 	cases = append(cases, sumCases()...)

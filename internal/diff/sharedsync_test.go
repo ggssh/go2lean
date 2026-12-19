@@ -20,6 +20,7 @@ import (
 // contract; it still proves that the function does not panic, so the
 // failure is the contract and not the model.
 func TestSharedSync(t *testing.T) {
+	t.Parallel()
 	lean, err := filepath.Abs(needLean(t))
 	if err != nil {
 		t.Fatal(err)
@@ -79,6 +80,7 @@ func TestSharedSync(t *testing.T) {
 // one goroutine, the compiled model of Std.syncShared is the value that the
 // goroutine knows, so the model gives what Go gives.
 func TestSharedSyncRuns(t *testing.T) {
+	t.Parallel()
 	lean := needLean(t)
 	rep, err := Run(filepath.Join("testdata", "sharedsync"), Options{LeanDir: lean, Cases: 30, Seed: 1})
 	if err != nil {

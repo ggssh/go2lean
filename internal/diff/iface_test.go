@@ -154,6 +154,7 @@ func Apply(i uint8, x int8) int { return pick(int(i % 4))(int(x)) }
 // TestIfaceAssertions is the differential test of the assertions to an
 // interface on an any and of the named types of a function (issue #61).
 func TestIfaceAssertions(t *testing.T) {
+	t.Parallel()
 	lean := needLean(t)
 	dir := t.TempDir()
 	files := map[string]string{

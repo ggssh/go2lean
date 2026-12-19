@@ -122,6 +122,10 @@ func Refute(dir, name string, args []string, leanDir string) (*Refutation, error
 	if err != nil {
 		return nil, err
 	}
+	// Refute makes text with testPkg up to its end, the Lean and Go runs
+	// included.
+	testPkgMu.Lock()
+	defer testPkgMu.Unlock()
 	testPkg = res.Package
 	var fn *translate.Func
 	var names []string

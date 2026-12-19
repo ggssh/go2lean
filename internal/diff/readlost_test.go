@@ -19,6 +19,7 @@ import (
 // it does not; go_verify still proves that each caller does not panic, so
 // the failure is the contract and not the model.
 func TestReadNotLost(t *testing.T) {
+	t.Parallel()
 	lean, err := filepath.Abs(needLean(t))
 	if err != nil {
 		t.Fatal(err)

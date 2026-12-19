@@ -11,6 +11,7 @@ import (
 // the slice back, so a caller kept its old bytes in the model, and Go had
 // the new ones: Caller gave 0 in Lean and the first byte of s in Go.
 func TestReadInto(t *testing.T) {
+	t.Parallel()
 	lean := needLean(t)
 	rep, err := Run(filepath.Join("testdata", "readinto"), Options{LeanDir: lean, Cases: 30, Seed: 1})
 	if err != nil {

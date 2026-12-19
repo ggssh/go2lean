@@ -16,24 +16,29 @@ func needLean(t *testing.T) string {
 
 // TestExamples runs the differential test on the examples. They must agree.
 func TestExamples(t *testing.T) {
+	t.Parallel()
 	lean := needLean(t)
 	for _, ex := range []string{"abs", "numbers", "features", "binsearch", "sort", "semantics", "shapes", "parse", "wordcount", "text", "textmore", "textbytes", "port", "httpget", "probe", "errs", "collections", "stdcalls", "../std/utf8", "../std/unicode", "../std/bits", "funcs", "strfuncs", "lang", "iosync", "state", "floats", "clock", "syncs", "urls", "regexps", "osfiles", "readers", "timefuncs", "borrow", "moves", "aliases", "summaries", "appends", "funcfields", "progress", "statuses", "replacer"} {
-		rep, err := Run(filepath.Join("..", "..", "examples", ex), Options{LeanDir: lean, Cases: 30, Seed: 1})
-		if err != nil {
-			t.Fatalf("%s: %v", ex, err)
-		}
-		if rep.Calls == 0 {
-			t.Errorf("%s: no calls", ex)
-		}
-		for _, m := range rep.Mismatches {
-			t.Errorf("%s: %s: Go %s, Lean %s", ex, m.Call, m.Go, m.Lean)
-		}
+		t.Run(ex, func(t *testing.T) {
+			t.Parallel()
+			rep, err := Run(filepath.Join("..", "..", "examples", ex), Options{LeanDir: lean, Cases: 30, Seed: 1})
+			if err != nil {
+				t.Fatalf("%s: %v", ex, err)
+			}
+			if rep.Calls == 0 {
+				t.Errorf("%s: no calls", ex)
+			}
+			for _, m := range rep.Mismatches {
+				t.Errorf("%s: %s: Go %s, Lean %s", ex, m.Call, m.Go, m.Lean)
+			}
+		})
 	}
 }
 
 // TestFindsDefect is the exit test of issue #4: a translator that translates
 // < as ≤ must give different results.
 func TestFindsDefect(t *testing.T) {
+	t.Parallel()
 	lean := needLean(t)
 	rep, err := Run(filepath.Join("..", "..", "examples", "features"),
 		Options{LeanDir: lean, Cases: 30, Seed: 1, Defect: "lt-as-le"})

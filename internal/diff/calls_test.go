@@ -588,6 +588,7 @@ func switchCallCases() []aliasCase {
 
 // TestCallsInCasesAndRanges is the differential test of issue #68.
 func TestCallsInCasesAndRanges(t *testing.T) {
+	t.Parallel()
 	lean := needLean(t)
 	cases := append(switchCallCases(), rangeCallCases()...)
 	cases = append(cases, rcEscapes...)

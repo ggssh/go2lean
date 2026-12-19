@@ -9,6 +9,7 @@ import (
 // placeholders that the compiled model reached (issue #144) and the axioms
 // of a proof.
 func TestRefuteOutput(t *testing.T) {
+	t.Parallel()
 	out := "GO2LEAN-PLACEHOLDER parseDurationValue\nPRE true\nGO2LEAN-PLACEHOLDER parseDurationError\nGO2LEAN-PLACEHOLDER parseDurationValue\nRESULT 0\n"
 	if got, want := placeholdersIn(out), []string{"parseDurationError", "parseDurationValue"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("placeholdersIn = %v, want %v", got, want)
