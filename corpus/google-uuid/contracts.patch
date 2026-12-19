@@ -1,0 +1,104 @@
+diff --git a/dce.go b/dce.go
+index fa820b9..6b81856 100644
+--- a/dce.go
++++ b/dce.go
+@@ -57,6 +57,8 @@ func NewDCEGroup() (UUID, error) {
+ 
+ // Domain returns the domain for a Version 2 UUID.  Domains are only defined
+ // for Version 2 UUIDs.
++//
++//lean:requires len(uuid) == 16
+ func (uuid UUID) Domain() Domain {
+ 	return Domain(uuid[9])
+ }
+diff --git a/uuid.go b/uuid.go
+index 5232b48..2cfcf5e 100644
+--- a/uuid.go
++++ b/uuid.go
+@@ -65,6 +65,8 @@ func IsInvalidLengthError(err error) bool {
+ // e.g.  {xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}.  Only the middle 36 bytes are
+ // examined in the latter case.  Parse should not be used to validate strings as
+ // it parses non-standard encodings as indicated above.
++//
++//lean:ensures result1 == nil ==> (len(s) == 32 || len(s) == 36 || len(s) == 38 || len(s) == 45)
+ func Parse(s string) (UUID, error) {
+ 	var uuid UUID
+ 	switch len(s) {
+@@ -85,6 +87,7 @@ func Parse(s string) (UUID, error) {
+ 	// xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+ 	case 32:
+ 		var ok bool
++		//lean:invariant len(uuid) == 16 && len(s) == 32
+ 		for i := range uuid {
+ 			uuid[i], ok = xtob(s[i*2], s[i*2+1])
+ 			if !ok {
+@@ -100,6 +103,7 @@ func Parse(s string) (UUID, error) {
+ 	if s[8] != '-' || s[13] != '-' || s[18] != '-' || s[23] != '-' {
+ 		return uuid, errors.New("invalid UUID format")
+ 	}
++	//lean:invariant len(uuid) == 16 && len(s) >= 36
+ 	for i, x := range [16]int{
+ 		0, 2, 4, 6,
+ 		9, 11,
+@@ -163,6 +167,8 @@ func ParseBytes(b []byte) (UUID, error) {
+ 
+ // MustParse is like Parse but panics if the string cannot be parsed.
+ // It simplifies safe initialization of global variables holding compiled UUIDs.
++//
++//lean:may_panic
+ func MustParse(s string) UUID {
+ 	uuid, err := Parse(s)
+ 	if err != nil {
+@@ -179,6 +185,8 @@ func FromBytes(b []byte) (uuid UUID, err error) {
+ }
+ 
+ // Must returns uuid if err is nil and panics otherwise.
++//
++//lean:may_panic
+ func Must(uuid UUID, err error) UUID {
+ 	if err != nil {
+ 		panic(err)
+@@ -192,6 +200,8 @@ func Must(uuid UUID, err error) UUID {
+ //   xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+ //   {xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}
+ // It returns an error if the format is invalid, otherwise nil.
++//
++//lean:ensures result == nil ==> (len(s) == 32 || len(s) == 36 || len(s) == 38 || len(s) == 45)
+ func Validate(s string) error {
+ 	switch len(s) {
+ 	// Standard UUID format
+@@ -213,6 +223,8 @@ func Validate(s string) error {
+ 
+ 	// UUID without hyphens
+ 	case 32:
++		//lean:invariant 0 <= i && i % 2 == 0 && len(s) == 32
++		//lean:decreases len(s) - i
+ 		for i := 0; i < len(s); i += 2 {
+ 			_, ok := xtob(s[i], s[i+1])
+ 			if !ok {
+@@ -229,6 +241,7 @@ func Validate(s string) error {
+ 		if s[8] != '-' || s[13] != '-' || s[18] != '-' || s[23] != '-' {
+ 			return errors.New("invalid UUID format")
+ 		}
++		//lean:invariant len(s) == 36
+ 		for _, x := range []int{0, 2, 4, 6, 9, 11, 14, 16, 19, 21, 24, 26, 28, 30, 32, 34} {
+ 			if _, ok := xtob(s[x], s[x+1]); !ok {
+ 				return errors.New("invalid UUID format")
+@@ -269,6 +282,8 @@ func encodeHex(dst []byte, uuid UUID) {
+ }
+ 
+ // Variant returns the variant encoded in uuid.
++//
++//lean:requires len(uuid) == 16
+ func (uuid UUID) Variant() Variant {
+ 	switch {
+ 	case (uuid[8] & 0xc0) == 0x80:
+@@ -283,6 +298,8 @@ func (uuid UUID) Variant() Variant {
+ }
+ 
+ // Version returns the version of uuid.
++//
++//lean:requires len(uuid) == 16
+ func (uuid UUID) Version() Version {
+ 	return Version(uuid[6] >> 4)
+ }

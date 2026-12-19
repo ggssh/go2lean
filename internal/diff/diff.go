@@ -682,14 +682,14 @@ func (g *gen) anyValue() value {
 	n := g.rng.Intn(len(g.anyCases) + 2)
 	switch {
 	case n == len(g.anyCases):
-		return value{goLit: "any(nil)", leanLit: "GoAny.nil", show: "nil"}
+		return value{goLit: "interface{}(nil)", leanLit: "GoAny.nil", show: "nil"}
 	case n > len(g.anyCases):
 		v := g.value(types.Universe.Lookup("error").Type())
-		return value{goLit: "any(" + v.goLit + ")", leanLit: "(GoAny.ofError " + v.leanLit + ")", show: v.show}
+		return value{goLit: "interface{}(" + v.goLit + ")", leanLit: "(GoAny.ofError " + v.leanLit + ")", show: v.show}
 	}
 	c := g.anyCases[n]
 	v := g.value(c.Type)
-	return value{goLit: "any(" + v.goLit + ")", leanLit: "(GoAny." + c.Ctor + " " + v.leanLit + ")", show: v.show}
+	return value{goLit: "interface{}(" + v.goLit + ")", leanLit: "(GoAny." + c.Ctor + " " + v.leanLit + ")", show: v.show}
 }
 
 // str makes a string input: often digits and letters, sometimes a rune of
@@ -1031,6 +1031,10 @@ func goCall(fn translate.Func, args []value) string {
 				// A named type such as time.Duration has a String method that the
 				// model does not run: show the value of its underlying type.
 				shown[i] = "fmt.Sprint(" + b.Name() + "(" + s + "))"
+			} else if u := basicContainer(sig.Results().At(i).Type()); u != "" {
+				// So is a named array or slice of a basic type, such as
+				// uuid.UUID ([16]byte), whose String method the model does not run.
+				shown[i] = "fmt.Sprint((" + u + ")(" + s + "))"
 			}
 		}
 	}
@@ -1261,4 +1265,28 @@ func (r *Report) Print(w io.Writer, dir string) {
 	for _, m := range r.Mismatches {
 		fmt.Fprintf(w, "  %s\n    Go:   %s\n    Lean: %s\n", m.Call, m.Go, m.Lean)
 	}
+}
+
+// basicContainer gives the Go text of the underlying type of a named array or
+// slice type whose elements are of a basic type that is not named, such as
+// [16]uint8 for uuid.UUID, and "" for any other type. fmt.Sprint of the
+// underlying type prints the elements, as the Lean side does, and not the
+// text of a String method of the named type.
+func basicContainer(t types.Type) string {
+	if _, named := types.Unalias(t).(*types.Named); !named {
+		return ""
+	}
+	var elem types.Type
+	switch u := t.Underlying().(type) {
+	case *types.Array:
+		elem = u.Elem()
+	case *types.Slice:
+		elem = u.Elem()
+	default:
+		return ""
+	}
+	if b, ok := types.Unalias(elem).(*types.Basic); !ok || b.Info()&types.IsFloat != 0 {
+		return ""
+	}
+	return types.TypeString(t.Underlying(), nil)
 }

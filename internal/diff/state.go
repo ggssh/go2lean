@@ -119,7 +119,7 @@ func (g *gen) stateValue(kind string) value {
 }
 
 // goShowHelper prints the values of those types, as the Lean side does.
-const goShowHelper = `func go2leanShow(x any) string {
+const goShowHelper = `func go2leanShow(x interface{}) string {
 	switch v := x.(type) {
 	case *bytes.Buffer:
 		if v == nil {

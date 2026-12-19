@@ -15,6 +15,8 @@
 | `examples/<dir>/<pkg>_proofs.lean` | The proofs of its contracts |
 | `lakefile.toml`, `lean-toolchain` | The Lake project of this Go module, which builds the Lean files of the examples. It requires the library in `lean/` |
 | `lean/scripts/CheckAxioms.lean` | Fails if a proof uses `sorry` or an axiom other than the standard three, or if a contract has no proof |
+| `corpus/` | Popular Go modules at pinned versions, with contracts as patches and proofs ([corpus/README.md](corpus/README.md)). `make corpus` checks them; it is not a part of `make test` |
+| `scripts/corpus.sh` | The runner of `make corpus` |
 
 ## Build and check
 

@@ -1,5 +1,5 @@
 # Run the same checks as CI.
-.PHONY: all test go lean
+.PHONY: all test go lean corpus
 
 # The modules of the library to check: the library, and the proofs of the
 # copies of standard library packages in std/.
@@ -29,3 +29,10 @@ lean:
 	lake build && lake env lean --run lean/scripts/CheckAxioms.lean
 	lake env lean --run lean/scripts/CheckAxioms.lean $(SPIKE)
 	go test $(foreach p,$(LEAN_GO_PKGS),./$(p)/)
+
+# The corpus of popular Go modules (corpus/, issue #255 item 4): fetch each one
+# at its pinned version, add the contracts of its patch (comments only), and
+# run check, run-diff, needs -all and the probes. Not a part of test.
+corpus:
+	cd lean && lake build
+	./scripts/corpus.sh
