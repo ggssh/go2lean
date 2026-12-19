@@ -220,4 +220,9 @@ theorem Slug.correct : Slug.spec := by
   go_verify [Slug]
 go_spec Slug.correct
 
+theorem ToValidUTF8.correct : ToValidUTF8.spec := by
+  intro s repl
+  go_verify [ToValidUTF8]
+go_spec ToValidUTF8.correct
+
 end examples.textmore

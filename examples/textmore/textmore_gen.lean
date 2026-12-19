@@ -295,4 +295,13 @@ abbrev Slug.spec : Prop :=
   ∀ (s : GoString),
     ⦃ (s.size : Int) < 1000000 ⦄ Slug s ⦃ fun _ => True ⦄
 
+/-- `func ToValidUTF8(s string, repl string) string` (textmore.go:274) -/
+def ToValidUTF8 (s : GoString) (repl : GoString) : GoM GoString := do
+  return (← Std.stringsToValidUTF8 s repl)
+
+/-- The contract of `ToValidUTF8`. -/
+abbrev ToValidUTF8.spec : Prop :=
+  ∀ (s : GoString) (repl : GoString),
+    ⦃ (s.size : Int) < 1000000000000 ⦄ ToValidUTF8 s repl ⦃ fun result => ((repl.size : Int) = 0) → ((result.size : Int) ≤ (s.size : Int)) ⦄
+
 end examples.textmore

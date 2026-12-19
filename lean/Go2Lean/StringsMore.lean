@@ -12,6 +12,7 @@ of `strings` and `strconv`, and the conversions between strings and runes.
 | `strings.IndexByte(s, c)` | `Std.stringsIndexByte` (`Strings.indexByteGo`) |
 | `strings.Repeat(s, count)` | `Std.stringsRepeat` (`Strings.repeatBytes`) |
 | `strings.Fields(s)` | `Std.stringsFields` (`Strings.fields`) |
+| `strings.ToValidUTF8(s, repl)` | `Std.stringsToValidUTF8` (`Strings.toValidUTF8`) |
 | `strings.ToUpper(s)` | `Std.stringsToUpper` (`Strings.toUpper`) |
 | `strings.EqualFold(s, t)` | `Std.stringsEqualFold` (`Strings.equalFold`) |
 | `strings.Trim(s, cutset)` | `Std.stringsTrim` (`Strings.trim`) |
@@ -1364,6 +1365,74 @@ def ofRunes (p : Slice Int32) : GoM GoString :=
 
 end GoString
 
+/-! ## `strings.ToValidUTF8` -/
+
+namespace Strings
+
+/-- The bytes of `strings.ToValidUTF8(s, repl)` from byte `i` of `b`. A byte
+of a run that is not valid UTF-8 is dropped, and the run is replaced once by
+`repl`: `inv` says that the byte before `i` was in such a run. A valid rune,
+also U+FFFD written as three bytes, is kept. -/
+def toValidUTF8Bytes (b : Array UInt8) (repl : List UInt8) (i : Nat) (inv : Bool) : List UInt8 :=
+  if h : i < b.size then
+    if b[i] < 128 then b[i] :: toValidUTF8Bytes b repl (i + 1) false
+    else
+      let w := max (GoString.decodeAt b i).2 1
+      if w = 1 then (if inv then [] else repl) ++ toValidUTF8Bytes b repl (i + 1) true
+      else (b.extract i (i + w)).toList ++ toValidUTF8Bytes b repl (i + w) false
+  else []
+termination_by b.size - i
+decreasing_by
+  all_goals first
+    | omega
+    | have : 1 ≤ max (GoString.decodeAt b i).2 1 := Nat.le_max_right _ _; omega
+
+/-- Go `strings.ToValidUTF8(s, replacement)`. -/
+def toValidUTF8 (s repl : GoString) : GoString :=
+  GoString.ofBytes (toValidUTF8Bytes s.data repl.data.toList 0 false)
+
+
+/-- The result has at most `repl.length + 1` bytes for each byte of the input. -/
+theorem toValidUTF8Bytes_length (b : Array UInt8) (repl : List UInt8) (i : Nat) (inv : Bool) :
+    (toValidUTF8Bytes b repl i inv).length ≤ (b.size - i) * (repl.length + 1) := by
+  fun_induction toValidUTF8Bytes b repl i inv
+  · rename_i i inv h1 h2 ih
+    simp only [List.length_cons]
+    rw [show b.size - i = (b.size - (i + 1)) + 1 by omega, Nat.succ_mul]
+    omega
+  · rename_i i inv h1 h2 w hw ih
+    rw [show b.size - i = (b.size - (i + 1)) + 1 by omega, Nat.succ_mul]
+    split <;> simp only [List.length_append, List.length_nil] <;> omega
+  · rename_i i inv h1 h2 w hne ih
+    simp only [List.length_append, Array.length_toList, Array.size_extract]
+    have hw1 : 1 ≤ w := Nat.le_max_right _ _
+    have hwk : w ≤ w * (repl.length + 1) := Nat.le_mul_of_pos_right _ (by omega)
+    by_cases hle : i + w ≤ b.size
+    · rw [show b.size - i = (b.size - (i + w)) + w by omega, Nat.add_mul]
+      omega
+    · have : b.size - (i + w) = 0 := by omega
+      rw [this, Nat.zero_mul] at ih
+      have hm : b.size - i ≤ (b.size - i) * (repl.length + 1) := Nat.le_mul_of_pos_right _ (by omega)
+      omega
+  · simp
+
+/-- A string of ASCII bytes is unchanged. -/
+theorem toValidUTF8Bytes_ascii (b : Array UInt8) (repl : List UInt8) (i : Nat) (inv : Bool)
+    (h : ∀ j, i ≤ j → ∀ hj : j < b.size, b[j] < 128) :
+    toValidUTF8Bytes b repl i inv = b.toList.drop i := by
+  fun_induction toValidUTF8Bytes b repl i inv
+  · rename_i i inv h1 h2 ih
+    rw [ih (fun j hj hj' => h j (by omega) hj'), List.drop_eq_getElem_cons (i := i) (by rw [Array.length_toList]; exact h1)]
+    simp
+  · rename_i i inv h1 h2 w hw ih
+    exact absurd (h i (Nat.le_refl _) h1) h2
+  · rename_i i inv h1 h2 w hne ih
+    exact absurd (h i (Nat.le_refl _) h1) h2
+  · rename_i i inv h1
+    rw [List.drop_eq_nil_of_le (by rw [Array.length_toList]; omega)]
+
+end Strings
+
 /-! ## Facts for contracts -/
 
 namespace Strings
@@ -1768,6 +1837,36 @@ def stringsRepeat (s : GoString) (count : GoInt) : GoM GoString :=
     | (simp only [List.size_toArray]; omega)
     | (exfalso; have := hfit (by omega) (by omega); omega)
     | strings_spec_close
+
+/-- Go `strings.ToValidUTF8(s, replacement)`. -/
+def stringsToValidUTF8 (s repl : GoString) : GoM GoString := pure (Strings.toValidUTF8 s repl)
+
+@[spec] theorem stringsToValidUTF8_spec (s repl : GoString) :
+    ⦃ True ⦄ stringsToValidUTF8 s repl
+    ⦃ fun r => r = Strings.toValidUTF8 s repl ∧ (repl.size = 0 → r.size ≤ s.size) ∧
+        ((∀ j, ∀ hj : j < s.data.size, s.data[j] < 128) → r = s) ⦄ := by
+  have hlen := Strings.toValidUTF8Bytes_length s.data repl.data.toList 0 false
+  have hs := s.size_lt
+  vcgen [stringsToValidUTF8]
+  · rename_i h0
+    have hr : repl.data.toList.length = 0 := by simpa using h0
+    rw [hr, Nat.sub_zero, Nat.zero_add, Nat.mul_one] at hlen
+    have hfit : (Strings.toValidUTF8Bytes s.data repl.data.toList 0 false).length < 2 ^ 63 := by omega
+    have h2 := congrArg List.length (GoString.ofBytes_data hfit)
+    simp only [Array.length_toList] at h2
+    show (GoString.ofBytes (Strings.toValidUTF8Bytes s.data repl.data.toList 0 false)).data.size ≤ s.data.size
+    omega
+  · rename_i ha
+    have hc := Strings.toValidUTF8Bytes_ascii s.data repl.data.toList 0 false (fun j _ hj => ha j hj)
+    have hfit : (Strings.toValidUTF8Bytes s.data repl.data.toList 0 false).length < 2 ^ 63 := by rw [hc]; simpa using hs
+    have hd : (GoString.ofBytes (Strings.toValidUTF8Bytes s.data repl.data.toList 0 false)).data.toList = s.data.toList := by
+      rw [GoString.ofBytes_data hfit, hc, List.drop_zero]
+    have hdata : (GoString.ofBytes (Strings.toValidUTF8Bytes s.data repl.data.toList 0 false)).data = s.data := Array.ext' hd
+    show GoString.ofBytes (Strings.toValidUTF8Bytes s.data repl.data.toList 0 false) = s
+    generalize GoString.ofBytes (Strings.toValidUTF8Bytes s.data repl.data.toList 0 false) = r at hdata ⊢
+    cases r
+    cases s
+    simp_all
 
 /-- Go `strings.Fields(s)`. -/
 def stringsFields (s : GoString) : GoM (Slice GoString) := pure (Strings.fieldsSlice s)

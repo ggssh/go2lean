@@ -602,6 +602,7 @@ var stdModels = map[string]stdModel{
 	"strings.ToUpper":       {lean: "Std.stringsToUpper", contract: "Strings.toUpper"},
 	"strings.EqualFold":     {lean: "Std.stringsEqualFold", contract: "Strings.equalFold"},
 	"strings.Fields":        {lean: "Std.stringsFields", contract: "Strings.fieldsSlice"},
+	"strings.ToValidUTF8":   {lean: "Std.stringsToValidUTF8", contract: "Strings.toValidUTF8"},
 	"strings.Join":          {lean: "Std.stringsJoin"},
 	"strings.Replace":       {lean: "Std.stringsReplace"},
 	"strings.ReplaceAll":    {lean: "Std.stringsReplaceAll", contract: "Strings.replaceAll"},

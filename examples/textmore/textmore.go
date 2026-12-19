@@ -266,3 +266,11 @@ func RunesRoundTrip(s string) string {
 func Slug(s string) string {
 	return strings.ReplaceAll(strings.ToLower(strings.TrimSpace(s)), " ", "-")
 }
+
+// ToValidUTF8 is strings.ToValidUTF8.
+//
+//lean:requires len(s) < 1000000000000
+//lean:ensures len(repl) == 0 ==> len(result) <= len(s)
+func ToValidUTF8(s, repl string) string {
+	return strings.ToValidUTF8(s, repl)
+}
