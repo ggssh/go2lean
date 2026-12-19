@@ -16,6 +16,6 @@ def Run.system : Conc.Sys := { main := 0, funcs := [
       .assign 1 (.lit (-1)),
       .send (.var 1) (.lit 1),
       .recv (.var 0) 2 3,
-      .halt] }] }
+      .ret []] }] }
 
 end sysnilchan

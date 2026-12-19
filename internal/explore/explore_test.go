@@ -86,6 +86,70 @@ func TestPanicCall(t *testing.T) {
 	}
 }
 
+// TestSelectAndCalls is the exit test of step 2 of docs/design/tla.md: the
+// worker pool of examples/cancel has no deadlock and no lost job for each
+// point where the environment stops it (examples.cancel.Run.safe proves
+// it), and the search finds the job that the worker of cancelbad drops.
+func TestSelectAndCalls(t *testing.T) {
+	res, err := Run(filepath.Join("..", "..", "examples", "cancel"), lean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 1 || !res[0].OK {
+		t.Fatalf("cancel: %+v", res)
+	}
+	res, err = Run(filepath.Join("testdata", "cancelbad"), lean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The trace goes through the function that Run calls, and ends at the
+	// panic of the check.
+	if len(res) != 1 || res[0].OK || !strings.Contains(res[0].Output, "PANIC") ||
+		!strings.Contains(res[0].Output, "goroutine 0 (submit)") || !strings.Contains(res[0].Output, "cancelbad.go:41") {
+		t.Fatalf("cancelbad: the lost job was not found: %+v", res)
+	}
+}
+
+// TestSelectRules checks the rules of select in the model against what Go
+// does: each system of testdata/selects says what it must give.
+func TestSelectRules(t *testing.T) {
+	res, err := Run(filepath.Join("testdata", "selects"), lean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"Ready":              "no deadlock and no panic",
+		"DefaultWithPartner": "PANIC",
+		"CaseWithPartner":    "PANIC",
+		"Both":               "PANIC",
+		"Blocked":            "DEADLOCK",
+		"SendClosed":         "PANIC",
+		"Loop":               "no deadlock and no panic",
+		"Forever":            "DEADLOCK",
+	}
+	if len(res) != len(want) {
+		t.Fatalf("%d systems, want %d", len(res), len(want))
+	}
+	for _, r := range res {
+		if !strings.Contains(r.Output, want[r.System]) {
+			t.Errorf("%s: want %s:\n%s", r.System, want[r.System], r.Output)
+		}
+	}
+}
+
+// Calls of functions give the results that Go gives: testdata/calls panics
+// if one does not. A //lean:always condition reads the variables of the
+// //lean:system function while it is in a call.
+func TestCalls(t *testing.T) {
+	res, err := Run(filepath.Join("testdata", "calls"), lean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 1 || !res[0].OK || !strings.Contains(res[0].Output, "each invariant holds") {
+		t.Fatalf("calls: %+v", res)
+	}
+}
+
 // The corrected pool has no deadlock; examples.pool.Pool.safe proves it.
 func TestCorrectPool(t *testing.T) {
 	res, err := Run(filepath.Join("..", "..", "examples", "pool"), lean(t))

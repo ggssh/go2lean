@@ -1,6 +1,6 @@
 # Design: doing the job of TLA+
 
-Status: proposed. Step 1 is done (`PLAN.md` 8.68); the other steps are not agreed yet.
+Status: proposed. Steps 1 and 2 are started (`PLAN.md` 8.68 and 8.69): invariants, `select` and calls are done. The other steps are not agreed yet.
 
 ## 1. The problem
 
@@ -42,7 +42,7 @@ Exit test: a bounded buffer with a producer and a consumer. `//lean:always len(b
 
 As built: `examples/pipeline` has the conditions `got + len(in) + len(out) <= 3` and `0 <= got && got <= 3`, and a `panic` that checks the order. `internal/explore/testdata/pipelinebad` has a false condition and `unordered` a panic that a schedule reaches.
 
-### Step 2: `select`, calls and choice (G2). Medium
+### Step 2: `select`, calls and choice (G2). Medium. `select` and calls done
 
 - `select` with send cases, receive cases and `default`. One instruction, `Instr.select`, holds the cases. Each ready case is a successor, so `select` is also the way to write a choice: `select { case <-drop: … case out <- m: … }`.
 - Calls of functions of the package in a system program. `Proc` gets a stack of frames in place of one `fid`, `pc` and `locals`. Recursion needs a depth limit, and going past it is an error state.
@@ -51,6 +51,8 @@ As built: `examples/pipeline` has the conditions `got + len(in) + len(out) <= 3`
 - Local-step fusion (PLAN 8.7) stays valid, because a `select` is a visible step.
 
 Exit test: a worker pool with cancellation. The harness cancels at a point that `select` chooses, and `S.safe` proves that no schedule and no cancellation point deadlocks.
+
+As built: `examples/cancel`, with a `done` channel in place of a `context`. `select` and calls with results are done, and a function that calls itself is an error in place of a depth limit. Left: `ctx.Done()` and `cancel()`, `time.After`, `sync.RWMutex` and `sync.Once`.
 
 ### Step 3: shared memory and data races (G3). Medium to large
 
@@ -121,7 +123,7 @@ Keep TLA+ for these, or decide that you do not need them:
 | Step | Closes | Size | README "Concurrency" after it |
 |---|---|---|---|
 | 1 Invariants | G1 | small | 70%: no new Go construct |
-| 2 `select`, calls, choice | G2 | medium | review upward: `select` and `context` are the most common gaps |
+| 2 `select`, calls, choice | G2 | medium | 75% with `select` and calls; review again with `context` |
 | 3 Shared memory, races | G3 | medium to large | review upward, and close the open-issue cell for field writes |
 | 4 Values | G5 | medium | review |
 | 5 Scale | G5 | large | no change: more programs fit, the constructs are the same |

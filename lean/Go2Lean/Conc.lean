@@ -46,6 +46,14 @@ def Expr.eval (locals : List Int) : Expr → Int
   | .eq a b => if a.eval locals = b.eval locals then 1 else 0
   | .not a => if a.eval locals = 0 then 1 else 0
 
+/-- A case of a `select`: a send or a receive, and the instruction to go to
+when the case runs. -/
+inductive SelCase where
+  | send (ch : Expr) (v : Expr) (target : Nat)
+  /-- Receive into `dst`; `ok` gets 1, or 0 if the channel is closed and empty. -/
+  | recv (ch : Expr) (dst : Nat) (ok : Nat) (target : Nat)
+  deriving Repr, DecidableEq, Inhabited, Lean.ToExpr
+
 /-- One instruction. A channel, a wait group or a mutex is an integer: its
 index in the state. A nil channel is a negative integer: a send or a receive
 on it waits forever, and a close of it panics, as in Go. -/
@@ -59,6 +67,9 @@ inductive Instr where
   /-- Receive into `dst`; `ok` gets 1, or 0 if the channel is closed and empty. -/
   | recv (ch : Expr) (dst : Nat) (ok : Nat)
   | close (ch : Expr)
+  /-- `select`: one of the cases that can run, or `dflt` (the `default`
+  case) if there is one and no case can run. -/
+  | select (cases : List SelCase) (dflt : Option Nat)
   | makeWG (dst : Nat)
   | wgAdd (wg : Expr) (n : Expr)
   | wgWait (wg : Expr)
@@ -69,6 +80,11 @@ inductive Instr where
   | spawn (fid : Nat) (args : List Expr)
   /-- `panic(v)`: the program panics. -/
   | panic
+  /-- `dsts = f(args)`: call function `fid`. A local step. -/
+  | call (fid : Nat) (args : List Expr) (dsts : List Nat)
+  /-- `return vals`: go back to the caller. In the first function of a
+  goroutine, the goroutine is at its end. A local step. -/
+  | ret (vals : List Expr)
   | halt
   deriving Repr, DecidableEq, Inhabited, Lean.ToExpr
 
@@ -87,10 +103,22 @@ structure Sys where
   main : Nat
   deriving Repr, Inhabited
 
+/-- A caller that waits for a call to return: where it continues, its
+variables, and the variables that get the results. -/
+structure Frame where
+  fid : Nat
+  pc : Nat
+  locals : List Int
+  dsts : List Nat
+  deriving Repr, DecidableEq, Inhabited, Lean.ToExpr
+
+/-- A goroutine: the function that runs now, and its callers (the last one
+is the function that the goroutine started with). -/
 structure Proc where
   fid : Nat
   pc : Nat
   locals : List Int
+  stack : List Frame := []
   deriving Repr, DecidableEq, Inhabited, Lean.ToExpr
 
 structure Chan where
@@ -113,7 +141,12 @@ def instrOf (sys : Sys) (p : Proc) : Instr :=
 def setLocal (p : Proc) (i : Nat) (v : Int) : Proc :=
   { p with locals := p.locals.set i v }
 
-/-- Run the local instructions (assign, jmp, jz) of a goroutine, up to its
+/-- Give the results `vs` of a call to the variables `dsts` of the caller. -/
+def setLocals (locals : List Int) : List Nat → List Int → List Int
+  | d :: ds, v :: vs => setLocals (locals.set d v) ds vs
+  | _, _ => locals
+
+/-- Run the local instructions (assign, jmp, jz, call, ret) of a goroutine, up to its
 next instruction that another goroutine can see. A local step changes only
 the goroutine's own variables, so it does not change what the other
 goroutines can do: the steps of the system are the visible instructions.
@@ -126,13 +159,27 @@ def runLocal (sys : Sys) : Nat → Proc → Proc
     | .assign dst e => runLocal sys fuel { p with pc := p.pc + 1, locals := p.locals.set dst (e.eval p.locals) }
     | .jmp t => runLocal sys fuel { p with pc := t }
     | .jz c t => runLocal sys fuel (if c.eval p.locals = 0 then { p with pc := t } else { p with pc := p.pc + 1 })
+    | .call fid args dsts =>
+      let f := sys.funcs.getD fid default
+      runLocal sys fuel
+        { fid := fid, pc := 0,
+          locals := args.map (·.eval p.locals) ++ List.replicate (f.nlocals - args.length) 0,
+          stack := { fid := p.fid, pc := p.pc + 1, locals := p.locals, dsts := dsts } :: p.stack }
+    | .ret vals =>
+      match p.stack with
+      -- The end of the goroutine: after the last instruction, which is `halt`.
+      | [] => { p with pc := (sys.funcs.getD p.fid default).code.length }
+      | fr :: rest =>
+        runLocal sys fuel
+          { fid := fr.fid, pc := fr.pc,
+            locals := setLocals fr.locals fr.dsts (vals.map (·.eval p.locals)), stack := rest }
     | _ => p
 
 def localFuel : Nat := 10000
 
 def mainProc (sys : Sys) : Proc :=
   let f := sys.funcs.getD sys.main default
-  runLocal sys localFuel (Proc.mk sys.main 0 (List.replicate f.nlocals 0))
+  runLocal sys localFuel { fid := sys.main, pc := 0, locals := List.replicate f.nlocals 0 }
 
 def initial (sys : Sys) : St :=
   St.mk [mainProc sys] [] [] [] false
@@ -143,10 +190,37 @@ def setProc (s : St) (i : Nat) (p : Proc) : St := { s with procs := s.procs.set 
 /-- The next instruction, and then the local instructions after it. -/
 def advanceIn (sys : Sys) (p : Proc) : Proc := runLocal sys localFuel { p with pc := p.pc + 1 }
 
+/-- The instruction `t`, and then the local instructions after it. -/
+def goto (sys : Sys) (p : Proc) (t : Nat) : Proc := runLocal sys localFuel { p with pc := t }
+
 def idx (v : Int) : Nat := v.toNat
 
-/-- The states after one step of goroutine `i`, other than the step of a
-receiver on an unbuffered channel, which `rendezvous` makes. -/
+/-- The states after goroutine `i` sends `v` on the channel `h` and goes to
+`t`, other than a send on an unbuffered channel, which `rendezvous` makes. -/
+def sendSteps (sys : Sys) (s : St) (i : Nat) (p : Proc) (h v : Int) (t : Nat) : List St :=
+  let c := s.chans.getD (idx h) default
+  if h < 0 then []  -- a nil channel
+  else if c.closed then [{ s with panicked := true }]
+  else if c.cap = 0 then []  -- a rendezvous: see `rendezvous`
+  else if c.buf.length < c.cap then
+    let s' := { s with chans := s.chans.set (idx h) { c with buf := c.buf ++ [v] } }
+    [setProc s' i (goto sys p t)]
+  else []
+
+/-- The states after goroutine `i` receives from the channel `h` and goes to
+`t`, other than the step of a receiver on an unbuffered channel, which
+`rendezvous` makes. -/
+def recvSteps (sys : Sys) (s : St) (i : Nat) (p : Proc) (h : Int) (dst ok t : Nat) : List St :=
+  let c := s.chans.getD (idx h) default
+  if h < 0 then [] else  -- a nil channel
+  match c.buf with
+  | v :: rest =>
+    let s' := { s with chans := s.chans.set (idx h) { c with buf := rest } }
+    [setProc s' i (goto sys (setLocal (setLocal p dst v) ok 1) t)]
+  | [] => if c.closed then [setProc s i (goto sys (setLocal (setLocal p dst 0) ok 0) t)] else []
+
+/-- The states after one step of goroutine `i`, other than a send and a
+receive on an unbuffered channel as one step, which `rendezvous` makes. -/
 def stepProc (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
   let ev := fun (e : Expr) => e.eval p.locals
   match instrOf sys p with
@@ -154,26 +228,26 @@ def stepProc (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
   | .assign _ _ => [setProc s i (runLocal sys localFuel p)]
   | .jmp t => [setProc s i (runLocal sys localFuel { p with pc := t })]
   | .jz _ _ => [setProc s i (runLocal sys localFuel p)]
+  | .call _ _ _ => [setProc s i (runLocal sys localFuel p)]
+  | .ret _ => [setProc s i (runLocal sys localFuel p)]
   | .makeChan dst cap =>
     let s' := { s with chans := s.chans ++ [{ cap := cap, buf := [], closed := false }] }
     [setProc s' i (advanceIn sys (setLocal p dst s.chans.length))]
-  | .send ch v =>
-    let c := s.chans.getD (idx (ev ch)) default
-    if ev ch < 0 then []  -- a nil channel
-    else if c.closed then [{ s with panicked := true }]
-    else if c.cap = 0 then []  -- a rendezvous: see `rendezvous`
-    else if c.buf.length < c.cap then
-      let s' := { s with chans := s.chans.set (idx (ev ch)) { c with buf := c.buf ++ [ev v] } }
-      [setProc s' i (advanceIn sys p)]
-    else []
-  | .recv ch dst ok =>
-    let c := s.chans.getD (idx (ev ch)) default
-    if ev ch < 0 then [] else  -- a nil channel
-    match c.buf with
-    | v :: rest =>
-      let s' := { s with chans := s.chans.set (idx (ev ch)) { c with buf := rest } }
-      [setProc s' i (advanceIn sys (setLocal (setLocal p dst v) ok 1))]
-    | [] => if c.closed then [setProc s i (advanceIn sys (setLocal (setLocal p dst 0) ok 0))] else []
+  | .send ch v => sendSteps sys s i p (ev ch) (ev v) (p.pc + 1)
+  | .recv ch dst ok => recvSteps sys s i p (ev ch) dst ok (p.pc + 1)
+  | .select cases dflt =>
+    -- The cases that can run with the channels as they are now. A case on an
+    -- unbuffered channel runs with another goroutine: see `rendezvous`.
+    let ready := cases.flatMap fun c =>
+      match c with
+      | .send ch v t => sendSteps sys s i p (ev ch) (ev v) t
+      | .recv ch dst ok t => recvSteps sys s i p (ev ch) dst ok t
+    -- The default case runs if no case can run now. A goroutine that is at
+    -- a send or a receive on an unbuffered channel of a case does not stop
+    -- the default case: in Go it may not be there yet.
+    match dflt with
+    | some t => if ready.isEmpty then [setProc s i (goto sys p t)] else ready
+    | none => ready
   | .close ch =>
     let c := s.chans.getD (idx (ev ch)) default
     if ev ch < 0 || c.closed then [{ s with panicked := true }]
@@ -200,24 +274,42 @@ def stepProc (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
     let locals := (args.map ev) ++ List.replicate (f.nlocals - args.length) 0
     [setProc { s with procs := s.procs ++ [runLocal sys localFuel { fid := fid, pc := 0, locals := locals }] } i (advanceIn sys p)]
 
-/-- The steps where goroutine `i` sends on an unbuffered channel and
-goroutine `j` receives the value, as one step. -/
-def rendezvous (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
+/-- The sends that a goroutine can do at its instruction: the channel, the
+value, and the instruction after. A `select` has one for each send case. -/
+def sendOffers (sys : Sys) (p : Proc) : List (Int × Int × Nat) :=
   match instrOf sys p with
-  | .send ch v =>
-    let c := s.chans.getD (idx (ch.eval p.locals)) default
-    if ch.eval p.locals < 0 || c.cap ≠ 0 || c.closed then [] else
-    (List.range s.procs.length).filterMap fun j =>
-      if j = i then none else
-      let q := s.procs.getD j default
-      match instrOf sys q with
-      | .recv ch' dst ok =>
-        if ch'.eval q.locals = ch.eval p.locals then
-          some (setProc (setProc s i (advanceIn sys p)) j
-            (advanceIn sys (setLocal (setLocal q dst (v.eval p.locals)) ok 1)))
-        else none
-      | _ => none
+  | .send ch v => [(ch.eval p.locals, v.eval p.locals, p.pc + 1)]
+  | .select cases _ => cases.filterMap fun c =>
+    match c with
+    | .send ch v t => some (ch.eval p.locals, v.eval p.locals, t)
+    | .recv _ _ _ _ => none
   | _ => []
+
+/-- The receives that a goroutine can do at its instruction: the channel,
+the variables for the value and for `ok`, and the instruction after. -/
+def recvOffers (sys : Sys) (p : Proc) : List (Int × Nat × Nat × Nat) :=
+  match instrOf sys p with
+  | .recv ch dst ok => [(ch.eval p.locals, dst, ok, p.pc + 1)]
+  | .select cases _ => cases.filterMap fun c =>
+    match c with
+    | .recv ch dst ok t => some (ch.eval p.locals, dst, ok, t)
+    | .send _ _ _ => none
+  | _ => []
+
+/-- The steps where goroutine `i` sends on an unbuffered channel and
+goroutine `j` receives the value, as one step. The send and the receive can
+each be a case of a `select`. -/
+def rendezvous (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
+  (sendOffers sys p).flatMap fun (h, v, t) =>
+    let c := s.chans.getD (idx h) default
+    if h < 0 || c.cap ≠ 0 || c.closed then [] else
+    (List.range s.procs.length).flatMap fun j =>
+      if j = i then [] else
+      let q := s.procs.getD j default
+      (recvOffers sys q).filterMap fun (h', dst, ok, t') =>
+        if h' = h then
+          some (setProc (setProc s i (goto sys p t)) j (goto sys (setLocal (setLocal q dst v) ok 1) t'))
+        else none
 
 /-- The main goroutine (goroutine 0) is at its end: the program has ended,
 as in Go, also if other goroutines are blocked. -/
@@ -288,7 +380,7 @@ def Safe (sys : Sys) : Prop :=
 A `//lean:always` comment gives a condition over the variables of the main
 goroutine and the channels. `Always` says that it holds in each reachable
 state. A state is a point where each goroutine is at an instruction that the
-others can see (a channel, `WaitGroup` or mutex operation, a `go`, a `panic`)
+others can see (a channel, `WaitGroup` or mutex operation, a `select`, a `go`, a `panic`)
 or at its end: the local steps between two such points are not states.
 -/
 
@@ -309,11 +401,19 @@ inductive SExpr where
   | not (a : SExpr)
   deriving Repr, DecidableEq, Inhabited
 
+/-- The variables of the function that the main goroutine started with: its
+own variables, or those of its first caller if it is in a call. -/
+def mainLocals (s : St) : List Int :=
+  let p := s.procs.getD 0 default
+  match p.stack.getLast? with
+  | some fr => fr.locals
+  | none => p.locals
+
 /-- The value of an expression in a state. The length and the capacity of a
 nil channel (a negative handle) are 0, as in Go. -/
 def SExpr.eval (s : St) : SExpr → Int
   | .lit n => n
-  | .var i => (s.procs.getD 0 default).locals.getD i 0
+  | .var i => (mainLocals s).getD i 0
   | .chanLen ch =>
     let h := ch.eval s
     if h < 0 then 0 else ((s.chans.getD (idx h) default).buf.length : Int)

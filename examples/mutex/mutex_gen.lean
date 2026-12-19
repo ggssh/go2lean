@@ -26,7 +26,7 @@ def Run.system : Conc.Sys := { main := 0, funcs := [
       .recv (.var 2) 4 5,
       .jz (.var 5) 14,
       .jmp 11,
-      .halt] },
+      .ret []] },
   { name := "worker", nlocals := 4,
     pos := ["mutex.go:31", "mutex.go:32", "mutex.go:33", "mutex.go:34", "mutex.go:34"],
     code := [
@@ -34,6 +34,6 @@ def Run.system : Conc.Sys := { main := 0, funcs := [
       .send (.var 3) (.var 0),
       .unlock (.var 1),
       .wgAdd (.var 2) (.lit (-1)),
-      .halt] }] }
+      .ret []] }] }
 
 end examples.mutex

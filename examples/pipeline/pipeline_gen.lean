@@ -33,7 +33,7 @@ def Run.system : Conc.Sys := { main := 0, funcs := [
       .assign 4 (.var 6),
       .assign 0 (.add (.var 0) (.lit 1)),
       .jmp 13,
-      .halt] },
+      .ret []] },
   { name := "stage", nlocals := 5,
     pos := ["pipeline.go:36", "pipeline.go:36", "pipeline.go:37", "pipeline.go:36", "pipeline.go:39", "pipeline.go:40"],
     code := [
@@ -42,7 +42,7 @@ def Run.system : Conc.Sys := { main := 0, funcs := [
       .send (.var 1) (.var 3),
       .jmp 0,
       .close (.var 1),
-      .halt] }] }
+      .ret []] }] }
 
 /-- `//lean:always got + len(in) + len(out) <= 3` (pipeline.go:13): a condition over the states of `Run.system`. -/
 def Run.invariant_1 : Conc.SExpr :=

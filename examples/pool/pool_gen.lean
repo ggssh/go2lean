@@ -32,7 +32,7 @@ def Pool.system : Conc.Sys := { main := 0, funcs := [
       .recv (.var 1) 5 6,
       .jz (.var 6) 20,
       .jmp 17,
-      .halt] },
+      .ret []] },
   { name := "worker", nlocals := 6,
     pos := ["pool.go:37", "pool.go:37", "pool.go:38", "pool.go:37", "pool.go:40", "pool.go:40"],
     code := [
@@ -41,6 +41,6 @@ def Pool.system : Conc.Sys := { main := 0, funcs := [
       .send (.var 1) (.mul (.lit 2) (.var 4)),
       .jmp 0,
       .wgAdd (.var 2) (.lit (-1)),
-      .halt] }] }
+      .ret []] }] }
 
 end examples.pool

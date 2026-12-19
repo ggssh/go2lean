@@ -32,6 +32,8 @@ roots = [
   "examples.binsearch.binsearch_proofs",
   "examples.borrow.borrow_gen",
   "examples.borrow.borrow_proofs",
+  "examples.cancel.cancel_gen",
+  "examples.cancel.cancel_proofs",
   "examples.clock.clock_gen",
   "examples.clock.clock_proofs",
   "examples.collections.collections_gen",

@@ -25,8 +25,9 @@ import (
 // sysFunc is the translation of one function of a system.
 type sysFunc struct {
 	fd      *ast.FuncDecl
-	index   int
-	code    []string // Lean Instr terms
+	fid     int
+	index   map[*ast.FuncDecl]int // the number of each function of the system
+	code    []string              // Lean Instr terms
 	pos     []string
 	locals  map[types.Object]int
 	nlocals int
@@ -38,14 +39,15 @@ type sysFunc struct {
 	nextLbl int
 }
 
+// loopLabels are the targets of break and continue in a loop. A select has
+// a target for break only (cont is 0): continue is for the loop around it.
 type loopLabels struct{ brk, cont int }
 
-// fixup is a jump to a label that is set later.
+// fixup is an instruction with labels that are set later: render gives the
+// instruction, with the instruction number of each label.
 type fixup struct {
-	at    int
-	label int
-	kind  string // "jmp" or "jz"
-	cond  string
+	at     int
+	render func(target func(label int) int) string
 }
 
 // systemFuncs finds the functions of the systems: the //lean:system
@@ -62,16 +64,9 @@ func (t *translator) systemFuncs(funcs []*ast.FuncDecl) (entries []*ast.FuncDecl
 			return
 		}
 		members[fd] = true
-		ast.Inspect(fd.Body, func(n ast.Node) bool {
-			if g, ok := n.(*ast.GoStmt); ok {
-				if id, ok := ast.Unparen(g.Call.Fun).(*ast.Ident); ok {
-					if callee, ok := byObj[t.info.Uses[id]]; ok {
-						visit(callee)
-					}
-				}
-			}
-			return true
-		})
+		for _, callee := range t.sysCallees(fd, byObj) {
+			visit(callee)
+		}
 	}
 	for _, fd := range funcs {
 		for _, d := range t.directives(fd.Doc) {
@@ -82,6 +77,87 @@ func (t *translator) systemFuncs(funcs []*ast.FuncDecl) (entries []*ast.FuncDecl
 		}
 	}
 	return entries, members
+}
+
+// sysCallees gives the functions of the package that fd starts with go or
+// calls, in the order of the code.
+func (t *translator) sysCallees(fd *ast.FuncDecl, byObj map[types.Object]*ast.FuncDecl) []*ast.FuncDecl {
+	var out []*ast.FuncDecl
+	if fd.Body == nil {
+		return nil
+	}
+	ast.Inspect(fd.Body, func(n ast.Node) bool {
+		if c, ok := n.(*ast.CallExpr); ok {
+			if id, ok := ast.Unparen(c.Fun).(*ast.Ident); ok {
+				if callee, ok := byObj[t.info.Uses[id]]; ok && callee.Recv == nil {
+					out = append(out, callee)
+				}
+			}
+		}
+		return true
+	})
+	return out
+}
+
+// sysRecursion rejects a function of a system that calls itself, directly
+// or through other functions: the stack of a goroutine would have no bound,
+// and the program no finite number of states. (A function that starts
+// itself with go is not a call.)
+func (t *translator) sysRecursion(order []*ast.FuncDecl, byObj map[types.Object]*ast.FuncDecl) {
+	calls := map[*ast.FuncDecl][]*ast.FuncDecl{}
+	for _, fd := range order {
+		ast.Inspect(fd.Body, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.GoStmt:
+				// The arguments can have calls; the function is not called.
+				for _, a := range n.Call.Args {
+					ast.Inspect(a, func(m ast.Node) bool {
+						if c, ok := m.(*ast.CallExpr); ok {
+							if id, ok := ast.Unparen(c.Fun).(*ast.Ident); ok {
+								if callee, ok := byObj[t.info.Uses[id]]; ok {
+									calls[fd] = append(calls[fd], callee)
+								}
+							}
+						}
+						return true
+					})
+				}
+				return false
+			case *ast.CallExpr:
+				if id, ok := ast.Unparen(n.Fun).(*ast.Ident); ok {
+					if callee, ok := byObj[t.info.Uses[id]]; ok {
+						calls[fd] = append(calls[fd], callee)
+					}
+				}
+			}
+			return true
+		})
+	}
+	// state: 1 is on the path, 2 is done.
+	state := map[*ast.FuncDecl]int{}
+	reported := map[*ast.FuncDecl]bool{}
+	var visit func(fd *ast.FuncDecl)
+	visit = func(fd *ast.FuncDecl) {
+		state[fd] = 1
+		for _, c := range calls[fd] {
+			switch state[c] {
+			case 0:
+				visit(c)
+			case 1:
+				// c is on the path of calls to fd: it calls itself.
+				if !reported[c] {
+					reported[c] = true
+					t.unsupported(c, "a function that calls itself in a concurrent program (the model has a finite number of states)")
+				}
+			}
+		}
+		state[fd] = 2
+	}
+	for _, fd := range order {
+		if state[fd] == 0 {
+			visit(fd)
+		}
+	}
 }
 
 // systemDecl translates the system that starts at entry.
@@ -100,18 +176,12 @@ func (t *translator) systemDecl(entry *ast.FuncDecl, funcs []*ast.FuncDecl) stri
 		}
 		index[fd] = len(order)
 		order = append(order, fd)
-		ast.Inspect(fd.Body, func(n ast.Node) bool {
-			if g, ok := n.(*ast.GoStmt); ok {
-				if id, ok := ast.Unparen(g.Call.Fun).(*ast.Ident); ok {
-					if callee, ok := byObj[t.info.Uses[id]]; ok {
-						add(callee)
-					}
-				}
-			}
-			return true
-		})
+		for _, callee := range t.sysCallees(fd, byObj) {
+			add(callee)
+		}
 	}
 	add(entry)
+	t.sysRecursion(order, byObj)
 	if sig := t.info.Defs[entry.Name].Type().(*types.Signature); sig.Params().Len() > 0 || sig.Results().Len() > 0 {
 		t.unsupported(entry, "a //lean:system function with parameters or results")
 	}
@@ -119,7 +189,7 @@ func (t *translator) systemDecl(entry *ast.FuncDecl, funcs []*ast.FuncDecl) stri
 	var parts []string
 	var invs []sysInvariant
 	for _, fd := range order {
-		sf := &sysFunc{fd: fd, index: index[fd], locals: map[types.Object]int{}, t: t, labelAt: map[int]int{}}
+		sf := &sysFunc{fd: fd, fid: index[fd], locals: map[types.Object]int{}, t: t, labelAt: map[int]int{}}
 		if fd == entry {
 			invs = sf.invariants()
 		}
@@ -349,12 +419,16 @@ func (sf *sysFunc) setLabel(l int) { sf.labelAt[l] = len(sf.code) }
 
 func (sf *sysFunc) jmp(n ast.Node, l int) {
 	at := sf.emit(n, "")
-	sf.fixups = append(sf.fixups, fixup{at: at, label: l, kind: "jmp"})
+	sf.fixups = append(sf.fixups, fixup{at: at, render: func(target func(int) int) string {
+		return fmt.Sprintf(".jmp %d", target(l))
+	}})
 }
 
 func (sf *sysFunc) jz(n ast.Node, cond string, l int) {
 	at := sf.emit(n, "")
-	sf.fixups = append(sf.fixups, fixup{at: at, label: l, kind: "jz", cond: cond})
+	sf.fixups = append(sf.fixups, fixup{at: at, render: func(target func(int) int) string {
+		return fmt.Sprintf(".jz %s %d", cond, target(l))
+	}})
 }
 
 func (sf *sysFunc) compile(index map[*ast.FuncDecl]int) {
@@ -362,27 +436,49 @@ func (sf *sysFunc) compile(index map[*ast.FuncDecl]int) {
 	for i := 0; i < sig.Params().Len(); i++ {
 		sf.local(sig.Params().At(i))
 	}
-	sf.block(sf.fd.Body.List, index)
-	sf.ret(sf.fd.Body.Rbrace)
-	for _, f := range sf.fixups {
-		target := sf.labelAt[f.label]
-		if f.kind == "jmp" {
-			sf.code[f.at] = fmt.Sprintf(".jmp %d", target)
-		} else {
-			sf.code[f.at] = fmt.Sprintf(".jz %s %d", f.cond, target)
+	for i := 0; i < sig.Results().Len(); i++ {
+		if r := sig.Results().At(i); r.Name() != "" && r.Name() != "_" {
+			sf.local(r)
 		}
+	}
+	sf.index = index
+	sf.block(sf.fd.Body.List, index)
+	if sig.Results().Len() == 0 {
+		sf.ret(sf.fd.Body.Rbrace, nil)
+	} else {
+		// Go requires a return before the end of a function with results;
+		// this one is for a body that ends in a loop with no end.
+		sf.emit(&ast.Ident{NamePos: sf.fd.Body.Rbrace}, ".halt")
+	}
+	for _, f := range sf.fixups {
+		sf.code[f.at] = f.render(func(l int) int { return sf.labelAt[l] })
 	}
 }
 
-// ret runs the deferred calls, the last one first, and halts.
-func (sf *sysFunc) ret(at token.Pos) {
+// ret runs the deferred calls, the last one first, and returns the values
+// to the caller. With no caller, the goroutine is at its end. In Go the
+// values of a return are computed before the deferred calls run; the
+// deferred calls of the model (the methods of sync.WaitGroup and sync.Mutex)
+// do not change a variable, so the order makes no difference.
+func (sf *sysFunc) ret(at token.Pos, vals []string) {
 	n := &ast.Ident{NamePos: at}
 	for i := len(sf.defers) - 1; i >= 0; i-- {
 		for _, in := range sf.defers[i] {
 			sf.emit(n, in)
 		}
 	}
-	sf.emit(n, ".halt")
+	sf.emit(n, fmt.Sprintf(".ret [%s]", strings.Join(vals, ", ")))
+}
+
+// results gives the values of a return with no expressions: the named
+// results of the function.
+func (sf *sysFunc) results() []string {
+	sig := sf.t.info.Defs[sf.fd.Name].Type().(*types.Signature)
+	var vals []string
+	for i := 0; i < sig.Results().Len(); i++ {
+		vals = append(vals, fmt.Sprintf("(.var %d)", sf.local(sig.Results().At(i))))
+	}
+	return vals
 }
 
 func (sf *sysFunc) block(list []ast.Stmt, index map[*ast.FuncDecl]int) {
@@ -473,6 +569,12 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 		}
 		sf.emit(s, fmt.Sprintf(".spawn %d [%s]", index[callee], strings.Join(args, ", ")))
 	case *ast.DeferStmt:
+		if sf.callee(s.Call) != nil {
+			// Go computes the arguments at the defer; the model would
+			// compute them at the return.
+			sf.errorf(s, "defer of a function of the package")
+			return
+		}
 		before := len(sf.code)
 		saved := sf.code
 		savedPos := sf.pos
@@ -481,10 +583,21 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 		sf.code, sf.pos = saved[:before], savedPos[:before]
 		sf.defers = append(sf.defers, instrs)
 	case *ast.ReturnStmt:
-		if len(s.Results) > 0 {
-			sf.errorf(s, "return with values")
+		var vals []string
+		if len(s.Results) == 0 {
+			vals = sf.results()
 		}
-		sf.ret(s.Pos())
+		for _, r := range s.Results {
+			vals = append(vals, sf.expr(r))
+		}
+		if sig := t.info.Defs[sf.fd.Name].Type().(*types.Signature); len(vals) != sig.Results().Len() {
+			// return f() of a function with more than one result.
+			sf.errorf(s, "this return")
+			return
+		}
+		sf.ret(s.Pos(), vals)
+	case *ast.SelectStmt:
+		sf.selectStmt(s, index)
 	case *ast.IfStmt:
 		if s.Init != nil {
 			sf.stmt(s.Init, index)
@@ -523,18 +636,144 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 			sf.errorf(s, "this "+s.Tok.String())
 			return
 		}
-		l := sf.loops[len(sf.loops)-1]
 		switch s.Tok {
 		case token.BREAK:
-			sf.jmp(s, l.brk)
+			// The innermost loop or select.
+			sf.jmp(s, sf.loops[len(sf.loops)-1].brk)
 		case token.CONTINUE:
-			sf.jmp(s, l.cont)
+			// The innermost loop: a select has no continue.
+			for i := len(sf.loops) - 1; i >= 0; i-- {
+				if sf.loops[i].cont != 0 {
+					sf.jmp(s, sf.loops[i].cont)
+					return
+				}
+			}
+			sf.errorf(s, "this continue")
 		default:
 			sf.errorf(s, s.Tok.String())
 		}
 	default:
 		sf.errorf(s, fmt.Sprintf("the statement %T", s))
 	}
+}
+
+// selectStmt translates a select. The channels and the values of the send
+// cases are computed at the select, as in Go: they are expressions of the
+// variables, with no effect. Each case is a jump to its body.
+func (sf *sysFunc) selectStmt(s *ast.SelectStmt, index map[*ast.FuncDecl]int) {
+	end := sf.newLabel()
+	type selCase struct {
+		lean  string // the case, with %d for the instruction of its body
+		label int
+		body  []ast.Stmt
+	}
+	var cases []selCase
+	dflt := 0 // the label of the default case
+	var dfltBody []ast.Stmt
+	recv := func(e ast.Expr, dst, ok int) (string, bool) {
+		u, isRecv := ast.Unparen(e).(*ast.UnaryExpr)
+		if !isRecv || u.Op != token.ARROW {
+			return "", false
+		}
+		return fmt.Sprintf(".recv %s %d %d", sf.expr(u.X), dst, ok), true
+	}
+	for _, c := range s.Body.List {
+		cc := c.(*ast.CommClause)
+		l := sf.newLabel()
+		var lean string
+		ok := true
+		switch comm := cc.Comm.(type) {
+		case nil:
+			dflt, dfltBody = l, cc.Body
+			continue
+		case *ast.SendStmt:
+			lean = fmt.Sprintf(".send %s %s", sf.expr(comm.Chan), sf.expr(comm.Value))
+		case *ast.ExprStmt:
+			lean, ok = recv(comm.X, sf.tmp(), sf.tmp())
+		case *ast.AssignStmt:
+			// v := <-ch, v, ok := <-ch, and the same with =.
+			if len(comm.Rhs) != 1 || len(comm.Lhs) > 2 {
+				ok = false
+				break
+			}
+			dst := sf.target(comm.Lhs[0], comm.Tok)
+			okv := sf.tmp()
+			if len(comm.Lhs) == 2 {
+				okv = sf.target(comm.Lhs[1], comm.Tok)
+			}
+			lean, ok = recv(comm.Rhs[0], dst, okv)
+		default:
+			ok = false
+		}
+		if !ok {
+			sf.errorf(cc, "this case of a select")
+			continue
+		}
+		cases = append(cases, selCase{lean: lean, label: l, body: cc.Body})
+	}
+	at := sf.emit(s, "")
+	sf.fixups = append(sf.fixups, fixup{at: at, render: func(target func(int) int) string {
+		var cs []string
+		for _, c := range cases {
+			cs = append(cs, fmt.Sprintf("%s %d", c.lean, target(c.label)))
+		}
+		d := "none"
+		if dflt != 0 {
+			d = fmt.Sprintf("(some %d)", target(dflt))
+		}
+		return fmt.Sprintf(".select [%s] %s", strings.Join(cs, ", "), d)
+	}})
+	sf.loops = append(sf.loops, loopLabels{brk: end})
+	for _, c := range cases {
+		sf.setLabel(c.label)
+		sf.block(c.body, index)
+		sf.jmp(s, end)
+	}
+	if dflt != 0 {
+		sf.setLabel(dflt)
+		sf.block(dfltBody, index)
+		sf.jmp(s, end)
+	}
+	sf.loops = sf.loops[:len(sf.loops)-1]
+	sf.setLabel(end)
+}
+
+// callee gives the function of the system that a call calls, or nil.
+func (sf *sysFunc) callee(e ast.Expr) *ast.FuncDecl {
+	c, ok := ast.Unparen(e).(*ast.CallExpr)
+	if !ok {
+		return nil
+	}
+	id, ok := ast.Unparen(c.Fun).(*ast.Ident)
+	if !ok {
+		return nil
+	}
+	for fd := range sf.index {
+		if fd.Recv == nil && sf.t.info.Defs[fd.Name] == sf.t.info.Uses[id] {
+			return fd
+		}
+	}
+	return nil
+}
+
+// call translates dsts = f(args) for a function f of the system. It is a
+// local step: the caller waits in a frame, and the function runs in the
+// same goroutine.
+func (sf *sysFunc) call(e ast.Expr, dsts []int, at ast.Node) {
+	c := ast.Unparen(e).(*ast.CallExpr)
+	fd := sf.callee(e)
+	if c.Ellipsis.IsValid() || sf.t.info.Defs[fd.Name].Type().(*types.Signature).Variadic() {
+		sf.errorf(at, "a call of a variadic function")
+		return
+	}
+	var args, ds []string
+	for _, a := range c.Args {
+		args = append(args, sf.expr(a))
+	}
+	for _, d := range dsts {
+		ds = append(ds, fmt.Sprint(d))
+	}
+	sf.emit(at, fmt.Sprintf(".call %d [%s] [%s]", sf.index[fd], strings.Join(args, ", "), strings.Join(ds, ", ")))
 }
 
 func (sf *sysFunc) rangeStmt(s *ast.RangeStmt, index map[*ast.FuncDecl]int) {
@@ -623,6 +862,15 @@ func (sf *sysFunc) assignStmt(s *ast.AssignStmt) {
 			return
 		}
 	}
+	// a, b := f(x) and a = f(x), for a function f of the system.
+	if len(s.Rhs) == 1 && sf.callee(s.Rhs[0]) != nil && (s.Tok == token.DEFINE || s.Tok == token.ASSIGN) {
+		var dsts []int
+		for _, l := range s.Lhs {
+			dsts = append(dsts, sf.target(l, s.Tok))
+		}
+		sf.call(s.Rhs[0], dsts, s)
+		return
+	}
 	if len(s.Lhs) != len(s.Rhs) {
 		sf.errorf(s, "this assignment")
 		return
@@ -701,6 +949,10 @@ func (sf *sysFunc) assignTo(obj types.Object, e ast.Expr, at ast.Node) {
 		sf.emit(at, fmt.Sprintf(".recv %s %d %d", sf.expr(u.X), sf.local(obj), sf.tmp()))
 		return
 	}
+	if sf.callee(e) != nil {
+		sf.call(e, []int{sf.local(obj)}, at)
+		return
+	}
 	sf.emit(at, fmt.Sprintf(".assign %d %s", sf.local(obj), sf.expr(e)))
 }
 
@@ -715,6 +967,10 @@ func (sf *sysFunc) callStmt(e ast.Expr, at ast.Node) {
 	c, ok := ast.Unparen(e).(*ast.CallExpr)
 	if !ok {
 		sf.errorf(at, "this statement")
+		return
+	}
+	if sf.callee(c) != nil {
+		sf.call(c, nil, at)
 		return
 	}
 	switch fn := ast.Unparen(c.Fun).(type) {
@@ -748,7 +1004,7 @@ func (sf *sysFunc) callStmt(e ast.Expr, at ast.Node) {
 			return
 		}
 	}
-	sf.errorf(at, "a call other than go, close, panic and the methods of sync.WaitGroup and sync.Mutex")
+	sf.errorf(at, "a call other than go, close, panic, a function of the package and the methods of sync.WaitGroup and sync.Mutex")
 }
 
 // expr translates an expression to a Conc.Expr. A condition is 1 or 0.
@@ -771,6 +1027,11 @@ func (sf *sysFunc) expr(e ast.Expr) string {
 		}
 	}
 	switch e := ast.Unparen(e).(type) {
+	case *ast.CallExpr:
+		if sf.callee(e) != nil {
+			sf.errorf(e, "a call in an expression (give its result to a variable first: v := f(x))")
+			return "(.lit 0)"
+		}
 	case *ast.Ident:
 		obj := t.info.Uses[e]
 		if i, ok := sf.locals[obj]; ok {
