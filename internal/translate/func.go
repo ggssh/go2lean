@@ -1019,6 +1019,10 @@ func (f *funcCtx) path(l ast.Expr, ind int) (*ast.Ident, []step, bool) {
 	case *ast.Ident:
 		return x, nil, true
 	case *ast.SelectorExpr:
+		if t.flagSetUsage(x) {
+			t.unsupported(x, "the Usage callback of flag.FlagSet")
+			return nil, nil, false
+		}
 		root, steps, ok := f.path(x.X, ind)
 		if t.isPointer(x.X) {
 			steps = append(steps, step{kind: 'd'})
@@ -1376,6 +1380,9 @@ func (t *translator) aliasCall(e ast.Expr) (string, bool) {
 	c, ok := ast.Unparen(e).(*ast.CallExpr)
 	if !ok {
 		return "", false
+	}
+	if t.flagSetMethod(c, "Args") {
+		return "flag.FlagSet.Args", true
 	}
 	if op := t.stateOpOf(c); op != nil {
 		// b.Bytes() shares memory with the buffer.

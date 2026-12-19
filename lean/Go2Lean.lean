@@ -21,6 +21,7 @@ import Go2Lean.Runes
 import Go2Lean.Errors
 import Go2Lean.Sys
 import Go2Lean.Os
+import Go2Lean.FlagSet
 import Go2Lean.State
 import Go2Lean.Sync
 import Go2Lean.Url

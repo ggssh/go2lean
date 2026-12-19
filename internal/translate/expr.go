@@ -172,6 +172,9 @@ func (f *funcCtx) expr(e ast.Expr) val {
 	case *ast.CallExpr:
 		return f.call(e)
 	case *ast.SelectorExpr:
+		if t.flagSetUsage(e) {
+			return val{s: t.unsupported(e, "the Usage callback of flag.FlagSet")}
+		}
 		if sel, ok := t.info.Selections[e]; ok && sel.Kind() == types.FieldVal {
 			x := f.value(e.X)
 			if t.isHeapPtrExpr(e.X) {
@@ -445,6 +448,18 @@ func (f *funcCtx) binary(e *ast.BinaryExpr) val {
 				other = e.Y
 			} else if !isNil(t.info, e.Y) {
 				return val{s: t.unsupportedShared(e, "comparison of two pointers (the model has no pointer identity)", RuleHeap)}
+			}
+			// Only observe presence. A *flag.Flag must never escape as a fresh pointer.
+			if c, ok := ast.Unparen(other).(*ast.CallExpr); ok && t.flagSetMethod(c, "Lookup") {
+				sel := ast.Unparen(c.Fun).(*ast.SelectorExpr)
+				if len(t.info.Selections[sel].Index()) > 1 {
+					return val{s: t.unsupported(c, "a promoted flag.FlagSet.Lookup method")}
+				}
+				found := "(← Std.flagSetHas " + atom(f.valueRecv(sel)) + " " + atom(f.valueAs(c.Args[0], types.Typ[types.String])) + ")"
+				if e.Op == token.EQL {
+					found = "(!" + found + ")"
+				}
+				return val{s: found}
 			}
 			fn := ".isNone"
 			if e.Op == token.NEQ {
@@ -1037,6 +1052,9 @@ func (f *funcCtx) compositeLit(e *ast.CompositeLit) string {
 // compositeLitOf translates a composite literal of type ty.
 func (f *funcCtx) compositeLitOf(e *ast.CompositeLit, ty types.Type) string {
 	t := f.t
+	if path, name, _ := sysNamed(ty); path == "flag" && name == "FlagSet" && len(e.Elts) != 0 {
+		return t.unsupported(e, "the Usage callback of flag.FlagSet")
+	}
 	switch u := ty.Underlying().(type) {
 	case *types.Slice, *types.Array:
 		var elems []string

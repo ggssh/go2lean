@@ -77,6 +77,10 @@ func sysType(ty types.Type) (string, bool) {
 		if !ptr {
 			return "(Go2Lean.SyncMap GoAny)", true
 		}
+	case "flag.FlagSet":
+		if !ptr {
+			return "Go2Lean.FlagSet", true
+		}
 	case "regexp.Regexp":
 		if !ptr {
 			return "Go2Lean.Regexp", true
@@ -319,6 +323,15 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 				f.envRead(c)
 			}
 			return "Std." + strings.ToLower(path) + name, sysValue, true
+		case "flag.NewFlagSet":
+			// ErrorHandling affects parsing only. A constant cannot panic.
+			if len(c.Args) != 2 {
+				return t.unsupported(c, "multiple results as arguments to flag.NewFlagSet"), sysValue, true
+			}
+			if t.info.Types[c.Args[1]].Value == nil {
+				return t.unsupported(c.Args[1], "a nonconstant error handling policy for flag.NewFlagSet"), sysValue, true
+			}
+			return "Std.flagNewFlagSet " + atom(f.valueAs(c.Args[0], types.Typ[types.String])), sysValue, true
 		case "flag.Arg":
 			return "Std.flagArg " + atom(f.valueAs(c.Args[0], types.Typ[types.Int])), sysValue, true
 		case "os.LookupEnv":
@@ -397,6 +410,19 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 	}
 	rpath, rname, _ := sysNamed(sig.Recv().Type())
 	switch rpath + "." + rname + "." + name {
+	case "flag.FlagSet.Name", "flag.FlagSet.Parsed", "flag.FlagSet.NFlag", "flag.FlagSet.NArg", "flag.FlagSet.Args", "flag.FlagSet.Arg":
+		if s := t.info.Selections[sel]; s != nil && len(s.Index()) > 1 {
+			return t.unsupported(c, "a promoted flag.FlagSet method"), sysValue, true
+		}
+		if name == "Arg" {
+			// Negative indices do not dereference even a nil receiver.
+			x := f.value(sel.X)
+			if _, ptr := t.info.Types[sel.X].Type.Underlying().(*types.Pointer); !ptr {
+				x = "some " + atom(x)
+			}
+			return "Std.flagSetArg " + atom(x) + " " + atom(f.valueAs(c.Args[0], types.Typ[types.Int])), sysValue, true
+		}
+		return "Std.flagSet" + name + " " + atom(f.valueRecv(sel)), sysValue, true
 	case "io.Writer.Write", "os.File.Write":
 		if s := t.info.Selections[sel]; s != nil && len(s.Index()) > 1 {
 			return t.unsupported(c, "a promoted Write method"), sysStmt, true
@@ -635,4 +661,29 @@ func (f *funcCtx) blankCall(s *ast.AssignStmt) (*ast.CallExpr, bool) {
 		return nil, false
 	}
 	return call, true
+}
+
+// flagSetMethod recognizes a method on the standard library type, including
+// selections through a pointer. Callers check promotion separately.
+func (t *translator) flagSetMethod(c *ast.CallExpr, name string) bool {
+	fn := t.callee(c)
+	if fn == nil || fn.Name() != name {
+		return false
+	}
+	recv := fn.Type().(*types.Signature).Recv()
+	if recv == nil {
+		return false
+	}
+	path, typ, _ := sysNamed(recv.Type())
+	return path == "flag" && typ == "FlagSet"
+}
+
+// The only exported field of FlagSet is a callback outside the snapshot.
+func (t *translator) flagSetUsage(e *ast.SelectorExpr) bool {
+	s := t.info.Selections[e]
+	if s == nil || s.Kind() != types.FieldVal || e.Sel.Name != "Usage" {
+		return false
+	}
+	obj := s.Obj()
+	return obj.Pkg() != nil && obj.Pkg().Path() == "flag"
 }

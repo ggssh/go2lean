@@ -13,6 +13,49 @@ structure Cache where
   n : Int64 := 0
   deriving Repr, DecidableEq, Inhabited
 
+/-- `func FreshFlags(name string, i int) (string, bool, int, int, string, bool)` (flagset.go:9) -/
+def FreshFlags (name : GoString) (i : Int64) : GoM (GoString × Bool × Int64 × Int64 × GoString × Bool) := do
+  let fs : (Option Go2Lean.FlagSet) := (← Std.flagNewFlagSet name)
+  return ((← Std.flagSetName (← Ptr.get fs)), (← Std.flagSetParsed (← Ptr.get fs)), (← Std.flagSetNFlag (← Ptr.get fs)), (← Std.flagSetNArg (← Ptr.get fs)), (← Std.flagSetArg fs i), (← Std.flagSetHas (← Ptr.get fs) name))
+
+/-- The contract of `FreshFlags`. -/
+abbrev FreshFlags.spec : Prop :=
+  ∀ (name : GoString) (i : Int64),
+    ⦃ True ⦄ FreshFlags name i ⦃ fun (result0, result1, result2, result3, result4, result5) => (((result0 = name) ∧ (¬ (result1 = true))) ∧ (result2.toInt = 0)) ∧ (((result3.toInt = 0) ∧ (result4 = (default : GoString))) ∧ (¬ (result5 = true))) ⦄
+
+/-- `func FlagInfo(fs *flag.FlagSet, name string, i int) (string, bool, int, int, string, bool)` (flagset.go:18) -/
+def FlagInfo (fs : (Option Go2Lean.FlagSet)) (name : GoString) (i : Int64) : GoM (GoString × Bool × Int64 × Int64 × GoString × Bool) := do
+  if fs.isNone then
+    return ((default : GoString), false, 0, 0, (default : GoString), false)
+  return ((← Std.flagSetName (← Ptr.get fs)), (← Std.flagSetParsed (← Ptr.get fs)), (← Std.flagSetNFlag (← Ptr.get fs)), (← Std.flagSetNArg (← Ptr.get fs)), (← Std.flagSetArg fs i), (← Std.flagSetHas (← Ptr.get fs) name))
+
+/-- The contract of `FlagInfo`. -/
+abbrev FlagInfo.spec : Prop :=
+  ∀ (fs : (Option Go2Lean.FlagSet)) (name : GoString) (i : Int64),
+    ⦃ True ⦄ FlagInfo fs name i ⦃ fun (result0, result1, result2, result3, result4, result5) => ((result2.toInt ≥ 0) ∧ (result3.toInt ≥ 0)) ∧ (((i.toInt < 0) ∨ (i.toInt ≥ result3.toInt)) → (result4 = (default : GoString))) ⦄
+
+/-- `func FlagArgs(fs *flag.FlagSet) (int, int)` (flagset.go:28) -/
+def FlagArgs (fs : (Option Go2Lean.FlagSet)) : GoM (Int64 × Int64) := do
+  if fs.isNone then
+    return (0, 0)
+  return ((← Std.flagSetNArg (← Ptr.get fs)), (← Std.flagSetArgs (← Ptr.get fs)).len)
+
+/-- The contract of `FlagArgs`. -/
+abbrev FlagArgs.spec : Prop :=
+  ∀ (fs : (Option Go2Lean.FlagSet)),
+    ⦃ True ⦄ FlagArgs fs ⦃ fun (result0, result1) => result0.toInt = result1.toInt ⦄
+
+/-- `func EmptyFlags(name string) (int, string, bool)` (flagset.go:38) -/
+def EmptyFlags (name : GoString) : GoM (Int64 × GoString × Bool) := do
+  let fs : Go2Lean.FlagSet := {}
+  let absent : (Option Go2Lean.FlagSet) := none
+  return ((← Std.flagSetNFlag fs), (← Std.flagSetArg absent (-1)), (!(← Std.flagSetHas fs name)))
+
+/-- The contract of `EmptyFlags`. -/
+abbrev EmptyFlags.spec : Prop :=
+  ∀ (name : GoString),
+    ⦃ True ⦄ EmptyFlags name ⦃ fun (result0, result1, result2) => ((result0.toInt = 0) ∧ (result1 = (default : GoString))) ∧ (result2 = true) ⦄
+
 /-- `func Exists(name string) bool` (osfiles.go:26) -/
 def Exists (name : GoString) : GoIO Bool := do
   let r ← Std.osStat name
