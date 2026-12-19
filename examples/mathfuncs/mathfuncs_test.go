@@ -34,3 +34,21 @@ func TestGrowth(t *testing.T) {
 		t.Errorf("Growth(0) = %v, %v", a, b)
 	}
 }
+
+func TestScaleStep(t *testing.T) {
+	if y, r := Scale(2.5, 0); y != 2.5 || r != 2 {
+		t.Error("Scale", y, r)
+	}
+	if y, r := Scale(3.5, 1); y != 35 || r != 35 {
+		t.Error("Scale", y, r)
+	}
+	if y, _ := Scale(1, 400); !math.IsInf(y, 1) {
+		t.Error("Scale inf")
+	}
+	if Step32(1, 2) != 1.0000001 || Step32(0, -1) != -math.SmallestNonzeroFloat32 {
+		t.Error("Step32")
+	}
+	if v := Special(0.5, 2); len(v) != 15 || v[6] != 1 {
+		t.Error("Special", v)
+	}
+}

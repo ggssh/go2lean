@@ -35,6 +35,8 @@ are `opaque` functions of their arguments, as `sprintfText` is.
 | `math.Frexp(f)`, `math.Ldexp(frac, exp)`, `math.Modf(f)` | `Std.mathFrexp`, `Std.mathLdexp`, `Std.mathModf` (exact: ports of the Go code with the bit patterns) |
 | `math.Nextafter(x, y)`, `math.Dim(x, y)`, `math.Logb(x)`, `math.Ilogb(x)` | `Std.mathNextafter`, `Std.mathDim`, `Std.mathLogb`, `Std.mathIlogb` (exact: ports of the Go code) |
 | `math.Remainder(x, y)`, `math.FMA(x, y, z)` | `Std.mathRemainder` (exact: a port of the Go code), `Std.mathFMA` (exact: the sum, rounded once) |
+| `math.Pow10(n)`, `math.RoundToEven(x)`, `math.Nextafter32(x, y)` | `Std.mathPow10`, `Std.mathRoundToEven`, `Std.mathNextafter32` (exact: ports of the Go code) |
+| `math.Asinh`, `Acosh`, `Atanh`, `Sincos`, `Lgamma`, `Erfinv`, `Erfcinv`, `J0`, `J1`, `Jn`, `Y0`, `Y1`, `Yn` | `Std.mathAsinh` and the others (opaque values) |
 | `math.Erf(x)`, `math.Erfc(x)`, `math.Gamma(x)` | `Std.mathErf`, `Std.mathErfc`, `Std.mathGamma` (opaque values) |
 | `math.Pow(x, y)`, `math.Exp(x)`, `math.Log(x)`, `math.Log2(x)`, `math.Log10(x)` | `Std.mathPow`, `Std.mathExp`, `Std.mathLog`, `Std.mathLog2`, `Std.mathLog10` (`opaque` values: see below) |
 | `strconv.FormatFloat(f, fmt, prec, bitSize)` | `Std.strconvFormatFloat` |
@@ -258,6 +260,28 @@ opaque gammaValue : Float → Float := fun _ => placeholder "gammaValue" fun _ =
 the compiled stand-in is `log (1 + x)`, which is less exact near 0. -/
 opaque log1pValue : Float → Float := fun x => placeholder "log1pValue" fun _ => (1.0 + x).log
 
+/-- The values of `math.Asinh`, `Acosh` and `Atanh`, which the model does not know. -/
+opaque asinhValue : Float → Float := fun x => placeholder "asinhValue" fun _ => x.asinh
+opaque acoshValue : Float → Float := fun x => placeholder "acoshValue" fun _ => x.acosh
+opaque atanhValue : Float → Float := fun x => placeholder "atanhValue" fun _ => x.atanh
+
+/-- The values of `math.Sincos(x)` (Go computes them with its own code, not with `Sin` and
+`Cos`), which the model does not know. -/
+opaque sincosValue : Float → Float × Float := fun x => placeholder "sincosValue" fun _ => (x.sin, x.cos)
+
+/-- The values of `math.Lgamma(x)` (the logarithm of `|Γ(x)|` and the sign of `Γ(x)`),
+`Erfinv`, `Erfcinv` and the Bessel functions `J0`, `J1`, `Jn`, `Y0`, `Y1` and `Yn`, which
+the model does not know. -/
+opaque lgammaValue : Float → Float × Int64 := fun _ => placeholder "lgammaValue" fun _ => (0.0 / 0.0, 1)
+opaque erfinvValue : Float → Float := fun _ => placeholder "erfinvValue" fun _ => 0.0 / 0.0
+opaque erfcinvValue : Float → Float := fun _ => placeholder "erfcinvValue" fun _ => 0.0 / 0.0
+opaque j0Value : Float → Float := fun _ => placeholder "j0Value" fun _ => 0.0 / 0.0
+opaque j1Value : Float → Float := fun _ => placeholder "j1Value" fun _ => 0.0 / 0.0
+opaque jnValue : Int64 → Float → Float := fun _ _ => placeholder "jnValue" fun _ => 0.0 / 0.0
+opaque y0Value : Float → Float := fun _ => placeholder "y0Value" fun _ => 0.0 / 0.0
+opaque y1Value : Float → Float := fun _ => placeholder "y1Value" fun _ => 0.0 / 0.0
+opaque ynValue : Int64 → Float → Float := fun _ _ => placeholder "ynValue" fun _ => 0.0 / 0.0
+
 /-- Whether the sign bit of `x` is set (`math.Signbit`). -/
 def floatSignbit (x : Float) : Bool := (x.toBits >>> 63) != 0
 
@@ -434,6 +458,61 @@ def floatFMA (x y z : Float) : Float :=
       let q : Int := (if sz then -1 else 1) * ((mz * 2 ^ (ez - e0).toNat : Nat) : Int)
       let t := p + q
       floatRound (t < 0) t.natAbs e0
+
+/-- Go's tables for `math.Pow10`, as bit patterns: `pow10tab` (1e0 to 1e31), `pow10postab32`
+(1e0, 1e32, …, 1e288) and `pow10negtab32` (1e-0, 1e-32, …, 1e-320). -/
+def pow10Tab : Array UInt64 := #[
+    0x3FF0000000000000, 0x4024000000000000, 0x4059000000000000, 0x408F400000000000,
+    0x40C3880000000000, 0x40F86A0000000000, 0x412E848000000000, 0x416312D000000000,
+    0x4197D78400000000, 0x41CDCD6500000000, 0x4202A05F20000000, 0x42374876E8000000,
+    0x426D1A94A2000000, 0x42A2309CE5400000, 0x42D6BCC41E900000, 0x430C6BF526340000,
+    0x4341C37937E08000, 0x4376345785D8A000, 0x43ABC16D674EC800, 0x43E158E460913D00,
+    0x4415AF1D78B58C40, 0x444B1AE4D6E2EF50, 0x4480F0CF064DD592, 0x44B52D02C7E14AF6,
+    0x44EA784379D99DB4, 0x45208B2A2C280291, 0x4554ADF4B7320335, 0x4589D971E4FE8402,
+    0x45C027E72F1F1281, 0x45F431E0FAE6D721, 0x46293E5939A08CEA, 0x465F8DEF8808B024]
+def pow10PosTab : Array UInt64 := #[
+    0x3FF0000000000000, 0x4693B8B5B5056E17, 0x4D384F03E93FF9F5, 0x53DDF67562D8B363,
+    0x5A827748F9301D32, 0x6126C2D4256FFCC3, 0x67CC0E1EF1A724EB, 0x6E714A52DFFC6799,
+    0x75154FDD7F73BF3C, 0x7BBA44DF832B8D46]
+def pow10NegTab : Array UInt64 := #[
+    0x3FF0000000000000, 0x3949F623D5A8A733, 0x32A50FFD44F4A73D, 0x2C0116805EFFAEAA,
+    0x255BBA08CF8C979D, 0x1EB67E9C127B6E74, 0x18123FF06EEA847A, 0x116D9CA79D89462A,
+    0x0AC8062864AC6F43, 0x04237D99CC506D59, 0x00000000000007E8]
+
+/-- `math.Pow10(n)`: `10^n`, a port of the Go code with its tables (so the same rounding). -/
+def floatPow10 (n : Int64) : Float :=
+  if 0 ≤ n ∧ n ≤ 308 then
+    let k := n.toInt.toNat
+    Float.ofBits pow10PosTab[k / 32]! * Float.ofBits pow10Tab[k % 32]!
+  else if -323 ≤ n ∧ n ≤ 0 then
+    let k := (-n.toInt).toNat
+    Float.ofBits pow10NegTab[k / 32]! / Float.ofBits pow10Tab[k % 32]!
+  else if n > 0 then 1.0 / 0.0
+  else 0.0
+
+/-- Go's `>>` on `uint64`: a shift by 64 or more gives 0 (Lean's `>>>` takes the shift modulo 64). -/
+def goShr (v s : UInt64) : UInt64 := if s ≥ 64 then 0 else v >>> s
+
+/-- `math.RoundToEven(x)`: the nearest integer, ties to even. A port of the Go code, with the
+bit patterns. -/
+def floatRoundToEven (x : Float) : Float :=
+  let b := x.toBits
+  let e := (b >>> 52) &&& 0x7FF
+  if e ≥ 1023 then
+    let e := e - 1023
+    let b := b + goShr (0x7FFFFFFFFFFFF + (goShr b (52 - e) &&& 1)) e
+    Float.ofBits (b &&& ~~~(goShr 0xFFFFFFFFFFFFF e))
+  else if e = 1022 ∧ b &&& 0xFFFFFFFFFFFFF ≠ 0 then
+    Float.ofBits ((b &&& 0x8000000000000000) ||| 0x3FF0000000000000)
+  else Float.ofBits (b &&& 0x8000000000000000)
+
+/-- `math.Nextafter32(x, y)`: the next `float32` after `x` towards `y`. A port of the Go code. -/
+def float32Nextafter (x y : Float32) : Float32 :=
+  if x.isNaN || y.isNaN then 0.0 / 0.0
+  else if x == y then x
+  else if x == 0.0 then Float32.ofBits (1 ||| (y.toBits &&& 0x80000000))
+  else if (y > x) == (x > 0.0) then Float32.ofBits (x.toBits + 1)
+  else Float32.ofBits (x.toBits - 1)
 
 /-- `math.Max(x, y)`: `+Inf` if one is `+Inf`, else NaN if one is NaN, and `+0` for `+0` and `-0`. -/
 def floatMax (x y : Float) : Float :=
@@ -678,6 +757,102 @@ def mathDim (x y : Float) : GoM Float := pure (floatDim x y)
 
 @[spec] theorem mathDim_spec (x y : Float) : ⦃ True ⦄ mathDim x y ⦃ fun r => r = floatDim x y ⦄ := by
   vcgen [mathDim]
+
+/-- Go `math.Pow10(n)`. -/
+def mathPow10 (n : Int64) : GoM Float := pure (floatPow10 n)
+
+@[spec] theorem mathPow10_spec (n : Int64) : ⦃ True ⦄ mathPow10 n ⦃ fun r => r = floatPow10 n ⦄ := by
+  vcgen [mathPow10]
+
+/-- Go `math.RoundToEven(x)`. -/
+def mathRoundToEven (x : Float) : GoM Float := pure (floatRoundToEven x)
+
+@[spec] theorem mathRoundToEven_spec (x : Float) : ⦃ True ⦄ mathRoundToEven x ⦃ fun r => r = floatRoundToEven x ⦄ := by
+  vcgen [mathRoundToEven]
+
+/-- Go `math.Nextafter32(x, y)`. -/
+def mathNextafter32 (x y : Float32) : GoM Float32 := pure (float32Nextafter x y)
+
+@[spec] theorem mathNextafter32_spec (x y : Float32) : ⦃ True ⦄ mathNextafter32 x y ⦃ fun r => r = float32Nextafter x y ⦄ := by
+  vcgen [mathNextafter32]
+
+/-- Go `math.Asinh(x)`. -/
+def mathAsinh (x : Float) : GoM Float := pure (asinhValue x)
+
+@[spec] theorem mathAsinh_spec (x : Float) : ⦃ True ⦄ mathAsinh x ⦃ fun r => r = asinhValue x ⦄ := by
+  vcgen [mathAsinh]
+
+/-- Go `math.Acosh(x)`. -/
+def mathAcosh (x : Float) : GoM Float := pure (acoshValue x)
+
+@[spec] theorem mathAcosh_spec (x : Float) : ⦃ True ⦄ mathAcosh x ⦃ fun r => r = acoshValue x ⦄ := by
+  vcgen [mathAcosh]
+
+/-- Go `math.Atanh(x)`. -/
+def mathAtanh (x : Float) : GoM Float := pure (atanhValue x)
+
+@[spec] theorem mathAtanh_spec (x : Float) : ⦃ True ⦄ mathAtanh x ⦃ fun r => r = atanhValue x ⦄ := by
+  vcgen [mathAtanh]
+
+/-- Go `math.Erfinv(x)`. -/
+def mathErfinv (x : Float) : GoM Float := pure (erfinvValue x)
+
+@[spec] theorem mathErfinv_spec (x : Float) : ⦃ True ⦄ mathErfinv x ⦃ fun r => r = erfinvValue x ⦄ := by
+  vcgen [mathErfinv]
+
+/-- Go `math.Erfcinv(x)`. -/
+def mathErfcinv (x : Float) : GoM Float := pure (erfcinvValue x)
+
+@[spec] theorem mathErfcinv_spec (x : Float) : ⦃ True ⦄ mathErfcinv x ⦃ fun r => r = erfcinvValue x ⦄ := by
+  vcgen [mathErfcinv]
+
+/-- Go `math.J0(x)`. -/
+def mathJ0 (x : Float) : GoM Float := pure (j0Value x)
+
+@[spec] theorem mathJ0_spec (x : Float) : ⦃ True ⦄ mathJ0 x ⦃ fun r => r = j0Value x ⦄ := by
+  vcgen [mathJ0]
+
+/-- Go `math.J1(x)`. -/
+def mathJ1 (x : Float) : GoM Float := pure (j1Value x)
+
+@[spec] theorem mathJ1_spec (x : Float) : ⦃ True ⦄ mathJ1 x ⦃ fun r => r = j1Value x ⦄ := by
+  vcgen [mathJ1]
+
+/-- Go `math.Y0(x)`. -/
+def mathY0 (x : Float) : GoM Float := pure (y0Value x)
+
+@[spec] theorem mathY0_spec (x : Float) : ⦃ True ⦄ mathY0 x ⦃ fun r => r = y0Value x ⦄ := by
+  vcgen [mathY0]
+
+/-- Go `math.Y1(x)`. -/
+def mathY1 (x : Float) : GoM Float := pure (y1Value x)
+
+@[spec] theorem mathY1_spec (x : Float) : ⦃ True ⦄ mathY1 x ⦃ fun r => r = y1Value x ⦄ := by
+  vcgen [mathY1]
+
+/-- Go `math.Jn(n, x)`. -/
+def mathJn (n : Int64) (x : Float) : GoM Float := pure (jnValue n x)
+
+@[spec] theorem mathJn_spec (n : Int64) (x : Float) : ⦃ True ⦄ mathJn n x ⦃ fun r => r = jnValue n x ⦄ := by
+  vcgen [mathJn]
+
+/-- Go `math.Yn(n, x)`. -/
+def mathYn (n : Int64) (x : Float) : GoM Float := pure (ynValue n x)
+
+@[spec] theorem mathYn_spec (n : Int64) (x : Float) : ⦃ True ⦄ mathYn n x ⦃ fun r => r = ynValue n x ⦄ := by
+  vcgen [mathYn]
+
+/-- Go `math.Sincos(x)`. -/
+def mathSincos (x : Float) : GoM (Float × Float) := pure (sincosValue x)
+
+@[spec] theorem mathSincos_spec (x : Float) : ⦃ True ⦄ mathSincos x ⦃ fun r => r = sincosValue x ⦄ := by
+  vcgen [mathSincos]
+
+/-- Go `math.Lgamma(x)`. -/
+def mathLgamma (x : Float) : GoM (Float × Int64) := pure (lgammaValue x)
+
+@[spec] theorem mathLgamma_spec (x : Float) : ⦃ True ⦄ mathLgamma x ⦃ fun r => r = lgammaValue x ⦄ := by
+  vcgen [mathLgamma]
 
 /-- Go `math.Remainder(x, y)`. -/
 def mathRemainder (x y : Float) : GoM Float := pure (floatRemainder x y)

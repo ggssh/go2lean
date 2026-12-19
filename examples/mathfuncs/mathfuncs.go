@@ -99,3 +99,32 @@ func Interest(x float64) (float64, float64, float64) {
 func Normal(x float64) (float64, float64, float64) {
 	return math.Erf(x), math.Erfc(x), math.Gamma(x)
 }
+
+// Scale gives x times 10^n, with the 10^n of math.Pow10, and its rounding to an integer with
+// ties to even.
+//
+//lean:ensures true
+func Scale(x float64, n int) (float64, float64) {
+	y := x * math.Pow10(n)
+	return y, math.RoundToEven(y)
+}
+
+// Step32 gives the next float32 after x towards y.
+//
+//lean:ensures true
+func Step32(x, y float32) float32 {
+	return math.Nextafter32(x, y)
+}
+
+// Special gives the values of the special functions of math at x, which the model does not
+// know: the inverse hyperbolic functions, Sincos, Lgamma, Erfinv, Erfcinv and the Bessel
+// functions of order 0, 1 and n.
+//
+//lean:ensures true
+func Special(x float64, n int) []float64 {
+	s, c := math.Sincos(x)
+	lg, sign := math.Lgamma(x)
+	return []float64{math.Asinh(x), math.Acosh(x), math.Atanh(x), s, c, lg, float64(sign),
+		math.Erfinv(x), math.Erfcinv(x), math.J0(x), math.J1(x), math.Jn(n, x),
+		math.Y0(x), math.Y1(x), math.Yn(n, x)}
+}

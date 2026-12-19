@@ -120,4 +120,38 @@ abbrev Normal.spec : Prop :=
   ∀ (x : Float),
     ⦃ True ⦄ Normal x ⦃ fun _ => True ⦄
 
+/-- `func Scale(x float64, n int) (float64, float64)` (mathfuncs.go:107) -/
+def Scale (x : Float) (n : Int64) : GoM (Float × Float) := do
+  let y : Float := x * (← Std.mathPow10 n)
+  return (y, (← Std.mathRoundToEven y))
+
+/-- The contract of `Scale`. -/
+abbrev Scale.spec : Prop :=
+  ∀ (x : Float) (n : Int64),
+    ⦃ True ⦄ Scale x n ⦃ fun _ => True ⦄
+
+/-- `func Step32(x float32, y float32) float32` (mathfuncs.go:115) -/
+def Step32 (x : Float32) (y : Float32) : GoM Float32 := do
+  return (← Std.mathNextafter32 x y)
+
+/-- The contract of `Step32`. -/
+abbrev Step32.spec : Prop :=
+  ∀ (x : Float32) (y : Float32),
+    ⦃ True ⦄ Step32 x y ⦃ fun _ => True ⦄
+
+/-- `func Special(x float64, n int) []float64` (mathfuncs.go:124) -/
+def Special (x : Float) (n : Int64) : GoM (Slice Float) := do
+  let r ← Std.mathSincos x
+  let s : Float := r.1
+  let c : Float := r.2
+  let r_1 ← Std.mathLgamma x
+  let lg : Float := r_1.1
+  let sign : Int64 := r_1.2
+  return (Slice.ofList [(← Std.mathAsinh x), (← Std.mathAcosh x), (← Std.mathAtanh x), s, c, lg, Int64.toFloat sign, (← Std.mathErfinv x), (← Std.mathErfcinv x), (← Std.mathJ0 x), (← Std.mathJ1 x), (← Std.mathJn n x), (← Std.mathY0 x), (← Std.mathY1 x), (← Std.mathYn n x)] : (Slice Float))
+
+/-- The contract of `Special`. -/
+abbrev Special.spec : Prop :=
+  ∀ (x : Float) (n : Int64),
+    ⦃ True ⦄ Special x n ⦃ fun _ => True ⦄
+
 end examples.mathfuncs

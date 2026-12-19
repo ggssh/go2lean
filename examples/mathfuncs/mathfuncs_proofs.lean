@@ -70,4 +70,19 @@ theorem Normal.correct : Normal.spec := by
   go_verify [Normal]
 go_spec Normal.correct
 
+theorem Scale.correct : Scale.spec := by
+  intro x n
+  go_verify [Scale]
+go_spec Scale.correct
+
+theorem Step32.correct : Step32.spec := by
+  intro x y
+  go_verify [Step32]
+go_spec Step32.correct
+
+theorem Special.correct : Special.spec := by
+  intro x n
+  go_verify [Special]
+go_spec Special.correct
+
 end examples.mathfuncs
