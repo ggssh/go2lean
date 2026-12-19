@@ -1,19 +1,28 @@
 # go2lean
 
-`go2lean` translates Go into Lean 4, so you can **prove** that your Go code is correct, instead of only testing it.
+`go2lean` puts proofs around your Go code, so that a coding agent can change it without breaking what you specified.
 
-You write the specification as `//lean:` comments; the file stays ordinary Go. `go2lean` turns each function into a Lean model, and Lean checks a proof of its contract for every input.
+You write the specification as `//lean:` comments next to the code you already have. The file stays ordinary Go. `go2lean` translates each function into Lean 4, and Lean checks a proof of its contract for every input. Run `go2lean check` in CI, and a change that breaks a contract fails the build.
 
 ## Why use it
 
-Tests check the inputs you thought of. A proof covers all of them. Use go2lean for the small pieces of code where a bug is costly and the inputs are hard to enumerate: parsers, validators, authorization checks, schedulers, concurrency.
+Agents write code faster than anyone can review it, and tests only check the inputs someone thought of. A proof covers all of them. Put contracts on the code where a bug is costly and the inputs are hard to enumerate: parsers, validators, authorization checks, schedulers, concurrency. Then let the agent work.
 
+- **Works on the Go you have.** You don't rewrite anything in a proof language or a special dialect of Go. Slices, maps, loops, interfaces, closures, generics and errors translate as they are, and so does much of the standard library. `go2lean needs ./...` lists what doesn't yet.
+- **Contracts are Go expressions.** `check` tries a proof for each contract, and it often succeeds with no Lean written at all. When it doesn't, [docs/agents.md](docs/agents.md) gives the agent the workflow.
 - **No panics, no infinite loops.** Unless a function is marked `//lean:may_panic`, its proof also shows that it never divides by zero, indexes out of range, dereferences nil or fails a type assertion. It also shows that every loop terminates.
 - **Concurrency.** For `//lean:system` programs, go2lean proves deadlock freedom, the absence of data races, your `//lean:always` invariants (and optionally termination) over *every* interleaving of goroutines, channels, `select`s, `WaitGroup`s, mutexes and shared variables.
-- **Counterexamples.** When a contract is false, `go2lean refute` takes the input that breaks it, runs it in Go and in Lean, and proves that the contract fails. That gives you a reproducible bug, not a vague proof failure.
-- **Weak contracts show up.** A contract that says too little proves as easily as a good one. `go2lean mutate` changes the code in small ways and lists the changes that the contract doesn't catch.
-- **Honest about trust.** An axiom check lists every assumption a proof rests on: each `//lean:trusted` function and each library model. `sorry` is rejected.
-- **Your code stays Go.** You don't need to rewrite anything in a proof language, and contracts are Go expressions. go2lean has found real bugs in [Kit](https://github.com/kitproj/kit) this way.
+- **Counterexamples.** When a contract is false, `go2lean refute` takes the input that breaks it, runs it in Go and in Lean, and proves that the contract fails. The agent gets a reproducible bug to fix, not a vague proof failure.
+- **Weak contracts show up.** An agent can write a contract that says too little, and it proves as easily as a good one. `go2lean mutate` changes the code in small ways and lists the changes that the contract doesn't catch.
+- **Honest about trust.** An axiom check lists every assumption a proof rests on: each `//lean:trusted` function and each library model. `sorry` is rejected, so an agent can't skip a proof.
+
+go2lean has found real bugs in [Kit](https://github.com/kitproj/kit) this way.
+
+## Use it as a guardrail
+
+Add `go tool go2lean check ./...` to CI, with [elan](https://github.com/leanprover/elan) installed. `check` fails when any proof fails, so a pull request whose code breaks a contract can't merge.
+
+`check` doesn't yet catch a change to the contract itself. To get a proof through, an agent could weaken an `//lean:ensures` line or add `//lean:trusted`. Until [#288](https://github.com/kitproj/go2lean/issues/288) makes those fail the build too, review a change to a `//lean:` line as you would a change to a test.
 
 ## Example
 
