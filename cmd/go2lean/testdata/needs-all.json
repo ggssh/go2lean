@@ -1,10 +1,10 @@
 {
   "models": [
     {
-      "name": "os.Getuid",
+      "name": "os.Getppid",
       "count": 3,
-      "searchURL": "https://github.com/kitproj/go2lean/issues?q=os.Getuid",
-      "newIssueURL": "https://github.com/kitproj/go2lean/issues/new?title=Model+for+os.Getuid",
+      "searchURL": "https://github.com/kitproj/go2lean/issues?q=os.Getppid",
+      "newIssueURL": "https://github.com/kitproj/go2lean/issues/new?title=Model+for+os.Getppid",
       "positions": [
         "greet/greet.go:11:33",
         "shapes/shapes.go:14:5",

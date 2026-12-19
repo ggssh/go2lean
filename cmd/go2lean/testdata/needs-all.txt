@@ -1,7 +1,7 @@
 Library code with no model: 3, at 5 places
 
-    3  os.Getuid
-       no issue: search https://github.com/kitproj/go2lean/issues?q=os.Getuid or open https://github.com/kitproj/go2lean/issues/new?title=Model+for+os.Getuid
+    3  os.Getppid
+       no issue: search https://github.com/kitproj/go2lean/issues?q=os.Getppid or open https://github.com/kitproj/go2lean/issues/new?title=Model+for+os.Getppid
        at: greet/greet.go:11:33, shapes/shapes.go:14:5, shapes/shapes.go:22:43
 
     1  os.Getpid

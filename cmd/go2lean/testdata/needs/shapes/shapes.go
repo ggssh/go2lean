@@ -11,7 +11,7 @@ import (
 //
 //lean:ensures len(result) >= 0
 func Label(size int) string {
-	if os.Getuid() == 0 {
+	if os.Getppid() == 0 {
 		return "none"
 	}
 	return Width(size)
@@ -19,7 +19,7 @@ func Label(size int) string {
 
 // Width gives the width of a size as text.
 func Width(size int) string {
-	return strconv.Itoa(size) + strconv.Itoa(os.Getuid())
+	return strconv.Itoa(size) + strconv.Itoa(os.Getppid())
 }
 
 // Unused is reached by no contract.

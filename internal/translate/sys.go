@@ -318,7 +318,7 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 		case "os.WriteFile":
 			f.constArgs(c, 2)
 			return "Std.osWriteFile " + atom(f.valueAs(c.Args[0], types.Typ[types.String])) + " " + atom(f.valueAs(c.Args[1], sig.Params().At(1).Type())), sysValue, true
-		case "os.Getwd", "os.Environ", "flag.Args", "flag.NArg":
+		case "os.Getwd", "os.Getuid", "os.Getgid", "os.Environ", "flag.Args", "flag.NArg":
 			if name == "Environ" {
 				f.envRead(c)
 			}

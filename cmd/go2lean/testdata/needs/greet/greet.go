@@ -8,7 +8,7 @@ import (
 
 // Hello greets the user.
 func Hello() string {
-	return "hello " + strconv.Itoa(os.Getuid())
+	return "hello " + strconv.Itoa(os.Getppid())
 }
 
 // Host gives the name of the host.

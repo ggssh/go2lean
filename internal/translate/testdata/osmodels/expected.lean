@@ -132,7 +132,15 @@ abbrev Tidy.spec : Prop :=
   ∀ (name : GoString),
     ⦃ fun _ => True ⦄ Tidy name ⦃ fun _ _ => True ⦄
 
-/-- `func Fill(f *os.File, buf []byte) int` (input.go:77) -/
+/-- `func Owner() int` (input.go:77) -/
+def Owner : GoIO Int64 := do
+  return ((← Std.osGetuid) * 1000) + (← Std.osGetgid)
+
+/-- The contract of `Owner`. -/
+abbrev Owner.spec : Prop :=
+  ⦃ fun _ => True ⦄ Owner ⦃ fun _ _ => True ⦄
+
+/-- `func Fill(f *os.File, buf []byte) int` (input.go:81) -/
 def Fill (f : Go2Lean.File) (buf : (Slice UInt8)) : GoIO (Int64 × (Slice UInt8)) := do
   let mut buf_1 := buf
   let r ← Std.readerRead (Go2Lean.File.reader f) buf_1
@@ -148,7 +156,7 @@ abbrev Fill.spec : Prop :=
   ∀ (f : Go2Lean.File) (buf : (Slice UInt8)),
     ⦃ fun _ => True ⦄ Fill f buf ⦃ fun _ _ => True ⦄
 
-/-- `func Write(f *os.File, s string)` (input.go:85) -/
+/-- `func Write(f *os.File, s string)` (input.go:89) -/
 def Write (f : Go2Lean.File) (s : GoString) : GoM Unit := do
   let _ ← Std.writerWriteString (Go2Lean.File.writer f) s
   let _ ← Std.writerWriteString (Go2Lean.File.writer f) s
@@ -160,7 +168,7 @@ abbrev Write.spec : Prop :=
   ∀ (f : Go2Lean.File) (s : GoString),
     ⦃ True ⦄ Write f s ⦃ fun _ => True ⦄
 
-/-- `func Env() (string, bool, int)` (input.go:91) -/
+/-- `func Env() (string, bool, int)` (input.go:95) -/
 def Env : GoM (GoString × Bool × Int64) := do
   let r ← Std.osLookupEnv (GoString.ofList [72, 79, 77, 69])
   let v : GoString := r.1
@@ -171,7 +179,7 @@ def Env : GoM (GoString × Bool × Int64) := do
 abbrev Env.spec : Prop :=
   ⦃ True ⦄ Env ⦃ fun _ => True ⦄
 
-/-- `func SetEnv() error` (input.go:96) -/
+/-- `func SetEnv() error` (input.go:100) -/
 def SetEnv : GoM (Option Go2Lean.Err) := do
   let err : (Option Go2Lean.Err) := (← Std.osSetenv (GoString.ofList [65]) (GoString.ofList [98]))
   if err.isSome then
@@ -182,7 +190,7 @@ def SetEnv : GoM (Option Go2Lean.Err) := do
 abbrev SetEnv.spec : Prop :=
   ⦃ True ⦄ SetEnv ⦃ fun _ => True ⦄
 
-/-- `func Flags() (string, int)` (input.go:103) -/
+/-- `func Flags() (string, int)` (input.go:107) -/
 def Flags : GoM (GoString × Int64) := do
   let mut name : GoString := default
   let mut count : Int64 := 0
@@ -208,7 +216,7 @@ def Flags : GoM (GoString × Int64) := do
 abbrev Flags.spec : Prop :=
   ⦃ True ⦄ Flags ⦃ fun _ => True ⦄
 
-/-- `func Logging(w io.Writer) *log.Logger` (input.go:123) -/
+/-- `func Logging(w io.Writer) *log.Logger` (input.go:127) -/
 def Logging (w : Go2Lean.Writer) : GoM Go2Lean.Logger := do
   let _ ← Std.logSetFlags 0
   let _ ← Std.logSetPrefix (GoString.ofList [120, 58, 32])
@@ -225,7 +233,7 @@ abbrev Logging.spec : Prop :=
   ∀ (w : Go2Lean.Writer),
     ⦃ True ⦄ Logging w ⦃ fun _ => True ⦄
 
-/-- `func Die(l *log.Logger, bad bool)` (input.go:136) -/
+/-- `func Die(l *log.Logger, bad bool)` (input.go:140) -/
 def Die (l : Go2Lean.Logger) (bad : Bool) : GoM Unit := do
   if bad then
     let _ ← Std.loggerPanicf l (GoString.ofList [98, 97, 100, 32, 37, 118]) [fmtArg "bool" bad]
@@ -237,7 +245,7 @@ abbrev Die.spec : Prop :=
   ∀ (l : Go2Lean.Logger) (bad : Bool),
     ⦃ True ⦄ Die l bad ⦃ fun _ => True; fun _ => True ⦄
 
-/-- `func Fatal(l *log.Logger)` (input.go:144) -/
+/-- `func Fatal(l *log.Logger)` (input.go:148) -/
 def Fatal (l : Go2Lean.Logger) : GoM Unit := do
   let _ ← Std.loggerFatalf l (GoString.ofList [120]) []
   pure ()
@@ -247,7 +255,7 @@ abbrev Fatal.spec : Prop :=
   ∀ (l : Go2Lean.Logger),
     ⦃ True ⦄ Fatal l ⦃ fun _ => True; fun _ => True ⦄
 
-/-- `func Defers(l *log.Logger)` (input.go:148) -/
+/-- `func Defers(l *log.Logger)` (input.go:152) -/
 def Defers (l : Go2Lean.Logger) : GoM Unit := do
   let d := Std.loggerPrintln l [fmtArg "string" (GoString.ofList [100, 111, 110, 101])]
   let _ ← d

@@ -74,6 +74,10 @@ func Tidy(name string) error {
 	return err
 }
 
+func Owner() int {
+	return os.Getuid()*1000 + os.Getgid()
+}
+
 func Fill(f *os.File, buf []byte) int {
 	n, err := f.Read(buf)
 	if err != nil {

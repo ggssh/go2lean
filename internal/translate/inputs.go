@@ -54,7 +54,7 @@ func (t *translator) inputCall(c *ast.CallExpr) bool {
 		switch fn.Pkg().Path() + "." + fn.Name() {
 		case "time.Now", "time.Since", "time.Until",
 			"os.Open", "os.Create", "os.OpenFile", "os.ReadFile", "os.WriteFile", "os.Stat",
-			"os.Remove", "os.Mkdir", "os.MkdirAll", "os.Getwd":
+			"os.Remove", "os.Mkdir", "os.MkdirAll", "os.Getwd", "os.Getuid", "os.Getgid":
 			return true
 		case "io.ReadAll":
 			// A new buffer or reader (io.ReadAll(strings.NewReader(s))) is a value.
