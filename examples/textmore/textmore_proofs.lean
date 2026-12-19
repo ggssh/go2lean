@@ -255,4 +255,9 @@ theorem SplitAfterParts.correct : SplitAfterParts.spec := by
   go_verify [SplitAfterParts]
 go_spec SplitAfterParts.correct
 
+theorem AppendNumbers.correct : AppendNumbers.spec := by
+  intro i u base b
+  go_verify [AppendNumbers]
+go_spec AppendNumbers.correct
+
 end examples.textmore

@@ -247,9 +247,14 @@ func (f *funcCtx) checkAppendRet() {
 						if v, isVar := t.info.Uses[l].(*types.Var); isVar && t.appendOfParam(call, v) && !t.isBuiltinAppend(call) {
 							ok[call] = true
 							// slices.Insert and slices.Delete move the elements
-							// in the memory of the caller's slice.
+							// in the memory of the caller's slice, and
+							// strconv.AppendInt writes past its length.
 							if _, isParam := f.paramNames[v]; isParam && v != own && t.isStdAppend(call) {
-								t.unsupportedShared(call, "slices.Insert, slices.Delete, slices.DeleteFunc or slices.Compact on a slice parameter: the call writes the caller's slice", RuleSummary)
+								name := "the call"
+								if fn := t.callee(call); fn != nil && fn.Pkg() != nil {
+									name = fn.Pkg().Name() + "." + fn.Name()
+								}
+								t.unsupportedShared(call, name+" on a slice parameter: the call writes the caller's slice", RuleSummary)
 							}
 						}
 					}
@@ -280,7 +285,7 @@ func (f *funcCtx) checkAppendRet() {
 		}
 		if callee := t.calledFunc(call); callee != nil {
 			if m, isStd := t.stdModel(callee); isStd && m.appendArg {
-				t.unsupportedShared(call, "the result of slices."+callee.Name()+" can share memory with its slice argument: assign it to the same variable (v = slices."+callee.Name()+"(v, …))", f.ruleOfAppend(call))
+				t.unsupportedShared(call, "the result of "+callee.Pkg().Name()+"."+callee.Name()+" can share memory with its slice argument: assign it to the same variable (v = "+callee.Pkg().Name()+"."+callee.Name()+"(v, …))", f.ruleOfAppend(call))
 				return true
 			}
 			// F(a, b) of an append function on its ... parameter: the

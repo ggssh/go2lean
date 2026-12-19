@@ -14,6 +14,7 @@ that no other rune of the decoding covers.
 | `strings.Compare(a, b)`, `strings.Clone(s)` | `Std.stringsCompare`, `Std.stringsClone` |
 | `strings.CutPrefix(s, prefix)`, `strings.CutSuffix(s, suffix)` | `Std.stringsCutPrefix`, `Std.stringsCutSuffix` |
 | The same functions of `bytes` that give an index or a `bool` | `Std.bytesIndexRune` and the others |
+| `strconv.AppendInt`, `AppendUint`, `AppendBool` | `Std.strconvAppendInt` and the others: the `Format` model, appended to `dst` |
 | `strings.SplitAfter`, `strings.SplitAfterN`, and the `bytes` functions of the same names; `bytes.Clone` | `Std.stringsSplitAfterN` (the parts of `SplitN`, each but the last with the separator), `Std.bytesClone` |
 | `bytes.Cut`, `CutPrefix`, `CutSuffix`, `SplitN`, `Replace`, `ReplaceAll`, `ToValidUTF8`, `Runes`, `IndexFunc`, `LastIndexFunc`, `ContainsFunc`, `TrimFunc`, `TrimLeftFunc`, `TrimRightFunc`, `FieldsFunc`, `Map`; `strings.ContainsFunc` | `Std.bytesCut` and the others: the `strings` model on the bytes |
 -/
@@ -589,6 +590,94 @@ def bytesClone (b : Slice UInt8) : GoM (Slice UInt8) := pure b
 
 @[spec] theorem bytesClone_spec (b : Slice UInt8) : ⦃ True ⦄ bytesClone b ⦃ fun r => r = b ⦄ :=
   triple_pure rfl
+
+/-! ## AppendInt, AppendUint, AppendBool -/
+
+theorem formatUint_size (u : UInt64) (base : Int64) (hb : 2 ≤ base.toInt ∧ base.toInt ≤ 36) :
+    1 ≤ (Strconv.formatUint u base).size ∧ (Strconv.formatUint u base).size ≤ 66 := by
+  have h := Strconv.formatUint_data u base hb
+  have hl := congrArg List.length h
+  obtain ⟨hne, -, -, hk⟩ := Strconv.digitsIn_spec base.toInt.toNat u.toNat (by omega)
+  have := hk 64 (UInt64.toNat_lt u)
+  have := List.length_pos_iff.2 hne
+  simp only [Array.length_toList] at hl
+  simp only [GoString.size, hl]
+  omega
+
+theorem formatInt_size (i : Int64) (base : Int64) (hb : 2 ≤ base.toInt ∧ base.toInt ≤ 36) :
+    1 ≤ (Strconv.formatInt i base).size ∧ (Strconv.formatInt i base).size ≤ 66 := by
+  have h := Strconv.formatInt_data i base hb
+  have hl := congrArg List.length h
+  have h1 := Int64.le_toInt i
+  have h2 := Int64.toInt_lt i
+  obtain ⟨hne, -, -, hk⟩ := Strconv.digitsIn_spec base.toInt.toNat i.toInt.natAbs (by omega)
+  have := hk 64 (by omega)
+  have := List.length_pos_iff.2 hne
+  simp only [Array.length_toList] at hl
+  simp only [GoString.size, hl]
+  split <;> (try simp only [List.length_cons]) <;> omega
+
+/-- Go `strconv.AppendUint(dst, u, base)`: `dst`, then `FormatUint(u, base)`. -/
+def strconvAppendUint (dst : Slice UInt8) (u : UInt64) (base : GoInt) : GoM (Slice UInt8) := do
+  let s ← strconvFormatUint u base
+  dst.pushAll (GoString.toSlice s)
+
+/-- Go `strconv.AppendInt(dst, i, base)`: `dst`, then `FormatInt(i, base)`. -/
+def strconvAppendInt (dst : Slice UInt8) (i : Int64) (base : GoInt) : GoM (Slice UInt8) := do
+  let s ← strconvFormatInt i base
+  dst.pushAll (GoString.toSlice s)
+
+/-- Go `strconv.AppendBool(dst, b)`: `dst`, then "true" or "false". -/
+def strconvAppendBool (dst : Slice UInt8) (b : Bool) : GoM (Slice UInt8) := do
+  let s ← strconvFormatBool b
+  dst.pushAll (GoString.toSlice s)
+
+@[spec] theorem strconvAppendUint_spec (dst : Slice UInt8) (u : UInt64) (base : GoInt) :
+    ⦃ (2 ≤ base.toInt ∧ base.toInt ≤ 36) ∧ dst.size + 66 < 2 ^ 63 ⦄ strconvAppendUint dst u base
+    ⦃ fun r => r.data.toList = dst.data.toList ++ (Strconv.formatUint u base).data.toList ∧
+        dst.size + 1 ≤ r.size ∧ r.size ≤ dst.size + 66 ⦄ := by
+  apply triple_of; intro ⟨hb, hd⟩
+  have ⟨h1, h2⟩ := formatUint_size u base hb
+  obtain ⟨t, ht, he, -⟩ := GoM.ok_of_triple (strconvFormatUint_spec u base) hb
+  subst he
+  have hs : dst.size + (GoString.toSlice (Strconv.formatUint u base)).size < 2 ^ 63 := by
+    rw [Bytes.size_toSlice]; omega
+  refine ⟨_, by rw [strconvAppendUint, ht]; exact Slice.pushAll_eq _ _ hs, ?_⟩
+  have e : (GoString.toSlice (Strconv.formatUint u base)).data.size = (Strconv.formatUint u base).data.size := rfl
+  simp only [GoString.size] at h1 h2
+  refine ⟨by simp, ?_, ?_⟩ <;> simp only [Slice.size_eq, Array.size_append, e] <;> omega
+
+@[spec] theorem strconvAppendInt_spec (dst : Slice UInt8) (i : Int64) (base : GoInt) :
+    ⦃ (2 ≤ base.toInt ∧ base.toInt ≤ 36) ∧ dst.size + 66 < 2 ^ 63 ⦄ strconvAppendInt dst i base
+    ⦃ fun r => r.data.toList = dst.data.toList ++ (Strconv.formatInt i base).data.toList ∧
+        dst.size + 1 ≤ r.size ∧ r.size ≤ dst.size + 66 ⦄ := by
+  apply triple_of; intro ⟨hb, hd⟩
+  have ⟨h1, h2⟩ := formatInt_size i base hb
+  obtain ⟨t, ht, he, -⟩ := GoM.ok_of_triple (strconvFormatInt_spec i base) hb
+  subst he
+  have hs : dst.size + (GoString.toSlice (Strconv.formatInt i base)).size < 2 ^ 63 := by
+    rw [Bytes.size_toSlice]; omega
+  refine ⟨_, by rw [strconvAppendInt, ht]; exact Slice.pushAll_eq _ _ hs, ?_⟩
+  have e : (GoString.toSlice (Strconv.formatInt i base)).data.size = (Strconv.formatInt i base).data.size := rfl
+  simp only [GoString.size] at h1 h2
+  refine ⟨by simp, ?_, ?_⟩ <;> simp only [Slice.size_eq, Array.size_append, e] <;> omega
+
+theorem formatBool_size (b : Bool) : (Strconv.formatBool b).size = if b then 4 else 5 := by
+  cases b <;> rfl
+
+@[spec] theorem strconvAppendBool_spec (dst : Slice UInt8) (b : Bool) :
+    ⦃ dst.size + 5 < 2 ^ 63 ⦄ strconvAppendBool dst b
+    ⦃ fun r => r.data.toList = dst.data.toList ++ (Strconv.formatBool b).data.toList ∧
+        r.size = dst.size + (if b then 4 else 5) ⦄ := by
+  apply triple_of; intro hd
+  obtain ⟨t, ht, he, -⟩ := GoM.ok_of_triple (strconvFormatBool_spec b) trivial
+  subst he
+  have h4 := formatBool_size b
+  have hs : dst.size + (GoString.toSlice (Strconv.formatBool b)).size < 2 ^ 63 := by
+    rw [Bytes.size_toSlice, h4]; split <;> omega
+  refine ⟨_, by rw [strconvAppendBool, ht]; exact Slice.pushAll_eq _ _ hs, by simp, ?_⟩
+  simp only [Slice.size_eq, Array.size_append]
+  rw [← h4]; rfl
 
 end Std
 

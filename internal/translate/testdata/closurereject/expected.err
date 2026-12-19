@@ -20,7 +20,7 @@ input.go:76:39: unsupported: the variable p is used by a function literal, and t
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:77:16: unsupported: sort.Slice with a less function that is not a function literal: the model needs to see that the function reads the slice only as a[i] and a[j]
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:82:6: unsupported: slices.Insert, slices.Delete, slices.DeleteFunc or slices.Compact on a slice parameter: the call writes the caller's slice
+input.go:82:6: unsupported: slices.DeleteFunc on a slice parameter: the call writes the caller's slice
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:89:1: unsupported: a function value in a slice (function values are permitted only as parameters, results, local variables and fields of structs)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

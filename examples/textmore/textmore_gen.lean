@@ -368,4 +368,17 @@ abbrev SplitAfterParts.spec : Prop :=
   ∀ (s : GoString) (sep : GoString) (n : Int8),
     ⦃ (s.size : Int) < 1000000 ⦄ SplitAfterParts s sep n ⦃ fun (result0, result1, result2) => ((result0.toInt ≤ ((s.size : Int) + 1)) ∧ (result1.toInt ≤ ((s.size : Int) + 1))) ∧ (((sep.size : Int) > 0) → (result0.toInt ≥ 1)) ⦄
 
+/-- `func AppendNumbers(i int64, u uint64, base uint8, b bool) string` (textmore.go:335) -/
+def AppendNumbers (i : Int64) (u : UInt64) (base : UInt8) (b : Bool) : GoM GoString := do
+  let mut buf : (Slice UInt8) := GoString.toSlice (GoString.ofList [120])
+  buf := (← Std.strconvAppendInt buf i (conv base : Int64))
+  buf := (← Std.strconvAppendUint buf u (conv base : Int64))
+  buf := (← Std.strconvAppendBool buf b)
+  return GoString.ofSlice buf
+
+/-- The contract of `AppendNumbers`. -/
+abbrev AppendNumbers.spec : Prop :=
+  ∀ (i : Int64) (u : UInt64) (base : UInt8) (b : Bool),
+    ⦃ ((base.toNat : Int) ≥ 2) ∧ ((base.toNat : Int) ≤ 36) ⦄ AppendNumbers i u base b ⦃ fun result => (result.size : Int) ≥ 6 ⦄
+
 end examples.textmore

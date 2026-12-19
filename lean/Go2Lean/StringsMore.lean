@@ -2046,6 +2046,7 @@ def strconvQuote (s : GoString) : GoM GoString := pure (quoteText s)
     ⦃ True ⦄ strconvQuote s ⦃ fun r => r = quoteText s ⦄ := by
   vcgen [strconvQuote]
 
+
 end Std
 
 end Go2Lean

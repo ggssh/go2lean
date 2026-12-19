@@ -326,3 +326,16 @@ func SplitAfterParts(s, sep string, n int8) (int, int, string) {
 	}
 	return len(parts), len(strings.SplitAfterN(s, sep, int(n))), first
 }
+
+// AppendNumbers is strconv.AppendInt, strconv.AppendUint and
+// strconv.AppendBool on a new slice, as a string.
+//
+//lean:requires base >= 2 && base <= 36
+//lean:ensures len(result) >= 6
+func AppendNumbers(i int64, u uint64, base uint8, b bool) string {
+	buf := []byte("x")
+	buf = strconv.AppendInt(buf, i, int(base))
+	buf = strconv.AppendUint(buf, u, int(base))
+	buf = strconv.AppendBool(buf, b)
+	return string(buf)
+}
