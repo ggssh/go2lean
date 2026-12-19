@@ -139,6 +139,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		leanDir := fs.String("lean", "", leanHelp+", with Go2Lean built")
 		cases := fs.Int("cases", 40, "inputs for each function")
 		seed := fs.Int64("seed", 1, "the seed of the random inputs")
+		coverage := fs.Bool("coverage", false, "run-diff: print for each model of the library the calls that reached it and the calls that compared a result with Go")
+		baseline := fs.String("coverage-baseline", "", "run-diff: a file of models that must have a compared call; fail if one has none (see -coverage-write)")
+		write := fs.String("coverage-write", "", "run-diff: write the models that have a compared call to this file")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
 		}
@@ -160,7 +163,27 @@ func run(args []string, stdout, stderr io.Writer) int {
 				continue
 			}
 			rep.Print(stdout, dir)
-			if len(rep.Mismatches) > 0 {
+			if *coverage {
+				rep.PrintCoverage(stdout)
+			}
+			if *write != "" {
+				if err := os.WriteFile(*write, []byte(rep.BaselineText()), 0o644); err != nil {
+					fmt.Fprintf(stderr, "%s: %v\n", dir, err)
+					code = 1
+				}
+			}
+			if *baseline != "" {
+				bad, err := rep.CheckBaseline(*baseline)
+				if err != nil {
+					fmt.Fprintf(stderr, "%s: %v\n", dir, err)
+					code = 1
+				}
+				for _, m := range bad {
+					fmt.Fprintf(stdout, "  coverage lost: %s had a compared call, and has none\n", m)
+					code = 1
+				}
+			}
+			if len(rep.Mismatches) > 0 || len(rep.Failed) > 0 {
 				code = 1
 			}
 		}

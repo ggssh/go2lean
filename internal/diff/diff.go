@@ -50,6 +50,15 @@ type Report struct {
 	Calls      int
 	Skipped    []string // functions with types that the test cannot make inputs for
 	Mismatches []Mismatch
+	// Unknown are the calls with a different result, whose model reached a
+	// value that it does not know (an opaque value): not mismatches. See
+	// opaque.go.
+	Unknown []Unknown
+	// Failed are the //diff:holds properties of a function that Go's result
+	// does not satisfy.
+	Failed []Mismatch
+	// Coverage is what the test did for each model of the library.
+	Coverage map[string]*Coverage
 }
 
 // Run tests the package in dir.
@@ -80,7 +89,8 @@ func Run(dir string, opts Options) (*Report, error) {
 	}
 
 	// Go.
-	goSrc := goTestSource(res, calls)
+	holds := readHolds(dir)
+	goSrc := goTestSource(res, calls, holds)
 
 	// Lean.
 	var lean strings.Builder
@@ -103,6 +113,10 @@ func Run(dir string, opts Options) (*Report, error) {
 	// A do block with hundreds of lines nests too deep for the elaborator,
 	// so main calls parts of 50 calls.
 	const partSize = 50
+	// A closed term (a call with literal arguments) is evaluated once, when
+	// the program starts, and not at its call: its placeholders would not
+	// belong to the call (see opaque.go).
+	lean.WriteString("\nset_option compiler.extract_closed false\n")
 	var parts []string
 	if res.State {
 		// The calls run one after the other from one state (issue #134),
@@ -120,8 +134,10 @@ func Run(dir string, opts Options) (*Report, error) {
 			}
 		}
 		if res.State {
+			fmt.Fprintf(&lean, "  IO.eprintln \"%s%d\"\n", callMarker, i)
 			fmt.Fprintf(&lean, "  let (out, mem') := %s\n  mem := mem'\n  IO.println (\"RESULT %d \" ++ out)\n", leanStateCall(c.fn, c.args), i)
 		} else {
+			fmt.Fprintf(&lean, "  IO.eprintln \"%s%d\"\n", callMarker, i)
 			fmt.Fprintf(&lean, "  IO.println (\"RESULT %d \" ++ %s)\n", i, leanCall(c.fn, c.args))
 		}
 		if res.State && (i%partSize == partSize-1 || i == len(calls)-1) {
@@ -148,14 +164,15 @@ func Run(dir string, opts Options) (*Report, error) {
 	}
 	unlock()
 	var goOut map[int]string
+	var goFails map[int][]string
 	var goErr error
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		goOut, goErr = runGo(dir, goSrc, nil)
+		goOut, goFails, goErr = runGoFails(dir, goSrc, nil)
 	}()
-	leanOut, leanErr := runLean(opts.LeanDir, lean.String())
+	leanOut, leanStderr, leanErr := runLean(opts.LeanDir, lean.String())
 	wg.Wait()
 	if goErr != nil {
 		return nil, goErr
@@ -164,20 +181,7 @@ func Run(dir string, opts Options) (*Report, error) {
 		return nil, leanErr
 	}
 
-	for i, c := range calls {
-		rep.Calls++
-		g, gok := goOut[i]
-		l, lok := leanOut[i]
-		if !gok {
-			g = "<no result>"
-		}
-		if !lok {
-			l = "<no result>"
-		}
-		if !gok || !lok || !same(g, l) {
-			rep.Mismatches = append(rep.Mismatches, Mismatch{Call: callString(c.fn, c.args), Go: g, Lean: l})
-		}
-	}
+	rep.compare(opts.LeanDir, res, calls, goOut, leanOut, goFails, placeholdersByCall(leanStderr, len(calls)))
 	return rep, nil
 }
 
@@ -250,7 +254,7 @@ func makeCalls(res *translate.Result, opts Options, only string) (calls []call, 
 
 // goTestSource gives the test file of the Go side: it runs the calls and
 // prints the result of each.
-func goTestSource(res *translate.Result, calls []call) string {
+func goTestSource(res *translate.Result, calls []call, holds map[string][]string) string {
 	var goTest strings.Builder
 	fmt.Fprintf(&goTest, "package %s\n\nimport (\n\t\"bufio\"\n\t\"bytes\"\n\t\"errors\"\n\t\"fmt\"\n\t\"math\"\n\t\"os\"\n\t\"os/exec\"\n\t\"strconv\"\n\t\"strings\"\n\t\"testing\"\n\t\"time\"\n)\n\n", res.Package.Name())
 	goTest.WriteString(goHelpers)
@@ -262,7 +266,7 @@ func goTestSource(res *translate.Result, calls []call) string {
 	fmt.Fprintf(&goTest, "var go2leanReset = %v\n\n", res.State)
 	goTest.WriteString("func TestGo2LeanDiff(t *testing.T) {\n\tgo2leanMain(t, []func() string{\n")
 	for i, c := range calls {
-		fmt.Fprintf(&goTest, "\t\t// %d\n\t\tfunc() string {\n%s\t\t},\n", i, goCall(c.fn, c.args))
+		fmt.Fprintf(&goTest, "\t\t// %d\n\t\tfunc() string {\n%s\t\t},\n", i, goCall(c.fn, c.args, holds[c.fn.Name]))
 	}
 	goTest.WriteString("\t})\n}\n")
 	return goTest.String()
@@ -282,7 +286,7 @@ func GoResults(dir string, res *translate.Result, fn string, opts Options, repla
 	calls, _ := makeCalls(res, opts, fn)
 	src := ""
 	if len(calls) > 0 {
-		src = goTestSource(res, calls)
+		src = goTestSource(res, calls, nil)
 	}
 	testPkgMu.Unlock()
 	if len(calls) == 0 {
@@ -816,7 +820,10 @@ func leanType(t types.Type) string {
 // The Go side prints each result with fmt.Sprint. A tuple is (a, b). The
 // final values of the slice arguments that the function writes come after
 // the results, as in the Lean model.
-const goHelpers = `func go2leanRun(i int, f func() string) (panicked bool) {
+const goHelpers = `// go2leanFailed are the //diff:holds properties of the call that are false.
+var go2leanFailed []string
+
+func go2leanRun(i int, f func() string) (panicked bool) {
 	s := func() (s string) {
 		defer func() {
 			if recover() != nil {
@@ -827,6 +834,10 @@ const goHelpers = `func go2leanRun(i int, f func() string) (panicked bool) {
 		return f()
 	}()
 	fmt.Printf("RESULT %d %s\n", i, go2leanEsc(s))
+	for _, f := range go2leanFailed {
+		fmt.Printf("FAIL %d %s\n", i, go2leanEsc(f))
+	}
+	go2leanFailed = nil
 	return panicked
 }
 
@@ -976,7 +987,7 @@ func go2leanChild(from int) (int, error) {
 
 `
 
-func goCall(fn translate.Func, args []value) string {
+func goCall(fn translate.Func, args []value, holds []string) string {
 	var b strings.Builder
 	sig := fn.Obj.Type().(*types.Signature)
 	for i, a := range args {
@@ -1003,6 +1014,7 @@ func goCall(fn translate.Func, args []value) string {
 	} else {
 		fmt.Fprintf(&b, "\t\t%s\n", callee)
 	}
+	b.WriteString(goHolds(sig, holds))
 	shown := append([]string{}, results...)
 	shownTypes := make([]types.Type, len(shown))
 	for i := range shown {
@@ -1177,57 +1189,64 @@ func leanShowInstance(s *types.TypeName) string {
 // runGo adds the test file to the package with -overlay and runs it. The
 // files of replace (by path) take the place of files of the package.
 func runGo(dir, src string, replace map[string][]byte) (map[int]string, error) {
+	m, _, err := runGoFails(dir, src, replace)
+	return m, err
+}
+
+// runGoFails is runGo, and gives the properties (//diff:holds) that failed
+// for each call too.
+func runGoFails(dir, src string, replace map[string][]byte) (map[int]string, map[int][]string, error) {
 	tmp, err := os.MkdirTemp("", "go2lean-diff")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer os.RemoveAll(tmp)
 	abs, err := filepath.Abs(filepath.Join(dir, "zz_go2lean_diff_test.go"))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	file := filepath.Join(tmp, "diff_test.go")
 	if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	files := map[string]string{abs: file}
 	n := 0
 	for path, content := range replace {
 		p, err := filepath.Abs(path)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		n++
 		f := filepath.Join(tmp, fmt.Sprintf("replace%d.go", n))
 		if err := os.WriteFile(f, content, 0o644); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		files[p] = f
 	}
 	overlay, _ := json.Marshal(map[string]any{"Replace": files})
 	ov := filepath.Join(tmp, "overlay.json")
 	if err := os.WriteFile(ov, overlay, 0o644); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	cmd := exec.Command("go", "test", "-vet=off", "-overlay", ov, "-run", "^TestGo2LeanDiff$", "-count=1", "-v", ".")
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return nil, fmt.Errorf("go test: %v\n%s", err, out)
+		return nil, nil, fmt.Errorf("go test: %v\n%s", err, out)
 	}
-	return results(out), nil
+	return results(out), failures(out), nil
 }
 
 // runLean runs the Lean file in the Lean project.
-func runLean(leanDir, src string) (map[int]string, error) {
+func runLean(leanDir, src string) (map[int]string, string, error) {
 	tmp, err := os.MkdirTemp("", "go2lean-diff")
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer os.RemoveAll(tmp)
 	file := filepath.Join(tmp, "Diff.lean")
 	if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	cmd := exec.Command("lake", "env", "lean", "--run", file)
 	cmd.Dir = leanDir
@@ -1235,9 +1254,9 @@ func runLean(leanDir, src string) (map[int]string, error) {
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("lean: %v\n%s%s", err, out, stderr.String())
+		return nil, "", fmt.Errorf("lean: %v\n%s%s", err, out, stderr.String())
 	}
-	return results(out), nil
+	return results(out), stderr.String(), nil
 }
 
 func results(out []byte) map[int]string {
@@ -1257,7 +1276,11 @@ func results(out []byte) map[int]string {
 
 // Print writes a report.
 func (r *Report) Print(w io.Writer, dir string) {
-	fmt.Fprintf(w, "%s: %d calls, %d with different results\n", dir, r.Calls, len(r.Mismatches))
+	fmt.Fprintf(w, "%s: %d calls, %d with different results", dir, r.Calls, len(r.Mismatches)+len(r.Failed))
+	if len(r.Unknown) > 0 {
+		fmt.Fprintf(w, ", %d with a result that the model does not know", len(r.Unknown))
+	}
+	fmt.Fprintln(w)
 	sort.Strings(r.Skipped)
 	for _, s := range r.Skipped {
 		fmt.Fprintf(w, "  skipped %s: the test cannot make inputs of its types or print its results\n", s)
@@ -1265,6 +1288,10 @@ func (r *Report) Print(w io.Writer, dir string) {
 	for _, m := range r.Mismatches {
 		fmt.Fprintf(w, "  %s\n    Go:   %s\n    Lean: %s\n", m.Call, m.Go, m.Lean)
 	}
+	for _, m := range r.Failed {
+		fmt.Fprintf(w, "  %s\n    Go:   %s\n    false in Go: %s\n", m.Call, m.Go, strings.TrimPrefix(m.Lean, "//diff:holds "))
+	}
+	r.printUnknown(w)
 }
 
 // basicContainer gives the Go text of the underlying type of a named array or

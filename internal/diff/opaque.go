@@ -1,0 +1,602 @@
+package diff
+
+import (
+	"bufio"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"go/types"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+
+	"github.com/kitproj/go2lean/internal/translate"
+)
+
+// Opaque results (issues #149, #189, #326).
+//
+// Some models give a value that Go2Lean does not know: an `opaque` function
+// (math.Pow, strconv.ParseFloat, time.Parse) whose compiled stand-in is a
+// Go2Lean.placeholder. A result that reaches one is not what Go gives, so
+// comparing it with Go is not a test of the model. Run does this instead:
+//
+//   - The Lean side prints "CALL i" on the standard error before each call,
+//     and placeholder prints "GO2LEAN-PLACEHOLDER name" there, so Run knows
+//     which placeholders each call reached (placeholdersByCall).
+//   - A call that reached one, and whose results differ from Go's, is
+//     reported as "model unknown" and not as a mismatch (Report.Unknown).
+//     If its results are equal it is a comparison, as any other.
+//   - What the spec promises is still checked. A function can have
+//     //diff:holds lines in its doc comment: a Go boolean expression of the
+//     parameters (by name) and of the results r0, r1, … It is evaluated on the
+//     results of Go for each call that does not panic, and a false value is a
+//     mismatch (Report.Failed), whether the model is known or not.
+//   - Report.Coverage says, for each model of the library that the package
+//     reaches, how many calls reached it and how many compared a result with
+//     Go. A model with no compared call is trusted without a check.
+
+// callMarker is the line that the Lean side prints on the standard error
+// before the call i.
+const callMarker = "GO2LEAN-CALL "
+
+// exactPlaceholders are the prefixes of the placeholders whose compiled
+// value is meant to be what Go gives (a conversion out of range, the order of
+// a map, the value that another goroutine wrote): a call that reaches one is
+// compared with Go, as a call that reaches none. The others are values that
+// the model does not know.
+var exactPlaceholders = []string{"floatOut", "GoMap.", "shared", "bufferGrowMoves"}
+
+func exactPlaceholder(name string) bool {
+	for _, p := range exactPlaceholders {
+		if strings.HasPrefix(name, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// placeholdersByCall gives, for each of the n calls, the unknown placeholders
+// (not exactPlaceholders) that it reached, from the standard error of the
+// Lean side.
+func placeholdersByCall(stderr string, n int) [][]string {
+	out := make([][]string, n)
+	cur := -1
+	seen := map[string]bool{}
+	sc := bufio.NewScanner(strings.NewReader(stderr))
+	sc.Buffer(nil, 1<<24)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if rest, ok := strings.CutPrefix(line, callMarker); ok {
+			fmt.Sscanf(rest, "%d", &cur)
+			seen = map[string]bool{}
+			continue
+		}
+		if name, ok := strings.CutPrefix(line, placeholderLine); ok && cur >= 0 && cur < n && !seen[name] && !exactPlaceholder(name) {
+			seen[name] = true
+			out[cur] = append(out[cur], name)
+		}
+	}
+	return out
+}
+
+// An Unknown is a call whose result the model does not know: the Lean model
+// reached a value that is opaque, and its result is not Go's.
+type Unknown struct {
+	Call         string
+	Placeholders []string
+	Go           string
+	Lean         string
+}
+
+// Coverage is what run-diff did for a model of the library, such as
+// Std.mathPow, in the functions of a package that reach it.
+type Coverage struct {
+	Reached  int // calls of a function that reaches the model
+	Compared int // of them, calls whose result agreed with Go's
+	Unknown  int // calls that reached an opaque value: not compared
+	Differed int // calls whose result differed from Go's
+}
+
+var stdName = regexp.MustCompile(`\bStd\.[A-Za-z0-9_]+`)
+var identRe = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_.']*`)
+
+// modelsReached gives, for each function of the package, the models of the
+// library (Std.xxx) that it uses, with the functions that it calls.
+func modelsReached(res *translate.Result) map[string][]string {
+	body := map[string]string{}
+	gen := res.Gen
+	for _, fn := range res.Funcs {
+		// "def Name" up to the next definition.
+		short := fn.Name
+		start := -1
+		for _, kw := range []string{"\ndef ", "\ndef private ", "\npartial def "} {
+			if i := strings.Index(gen, kw+short+" "); i >= 0 {
+				start = i + 1
+				break
+			}
+			if i := strings.Index(gen, kw+short+"\n"); i >= 0 {
+				start = i + 1
+				break
+			}
+		}
+		if start < 0 {
+			continue
+		}
+		end := strings.Index(gen[start+1:], "\n/--")
+		if end < 0 {
+			end = len(gen) - start - 1
+		}
+		body[fn.Name] = gen[start : start+1+end]
+	}
+	direct := map[string]map[string]bool{}
+	calls := map[string][]string{}
+	for name, b := range body {
+		direct[name] = map[string]bool{}
+		for _, m := range stdName.FindAllString(b, -1) {
+			if m != "Std.WP" && !strings.HasPrefix(m, "Std.WP.") {
+				direct[name][m] = true
+			}
+		}
+		for _, id := range identRe.FindAllString(b, -1) {
+			id = strings.TrimPrefix(id, res.Namespace+".")
+			if _, ok := body[id]; ok && id != name {
+				calls[name] = append(calls[name], id)
+			}
+		}
+	}
+	out := map[string][]string{}
+	for name := range body {
+		set := map[string]bool{}
+		visited := map[string]bool{}
+		var walk func(string)
+		walk = func(f string) {
+			if visited[f] {
+				return
+			}
+			visited[f] = true
+			for m := range direct[f] {
+				set[m] = true
+			}
+			for _, g := range calls[f] {
+				walk(g)
+			}
+		}
+		walk(name)
+		for m := range set {
+			out[name] = append(out[name], m)
+		}
+		sort.Strings(out[name])
+	}
+	return out
+}
+
+// compare fills the report from the results of Go and of Lean.
+func (r *Report) compare(leanDir string, res *translate.Result, calls []call, goOut, leanOut map[int]string, goFails map[int][]string, phs [][]string) {
+	reach := modelsReached(res)
+	if r.Coverage == nil {
+		r.Coverage = map[string]*Coverage{}
+	}
+	earlier := map[string][]string{} // the placeholders of an equal call
+	for i, c := range calls {
+		r.Calls++
+		g, gok := goOut[i]
+		l, lok := leanOut[i]
+		if !gok {
+			g = "<no result>"
+		}
+		if !lok {
+			l = "<no result>"
+		}
+		name := callString(c.fn, c.args)
+		// A pure call that is the same as an earlier one is computed once
+		// by the compiled model, so it prints its placeholders once.
+		key := c.fn.Name + "\x00" + name
+		ph := phs[i]
+		if len(ph) == 0 {
+			ph = earlier[key]
+		} else {
+			earlier[key] = ph
+		}
+		ph = mergeNames(ph, opaqueOfModels(leanDir, reach[c.fn.Name]))
+		for _, f := range goFails[i] {
+			r.Failed = append(r.Failed, Mismatch{Call: name, Go: g, Lean: "//diff:holds " + f})
+		}
+		agree := gok && lok && same(g, l)
+		var kind int // 0: compared and agrees, 1: differs, 2: unknown
+		switch {
+		case agree:
+		case !gok || !lok || len(ph) == 0:
+			kind = 1
+			r.Mismatches = append(r.Mismatches, Mismatch{Call: name, Go: g, Lean: l})
+		default:
+			kind = 2
+			r.Unknown = append(r.Unknown, Unknown{Call: name, Placeholders: ph, Go: g, Lean: l})
+		}
+		if len(ph) > 0 && agree {
+			// The stand-in happens to give Go's value: not a comparison of
+			// the model, since the value is not known.
+			kind = 2
+			r.Unknown = append(r.Unknown, Unknown{Call: name, Placeholders: ph, Go: g, Lean: l})
+		}
+		for _, m := range reach[c.fn.Name] {
+			cv := r.Coverage[m]
+			if cv == nil {
+				cv = &Coverage{}
+				r.Coverage[m] = cv
+			}
+			cv.Reached++
+			switch kind {
+			case 0:
+				cv.Compared++
+			case 1:
+				cv.Differed++
+			case 2:
+				cv.Unknown++
+			}
+		}
+	}
+}
+
+// Untested gives the models that the package reaches and that no call
+// compared with Go, sorted.
+func (r *Report) Untested() []string {
+	var out []string
+	for m, c := range r.Coverage {
+		if c.Compared == 0 {
+			out = append(out, m)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// PrintCoverage writes the coverage of each model of the library.
+func (r *Report) PrintCoverage(w io.Writer) {
+	var names []string
+	for m := range r.Coverage {
+		names = append(names, m)
+	}
+	sort.Strings(names)
+	fmt.Fprintf(w, "  coverage of %d models of the library: calls that reached it, compared with Go, unknown, different\n", len(names))
+	for _, m := range names {
+		c := r.Coverage[m]
+		note := ""
+		if c.Compared == 0 {
+			note = "  <- no compared call: trusted without a check"
+		}
+		fmt.Fprintf(w, "    %-34s %4d %4d %4d %4d%s\n", m, c.Reached, c.Compared, c.Unknown, c.Differed, note)
+	}
+}
+
+// CheckBaseline reads the file that names the models that must have a
+// compared call (one name each, # starts a comment), and gives those that
+// have none in this report: a model that was covered and dropped to zero.
+func (r *Report) CheckBaseline(file string) ([]string, error) {
+	names, err := ReadBaseline(file)
+	if err != nil {
+		return nil, err
+	}
+	var bad []string
+	for _, m := range names {
+		// A model that the package does not reach is not a regression of it.
+		if c, ok := r.Coverage[m]; ok && c.Compared == 0 {
+			bad = append(bad, m)
+		}
+	}
+	return bad, nil
+}
+
+// ReadBaseline reads the names of a baseline file.
+func ReadBaseline(file string) ([]string, error) {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, l := range strings.Split(string(b), "\n") {
+		if i := strings.Index(l, "#"); i >= 0 {
+			l = l[:i]
+		}
+		if l = strings.TrimSpace(l); l != "" {
+			names = append(names, l)
+		}
+	}
+	return names, nil
+}
+
+// BaselineText gives the baseline of the report: the models with a compared call.
+func (r *Report) BaselineText() string {
+	var names []string
+	for m, c := range r.Coverage {
+		if c.Compared > 0 {
+			names = append(names, m)
+		}
+	}
+	sort.Strings(names)
+	return "# Models of the library that run-diff compared with Go (go2lean run-diff -coverage-write).\n" + strings.Join(names, "\n") + "\n"
+}
+
+// failures gives the //diff:holds properties that were false, by call.
+func failures(out []byte) map[int][]string {
+	m := map[int][]string{}
+	for _, line := range strings.Split(string(out), "\n") {
+		rest, ok := strings.CutPrefix(strings.TrimSpace(line), "FAIL ")
+		if !ok {
+			continue
+		}
+		num, val, _ := strings.Cut(rest, " ")
+		var i int
+		if _, err := fmt.Sscanf(num, "%d", &i); err == nil {
+			m[i] = append(m[i], val)
+		}
+	}
+	return m
+}
+
+const holdsPrefix = "//diff:holds "
+
+// readHolds reads the //diff:holds lines of the doc comments of the functions
+// and methods of the package in dir, by the Lean name of the function (F or
+// T.M).
+func readHolds(dir string) map[string][]string {
+	fset := token.NewFileSet()
+	files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
+	out := map[string][]string{}
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, f, nil, parser.ParseComments)
+		if err != nil {
+			continue
+		}
+		for _, d := range file.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok || fd.Doc == nil {
+				continue
+			}
+			name := fd.Name.Name
+			if fd.Recv != nil && len(fd.Recv.List) == 1 {
+				t := fd.Recv.List[0].Type
+				if st, ok := t.(*ast.StarExpr); ok {
+					t = st.X
+				}
+				if id, ok := t.(*ast.Ident); ok {
+					name = id.Name + "." + name
+				}
+			}
+			for _, c := range fd.Doc.List {
+				if e, ok := strings.CutPrefix(c.Text, holdsPrefix); ok {
+					out[name] = append(out[name], strings.TrimSpace(e))
+				}
+			}
+		}
+	}
+	return out
+}
+
+// goHolds gives the Go code that checks the //diff:holds properties of a call
+// on its results r0, r1, …, with the parameters by name.
+func goHolds(sig *types.Signature, holds []string) string {
+	if len(holds) == 0 {
+		return ""
+	}
+	q := func(p *types.Package) string {
+		if p == testPkg {
+			return ""
+		}
+		return p.Name()
+	}
+	var decl, call []string
+	for i, p := range allParams(sig) {
+		n := p.Name()
+		if n == "" || n == "_" {
+			n = fmt.Sprintf("_p%d", i)
+		}
+		t := types.TypeString(p.Type(), q)
+		decl = append(decl, n+" "+t)
+		call = append(call, fmt.Sprintf("a%d", i))
+	}
+	for i := 0; i < sig.Results().Len(); i++ {
+		decl = append(decl, fmt.Sprintf("r%d %s", i, types.TypeString(sig.Results().At(i).Type(), q)))
+		call = append(call, fmt.Sprintf("r%d", i))
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "\t\tfunc(%s) {\n", strings.Join(decl, ", "))
+	for i := range decl {
+		parts := strings.Fields(decl[i])
+		fmt.Fprintf(&b, "\t\t\t_ = %s\n", parts[0])
+	}
+	for _, h := range holds {
+		fmt.Fprintf(&b, "\t\t\tif !(%s) {\n\t\t\t\tgo2leanFailed = append(go2leanFailed, %q)\n\t\t\t}\n", h, h)
+	}
+	fmt.Fprintf(&b, "\t\t}(%s)\n", strings.Join(call, ", "))
+	return b.String()
+}
+
+// printUnknown writes the model unknown calls: for each opaque value, the
+// number of calls and the first.
+func (r *Report) printUnknown(w io.Writer) {
+	by := map[string][]Unknown{}
+	for _, u := range r.Unknown {
+		for _, p := range u.Placeholders {
+			by[p] = append(by[p], u)
+		}
+	}
+	var names []string
+	for p := range by {
+		names = append(names, p)
+	}
+	sort.Strings(names)
+	for _, p := range names {
+		u := by[p][0]
+		fmt.Fprintf(w, "  model unknown (%s): %d calls, such as %s\n    Go:   %s\n    Lean: %s\n", p, len(by[p]), u.Call, u.Go, u.Lean)
+	}
+}
+
+// The compiled model prints a placeholder when it computes it, but the
+// compiler computes a placeholder that does not depend on the arguments
+// (parseFloatError) once, so the lines of the Lean side do not say which
+// calls reached it. libOpaque finds them in the source of the library:
+// the models (Std.xxx) that use a placeholder directly or through the
+// definitions that they use, with the names of the placeholders. A call of a
+// function that uses one of them is unknown, if it reaches the value or not.
+
+var (
+	libOpaqueMu    sync.Mutex
+	libOpaqueCache = map[string]map[string][]string{}
+)
+
+var declStart = regexp.MustCompile(`^(?:@\[[^\]]*\]\s*)*(?:private\s+|protected\s+|noncomputable\s+|partial\s+|unsafe\s+)*(def|opaque|abbrev|theorem|lemma|instance|structure|inductive|class|axiom|example|namespace|end|section)\b\s*([A-Za-z_«][^\s:({\[]*)?`)
+var simpleIdent = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_']*(?:\.[A-Za-z_][A-Za-z0-9_']*)*`)
+var placeholderName = regexp.MustCompile(`placeholder\s+"([^"]+)"`)
+
+// libOpaque gives, by the last part of the name of a definition of the
+// library in leanDir, the placeholders that it reaches (not the exact ones).
+func libOpaque(leanDir string) map[string][]string {
+	libOpaqueMu.Lock()
+	defer libOpaqueMu.Unlock()
+	if m, ok := libOpaqueCache[leanDir]; ok {
+		return m
+	}
+	m := computeLibOpaque(leanDir)
+	libOpaqueCache[leanDir] = m
+	return m
+}
+
+func computeLibOpaque(leanDir string) map[string][]string {
+	files, _ := filepath.Glob(filepath.Join(leanDir, "Go2Lean", "*.lean"))
+	sub, _ := filepath.Glob(filepath.Join(leanDir, "Go2Lean", "*", "*.lean"))
+	files = append(files, sub...)
+	uses := map[string]map[string]bool{}  // definition -> the names it mentions
+	seeds := map[string]map[string]bool{} // definition -> placeholders in its body
+	flush := func(name string, body []string) {
+		if name == "" {
+			return
+		}
+		text := strings.Join(body, "\n")
+		// The names in the type are not uses of a value, and x.f is a field.
+		if i := strings.Index(text, ":="); i >= 0 {
+			text = text[i:]
+		}
+		last := name[strings.LastIndex(name, ".")+1:]
+		if uses[last] == nil {
+			uses[last] = map[string]bool{}
+		}
+		for _, id := range simpleIdent.FindAllString(text, -1) {
+			if strings.Contains(id, ".") && id[0] >= 'a' && id[0] <= 'z' {
+				continue
+			}
+			uses[last][id[strings.LastIndex(id, ".")+1:]] = true
+		}
+		for _, p := range placeholderName.FindAllStringSubmatch(text, -1) {
+			if !exactPlaceholder(p[1]) {
+				if seeds[last] == nil {
+					seeds[last] = map[string]bool{}
+				}
+				seeds[last][p[1]] = true
+			}
+		}
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		name := ""
+		var body []string
+		for _, l := range strings.Split(string(b), "\n") {
+			if m := declStart.FindStringSubmatch(l); m != nil {
+				flush(name, body)
+				name, body = "", nil
+				switch m[1] {
+				case "def", "opaque", "abbrev":
+					name = m[2]
+					body = []string{l}
+				}
+				continue
+			}
+			if strings.HasPrefix(l, "/-") {
+				// A doc comment ends the definition before it.
+				flush(name, body)
+				name, body = "", nil
+				continue
+			}
+			if name != "" {
+				body = append(body, l)
+			}
+		}
+		flush(name, body)
+	}
+	// The placeholders that each definition reaches: a fixed point.
+	reach := map[string]map[string]bool{}
+	for d, s := range seeds {
+		reach[d] = map[string]bool{}
+		for p := range s {
+			reach[d][p] = true
+		}
+	}
+	for changed := true; changed; {
+		changed = false
+		for d, us := range uses {
+			for u := range us {
+				for p := range reach[u] {
+					if reach[d] == nil {
+						reach[d] = map[string]bool{}
+					}
+					if !reach[d][p] {
+						reach[d][p] = true
+						changed = true
+					}
+				}
+			}
+		}
+	}
+	out := map[string][]string{}
+	for d, s := range reach {
+		for p := range s {
+			out[d] = append(out[d], p)
+		}
+		sort.Strings(out[d])
+	}
+	return out
+}
+
+// opaqueOfModels gives the placeholders that the models (Std.xxx) reach.
+func opaqueOfModels(leanDir string, models []string) []string {
+	lib := libOpaque(leanDir)
+	set := map[string]bool{}
+	for _, m := range models {
+		for _, p := range lib[strings.TrimPrefix(m, "Std.")] {
+			set[p] = true
+		}
+	}
+	var out []string
+	for p := range set {
+		out = append(out, p)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// mergeNames gives the sorted union of two lists of names.
+func mergeNames(a, b []string) []string {
+	set := map[string]bool{}
+	for _, x := range a {
+		set[x] = true
+	}
+	for _, x := range b {
+		set[x] = true
+	}
+	var out []string
+	for x := range set {
+		out = append(out, x)
+	}
+	sort.Strings(out)
+	return out
+}
