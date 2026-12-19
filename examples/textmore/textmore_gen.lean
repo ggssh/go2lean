@@ -381,4 +381,65 @@ abbrev AppendNumbers.spec : Prop :=
   ∀ (i : Int64) (u : UInt64) (base : UInt8) (b : Bool),
     ⦃ ((base.toNat : Int) ≥ 2) ∧ ((base.toNat : Int) ≤ 36) ⦄ AppendNumbers i u base b ⦃ fun result => (result.size : Int) ≥ 6 ⦄
 
+/-- `func Unquoted(s string) string` (textmore.go:349) -/
+def Unquoted (s : GoString) : GoM GoString := do
+  let r ← Std.strconvUnquote (← GoString.concat (← GoString.concat (GoString.ofList [34]) s) (GoString.ofList [34]))
+  let r_1 : GoString := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return GoString.ofList [63]
+  return r_1
+
+/-- The contract of `Unquoted`. -/
+abbrev Unquoted.spec : Prop :=
+  ∀ (s : GoString),
+    ⦃ (∀ (i : Int), ((0 ≤ i) ∧ (i < (s.size : Int))) → ((((((s.at! i.toNat).toNat : Int) ≠ 34) ∧ (((s.at! i.toNat).toNat : Int) ≠ 92)) ∧ (((s.at! i.toNat).toNat : Int) ≠ 10)) ∧ (((s.at! i.toNat).toNat : Int) < 128))) ∧ ((s.size : Int) < 1000000) ⦄ Unquoted s ⦃ fun result => result = s ⦄
+
+/-- `func Raw(s string) string` (textmore.go:363) -/
+def Raw (s : GoString) : GoM GoString := do
+  let r ← Std.strconvUnquote (← GoString.concat (← GoString.concat (GoString.ofList [96]) s) (GoString.ofList [96]))
+  let r_1 : GoString := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return GoString.ofList [63]
+  return r_1
+
+/-- The contract of `Raw`. -/
+abbrev Raw.spec : Prop :=
+  ∀ (s : GoString),
+    ⦃ (∀ (i : Int), ((0 ≤ i) ∧ (i < (s.size : Int))) → ((((s.at! i.toNat).toNat : Int) ≠ 96) ∧ (((s.at! i.toNat).toNat : Int) ≠ 13))) ∧ ((s.size : Int) < 1000000) ⦄ Raw s ⦃ fun result => result = s ⦄
+
+/-- `func UnquoteAny(s string) (v string, err error)` (textmore.go:374) -/
+def UnquoteAny (s : GoString) : GoM (GoString × (Option Go2Lean.Err)) := do
+  let mut v : GoString := default
+  let mut err : (Option Go2Lean.Err) := none
+  return (← Std.strconvUnquote s)
+
+/-- The contract of `UnquoteAny`. -/
+abbrev UnquoteAny.spec : Prop :=
+  ∀ (s : GoString),
+    ⦃ True ⦄ UnquoteAny s ⦃ fun (v, err) => (err ≠ none) → ((v.size : Int) = 0) ⦄
+
+/-- `func NextChar(s string, q byte) (r rune, mb bool, tail string, err error)` (textmore.go:382) -/
+def NextChar (s : GoString) (q : UInt8) : GoM (Int32 × Bool × GoString × (Option Go2Lean.Err)) := do
+  let mut r : Int32 := 0
+  let mut mb : Bool := false
+  let mut tail : GoString := default
+  let mut err : (Option Go2Lean.Err) := none
+  return (← Std.strconvUnquoteChar s q)
+
+/-- The contract of `NextChar`. -/
+abbrev NextChar.spec : Prop :=
+  ∀ (s : GoString) (q : UInt8),
+    ⦃ True ⦄ NextChar s q ⦃ fun (r, mb, tail, err) => ((err = none) → ((tail.size : Int) < (s.size : Int))) ∧ ((err ≠ none) → ((r.toInt = 0) ∧ ((tail.size : Int) = 0))) ⦄
+
+/-- `func Backquotable(s string) bool` (textmore.go:390) -/
+def Backquotable (s : GoString) : GoM Bool := do
+  return (← Std.strconvCanBackquote s)
+
+/-- The contract of `Backquotable`. -/
+abbrev Backquotable.spec : Prop :=
+  ∀ (s : GoString),
+    ⦃ True ⦄ Backquotable s ⦃ fun result => (result = true) → (∀ (i : Int), (((0 ≤ i) ∧ (i < (s.size : Int))) ∧ (((s.at! i.toNat).toNat : Int) < 128)) → (((((s.at! i.toNat).toNat : Int) ≠ 96) ∧ (((s.at! i.toNat).toNat : Int) ≠ 127)) ∧ ((((s.at! i.toNat).toNat : Int) ≥ 32) ∨ (((s.at! i.toNat).toNat : Int) = 9)))) ⦄
+
 end examples.textmore

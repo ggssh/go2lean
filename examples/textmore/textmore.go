@@ -339,3 +339,54 @@ func AppendNumbers(i int64, u uint64, base uint8, b bool) string {
 	buf = strconv.AppendBool(buf, b)
 	return string(buf)
 }
+
+// Unquoted is strconv.Unquote of s in double quotes: an ASCII string with no
+// quote (34), backslash (92) or newline (10) is its own value.
+//
+//lean:requires forall i int :: 0 <= i && i < len(s) ==> s[i] != 34 && s[i] != 92 && s[i] != 10 && s[i] < 128
+//lean:requires len(s) < 1000000
+//lean:ensures result == s
+func Unquoted(s string) string {
+	r, err := strconv.Unquote("\"" + s + "\"")
+	if err != nil {
+		return "?"
+	}
+	return r
+}
+
+// Raw is strconv.Unquote of s in backquotes: a string with no backquote (96)
+// or carriage return (13) is its own value.
+//
+//lean:requires forall i int :: 0 <= i && i < len(s) ==> s[i] != 96 && s[i] != 13
+//lean:requires len(s) < 1000000
+//lean:ensures result == s
+func Raw(s string) string {
+	r, err := strconv.Unquote("`" + s + "`")
+	if err != nil {
+		return "?"
+	}
+	return r
+}
+
+// UnquoteAny is strconv.Unquote of any string.
+//
+//lean:ensures err != nil ==> len(v) == 0
+func UnquoteAny(s string) (v string, err error) {
+	return strconv.Unquote(s)
+}
+
+// NextChar is strconv.UnquoteChar: a character takes at least one byte.
+//
+//lean:ensures err == nil ==> len(tail) < len(s)
+//lean:ensures err != nil ==> r == 0 && len(tail) == 0
+func NextChar(s string, q byte) (r rune, mb bool, tail string, err error) {
+	return strconv.UnquoteChar(s, q)
+}
+
+// Backquotable is strconv.CanBackquote: if true, each ASCII byte is not a
+// backquote (96) or DEL (127), and is printable or a tab (9).
+//
+//lean:ensures result ==> forall i int :: 0 <= i && i < len(s) && s[i] < 128 ==> s[i] != 96 && s[i] != 127 && (s[i] >= 32 || s[i] == 9)
+func Backquotable(s string) bool {
+	return strconv.CanBackquote(s)
+}
