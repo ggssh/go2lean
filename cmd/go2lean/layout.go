@@ -102,6 +102,8 @@ type project struct {
 	roots []string
 	// done are the packages that gen translated in this run.
 	done map[string]bool
+	// named are the packages that the command names, not only imports.
+	named map[string]bool
 }
 
 // errOldLayout is the error for a Lean project in lean/ that go2lean made
@@ -161,6 +163,23 @@ func (p *project) checkNames(pkg *goPackage) error {
 // packages of the module that the model imports, which have not been done
 // in this run (issue #146), so that lake can build the model.
 func (p *project) gen(pkg *goPackage, stdout io.Writer) error {
+	return p.genPkg(pkg, stdout, false)
+}
+
+// genTarget is gen of a package that the command names. Its code is all
+// reachable if it has no contracts. A package that is only imported is
+// translated for what the packages that import it reach (issue #355).
+func (p *project) genTarget(pkg *goPackage, stdout io.Writer) error {
+	return p.genPkg(pkg, stdout, true)
+}
+
+func (p *project) genPkg(pkg *goPackage, stdout io.Writer, target bool) error {
+	if p.named == nil {
+		p.named = map[string]bool{}
+	}
+	if target {
+		p.named[pkg.ImportPath] = true
+	}
 	if p.done == nil {
 		p.done = map[string]bool{}
 	}
@@ -168,7 +187,7 @@ func (p *project) gen(pkg *goPackage, stdout io.Writer) error {
 		return nil
 	}
 	p.done[pkg.ImportPath] = true
-	res, err := p.genOne(pkg, stdout)
+	res, err := p.genOne(pkg, stdout, !p.named[pkg.ImportPath])
 	if err != nil {
 		return err
 	}
@@ -177,7 +196,7 @@ func (p *project) gen(pkg *goPackage, stdout io.Writer) error {
 		if !ok {
 			continue
 		}
-		if err := p.gen(dep, stdout); err != nil {
+		if err := p.genPkg(dep, stdout, false); err != nil {
 			return fmt.Errorf("%s, which %s imports: %w", dep.ImportPath, pkg.ImportPath, err)
 		}
 	}
@@ -185,11 +204,11 @@ func (p *project) gen(pkg *goPackage, stdout io.Writer) error {
 }
 
 // genOne is gen of one package.
-func (p *project) genOne(pkg *goPackage, stdout io.Writer) (*translate.Result, error) {
+func (p *project) genOne(pkg *goPackage, stdout io.Writer, imported bool) (*translate.Result, error) {
 	if err := p.checkNames(pkg); err != nil {
 		return nil, err
 	}
-	res, err := translate.Dir(pkg.Dir, translate.Options{PkgPath: pkg.ImportPath, ModulePath: pkg.Module.Path, Version: buildVersion()})
+	res, err := translate.Dir(pkg.Dir, translate.Options{PkgPath: pkg.ImportPath, ModulePath: pkg.Module.Path, Version: buildVersion(), Imported: imported})
 	if err != nil {
 		return nil, err
 	}
@@ -417,7 +436,7 @@ func genAndCheck(pkgs []*goPackage, check bool, stdout, stderr io.Writer) error 
 			return err
 		}
 		for _, pkg := range byMod[d] {
-			if err := p.gen(pkg, stdout); err != nil {
+			if err := p.genTarget(pkg, stdout); err != nil {
 				return err
 			}
 		}

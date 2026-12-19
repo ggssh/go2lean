@@ -57,6 +57,13 @@ type Options struct {
 	// contracts: each unsupported construct is an error. For go2lean needs -all.
 	All bool
 
+	// Imported says that another package of the program imports this one.
+	// If it has no contracts, it is not strict: it is translated for what
+	// the importers reach, and a declaration that does not translate is
+	// left out, with the reason, so a use of it is an error in the
+	// importer (see depModel; issue #355).
+	Imported bool
+
 	// exports gives the export data files of the dependencies. A dependency
 	// of the package is translated with the exports of the package, which
 	// already include all of its own dependencies.

@@ -1,5 +1,6 @@
-// Package strict has no contracts, so each construct that go2lean does not
-// translate is an error, and the package has no model.
+// Package strict has no contracts, and a function that does not translate.
+// Its model leaves that function out; a use of it in another package is an
+// error.
 package strict
 
 // Zero is 0.

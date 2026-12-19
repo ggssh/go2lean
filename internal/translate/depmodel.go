@@ -77,7 +77,7 @@ func (t *translator) depModelOf(obj types.Object) *depModel {
 		m.err = err
 		return m
 	}
-	opts := Options{PkgPath: p.Path(), ModulePath: t.opts.modules[p.Path()], Dir: dir, Version: t.opts.Version,
+	opts := Options{PkgPath: p.Path(), ModulePath: t.opts.modules[p.Path()], Dir: dir, Version: t.opts.Version, Imported: true,
 		exports: t.opts.exports, modules: t.opts.modules, depFuncs: t.opts.depFuncs, depDeep: t.opts.depDeep,
 		depRes: t.opts.depRes, depSum: t.opts.depSum, depInputs: t.opts.depInputs, depModels: t.opts.depModels}
 	dt, err := check(srcs, opts)

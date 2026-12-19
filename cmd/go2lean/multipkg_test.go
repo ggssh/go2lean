@@ -62,11 +62,36 @@ func TestMultiPkg(t *testing.T) {
 	if _, err := os.Stat("b/b_gen.lean"); err == nil {
 		t.Errorf("gen ./b wrote b/b_gen.lean")
 	}
-	// A package with no model: each use is an error, and its model is not
-	// imported.
+	// A package with no contracts is translated for what its importers
+	// reach (issue #355): Never does not translate, so the model leaves it
+	// out, and a use of it is an error with the reason.
 	out, code = go2lean("gen", "./usesstrict")
-	if w := "usesstrict.go:9:32: unsupported: strict.Zero is in package example.com/multipkg/strict, which does not translate (strict.go:9:1: unsupported: channels)"; code != 1 || !strings.Contains(out, w) {
+	if w := "usesstrict.go:10:29: unsupported: strict.Never is left out of the model of package example.com/multipkg/strict (strict.go:10:1: unsupported: channels)"; code != 1 || !strings.Contains(out, w) {
 		t.Errorf("gen ./usesstrict = %d: no %q in:\n%s", code, w, out)
+	}
+	// Bad is left out because it uses Helper, which has no model.
+	out, code = go2lean("gen", "./usesreachbad")
+	if w := "usesreachbad.go:10:30: unsupported: reach.Bad is left out of the model of package example.com/multipkg/reach"; code != 1 || !strings.Contains(out, w) {
+		t.Errorf("gen ./usesreachbad = %d: no %q in:\n%s", code, w, out)
+	}
+	// The reproducer of #355: Helper has no model and nothing reached
+	// uses it, so the model of reach has Double, and builds.
+	out, code = go2lean("gen", "./usesreach")
+	if code != 0 {
+		t.Fatalf("gen ./usesreach = %d:\n%s", code, out)
+	}
+	// And the Lean models of both build.
+	out, code = go2lean("check", "./usesreachok")
+	if code != 0 || !strings.Contains(out, "checked 1 contracts") {
+		t.Fatalf("check ./usesreachok = %d:\n%s", code, out)
+	}
+	if g := readFile(t, "reach/reach_gen.lean"); strings.Contains(g, "Helper") || !strings.Contains(g, "Double") {
+		t.Errorf("reach/reach_gen.lean should have Double and not Helper:\n%s", g)
+	}
+	// Named by the command, the package has no contracts: it is strict.
+	out, code = go2lean("gen", "./reach")
+	if code != 1 || !strings.Contains(out, "os/exec.Cmd.Run has no model") {
+		t.Errorf("gen ./reach = %d: want the error of Helper:\n%s", code, out)
 	}
 
 	// check of c makes the model of a, which c imports, and builds it.

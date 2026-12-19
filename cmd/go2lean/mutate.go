@@ -157,7 +157,7 @@ func mutatePkg(pkg *goPackage, o mutateOptions, stderr io.Writer) (*mutatePackag
 	}
 	// The model and the proofs as they are now. The build makes the Lean
 	// modules that the file of a mutant imports.
-	if err := p.gen(pkg, io.Discard); err != nil {
+	if err := p.genTarget(pkg, io.Discard); err != nil {
 		return nil, err
 	}
 	if err := p.saveRoots(); err != nil {

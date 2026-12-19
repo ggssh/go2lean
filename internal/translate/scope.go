@@ -22,7 +22,10 @@ import (
 // code that uses something that was left out is left out too.
 //
 // A package with no contracts is strict: every declaration is reachable, so
-// each unsupported construct is an error.
+// each unsupported construct is an error. An imported package with no
+// contracts is not (Options.Imported): it has no roots, so what translates
+// is translated and the rest is left out, and a use in the importer of what
+// is left out is an error there (see depModel).
 type scope struct {
 	strict  bool
 	reach   map[types.Object]bool
@@ -93,7 +96,7 @@ func (t *translator) newScope() *scope {
 			}
 		}
 	}
-	if len(roots) == 0 || t.opts.All {
+	if (len(roots) == 0 && !t.opts.Imported) || t.opts.All {
 		s.strict = true
 		return s
 	}
