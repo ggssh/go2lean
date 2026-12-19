@@ -1,0 +1,4 @@
+input.go:7:9: unsupported: return of a slice that shares memory with an argument (a slice expression or a subslice) shares memory with the caller
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:11:17: unsupported: a call of bufio.ScanBytes in a function that writes a slice (its result shares memory with its argument)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

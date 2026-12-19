@@ -9,6 +9,7 @@ import Go2Lean.StringsMore
 import Go2Lean.Replacer
 import Go2Lean.Slices
 import Go2Lean.Bytes
+import Go2Lean.Bufio
 import Go2Lean.Funcs
 import Go2Lean.SlicesOrd
 import Go2Lean.SlicesFunc

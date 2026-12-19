@@ -227,4 +227,14 @@ theorem CloneLen.correct : CloneLen.spec := by
   go_verify [CloneLen]
 go_spec CloneLen.correct
 
+theorem ScanLine.correct : ScanLine.spec := by
+  intro data eof
+  go_verify [ScanLine]
+go_spec ScanLine.correct
+
+theorem ScanByte.correct : ScanByte.spec := by
+  intro data eof
+  go_verify [ScanByte]
+go_spec ScanByte.correct
+
 end examples.textbytes

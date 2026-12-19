@@ -7,6 +7,34 @@ set_option linter.unusedVariables false
 
 namespace examples.textbytes
 
+/-- `func ScanLine(data []byte, eof bool) (int, string, bool)` (scan.go:9) -/
+def ScanLine (data : (Slice UInt8)) (eof : Bool) : GoM (Int64 × GoString × Bool) := do
+  let r ← Std.bufioScanLines data eof
+  let n : Int64 := r.1
+  let token : (Slice UInt8) := r.2.1
+  let err : (Option Go2Lean.Err) := r.2.2
+  return (n, (GoString.ofSlice token), err.isNone)
+
+/-- The contract of `ScanLine`. -/
+abbrev ScanLine.spec : Prop :=
+  ∀ (data : (Slice UInt8)) (eof : Bool),
+    ⦃ True ⦄ ScanLine data eof ⦃ fun (result0, result1, result2) => ((0 ≤ result0.toInt) ∧ (result0.toInt ≤ (data.size : Int))) ∧ (result2 = true) ⦄
+
+/-- `func ScanByte(data []byte, eof bool) (int, string, bool)` (scan.go:18) -/
+def ScanByte (data : (Slice UInt8)) (eof : Bool) : GoM (Int64 × GoString × Bool) := do
+  if (decide (data.len = 0)) && (!eof) then
+    return (0, (default : GoString), true)
+  let r ← Std.bufioScanBytes data eof
+  let n : Int64 := r.1
+  let token : (Slice UInt8) := r.2.1
+  let err : (Option Go2Lean.Err) := r.2.2
+  return (n, (GoString.ofSlice token), err.isNone)
+
+/-- The contract of `ScanByte`. -/
+abbrev ScanByte.spec : Prop :=
+  ∀ (data : (Slice UInt8)) (eof : Bool),
+    ⦃ True ⦄ ScanByte data eof ⦃ fun (result0, result1, result2) => ((0 ≤ result0.toInt) ∧ (result0.toInt ≤ (data.size : Int))) ∧ (result2 = true) ⦄
+
 /-- `func Equal(a []byte, b []byte) bool` (textbytes.go:21) -/
 def Equal (a : (Slice UInt8)) (b : (Slice UInt8)) : GoM Bool := do
   return (← Std.bytesEqual a b)
