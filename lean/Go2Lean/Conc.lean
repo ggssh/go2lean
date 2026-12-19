@@ -67,6 +67,8 @@ inductive Instr where
   | unlock (mu : Expr)
   /-- `go f(args)`: start a goroutine that runs function `fn`. -/
   | spawn (fid : Nat) (args : List Expr)
+  /-- `panic(v)`: the program panics. -/
+  | panic
   | halt
   deriving Repr, DecidableEq, Inhabited, Lean.ToExpr
 
@@ -192,6 +194,7 @@ def stepProc (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
     if s.mutexes.getD (idx (ev mu)) false then
       [setProc { s with mutexes := s.mutexes.set (idx (ev mu)) false } i (advanceIn sys p)]
     else [{ s with panicked := true }]
+  | .panic => [{ s with panicked := true }]
   | .spawn fid args =>
     let f := sys.funcs.getD fid default
     let locals := (args.map ev) ++ List.replicate (f.nlocals - args.length) 0
@@ -279,6 +282,58 @@ theorem check_sound (sys : Sys) (fuel : Nat) (h : check sys fuel = true) :
 /-- No reachable state is deadlocked or panicked. -/
 def Safe (sys : Sys) : Prop :=
   ∀ s, Reachable sys s → deadlocked sys s = false ∧ s.panicked = false
+
+/-! ## Invariants
+
+A `//lean:always` comment gives a condition over the variables of the main
+goroutine and the channels. `Always` says that it holds in each reachable
+state. A state is a point where each goroutine is at an instruction that the
+others can see (a channel, `WaitGroup` or mutex operation, a `go`, a `panic`)
+or at its end: the local steps between two such points are not states.
+-/
+
+/-- An expression over a state: the variables of the main goroutine
+(goroutine 0), and the length and the capacity of a channel. A condition is
+an integer: 0 is false. -/
+inductive SExpr where
+  | lit (n : Int)
+  | var (i : Nat)
+  | chanLen (ch : SExpr)
+  | chanCap (ch : SExpr)
+  | add (a b : SExpr)
+  | sub (a b : SExpr)
+  | mul (a b : SExpr)
+  | lt (a b : SExpr)
+  | le (a b : SExpr)
+  | eq (a b : SExpr)
+  | not (a : SExpr)
+  deriving Repr, DecidableEq, Inhabited
+
+/-- The value of an expression in a state. The length and the capacity of a
+nil channel (a negative handle) are 0, as in Go. -/
+def SExpr.eval (s : St) : SExpr → Int
+  | .lit n => n
+  | .var i => (s.procs.getD 0 default).locals.getD i 0
+  | .chanLen ch =>
+    let h := ch.eval s
+    if h < 0 then 0 else ((s.chans.getD (idx h) default).buf.length : Int)
+  | .chanCap ch =>
+    let h := ch.eval s
+    if h < 0 then 0 else ((s.chans.getD (idx h) default).cap : Int)
+  | .add a b => a.eval s + b.eval s
+  | .sub a b => a.eval s - b.eval s
+  | .mul a b => a.eval s * b.eval s
+  | .lt a b => if a.eval s < b.eval s then 1 else 0
+  | .le a b => if a.eval s ≤ b.eval s then 1 else 0
+  | .eq a b => if a.eval s = b.eval s then 1 else 0
+  | .not a => if a.eval s = 0 then 1 else 0
+
+/-- The condition `e` is true in the state `s`. -/
+def holds (e : SExpr) (s : St) : Bool := e.eval s != 0
+
+/-- `P` holds in each state that the system can reach. -/
+def Always (sys : Sys) (P : St → Prop) : Prop :=
+  ∀ s, Reachable sys s → P s
 
 /-! ## Liveness: every goroutine ends
 
@@ -508,6 +563,19 @@ theorem cert_terminates (sys : Sys) (C : List Entry) (h : checkCert sys C true =
   obtain ⟨e, he, rfl⟩ := hmem s hs
   exact key _ e he rfl
 
+/-- The condition `e` is true in each state of the certificate. -/
+def checkInv (C : List Entry) (e : SExpr) : Bool :=
+  C.all fun en => holds e en.1
+
+/-- A certificate that passes the check, and where the condition `e` is true
+in each state, proves that `e` is true in each reachable state. -/
+theorem cert_always (sys : Sys) (C : List Entry) (term : Bool) (e : SExpr)
+    (h : checkCert sys C term = true) (hi : checkInv C e = true) :
+    Always sys (fun s => holds e s = true) := by
+  intro s hs
+  obtain ⟨en, hen, rfl⟩ := cert_mem h s hs
+  exact (List.all_eq_true.mp hi) en hen
+
 open Lean Elab Term Meta in
 /-- `conc_cert% sys` computes the certificate of `sys` with compiled code,
 and puts it in the term as a literal. The kernel checks it (`checkCert`). -/
@@ -527,13 +595,15 @@ def stepLabel (s : St) : Nat → Nat × Nat × Nat := fun i =>
   let p := s.procs.getD i default
   (i, p.fid, p.pc)
 
-/-- Breadth-first search for a deadlocked or panicked state. -/
-partial def findBad (sys : Sys) (fuel : Nat) (frontier : List Path) (seen : List St) :
-    Option Path × Nat :=
+/-- Breadth-first search for a deadlocked or panicked state, or a state where
+one of the conditions `invs` is false. -/
+partial def findBad (sys : Sys) (invs : List SExpr) (fuel : Nat) (frontier : List Path)
+    (seen : List St) : Option Path × Nat :=
   match fuel with
   | 0 => (none, seen.length)
   | fuel + 1 =>
-    match frontier.find? (fun (s, _) => deadlocked sys s || s.panicked) with
+    match frontier.find? (fun (s, _) =>
+        deadlocked sys s || s.panicked || invs.any (fun e => !holds e s)) with
     | some bad => (some bad, seen.length)
     | none =>
       let next := frontier.flatMap fun (s, path) =>
@@ -543,23 +613,32 @@ partial def findBad (sys : Sys) (fuel : Nat) (frontier : List Path) (seen : List
           (stepProc sys s i p ++ rendezvous sys s i p).map fun t => (t, path ++ [stepLabel s i])
       let fresh := next.foldl (fun (acc : List Path × List St) (t, path) =>
         if acc.2.contains t then acc else (acc.1 ++ [(t, path)], acc.2 ++ [t])) ([], seen)
-      if fresh.1.isEmpty then (none, fresh.2.length) else findBad sys fuel fresh.1 fresh.2
+      if fresh.1.isEmpty then (none, fresh.2.length) else findBad sys invs fuel fresh.1 fresh.2
 
 /-- Print the result of the search: the steps to a bad state, with the Go
-position of each step. -/
-def explore (sys : Sys) (fuel : Nat := 100000) : IO UInt32 := do
-  let (bad, n) := findBad sys fuel [(initial sys, [])] [initial sys]
+position of each step. `invs` are the `//lean:always` conditions, each with
+its Go text. -/
+def explore (sys : Sys) (invs : List (String × SExpr) := []) (fuel : Nat := 100000) :
+    IO UInt32 := do
+  let (bad, n) := findBad sys (invs.map (·.2)) fuel [(initial sys, [])] [initial sys]
   match bad with
   | none =>
-    IO.println s!"no deadlock and no panic in {n} reachable states"
+    let also := if invs.isEmpty then "" else s!", and each invariant holds,"
+    IO.println s!"no deadlock and no panic{also} in {n} reachable states"
     return 0
   | some (s, path) =>
-    IO.println (if s.panicked then "PANIC" else "DEADLOCK")
+    let broken := invs.filter fun (_, e) => !holds e s
+    if s.panicked then IO.println "PANIC"
+    else if deadlocked sys s then IO.println "DEADLOCK"
+    else for (text, _) in broken do IO.println s!"INVARIANT {text} is false"
     IO.println s!"after {path.length} steps:"
     for (g, fid, pc) in path do
       let f := sys.funcs.getD fid default
       IO.println s!"  goroutine {g} ({f.name}): {f.pos.getD pc "?"}"
-    IO.println "the goroutines that cannot continue:"
+    if s.panicked || deadlocked sys s then
+      IO.println "the goroutines that cannot continue:"
+    else
+      IO.println "the goroutines are at:"
     for i in List.range s.procs.length do
       let p := s.procs.getD i default
       let f := sys.funcs.getD p.fid default

@@ -1143,3 +1143,14 @@ If they are not, we change the encoding before we write the translator.
 - A nil channel is now the handle `-1` (`var ch chan T` is `.assign i (.lit (-1))`). In `Conc.stepProc` and `Conc.rendezvous`, a send or a receive on a negative handle has no step, and a `close` of it panics, as in Go.
 - Errors: `var p *sync.WaitGroup` and `var p *sync.Mutex` with no value (a nil pointer in Go, a new object in the model), and a channel of channels or of these pointers (a receive from the closed channel gives a nil value, and the model gives `0`).
 - Tests: `internal/explore/testdata/nilchan` (`explore` finds the deadlock at the send), goldens `sysnilchan` and `sysnilreject`.
+
+### 8.68 Invariants of concurrent programs: `//lean:always` (step 1 of `docs/design/tla.md`)
+
+- The exit test passes. `examples/pipeline` sends three numbers through a stage: `Run.always_1` proves `got + len(in) + len(out) <= 3` and `Run.always_2` proves `0 <= got && got <= 3` in each reachable state (44 states, about 2 seconds for the three proofs), and `Run.safe` proves that the `panic` of the order check does not run. `go2lean explore` finds the state where the condition of `internal/explore/testdata/pipelinebad` is false, and the schedule where the `panic` of `unordered` runs, with the Go positions.
+- New in `Conc.lean`: `Instr.panic`; `SExpr`, an expression over a state (the variables of goroutine 0, `chanLen`, `chanCap`); `holds`; `Always sys P`; `checkInv` and the theorem `cert_always`. `checkCert` and `cert_safe` did not change, so the proof files that people have still build. `explore` takes the conditions with their Go text.
+- Decided: a condition is over the variables of the top level of the `//lean:system` function, because the goroutines share no memory: until step 3 a worker cannot write a variable that a condition can name. The Go type checker reads the condition in the scope at the end of the body.
+- Decided: the proof of a condition checks the certificate again (`cert_always` takes the same `checkCert` proof as `cert_safe`). One shared lemma for each system would halve the kernel time, and it would put a name in the proof file that `gen` must then keep. Do it in step 5 if the time matters.
+- Decided: a variable is in the model before its declaration runs. An integer is 0 there. A channel of a condition gets `-1` (nil) at the start of the function, so `len(ch)` is 0 and not the length of channel 0 (the trap of #185).
+- Limit, in `docs/subset.md` and `docs/trust.md`: the states are the points between visible steps, so a condition can be false between two local assignments of the main goroutine.
+- Tests: goldens `sysalways` and `sysalwaysreject` (each error), `TestInvariants` and `TestPanicCall` in `internal/explore`, `TestProofFile`.
+- README table: "Concurrency" stays at 70%. The step adds a kind of property, and no Go construct except `panic`.

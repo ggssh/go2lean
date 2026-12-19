@@ -1,6 +1,6 @@
 # Design: doing the job of TLA+
 
-Status: proposed. Not agreed yet.
+Status: proposed. Step 1 is done (`PLAN.md` 8.68); the other steps are not agreed yet.
 
 ## 1. The problem
 
@@ -30,7 +30,7 @@ Keep the design of M6 and M7 for every step: one instruction language, one inter
 
 Each step has an exit test, as the milestones in `PLAN.md` do. The order puts the cheap steps first, and each step is useful without the ones after it.
 
-### Step 1: invariants (G1). Small
+### Step 1: invariants (G1). Small. Done
 
 - `//lean:always <expr>` on the `//lean:system` function. The expression uses the variables of that function, `len(ch)` and `cap(ch)`.
 - A `panic` call in a goroutine is an instruction that sets `panicked`. So `if !ok { panic("…") }` is an assertion at one point of the code, and `S.safe` covers it with no new theorem.
@@ -39,6 +39,8 @@ Each step has an exit test, as the milestones in `PLAN.md` do. The order puts th
 - Limit until step 3: the workers cannot write the variables of the system function, so an invariant can only talk about channels and the main goroutine.
 
 Exit test: a bounded buffer with a producer and a consumer. `//lean:always len(buf) <= 2` is proved. With the capacity changed to 3, `explore` prints the trace.
+
+As built: `examples/pipeline` has the conditions `got + len(in) + len(out) <= 3` and `0 <= got && got <= 3`, and a `panic` that checks the order. `internal/explore/testdata/pipelinebad` has a false condition and `unordered` a panic that a schedule reaches.
 
 ### Step 2: `select`, calls and choice (G2). Medium
 

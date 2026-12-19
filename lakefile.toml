@@ -74,6 +74,8 @@ roots = [
   "examples.osfiles.osfiles_proofs",
   "examples.parse.parse_gen",
   "examples.parse.parse_proofs",
+  "examples.pipeline.pipeline_gen",
+  "examples.pipeline.pipeline_proofs",
   "examples.pool.pool_gen",
   "examples.pool.pool_proofs",
   "examples.port.port_gen",

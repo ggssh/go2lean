@@ -11,6 +11,7 @@ A contract is a set of `//lean:` comments. The Go file stays valid Go.
 | `//lean:trusted` | the doc comment of a function | go2lean does not translate the body. The contract is an axiom: the proofs of callers use it, and the axiom check lists it. Use it for code that go2lean cannot translate yet. |
 | `//lean:may_panic` | the doc comment of a function | The function can panic, or end the program with `os.Exit` or `log.Fatal`. The postcondition is true when it returns. Without it, each contract also says that the function does not panic. |
 | `//lean:system` | the doc comment of a function | The function starts a concurrent program. go2lean proves that no schedule deadlocks or panics (`S.safe`). See [subset.md](subset.md#concurrency). |
+| `//lean:always <cond>` | with `//lean:system` | An invariant: go2lean proves that the condition is true in each state that the program can reach (`S.always_1` for the first one). The condition is over the integer and boolean variables of the top level of the function body, with `len(ch)` and `cap(ch)` of its channels. See [subset.md](subset.md#concurrency). |
 | `//lean:terminates` | with `//lean:system` | go2lean also proves that every execution ends (`S.terminates`), and that a goroutine that waits at a `Lock` gets it (`S.locksGranted`, a `leads_to` property). |
 
 A `//lean:` comment in another place is an error.

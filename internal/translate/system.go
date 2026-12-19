@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"go/ast"
 	"go/constant"
+	"go/parser"
+	"go/scanner"
 	"go/token"
 	"go/types"
 	"path/filepath"
@@ -115,8 +117,12 @@ func (t *translator) systemDecl(entry *ast.FuncDecl, funcs []*ast.FuncDecl) stri
 	}
 
 	var parts []string
+	var invs []sysInvariant
 	for _, fd := range order {
 		sf := &sysFunc{fd: fd, index: index[fd], locals: map[types.Object]int{}, t: t, labelAt: map[int]int{}}
+		if fd == entry {
+			invs = sf.invariants()
+		}
 		sf.compile(index)
 		parts = append(parts, sf.lean())
 	}
@@ -126,7 +132,179 @@ func (t *translator) systemDecl(entry *ast.FuncDecl, funcs []*ast.FuncDecl) stri
 	fmt.Fprintf(&b, "/-- The concurrent program that `%s` starts (%s:%d): a state machine. -/\n",
 		entry.Name.Name, filepath.Base(pos.Filename), pos.Line)
 	fmt.Fprintf(&b, "def %s.system : Conc.Sys := { main := 0, funcs := [\n%s] }\n", name, strings.Join(parts, ",\n"))
+	for i, inv := range invs {
+		fmt.Fprintf(&b, "\n/-- `//lean:always %s` (%s): a condition over the states of `%s.system`. -/\n",
+			docText(inv.text), inv.pos, name)
+		fmt.Fprintf(&b, "def %s.invariant_%d : Conc.SExpr :=\n  %s\n", name, i+1, inv.lean)
+		t.always = append(t.always, Always{System: name, N: i + 1, Text: inv.text})
+	}
 	return b.String()
+}
+
+// Always is a //lean:always condition of a system: S.invariant_N is the
+// condition, and the proof stub S.always_N says that it holds in each
+// reachable state.
+type Always struct {
+	System string
+	N      int    // from 1, in the order of the comments
+	Text   string // the Go expression
+}
+
+// sysInvariant is a //lean:always condition: its Go text, its position, and
+// its Conc.SExpr.
+type sysInvariant struct{ text, pos, lean string }
+
+// docText makes a text safe in a Lean doc comment.
+func docText(s string) string { return strings.ReplaceAll(s, "-/", "- /") }
+
+// invariants reads the //lean:always comments of the //lean:system function.
+// A condition is over the variables of the top level of the function body
+// (integers, booleans and channels), with len(ch) and cap(ch).
+//
+// A variable has a value in the model before its declaration runs. For an
+// integer and a boolean it is 0, the zero value. For a channel it must be
+// the nil channel (len and cap are 0), and not channel 0: so the function
+// starts with an assignment of -1 to each channel of a condition.
+func (sf *sysFunc) invariants() []sysInvariant {
+	t := sf.t
+	var out []sysInvariant
+	for _, d := range t.directives(sf.fd.Doc) {
+		if d.kind != "always" {
+			continue
+		}
+		e, err := parser.ParseExpr(d.text)
+		if err != nil {
+			msg := err.Error()
+			if el, ok := err.(scanner.ErrorList); ok && len(el) > 0 {
+				msg = el[0].Msg
+			}
+			t.errorf(d.pos, "//lean:always: %s", msg)
+			continue
+		}
+		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Uses: map[*ast.Ident]types.Object{}}
+		// The scope at the end of the body: the variables of its top level.
+		if err := types.CheckExpr(t.fset, t.pkg, sf.fd.Body.Rbrace, e, info); err != nil {
+			msg := err.Error()
+			if te, ok := err.(types.Error); ok {
+				msg = te.Msg
+			}
+			t.errorf(d.pos, "//lean:always: %s (a condition is over the variables of the top level of the function body)", msg)
+			continue
+		}
+		if b, ok := info.Types[e].Type.Underlying().(*types.Basic); !ok || b.Info()&types.IsBoolean == 0 {
+			t.errorf(d.pos, "//lean:always needs a condition")
+			continue
+		}
+		before := len(t.errs)
+		lean := sf.stateExpr(e, info, d)
+		if len(t.errs) > before {
+			continue
+		}
+		p := t.fset.Position(d.pos)
+		out = append(out, sysInvariant{text: d.text, pos: fmt.Sprintf("%s:%d", filepath.Base(p.Filename), p.Line), lean: lean})
+	}
+	return out
+}
+
+// stateExpr translates a //lean:always condition to a Conc.SExpr.
+func (sf *sysFunc) stateExpr(e ast.Expr, info *types.Info, d directive) string {
+	t := sf.t
+	bad := func(what string) string {
+		t.errorf(d.pos, "//lean:always: %s is not permitted in a condition of a concurrent program", what)
+		return "(.lit 0)"
+	}
+	tv := info.Types[e]
+	if tv.Value != nil {
+		switch tv.Value.Kind() {
+		case constant.Bool:
+			if constant.BoolVal(tv.Value) {
+				return "(.lit 1)"
+			}
+			return "(.lit 0)"
+		case constant.Int:
+			v := tv.Value.ExactString()
+			if strings.HasPrefix(v, "-") {
+				v = "(" + v + ")"
+			}
+			return "(.lit " + v + ")"
+		}
+		return bad("a constant that is not an integer or a boolean")
+	}
+	// local gives the variable of the main goroutine for a name.
+	local := func(id *ast.Ident) (int, bool) {
+		v, ok := info.Uses[id].(*types.Var)
+		if !ok || v.Pkg() != t.pkg || v.Parent() == t.pkg.Scope() || v.IsField() {
+			return 0, false
+		}
+		if _, known := sf.locals[v]; !known && sf.kind(v.Type()) == "chan" {
+			// Before its make, the channel is nil.
+			sf.emit(sf.fd.Body, fmt.Sprintf(".assign %d (.lit (-1))", sf.local(v)))
+		}
+		return sf.local(v), true
+	}
+	switch e := ast.Unparen(e).(type) {
+	case *ast.Ident:
+		i, ok := local(e)
+		if !ok {
+			return bad("the name " + e.Name + " (not a variable of the function)")
+		}
+		if b, ok := tv.Type.Underlying().(*types.Basic); !ok || b.Info()&(types.IsInteger|types.IsBoolean) == 0 {
+			return bad("the variable " + e.Name + " of type " + tv.Type.String() + " (use len or cap of a channel)")
+		}
+		return fmt.Sprintf("(.var %d)", i)
+	case *ast.CallExpr:
+		if id, ok := ast.Unparen(e.Fun).(*ast.Ident); ok && len(e.Args) == 1 {
+			if b, ok := info.Uses[id].(*types.Builtin); ok && (b.Name() == "len" || b.Name() == "cap") {
+				arg, ok := ast.Unparen(e.Args[0]).(*ast.Ident)
+				if ok && sf.kind(info.Types[arg].Type) == "chan" {
+					if i, ok := local(arg); ok {
+						return fmt.Sprintf("(.chan%s (.var %d))", strings.ToUpper(b.Name()[:1])+b.Name()[1:], i)
+					}
+				}
+				return bad(b.Name() + " of something other than a channel variable of the function")
+			}
+		}
+		return bad("this call")
+	case *ast.UnaryExpr:
+		switch e.Op {
+		case token.NOT:
+			return "(.not " + sf.stateExpr(e.X, info, d) + ")"
+		case token.SUB:
+			return "(.sub (.lit 0) " + sf.stateExpr(e.X, info, d) + ")"
+		}
+	case *ast.BinaryExpr:
+		if e.Op == token.EQL || e.Op == token.NEQ {
+			if _, ok := info.Types[e.X].Type.Underlying().(*types.Basic); !ok {
+				return bad("a comparison of " + info.Types[e.X].Type.String())
+			}
+		}
+		x, y := sf.stateExpr(e.X, info, d), sf.stateExpr(e.Y, info, d)
+		switch e.Op {
+		case token.ADD:
+			return "(.add " + x + " " + y + ")"
+		case token.SUB:
+			return "(.sub " + x + " " + y + ")"
+		case token.MUL:
+			return "(.mul " + x + " " + y + ")"
+		case token.LSS:
+			return "(.lt " + x + " " + y + ")"
+		case token.LEQ:
+			return "(.le " + x + " " + y + ")"
+		case token.GTR:
+			return "(.lt " + y + " " + x + ")"
+		case token.GEQ:
+			return "(.le " + y + " " + x + ")"
+		case token.EQL:
+			return "(.eq " + x + " " + y + ")"
+		case token.NEQ:
+			return "(.not (.eq " + x + " " + y + "))"
+		case token.LAND:
+			return "(.mul (.not (.not " + x + ")) (.not (.not " + y + ")))"
+		case token.LOR:
+			return "(.not (.mul (.not " + x + ") (.not " + y + ")))"
+		}
+	}
+	return bad("this expression")
 }
 
 func (sf *sysFunc) lean() string {
@@ -526,7 +704,7 @@ func (sf *sysFunc) assignTo(obj types.Object, e ast.Expr, at ast.Node) {
 	sf.emit(at, fmt.Sprintf(".assign %d %s", sf.local(obj), sf.expr(e)))
 }
 
-// callStmt translates a call statement: close, <-ch, and the methods of
+// callStmt translates a call statement: close, panic, <-ch, and the methods of
 // sync.WaitGroup and sync.Mutex.
 func (sf *sysFunc) callStmt(e ast.Expr, at ast.Node) {
 	t := sf.t
@@ -543,6 +721,11 @@ func (sf *sysFunc) callStmt(e ast.Expr, at ast.Node) {
 	case *ast.Ident:
 		if b, ok := t.info.Uses[fn].(*types.Builtin); ok && b.Name() == "close" {
 			sf.emit(at, fmt.Sprintf(".close %s", sf.expr(c.Args[0])))
+			return
+		}
+		if b, ok := t.info.Uses[fn].(*types.Builtin); ok && b.Name() == "panic" {
+			// The value of the panic is not in the model.
+			sf.emit(at, ".panic")
 			return
 		}
 	case *ast.SelectorExpr:
@@ -565,7 +748,7 @@ func (sf *sysFunc) callStmt(e ast.Expr, at ast.Node) {
 			return
 		}
 	}
-	sf.errorf(at, "a call other than go, close and the methods of sync.WaitGroup and sync.Mutex")
+	sf.errorf(at, "a call other than go, close, panic and the methods of sync.WaitGroup and sync.Mutex")
 }
 
 // expr translates an expression to a Conc.Expr. A condition is 1 or 0.

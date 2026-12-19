@@ -1,7 +1,7 @@
 // Package explore runs the bounded check of the concurrent programs of a
 // package (the //lean:system functions): it searches all the interleavings
-// for a deadlock or a panic, and prints the steps to it with their Go
-// positions. It is the TLC of go2lean; the proof stub (S.safe) is the proof.
+// for a deadlock, a panic or a state where a //lean:always condition is
+// false, and prints the steps to it with their Go positions. It is the TLC of go2lean; the proof stub (S.safe) is the proof.
 package explore
 
 import (
@@ -32,8 +32,15 @@ func Run(dir, leanDir string) ([]Result, error) {
 	var out []Result
 	for _, sys := range res.Systems {
 		gen := strings.TrimSuffix(strings.TrimSpace(res.Gen), "end "+res.Namespace)
+		// The //lean:always conditions of the system, each with its Go text.
+		var invs []string
+		for _, a := range res.Always {
+			if a.System == sys {
+				invs = append(invs, fmt.Sprintf("(%q, %s.%s.invariant_%d)", a.Text, res.Namespace, sys, a.N))
+			}
+		}
 		src := gen + "\nend " + res.Namespace + "\n\ndef main : IO UInt32 := Go2Lean.Conc.explore " +
-			res.Namespace + "." + sys + ".system\n"
+			res.Namespace + "." + sys + ".system [" + strings.Join(invs, ", ") + "]\n"
 		tmp, err := os.MkdirTemp("", "go2lean-explore")
 		if err != nil {
 			return nil, err
@@ -48,7 +55,8 @@ func Run(dir, leanDir string) ([]Result, error) {
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
 		runErr := cmd.Run()
 		os.RemoveAll(tmp)
-		if runErr != nil && !strings.Contains(stdout.String(), "DEADLOCK") && !strings.Contains(stdout.String(), "PANIC") {
+		if runErr != nil && !strings.Contains(stdout.String(), "DEADLOCK") && !strings.Contains(stdout.String(), "PANIC") &&
+			!strings.Contains(stdout.String(), "INVARIANT") {
 			return nil, fmt.Errorf("%s: lean: %v\n%s%s", sys, runErr, stdout.String(), stderr.String())
 		}
 		out = append(out, Result{System: sys, OK: runErr == nil, Output: stdout.String()})

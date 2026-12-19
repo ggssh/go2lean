@@ -46,6 +46,46 @@ func TestNilChannel(t *testing.T) {
 	}
 }
 
+// TestInvariants is the exit test of step 1 of docs/design/tla.md: the
+// //lean:always conditions of examples/pipeline hold in each state
+// (examples.pipeline.Run.always_1 and always_2 prove it), and the search
+// finds the state where the condition of pipelinebad is false.
+func TestInvariants(t *testing.T) {
+	res, err := Run(filepath.Join("..", "..", "examples", "pipeline"), lean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 1 || !res[0].OK || !strings.Contains(res[0].Output, "each invariant holds") {
+		t.Fatalf("pipeline: %+v", res)
+	}
+	res, err = Run(filepath.Join("testdata", "pipelinebad"), lean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 1 || res[0].OK {
+		t.Fatalf("pipelinebad: the false condition was not found: %+v", res)
+	}
+	// The condition is false after the third send, and the trace has the
+	// positions of the goroutines there.
+	for _, want := range []string{"INVARIANT len(in) + len(out) <= 2 is false", "after 6 steps", "pipelinebad.go:16", "pipelinebad.go:22"} {
+		if !strings.Contains(res[0].Output, want) {
+			t.Errorf("the output has no %q:\n%s", want, res[0].Output)
+		}
+	}
+}
+
+// A panic call is an assertion: the search finds the schedule where it runs.
+func TestPanicCall(t *testing.T) {
+	res, err := Run(filepath.Join("testdata", "unordered"), lean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 1 || res[0].OK || !strings.Contains(res[0].Output, "PANIC") ||
+		!strings.Contains(res[0].Output, "unordered.go:15") {
+		t.Fatalf("the panic was not found: %+v", res)
+	}
+}
+
 // The corrected pool has no deadlock; examples.pool.Pool.safe proves it.
 func TestCorrectPool(t *testing.T) {
 	res, err := Run(filepath.Join("..", "..", "examples", "pool"), lean(t))
