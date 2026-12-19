@@ -59,4 +59,14 @@ theorem Peek.correct : Peek.spec := by
   go_verify_heap [Peek]
 go_spec Peek.correct
 
+/-- Even allowing a panic, Next cannot promise to return the old count.
+Checking that claim needs no decision procedure for equality of stores. -/
+theorem Next.refute_old_count :
+    ¬ (∀ h0 : Mem,
+      ⦃ fun h => h = h0 ∧ h.calls.toInt < 1000000 ⦄ Next
+      ⦃ fun result h => (result = h0.calls ∧ result = h.calls) ∧
+        (h.world = h0.world ∧ h.heapNode = h0.heapNode); fun _ => True ⦄) := by
+  intro h
+  exact HeapM.not_triple_state_mayPanic h { calls := 7 } (by decide) (by decide)
+
 end examples.counters

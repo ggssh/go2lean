@@ -33,4 +33,17 @@ theorem Stack.Len.correct : Stack.Len.spec := by
   go_verify_heap [Stack.Len]
 go_spec Stack.Len.correct
 
+/-- A pointer input for a refutation (#90). Push changes the length of
+a freshly allocated stack. Its result is Unit, so checking the result
+alone would miss this counterexample. -/
+theorem Stack.Push.refute_unchanged_length :
+    ¬ (∀ (s : Option (Ref Stack)) (v : Int64) (h0 : Mem),
+      ⦃ fun h => h = h0 ∧ (s ≠ none ∧ (Heap.at! h s).n.toInt < 1000000) ⦄ Stack.Push s v
+      ⦃ fun _ h => (Heap.at! h s).n = (Heap.at! h0 s).n ∧
+        (h.world = h0.world ∧ h.heapStack.next = h0.heapStack.next) ⦄) := by
+  intro h
+  let a := (default : Store Stack).alloc {}
+  exact HeapM.not_triple_state (h (some a.1) 42) { heapStack := a.2 }
+    (by decide +revert) (by decide +revert)
+
 end examples.stack

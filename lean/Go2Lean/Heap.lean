@@ -508,6 +508,39 @@ theorem HeapM.not_triple_at_mayPanic {σ α : Type} {x : HeapM σ α} {P : Prop}
     rw [this] at hx
     simp [GoM.refutesOk] at hx
 
+/-- At a concrete input heap, keep the result and the final heap together.
+Only the user postcondition needs to be decidable for a refutation. The
+default frame can include equality of stores, which contain functions. -/
+theorem HeapM.post_at {σ α : Type} {x : HeapM σ α} {P : σ → Prop}
+    {Q F : σ → α → σ → Prop} {E : GoError → Prop}
+    (h : ∀ h0, ⦃ fun h => h = h0 ∧ P h ⦄ x ⦃ fun r h => Q h0 r h ∧ F h0 r h; E ⦄)
+    (s : σ) (hp : P s) :
+    ⦃ True ⦄ x.run s ⦃ fun p => Q s p.1 p.2; E ⦄ := by
+  have h1 := (h s).le_wp s ⟨rfl, hp⟩
+  have h2 := WP.wp_monotone_post (x := x) (post := fun r h => Q s r h ∧ F s r h)
+    (post' := Q s) (eposts := E) (fun _ _ hq => hq.1) s h1
+  rw [StateT.wp_apply_eq] at h2
+  exact ⟨fun _ => h2⟩
+
+/-- Refute a heap contract at a pointer input (#90). The precondition
+can read the input heap, and the postcondition can compare it with the
+final heap, including expressions such as `old(s.n)`. -/
+theorem HeapM.not_triple_state {σ α : Type} {x : HeapM σ α} {P : σ → Prop}
+    {Q F : σ → α → σ → Prop}
+    (h : ∀ h0, ⦃ fun h => h = h0 ∧ P h ⦄ x ⦃ fun r h => Q h0 r h ∧ F h0 r h ⦄)
+    (s : σ) (hp : P s) [DecidablePred (fun p : α × σ => Q s p.1 p.2)]
+    (hx : GoM.refutes (x.run s) (fun p => Q s p.1 p.2) = true) : False :=
+  GoM.not_triple (HeapM.post_at h s hp) trivial hx
+
+/-- With `//lean:may_panic`, only a normal return can refute the
+postcondition. -/
+theorem HeapM.not_triple_state_mayPanic {σ α : Type} {x : HeapM σ α} {P : σ → Prop}
+    {Q F : σ → α → σ → Prop} {E : GoError → Prop}
+    (h : ∀ h0, ⦃ fun h => h = h0 ∧ P h ⦄ x ⦃ fun r h => Q h0 r h ∧ F h0 r h; E ⦄)
+    (s : σ) (hp : P s) [DecidablePred (fun p : α × σ => Q s p.1 p.2)]
+    (hx : GoM.refutesOk (x.run s) (fun p => Q s p.1 p.2) = true) : False :=
+  GoM.not_triple_mayPanic (HeapM.post_at h s hp) trivial hx
+
 namespace Heap
 
 variable {σ α : Type} [HasStore σ α]
