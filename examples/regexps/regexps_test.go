@@ -59,3 +59,22 @@ func TestLimits(t *testing.T) {
 		t.Errorf("SameName %q", got)
 	}
 }
+
+func TestMatchBytes(t *testing.T) {
+	for _, tc := range []struct {
+		pattern string
+		b       []byte
+		want    bool
+	}{
+		{"^$", nil, true},
+		{"^.$", []byte("é"), true},
+		{"^.$", []byte("ab"), false},
+		{"^\uFFFD$", []byte{0xff}, true},
+		{"a.b", []byte{'a', 0, 'b'}, true},
+		{"(", []byte("invalid pattern"), false},
+	} {
+		if got, text := MatchBytes(tc.pattern, tc.b); got != tc.want || text != tc.want {
+			t.Errorf("MatchBytes(%q, %q) = %t, %t, want both %t", tc.pattern, tc.b, got, text, tc.want)
+		}
+	}
+}

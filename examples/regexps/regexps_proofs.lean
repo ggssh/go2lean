@@ -141,4 +141,10 @@ theorem Limits.correct : Limits.spec := by
   go_verify [Limits]
 go_spec Limits.correct
 
+theorem MatchBytes.correct : MatchBytes.spec := by
+  intro pattern_1 b
+  vcgen [MatchBytes]
+  all_goals cases (‹Option Regexp›) <;> simp_all [GoString.ofSlice]
+go_spec MatchBytes.correct
+
 end examples.regexps

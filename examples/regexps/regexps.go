@@ -404,3 +404,14 @@ func Limits() []bool {
 	}
 	return out
 }
+
+// MatchBytes compares the byte and string methods on the same input.
+//
+//lean:ensures result0 == result1
+func MatchBytes(pattern string, b []byte) (bool, bool) {
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		return false, false
+	}
+	return re.Match(b), re.MatchString(string(b))
+}

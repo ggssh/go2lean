@@ -1,6 +1,6 @@
 /-
 Models of `regexp` (issue #70): `regexp.Compile`, `regexp.MustCompile`,
-`regexp.MatchString`, `regexp.QuoteMeta` and the methods `MatchString`,
+`regexp.MatchString`, `regexp.QuoteMeta` and the methods `Match`, `MatchString`,
 `FindString`, `FindStringIndex`, `FindStringSubmatch`, `FindStringSubmatchIndex`,
 `FindAllString`, `ReplaceAllString`, `ReplaceAllLiteralString`, `NumSubexp`
 and `String` of a `*regexp.Regexp`.
@@ -30,6 +30,7 @@ of a compile error has the message of Go and not its fragment.
 |---|---|
 | `regexp.Compile(p)`, `regexp.MustCompile(p)` | `Std.regexpCompile`, `Std.regexpMustCompile` |
 | `regexp.MatchString(p, s)`, `regexp.QuoteMeta(s)` | `Std.regexpMatchStringPat`, `Std.regexpQuoteMeta` |
+| `re.Match(b)` | `Std.regexpMatch` |
 | `re.MatchString(s)`, `re.FindString(s)` | `Std.regexpMatchString`, `Std.regexpFindString` |
 | `re.FindStringIndex(s)`, `re.FindStringSubmatchIndex(s)` | `Std.regexpFindStringIndex`, `Std.regexpFindStringSubmatchIndex` |
 | `re.FindStringSubmatch(s)`, `re.FindAllString(s, n)` | `Std.regexpFindStringSubmatch`, `Std.regexpFindAllString` |
@@ -40,6 +41,7 @@ import Go2Lean.Monad
 import Go2Lean.Int
 import Go2Lean.Str
 import Go2Lean.Slice
+import Go2Lean.Sub
 import Go2Lean.Strings
 import Go2Lean.Errors
 
@@ -747,9 +749,19 @@ def regexpMatchString (re : Option Regexp) (s : GoString) : GoM Bool := do
   pure (Re.search r s.data 0).isSome
 
 @[spec] theorem regexpMatchString_spec (re : Option Regexp) (s : GoString) :
-    ⦃ re ≠ none ⦄ regexpMatchString re s ⦃ fun _ => True ⦄ := by
+    ⦃ re ≠ none ⦄ regexpMatchString re s
+    ⦃ fun ok => ∀ r, re = some r → ok = (Re.search r s.data 0).isSome ⦄ := by
   vcgen [regexpMatchString, reOrPanic]
   all_goals simp_all
+
+/-- Go `re.Match(b)` searches the original bytes, including invalid UTF-8. -/
+def regexpMatch (re : Option Regexp) (b : Slice UInt8) : GoM Bool :=
+  regexpMatchString re (GoString.ofSlice b)
+
+@[spec] theorem regexpMatch_spec (re : Option Regexp) (b : Slice UInt8) :
+    ⦃ re ≠ none ⦄ regexpMatch re b
+    ⦃ fun ok => ∀ r, re = some r → ok = (Re.search r b.data 0).isSome ⦄ :=
+  regexpMatchString_spec re (GoString.ofSlice b)
 
 /-- Go `regexp.MatchString(pattern, s)`. -/
 def regexpMatchStringPat (p s : GoString) : GoM (Bool × Option Err) :=

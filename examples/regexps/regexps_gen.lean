@@ -459,4 +459,18 @@ def Limits : GoM (Slice Bool) := do
 abbrev Limits.spec : Prop :=
   ⦃ True ⦄ Limits ⦃ fun _ => True ⦄
 
+/-- `func MatchBytes(pattern string, b []byte) (bool, bool)` (regexps.go:411) -/
+def MatchBytes (pattern_1 : GoString) (b : (Slice UInt8)) : GoM (Bool × Bool) := do
+  let r ← Std.regexpCompile pattern_1
+  let re : (Option Go2Lean.Regexp) := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return (false, false)
+  return ((← Std.regexpMatch re b), (← Std.regexpMatchString re (GoString.ofSlice b)))
+
+/-- The contract of `MatchBytes`. -/
+abbrev MatchBytes.spec : Prop :=
+  ∀ (pattern_1 : GoString) (b : (Slice UInt8)),
+    ⦃ True ⦄ MatchBytes pattern_1 b ⦃ fun (result0, result1) => (result0 = true) ↔ (result1 = true) ⦄
+
 end examples.regexps
