@@ -37,6 +37,7 @@ theorem Port.Unstring.refuted : ¬ Port.Unstring.spec := by
 // in Port.Unstring: the Lean kernel proves that the model of the old code
 // (testdata/portold) does not satisfy the contract of examples/port.
 func TestOldUnstringRefuted(t *testing.T) {
+	t.Parallel()
 	lean := needLean(t)
 	res, err := translate.Dir(filepath.Join("testdata", "portold"), translate.Options{})
 	if err != nil {

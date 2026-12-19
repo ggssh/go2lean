@@ -12,6 +12,7 @@ import (
 // TestLiteral reads the Go literals of go2lean refute (issue #115) as
 // values of the types of the parameters.
 func TestLiteral(t *testing.T) {
+	t.Parallel()
 	src := `package p
 type Kind uint8
 type Pt struct { X, Y int; Name string }
@@ -30,6 +31,8 @@ var vars struct {
 	if err != nil {
 		t.Fatal(err)
 	}
+	testPkgMu.Lock()
+	defer testPkgMu.Unlock()
 	testPkg = pkg
 	st := pkg.Scope().Lookup("vars").Type().(*types.Struct)
 	typ := func(name string) types.Type {

@@ -109,6 +109,7 @@ func Prefix(i uint8) string { return prefixes[int(i)%len(prefixes)] }
 // TestInitTables is the differential test of init functions that fill
 // package-level variables (issue #69).
 func TestInitTables(t *testing.T) {
+	t.Parallel()
 	lean := needLean(t)
 	dir := t.TempDir()
 	files := map[string]string{

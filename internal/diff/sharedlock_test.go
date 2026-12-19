@@ -25,6 +25,7 @@ import (
 // in a loop) and LocalLock (a mutex that no other goroutine can reach) keep
 // their proofs.
 func TestSharedLock(t *testing.T) {
+	t.Parallel()
 	checkShared(t, "sharedlock", "Std.lockShared, Std.lockSharedPtr, Std.acquireShared, Std.acquireSharedPtr, World.fresh",
 		[]string{"S.Twice", "S.WriteRead", "S.GetTwice", "S.Old", "S.RTwice", "S.Deep", "Elems"},
 		[]string{"S.Section", "LocalLock", "S.Loop"},
@@ -47,6 +48,7 @@ func TestSharedLock(t *testing.T) {
 // loop) and LocalAtomic (an atomic that no other goroutine can reach) keep
 // their proofs.
 func TestSharedAtomic(t *testing.T) {
+	t.Parallel()
 	checkShared(t, "sharedatomic", "Std.acquireShared, Std.acquireSharedPtr, World.fresh",
 		[]string{"S.Check", "S.AddData", "S.SwapData", "S.CASData", "S.FuncData", "S.Old", "S.ViaCall", "S.Deep", "Elems"},
 		[]string{"S.Section", "S.StoreRead", "S.Loop", "LocalAtomic"},
@@ -138,6 +140,7 @@ func checkShared(t *testing.T, dir, models string, unsoundFns, soundFns []string
 // one goroutine, the compiled model of Std.lockSharedPtr is the value that
 // the goroutine knows, so the model gives what Go gives.
 func TestSharedLockRuns(t *testing.T) {
+	t.Parallel()
 	runShared(t, "sharedlock")
 }
 
@@ -145,6 +148,7 @@ func TestSharedLockRuns(t *testing.T) {
 // the compiled model of Std.acquireSharedPtr is the value that the goroutine
 // knows.
 func TestSharedAtomicRuns(t *testing.T) {
+	t.Parallel()
 	runShared(t, "sharedatomic")
 }
 

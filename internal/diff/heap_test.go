@@ -11,6 +11,7 @@ import (
 // build cycles, and read nil, and Go and the model must give the same
 // results and the same panics.
 func TestHeapRuns(t *testing.T) {
+	t.Parallel()
 	lean := needLean(t)
 	rep, err := Run(filepath.Join("testdata", "heap"), Options{LeanDir: lean, Cases: 30, Seed: 1})
 	if err != nil {
@@ -35,6 +36,7 @@ func TestHeapRuns(t *testing.T) {
 // TestHeapDefect checks that the differential test of the heap finds a
 // write of a node that the model loses, and that the panics agree.
 func TestHeapDefect(t *testing.T) {
+	t.Parallel()
 	lean := needLean(t)
 	rep, err := Run(filepath.Join("testdata", "heap"), Options{LeanDir: lean, Cases: 10, Seed: 2, Defect: "heap-drop-write"})
 	if err != nil {

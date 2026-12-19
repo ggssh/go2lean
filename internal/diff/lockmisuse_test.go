@@ -12,6 +12,7 @@ import (
 // return in the model (docs/trust.md, "Output, exit, input and mutexes"); an
 // exit gives the same status in both.
 func TestLockMisuse(t *testing.T) {
+	t.Parallel()
 	lean := needLean(t)
 	rep, err := Run(filepath.Join("testdata", "lockmisuse"), Options{LeanDir: lean, Cases: 30, Seed: 1})
 	if err != nil {

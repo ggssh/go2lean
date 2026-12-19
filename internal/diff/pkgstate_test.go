@@ -206,6 +206,7 @@ func pkgStateDir(t *testing.T) string {
 // TestPkgState is the differential test of package-level variables that
 // change (issue #134).
 func TestPkgState(t *testing.T) {
+	t.Parallel()
 	lean := needLean(t)
 	rep, err := Run(pkgStateDir(t), Options{LeanDir: lean, Cases: 25, Seed: 1})
 	if err != nil {
@@ -228,6 +229,7 @@ func TestPkgState(t *testing.T) {
 // TestPkgStateDefect checks that the differential test finds a write of a
 // package-level variable that the model loses.
 func TestPkgStateDefect(t *testing.T) {
+	t.Parallel()
 	lean := needLean(t)
 	rep, err := Run(pkgStateDir(t), Options{LeanDir: lean, Cases: 10, Seed: 2, Defect: "state-drop-write"})
 	if err != nil {

@@ -25,6 +25,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/kitproj/go2lean/internal/translate"
 )
@@ -62,6 +63,17 @@ func Run(dir string, opts Options) (*Report, error) {
 	}
 	rng := rand.New(rand.NewSource(opts.Seed))
 	rep := &Report{}
+	// The Go and the Lean sources name the types relative to testPkg:
+	// make them under testPkgMu, then run them both at once without it.
+	testPkgMu.Lock()
+	unlocked := false
+	unlock := func() {
+		if !unlocked {
+			unlocked = true
+			testPkgMu.Unlock()
+		}
+	}
+	defer unlock()
 	testPkg = res.Package
 
 	type call struct {
@@ -136,10 +148,6 @@ func Run(dir string, opts Options) (*Report, error) {
 		fmt.Fprintf(&goTest, "\t\t// %d\n\t\tfunc() string {\n%s\t\t},\n", i, goCall(c.fn, c.args))
 	}
 	goTest.WriteString("\t})\n}\n")
-	goOut, err := runGo(dir, goTest.String())
-	if err != nil {
-		return nil, err
-	}
 
 	// Lean.
 	var lean strings.Builder
@@ -205,9 +213,22 @@ func Run(dir string, opts Options) (*Report, error) {
 	if os.Getenv("GO2LEAN_DIFF_KEEP") != "" {
 		_ = os.WriteFile(os.Getenv("GO2LEAN_DIFF_KEEP"), []byte(lean.String()), 0o644)
 	}
-	leanOut, err := runLean(opts.LeanDir, lean.String())
-	if err != nil {
-		return nil, err
+	unlock()
+	var goOut map[int]string
+	var goErr error
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		goOut, goErr = runGo(dir, goTest.String())
+	}()
+	leanOut, leanErr := runLean(opts.LeanDir, lean.String())
+	wg.Wait()
+	if goErr != nil {
+		return nil, goErr
+	}
+	if leanErr != nil {
+		return nil, leanErr
 	}
 
 	for i, c := range calls {
@@ -689,8 +710,12 @@ func isError(t types.Type) bool {
 }
 
 // testPkg is the package under test: its names are not qualified, and those
-// of other packages are (time.Duration).
-var testPkg *types.Package
+// of other packages are (time.Duration). Hold testPkgMu while you set it and
+// make text with it, so that the tests can run in parallel.
+var (
+	testPkgMu sync.Mutex
+	testPkg   *types.Package
+)
 
 func qualifier(p *types.Package) string {
 	if p == testPkg {

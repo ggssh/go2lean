@@ -19,6 +19,7 @@ import (
 // cannot prove the contract; it still proves that the function does not
 // panic, so the failure is the contract and not the model.
 func TestInputsDiffer(t *testing.T) {
+	t.Parallel()
 	lean, err := filepath.Abs(needLean(t))
 	if err != nil {
 		t.Fatal(err)

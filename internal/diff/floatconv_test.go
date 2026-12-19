@@ -16,6 +16,7 @@ import (
 // machines. Before the fix, int32(3.6e9) was
 // -694967296 in the model, and 55 of 120 calls differed.
 func TestFloatConv(t *testing.T) {
+	t.Parallel()
 	lean := needLean(t)
 	if runtime.GOARCH != "amd64" && runtime.GOARCH != "arm64" {
 		t.Skip("the compiled stand-ins of a conversion out of range give what amd64 or arm64 gives")
