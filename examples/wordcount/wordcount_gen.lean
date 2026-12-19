@@ -7,6 +7,12 @@ set_option linter.unusedVariables false
 
 namespace examples.wordcount
 
+/-- `type Stock struct` -/
+structure Stock where
+  Name : GoString := default
+  Counts : (GoMap GoString Int64) := default
+  deriving Repr, Inhabited
+
 /-- `func Count(words []string) map[string]int` (wordcount.go:9) -/
 def Count (words : (Slice GoString)) : GoM (GoMap GoString Int64) := do
   let mut counts : (GoMap GoString Int64) := (GoMap.make : (GoMap GoString Int64))
@@ -60,5 +66,55 @@ def Total (counts : (GoMap GoString Int64)) : GoM Int64 := do
 abbrev Total.spec : Prop :=
   ∀ (counts : (GoMap GoString Int64)),
     ⦃ (counts.size : Int) ≤ 1000000 ⦄ Total counts ⦃ fun result => result.toInt ≥ 0 ⦄
+
+/-- `func StockTotal(s Stock) int` (wordcount.go:49) -/
+def StockTotal (s : Stock) : GoM Int64 := do
+  let mut t : Int64 := 0
+  let xs := s.Counts.orderSlice
+  let n := xs.len
+  let mut i : Int64 := 0
+  while i < n
+    invariant done =>
+      (0 ≤ i.toInt ∧ i.toInt ≤ n.toInt) ∧
+        ((xs.size : Int) = n.toInt) ∧
+        (0 ≤ t.toInt) ∧
+        (t.toInt ≤ (i.toInt * 1000000000000)) ∧
+        (done → ¬ i < n)
+    decreasing (n.toInt - i.toInt).toNat
+  do
+    let e ← xs.get i
+    let c : Int64 := e.2
+    i := i + 1
+    if (c > 0) ∧ (c ≤ 1000000000000) then
+      t := t + c
+  return t
+
+/-- The contract of `StockTotal`. -/
+abbrev StockTotal.spec : Prop :=
+  ∀ (s : Stock),
+    ⦃ (s.Counts.size : Int) ≤ 1000000 ⦄ StockTotal s ⦃ fun result => result.toInt ≥ 0 ⦄
+
+/-- `func NameRunes(s Stock) int` (wordcount.go:66) -/
+def NameRunes (s : Stock) : GoM Int64 := do
+  let mut n : Int64 := 0
+  let xs := (← s.Name.slice 1 s.Name.len).runeSlice
+  let n_1 := xs.len
+  let mut i : Int64 := 0
+  while i < n_1
+    invariant done =>
+      (0 ≤ i.toInt ∧ i.toInt ≤ n_1.toInt) ∧
+        ((xs.size : Int) = n_1.toInt) ∧
+        (n.toInt = i.toInt) ∧
+        (done → ¬ i < n_1)
+    decreasing (n_1.toInt - i.toInt).toNat
+  do
+    i := i + 1
+    n := n + 1
+  return n
+
+/-- The contract of `NameRunes`. -/
+abbrev NameRunes.spec : Prop :=
+  ∀ (s : Stock),
+    ⦃ (s.Name.size : Int) > 0 ⦄ NameRunes s ⦃ fun result => (0 ≤ result.toInt) ∧ (result.toInt < (s.Name.size : Int)) ⦄
 
 end examples.wordcount

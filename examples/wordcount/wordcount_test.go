@@ -11,3 +11,13 @@ func TestCount(t *testing.T) {
 		t.Errorf("Total = %d", Total(got))
 	}
 }
+
+func TestStock(t *testing.T) {
+	s := Stock{Name: "héllo", Counts: map[string]int{"a": 2, "b": 3, "c": -1}}
+	if got := StockTotal(s); got != 5 {
+		t.Errorf("StockTotal = %d", got)
+	}
+	if got := NameRunes(s); got != 4 {
+		t.Errorf("NameRunes = %d", got)
+	}
+}

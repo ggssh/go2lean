@@ -2376,8 +2376,9 @@ func (f *funcCtx) rangeStmt(s *ast.RangeStmt, ind int) {
 
 // rangePairs starts a range loop over a map or a string: it gives the name
 // of a slice of pairs (fn is GoMap.orderSlice or GoString.runeSlice). The
-// range expression must be a variable that the body does not change, or a
-// call (issue #68), which Go evaluates one time, before the loop. A string
+// range expression is a variable that the body does not change, a call
+// (issue #68), or another expression, which Go evaluates one time, before
+// the loop. A string
 // cannot change, and the body must not write the entries of the map, also
 // by a call, or the memory that the call can share with an argument
 // (checkRanges).
@@ -2390,8 +2391,14 @@ func (f *funcCtx) rangePairs(s *ast.RangeStmt, fn string, ind int) string {
 	}
 	id, ok := ast.Unparen(s.X).(*ast.Ident)
 	if !ok {
-		t.unsupported(s.X, "range over an expression that is not a variable or a call")
-		return ""
+		// Another expression (a field e.Data, an element k[i], a part of a
+		// string s[1:]): Go evaluates it one time, before the loop, and so
+		// does the model. A string cannot change. A write of the entries
+		// of a map in the body is an error (checkRanges); a write of the
+		// place itself (e.Data = nil) is not, as Go goes on with the old map.
+		src := f.tmp("xs")
+		f.line(ind, fmt.Sprintf("let %s := %s.%s", src, atom(f.value(s.X)), fn))
+		return src
 	}
 	obj := t.info.Uses[id]
 	ast.Inspect(s.Body, func(nd ast.Node) bool {

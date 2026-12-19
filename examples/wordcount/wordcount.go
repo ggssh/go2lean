@@ -35,3 +35,39 @@ func Total(counts map[string]int) int {
 	}
 	return t
 }
+
+// Stock is a struct with a map field.
+type Stock struct {
+	Name   string
+	Counts map[string]int
+}
+
+// StockTotal sums the positive counts of a map field: a range over a field.
+//
+//lean:requires len(s.Counts) <= 1000000
+//lean:ensures  result >= 0
+func StockTotal(s Stock) int {
+	t := 0
+	//lean:invariant 0 <= t
+	//lean:invariant t <= iterations() * 1000000000000
+	for _, c := range s.Counts {
+		if c > 0 && c <= 1000000000000 {
+			t += c
+		}
+	}
+	return t
+}
+
+// NameRunes counts the runes of the name after its first byte: a range
+// over a part of a string field.
+//
+//lean:requires len(s.Name) > 0
+//lean:ensures  0 <= result && result < len(s.Name)
+func NameRunes(s Stock) int {
+	n := 0
+	//lean:invariant n == iterations()
+	for range s.Name[1:] {
+		n++
+	}
+	return n
+}

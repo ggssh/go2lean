@@ -1,0 +1,10 @@
+input.go:11:3: unsupported: a write in the body of a range loop to the entries of its map: in Go the loop reads the entries from the map at each pass, and the model reads them from a copy before the loop (write after the loop)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:20:10: unsupported: a write in the body of a range loop to the entries of its map: in Go the loop reads the entries from the map at each pass, and the model reads them from a copy before the loop (write after the loop)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:28:3: unsupported: a write in the body of a range loop to the entries of its map: in Go the loop reads the entries from the map at each pass, and the model reads them from a copy before the loop (write after the loop)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:37:7: unsupported: a write in the body of a range loop to the entries of its map: in Go the loop reads the entries from the map at each pass, and the model reads them from a copy before the loop (write after the loop)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:37:7: unsupported: a slice or pointer argument that the function writes must be a variable, a field, an element or a part of a slice (it is a place in a parameter that is a struct or an array: the caller sees the writes to its slices and pointers)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

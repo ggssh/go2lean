@@ -63,4 +63,14 @@ theorem Total.correct : Total.spec := by
   go_verify [Total]
 go_spec Total.correct
 
+theorem StockTotal.correct : StockTotal.spec := by
+  intro s
+  go_verify [StockTotal]
+go_spec StockTotal.correct
+
+theorem NameRunes.correct : NameRunes.spec := by
+  intro s
+  go_verify [NameRunes]
+go_spec NameRunes.correct
+
 end examples.wordcount
