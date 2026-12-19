@@ -914,6 +914,12 @@ var stdModels = map[string]stdModel{
 	"encoding/binary.littleEndian.Uint64":       {lean: "Std.binaryLittleUint64"},
 	"encoding/binary.littleEndian.PutUint64":    {lean: "Std.binaryLittlePutUint64", inout: []int{1}},
 	"encoding/binary.littleEndian.AppendUint64": {lean: "Std.binaryLittleAppendUint64", appendArg: true},
+	"encoding/hex.EncodeToString":               {lean: "Std.hexEncodeToString"},
+	"encoding/hex.DecodeString":                 {lean: "Std.hexDecodeString"},
+	"encoding/hex.EncodedLen":                   {lean: "Std.hexEncodedLen"},
+	"encoding/hex.DecodedLen":                   {lean: "Std.hexDecodedLen"},
+	"encoding/hex.Encode":                       {lean: "Std.hexEncode", inout: []int{0}},
+	"encoding/hex.Decode":                       {lean: "Std.hexDecode", inout: []int{0}},
 	// path/filepath where the separator is / (the platforms of go2lean):
 	// the path functions, and ToSlash and FromSlash give the path.
 	"path/filepath.Clean":     {lean: "Std.pathClean", contract: "Path.clean"},

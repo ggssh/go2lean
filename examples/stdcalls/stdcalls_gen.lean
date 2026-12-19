@@ -261,6 +261,64 @@ abbrev Slashes.spec : Prop :=
   ∀ (p : GoString),
     ⦃ True ⦄ Slashes p ⦃ fun result => result = p ⦄
 
+/-- `func HexRoundTrip(b []byte) (result []byte, err error)` (hex.go:14) -/
+def HexRoundTrip (b : (Slice UInt8)) : GoM ((Slice UInt8) × (Option Go2Lean.Err)) := do
+  let mut result : (Slice UInt8) := default
+  let mut err : (Option Go2Lean.Err) := none
+  return (← Std.hexDecodeString (← Std.hexEncodeToString b))
+
+/-- The contract of `HexRoundTrip`. -/
+abbrev HexRoundTrip.spec : Prop :=
+  ∀ (b : (Slice UInt8)),
+    ⦃ (b.size : Int) < 1099511627776 ⦄ HexRoundTrip b ⦃ fun (result, err) => (err = none) ∧ ((result.size : Int) = (b.size : Int)) ⦄
+
+/-- `func HexText(b []byte) string` (hex.go:22) -/
+def HexText (b : (Slice UInt8)) : GoM GoString := do
+  return (← Std.hexEncodeToString b)
+
+/-- The contract of `HexText`. -/
+abbrev HexText.spec : Prop :=
+  ∀ (b : (Slice UInt8)),
+    ⦃ (b.size : Int) < 1099511627776 ⦄ HexText b ⦃ fun result => (result.size : Int) = (2 * (b.size : Int)) ⦄
+
+/-- `func HexInto(src []byte) []byte` (hex.go:30) -/
+def HexInto (src : (Slice UInt8)) : GoM (Slice UInt8) := do
+  let mut dst : (Slice UInt8) := (← (Slice.make (← Std.hexEncodedLen src.len) : GoM (Slice UInt8)))
+  let r ← Std.hexEncode dst src
+  dst := r.2
+  let n : Int64 := r.1
+  return (← dst.slice 0 n)
+
+/-- The contract of `HexInto`. -/
+abbrev HexInto.spec : Prop :=
+  ∀ (src : (Slice UInt8)),
+    ⦃ (src.size : Int) < 1099511627776 ⦄ HexInto src ⦃ fun result => (result.size : Int) = (2 * (src.size : Int)) ⦄
+
+/-- `func HexFrom(src []byte) ([]byte, error)` (hex.go:40) -/
+def HexFrom (src : (Slice UInt8)) : GoM ((Slice UInt8) × (Option Go2Lean.Err)) := do
+  let mut dst : (Slice UInt8) := (← (Slice.make (← Std.hexDecodedLen src.len) : GoM (Slice UInt8)))
+  let r ← Std.hexDecode dst src
+  dst := r.2.2
+  let n : Int64 := r.1
+  let err : (Option Go2Lean.Err) := r.2.1
+  return ((← dst.slice 0 n), err)
+
+/-- The contract of `HexFrom`. -/
+abbrev HexFrom.spec : Prop :=
+  ∀ (src : (Slice UInt8)),
+    ⦃ (src.size : Int) < 1099511627776 ⦄ HexFrom src ⦃ fun _ => True ⦄
+
+/-- `func HexOdd(s string) bool` (hex.go:47) -/
+def HexOdd (s : GoString) : GoM Bool := do
+  let r ← Std.hexDecodeString s
+  let err : (Option Go2Lean.Err) := r.2
+  return (← Std.errorsIs err Std.hexErrLength)
+
+/-- The contract of `HexOdd`. -/
+abbrev HexOdd.spec : Prop :=
+  ∀ (s : GoString),
+    ⦃ True ⦄ HexOdd s ⦃ fun _ => True ⦄
+
 /-- `func CleanPath(p string) string` (path.go:9) -/
 def CleanPath (p : GoString) : GoM GoString := do
   return (← Std.pathClean p)

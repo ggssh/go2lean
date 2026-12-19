@@ -1,6 +1,7 @@
 package translate
 
 import (
+	"encoding/hex"
 	"io"
 	"io/fs"
 	"os"
@@ -13,24 +14,25 @@ import (
 
 // goSentinels are the values of stdSentinels in the Go of the test.
 var goSentinels = map[string]error{
-	"strconv.ErrSyntax":   strconv.ErrSyntax,
-	"strconv.ErrRange":    strconv.ErrRange,
-	"io.EOF":              io.EOF,
-	"io.ErrUnexpectedEOF": io.ErrUnexpectedEOF,
-	"io.ErrShortWrite":    io.ErrShortWrite,
-	"io.ErrShortBuffer":   io.ErrShortBuffer,
-	"io.ErrNoProgress":    io.ErrNoProgress,
-	"io.ErrClosedPipe":    io.ErrClosedPipe,
-	"io/fs.ErrInvalid":    fs.ErrInvalid,
-	"io/fs.ErrPermission": fs.ErrPermission,
-	"io/fs.ErrExist":      fs.ErrExist,
-	"io/fs.ErrNotExist":   fs.ErrNotExist,
-	"io/fs.ErrClosed":     fs.ErrClosed,
-	"os.ErrInvalid":       os.ErrInvalid,
-	"os.ErrPermission":    os.ErrPermission,
-	"os.ErrExist":         os.ErrExist,
-	"os.ErrNotExist":      os.ErrNotExist,
-	"os.ErrClosed":        os.ErrClosed,
+	"strconv.ErrSyntax":      strconv.ErrSyntax,
+	"strconv.ErrRange":       strconv.ErrRange,
+	"io.EOF":                 io.EOF,
+	"io.ErrUnexpectedEOF":    io.ErrUnexpectedEOF,
+	"io.ErrShortWrite":       io.ErrShortWrite,
+	"io.ErrShortBuffer":      io.ErrShortBuffer,
+	"io.ErrNoProgress":       io.ErrNoProgress,
+	"io.ErrClosedPipe":       io.ErrClosedPipe,
+	"io/fs.ErrInvalid":       fs.ErrInvalid,
+	"io/fs.ErrPermission":    fs.ErrPermission,
+	"io/fs.ErrExist":         fs.ErrExist,
+	"io/fs.ErrNotExist":      fs.ErrNotExist,
+	"io/fs.ErrClosed":        fs.ErrClosed,
+	"os.ErrInvalid":          os.ErrInvalid,
+	"os.ErrPermission":       os.ErrPermission,
+	"os.ErrExist":            os.ErrExist,
+	"os.ErrNotExist":         os.ErrNotExist,
+	"os.ErrClosed":           os.ErrClosed,
+	"encoding/hex.ErrLength": hex.ErrLength,
 }
 
 // TestStdSentinels checks the sentinels of the standard library against Go
@@ -39,7 +41,7 @@ var goSentinels = map[string]error{
 // definition with the identity and the text.
 func TestStdSentinels(t *testing.T) {
 	var lean strings.Builder
-	for _, f := range []string{"Errors.lean", "Strings.lean"} {
+	for _, f := range []string{"Errors.lean", "Strings.lean", "Hex.lean"} {
 		b, err := os.ReadFile(filepath.Join("..", "..", "lean", "Go2Lean", f))
 		if err != nil {
 			t.Fatal(err)

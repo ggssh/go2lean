@@ -346,4 +346,32 @@ theorem Write64.correct : Write64.spec := by
   exact GoM.triple_true _
 go_spec Write64.correct
 
+theorem HexRoundTrip.correct : HexRoundTrip.spec := by
+  intro b
+  go_verify [HexRoundTrip]
+go_spec HexRoundTrip.correct
+
+theorem HexText.correct : HexText.spec := by
+  intro b
+  go_verify [HexText]
+go_spec HexText.correct
+
+theorem HexInto.correct : HexInto.spec := by
+  intro src
+  go_verify [HexInto]
+go_spec HexInto.correct
+
+theorem HexFrom.correct : HexFrom.spec := by
+  intro src
+  -- The pairs of src make at most len(src)/2 bytes.
+  have := Hex.length_decodeList src.data.toList
+  simp only [Array.length_toList] at this
+  go_verify [HexFrom]
+go_spec HexFrom.correct
+
+theorem HexOdd.correct : HexOdd.spec := by
+  intro s
+  go_verify [HexOdd]
+go_spec HexOdd.correct
+
 end examples.stdcalls
