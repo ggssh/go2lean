@@ -1,6 +1,6 @@
-input.go:22:6: unsupported: slices.Insert, slices.Delete or slices.DeleteFunc on a slice parameter: the call writes the caller's slice
+input.go:22:6: unsupported: slices.Insert, slices.Delete, slices.DeleteFunc or slices.Compact on a slice parameter: the call writes the caller's slice
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:28:6: unsupported: slices.Insert, slices.Delete or slices.DeleteFunc on a slice parameter: the call writes the caller's slice
+input.go:28:6: unsupported: slices.Insert, slices.Delete, slices.DeleteFunc or slices.Compact on a slice parameter: the call writes the caller's slice
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:35:7: unsupported: the result of slices.Delete can share memory with its slice argument: assign it to the same variable (v = slices.Delete(v, …))
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
@@ -11,4 +11,6 @@ input.go:48:7: unsupported: a slice expression in a function that writes a slice
 input.go:68:2: unsupported: a call of a generic function with a float type argument (NaN is not equal to itself, so the model has no equality or order of floats)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:78:7: unsupported: a slice expression in a function that writes a slice (the copy and the slice share memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:84:6: unsupported: slices.Insert, slices.Delete, slices.DeleteFunc or slices.Compact on a slice parameter: the call writes the caller's slice
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

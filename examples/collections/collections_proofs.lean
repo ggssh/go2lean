@@ -209,4 +209,58 @@ theorem PortOr.correct : PortOr.spec := by
   all_goals simp_all
 go_spec PortOr.correct
 
+theorem Largest.correct : Largest.spec := by
+  intro a
+  go_verify [Largest]
+go_spec Largest.correct
+
+theorem Smallest.correct : Smallest.spec := by
+  intro a
+  go_verify [Smallest]
+go_spec Smallest.correct
+
+theorem Sorted.correct : Sorted.spec := by
+  intro a
+  go_verify [Sorted]
+go_spec Sorted.correct
+
+theorem Find.correct : Find.spec := by
+  intro a v
+  go_verify [Find]
+go_spec Find.correct
+
+theorem Positions.correct : Positions.spec := by
+  intro a x names name
+  go_verify [Positions]
+go_spec Positions.correct
+
+theorem CompareSlices.correct : CompareSlices.spec := by
+  intro a b
+  go_verify [CompareSlices]
+go_spec CompareSlices.correct
+
+theorem Dedup.correct : Dedup.spec := by
+  intro a
+  go_verify [Dedup]
+go_spec Dedup.correct
+
+theorem Join2.correct : Join2.spec := by
+  intro a b
+  go_verify [Join2]
+go_spec Join2.correct
+
+theorem Tile.correct : Tile.spec := by
+  intro a n
+  vcgen [Tile]
+  -- The length of the result fits in an int: len(a) * n < 10^6 * 256.
+  case vc2 =>
+    go_norm
+    have h2 : n.toNat < 256 := UInt8.toNat_lt n
+    rename_i h1 _
+    have h1 : a.data.size < 1000000 := Int.ofNat_lt.mp h1
+    rw [Int.toNat_natCast]
+    exact Nat.lt_of_le_of_lt (Nat.mul_le_mul (Nat.le_of_lt h1) (Nat.le_of_lt h2)) (by decide)
+  all_goals go_auto
+go_spec Tile.correct
+
 end examples.collections

@@ -12,7 +12,7 @@ input.go:58:18: unsupported: a function literal that changes the variable p of t
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:66:2: unsupported: append to a slice parameter: the result can share memory with the caller's slice
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:67:6: unsupported: slices.Insert, slices.Delete or slices.DeleteFunc on a slice parameter: the call writes the caller's slice
+input.go:67:6: unsupported: slices.Insert, slices.Delete, slices.DeleteFunc or slices.Compact on a slice parameter: the call writes the caller's slice
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:75:7: unsupported: a copy of a slice or map shares its memory
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

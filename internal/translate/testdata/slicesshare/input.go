@@ -79,3 +79,8 @@ func AddOfExpr(a []int) int {
 	b = add(b, 9)
 	return len(b) + a[1]
 }
+
+func CompactParam(s []int) []int {
+	s = slices.Compact(s)
+	return s
+}

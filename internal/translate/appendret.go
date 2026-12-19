@@ -249,7 +249,7 @@ func (f *funcCtx) checkAppendRet() {
 							// slices.Insert and slices.Delete move the elements
 							// in the memory of the caller's slice.
 							if _, isParam := f.paramNames[v]; isParam && v != own && t.isStdAppend(call) {
-								t.unsupportedShared(call, "slices.Insert, slices.Delete or slices.DeleteFunc on a slice parameter: the call writes the caller's slice", RuleSummary)
+								t.unsupportedShared(call, "slices.Insert, slices.Delete, slices.DeleteFunc or slices.Compact on a slice parameter: the call writes the caller's slice", RuleSummary)
 							}
 						}
 					}
