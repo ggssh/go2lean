@@ -4,13 +4,9 @@ input.go:5:6: unsupported: type declarations other than structs and the named ty
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:7:6: unsupported: type declarations other than structs and the named types of basic types, slices, arrays, maps and functions
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:9:6: unsupported: a function value in a map (function values are permitted only as parameters, results, local variables and fields of structs)
+input.go:14:1: unsupported: a function value in a pointer (function values are permitted as parameters, results, variables, fields of structs, and elements of slices, arrays and maps)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:9:6: unsupported: a function value in a map (function values are permitted only as parameters, results, local variables and fields of structs)
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:14:1: unsupported: a function value in a pointer (function values are permitted only as parameters, results, local variables and fields of structs)
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:14:1: unsupported: a function value in a pointer (function values are permitted only as parameters, results, local variables and fields of structs)
+input.go:14:1: unsupported: a function value in a pointer (function values are permitted as parameters, results, variables, fields of structs, and elements of slices, arrays and maps)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:17:31: unsupported: a value of type Op as an any (go2lean has basic types, errors, structs of the package, and named types of the package that are not functions and have no Error method)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

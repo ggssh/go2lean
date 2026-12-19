@@ -37,6 +37,15 @@ inductive GoError where
 /-- The monad of a translated Go function. -/
 abbrev GoM := Except GoError
 
+/-- The zero value of a Go function value is nil, and a call of a nil
+function panics. Lean's instance for a function type would give a
+function that returns the zero value of the result, so this one comes
+first: `default` in a slice, a map (`m[k]` of a missing key) or a
+structure is the nil function. A function of more parameters is a
+function that gives a function, and gets this instance at the end. -/
+instance (priority := high) instInhabitedGoFunc {α β : Type} : Inhabited (α → GoM β) :=
+  ⟨fun _ => throw (.panic "call of a nil function")⟩
+
 /-- The inputs that the program has read so far (issue #138): `tick` is the
 number of calls of an input. An input model reads the tick and adds one
 (`World.fresh`), and its value is an `opaque` function of the tick. Two calls

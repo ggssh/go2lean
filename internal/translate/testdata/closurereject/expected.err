@@ -22,13 +22,9 @@ input.go:77:16: unsupported: sort.Slice with a less function that is not a funct
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:82:6: unsupported: slices.DeleteFunc on a slice parameter: the call writes the caller's slice
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:89:1: unsupported: a function value in a slice (function values are permitted only as parameters, results, local variables and fields of structs)
+input.go:90:50: unsupported: a function value that holds the memory of a, stored in a place that lives on after the function: in Go the function reads the memory when it is called, and the model reads it when the function value is made, and the caller can write it between (use a function value that holds new values)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:89:47: unsupported: this call of a function value (go2lean translates a call of a variable, of a function literal and of the result of a call)
+input.go:92:57: unsupported: a function value that holds the memory of a, stored in a place that lives on after the function: in Go the function reads the memory when it is called, and the model reads it when the function value is made, and the caller can write it between (use a function value that holds new values)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:91:1: unsupported: a function value in a map (function values are permitted only as parameters, results, local variables and fields of structs)
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:91:53: unsupported: this call of a function value (go2lean translates a call of a variable, of a function literal and of the result of a call)
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:97:7: unsupported: the function Zero as a value: it writes its slice or pointer parameter, and a function value cannot write its arguments in the model
+input.go:98:7: unsupported: the function Zero as a value: it writes its slice or pointer parameter, and a function value cannot write its arguments in the model
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

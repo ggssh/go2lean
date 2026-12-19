@@ -142,4 +142,43 @@ abbrev Copied.spec : Prop :=
   ∀ (k : Int64) (x : Int64),
     ⦃ ((((-1000) ≤ k.toInt) ∧ (k.toInt ≤ 1000)) ∧ ((-1000) ≤ x.toInt)) ∧ (x.toInt ≤ 1000) ⦄ Copied k x ⦃ fun result => result.toInt = (2 * (x.toInt + k.toInt)) ⦄
 
+/-- `func Pipeline(x int) int` (funcfields.go:134) -/
+def Pipeline (x : Int64) : GoM Int64 := do
+  let steps : (Slice (Int64 → GoM Int64)) := (Slice.ofList [fun (v : Int64) => do
+      return v + 1, fun (v_1 : Int64) => do
+      return 2 * v_1] : (Slice (Int64 → GoM Int64)))
+  return (← (← steps.get 1) (← (← steps.get 0) x))
+
+/-- The contract of `Pipeline`. -/
+abbrev Pipeline.spec : Prop :=
+  ∀ (x : Int64),
+    ⦃ ((-1000) ≤ x.toInt) ∧ (x.toInt ≤ 1000) ⦄ Pipeline x ⦃ fun result => result.toInt = (2 * (x.toInt + 1)) ⦄
+
+/-- `func ApplyNamed(name string, x int) int` (funcfields.go:148) -/
+def ApplyNamed (name : GoString) (x : Int64) : GoM Int64 := do
+  let ops : (GoMap GoString (Int64 → GoM Int64)) := (GoMap.ofList [(GoString.ofList [100, 111, 117, 98, 108, 101], fun (v : Int64) => do
+      return 2 * v), (GoString.ofList [105, 110, 99], fun (v_1 : Int64) => do
+      return v_1 + 1)] : (GoMap GoString (Int64 → GoM Int64)))
+  let r := (ops.find name, ops.has name)
+  let f : (Int64 → GoM Int64) := r.1
+  let ok : Bool := r.2
+  if ok then
+    return (← f x)
+  return x
+
+/-- The contract of `ApplyNamed`. -/
+abbrev ApplyNamed.spec : Prop :=
+  ∀ (name : GoString) (x : Int64),
+    ⦃ ((-1000) ≤ x.toInt) ∧ (x.toInt ≤ 1000) ⦄ ApplyNamed name x ⦃ fun result => ((name = (GoString.ofList [100, 111, 117, 98, 108, 101])) → (result.toInt = (2 * x.toInt))) ∧ ((name = (GoString.ofList [105, 110, 99])) → (result.toInt = (x.toInt + 1))) ∧ (((name ≠ (GoString.ofList [100, 111, 117, 98, 108, 101])) ∧ (name ≠ (GoString.ofList [105, 110, 99]))) → (result.toInt = x.toInt)) ⦄
+
+/-- `func CallNil(x int) int` (funcfields.go:164) -/
+def CallNil (x : Int64) : GoM Int64 := do
+  let fs : (Slice (Int64 → GoM Int64)) := (← (Slice.make 1 : GoM (Slice (Int64 → GoM Int64))))
+  return (← (← fs.get 0) x)
+
+/-- The contract of `CallNil`. -/
+abbrev CallNil.spec : Prop :=
+  ∀ (x : Int64),
+    ⦃ True ⦄ CallNil x ⦃ fun result => False; fun _ => True ⦄
+
 end examples.funcfields

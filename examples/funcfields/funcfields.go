@@ -126,3 +126,42 @@ func Copied(k, x int) int {
 	c.Name = "copy"
 	return o.Apply(x) + c.Apply(x)
 }
+
+// Pipeline keeps its steps in a slice of function values (issue #45).
+//
+//lean:requires -1000 <= x && x <= 1000
+//lean:ensures result == 2 * (x + 1)
+func Pipeline(x int) int {
+	steps := []func(int) int{
+		func(v int) int { return v + 1 },
+		func(v int) int { return 2 * v },
+	}
+	return steps[1](steps[0](x))
+}
+
+// ApplyNamed looks the operation up in a map of function values.
+//
+//lean:requires -1000 <= x && x <= 1000
+//lean:ensures name == "double" ==> result == 2 * x
+//lean:ensures name == "inc" ==> result == x + 1
+//lean:ensures name != "double" && name != "inc" ==> result == x
+func ApplyNamed(name string, x int) int {
+	ops := map[string]func(int) int{
+		"double": func(v int) int { return 2 * v },
+		"inc":    func(v int) int { return v + 1 },
+	}
+	if f, ok := ops[name]; ok {
+		return f(x)
+	}
+	return x
+}
+
+// CallNil calls the zero value of a function in a slice: Go panics, and so
+// does the model.
+//
+//lean:ensures false
+//lean:may_panic
+func CallNil(x int) int {
+	fs := make([]func(int) int, 1)
+	return fs[0](x)
+}

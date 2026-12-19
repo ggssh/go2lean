@@ -293,6 +293,35 @@ def ofList (l : List (K × V)) : GoMap K V := l.foldl (fun m (k, v) => m.put k v
 /-- The literal with no entries is the empty map (not nil). -/
 @[simp, go_simp] theorem ofList_nil : (ofList [] : GoMap K V) = make := rfl
 
+theorem get?_foldl_put (l : List (K × V)) : ∀ (m : GoMap K V), m.live = true →
+    m.size + l.length < 2 ^ 63 → ∀ j,
+    (l.foldl (fun m (k, v) => m.put k v) m).get? j = (l.reverse.lookup j).or (m.get? j) := by
+  induction l with
+  | nil => intro m _ _ j; simp
+  | cons e l ih =>
+    intro m hl hs j
+    obtain ⟨k, v⟩ := e
+    have hc : canPut m k := ⟨hl, Or.inr (by simp only [List.length_cons] at hs; omega)⟩
+    simp only [List.foldl_cons]
+    rw [ih (m.put k v) (live_put m k v hc) (by
+      rw [size_put m k v hc]; simp only [List.length_cons] at hs; split <;> omega) j]
+    rw [get?_put m k j v hc, List.reverse_cons, List.lookup_append, Option.or_assoc]
+    congr 1
+    simp only [List.lookup_cons, List.lookup_nil]
+    by_cases h : j = k
+    · subst h; simp
+    · have hb : (j == k) = false := by simpa using h
+      simp only [h, if_false, hb]
+      rfl
+
+/-- A lookup in a map literal: the last entry of the key, as Go keeps the
+last of the entries of a key (`go vet` rejects a literal with two constant
+keys that are equal). -/
+@[simp, go_simp] theorem get?_ofList (l : List (K × V)) (h : l.length < 2 ^ 63) (j : K) :
+    (ofList l).get? j = l.reverse.lookup j := by
+  rw [ofList, get?_foldl_put l make rfl (by simpa using h) j]
+  simp
+
 end GoMap
 
 end Go2Lean

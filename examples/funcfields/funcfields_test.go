@@ -30,3 +30,20 @@ func TestFuncFields(t *testing.T) {
 	var o Op
 	o.Apply(1)
 }
+
+func TestFuncContainers(t *testing.T) {
+	if got := Pipeline(3); got != 8 {
+		t.Errorf("Pipeline(3) = %d", got)
+	}
+	for name, want := range map[string]int{"double": 10, "inc": 6, "neg": 5} {
+		if got := ApplyNamed(name, 5); got != want {
+			t.Errorf("ApplyNamed(%q, 5) = %d, want %d", name, got, want)
+		}
+	}
+	defer func() {
+		if recover() == nil {
+			t.Errorf("CallNil did not panic")
+		}
+	}()
+	CallNil(1)
+}

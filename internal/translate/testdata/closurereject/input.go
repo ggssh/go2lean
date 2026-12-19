@@ -83,12 +83,13 @@ func DeleteParam(a []int) []int {
 	return a
 }
 
-// Function values in a slice and a map (a struct field translates: #91).
+// Function values in a slice and a map that hold the memory of a
+// parameter: the caller can write the slice before it calls them.
 type H struct{ F func(int) int }
 
-func InSlice(fs []func(int) int) int { return fs[0](1) }
+func InSlice(fs []func() int, a []int) { fs[0] = func() int { return a[0] } }
 
-func InMap(m map[string]func(int) int) int { return m["a"](1) }
+func InMap(m map[string]func() int, a []int) { m["a"] = func() int { return a[0] } }
 
 // A named function that writes its slice parameter, as a value.
 func Zero(a []int) { a[0] = 0 }

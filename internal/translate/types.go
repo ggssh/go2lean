@@ -119,15 +119,11 @@ func (t *translator) leanType(ty types.Type, at ast.Node) string {
 		}
 		return "(" + strings.Join(parts, " × ") + ")"
 	case *types.Slice:
-		t.noFuncIn(ty.Elem(), at, "a slice")
 		return "(Slice " + t.leanType(ty.Elem(), at) + ")"
 	case *types.Array:
 		// An array is a value in Go, and so is a Slice in the model.
-		t.noFuncIn(ty.Elem(), at, "an array")
 		return "(Slice " + t.leanType(ty.Elem(), at) + ")"
 	case *types.Map:
-		t.noFuncIn(ty.Elem(), at, "a map")
-		t.noFuncIn(ty.Key(), at, "a map")
 		if isFloat(ty.Key()) {
 			return t.unsupported(at, "a map with float keys (NaN is not equal to itself, so the model of a map cannot look a key up)")
 		}
@@ -349,11 +345,12 @@ func (t *translator) funcType(sig *types.Signature, at ast.Node) string {
 	return "(" + strings.Join(parts, " → ") + " → GoM " + atom(t.leanType(sig.Results(), at)) + ")"
 }
 
-// noFuncIn rejects a function value in a container (a slice, an array, a
-// map or a pointer): the model has function values only as parameters,
-// results, local variables and fields of structs (issue #91).
+// noFuncIn rejects a function value behind a pointer: the model has
+// function values as parameters, results, variables, fields of structs
+// (issue #91) and elements of slices, arrays and maps (issue #45), but a
+// pointer has one owner and a function value cannot write through it.
 func (t *translator) noFuncIn(elem types.Type, at ast.Node, what string) {
 	if _, ok := elem.Underlying().(*types.Signature); ok {
-		t.unsupported(at, "a function value in "+what+" (function values are permitted only as parameters, results, local variables and fields of structs)")
+		t.unsupported(at, "a function value in "+what+" (function values are permitted as parameters, results, variables, fields of structs, and elements of slices, arrays and maps)")
 	}
 }

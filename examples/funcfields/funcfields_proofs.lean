@@ -80,4 +80,39 @@ theorem CountTo.correct : CountTo.spec := by
   go_verify [CountTo]
 go_spec CountTo.correct
 
+
+
+
+/-- The program reads the two functions of the slice literal, so the proof
+computes them first. -/
+theorem Pipeline.correct : Pipeline.spec := by
+  intro x
+  have h : Pipeline x = pure (2 * (x + 1)) := by
+    simp [Pipeline, Slice.get, Slice.ofList, Slice.at!, Slice.size]
+  rw [h]
+  vcgen
+  go_vcs
+go_spec Pipeline.correct
+
+/-- `GoMap.get?_ofList` gives the function of a key of the map literal; the
+proof splits on the name. -/
+theorem ApplyNamed.correct : ApplyNamed.spec := by
+  intro name x
+  simp [ApplyNamed, GoMap.find, GoMap.has]
+  split
+  · rename_i h
+    rcases h with h | h <;> subst h <;> simp [List.lookup_cons, Bool.beq_eq_decide_eq] <;> vcgen <;> go_vcs
+  · vcgen
+    go_vcs
+go_spec ApplyNamed.correct
+
+/-- The element of `make` is the nil function, whose call panics. -/
+theorem CallNil.correct : CallNil.spec := by
+  intro x
+  have h : CallNil x = throw (.panic "call of a nil function") := by
+    simp [CallNil, Slice.make, Slice.get, Slice.at!]; rfl
+  rw [h]
+  vcgen
+go_spec CallNil.correct
+
 end examples.funcfields

@@ -526,6 +526,18 @@ func (t *translator) funcValueSig(c *ast.CallExpr) *types.Signature {
 		if sel, ok := t.info.Selections[x]; !ok || sel.Kind() != types.FieldVal {
 			return nil
 		}
+	case *ast.IndexExpr:
+		// An element of a slice or an array, or the value of a map:
+		// fs[i](x), ops[name](x). Not an instance of a generic function.
+		tv, ok := t.info.Types[x.X]
+		if !ok || !tv.IsValue() {
+			return nil
+		}
+		switch tv.Type.Underlying().(type) {
+		case *types.Slice, *types.Array, *types.Map:
+		default:
+			return nil
+		}
 	default:
 		return nil
 	}

@@ -1964,9 +1964,6 @@ func (t *translator) namedDecl(s *ast.TypeSpec) string {
 	defer func() { t.noAny = false }()
 	obj := t.info.Defs[s.Name].(*types.TypeName)
 	u := obj.Type().Underlying()
-	if _, ok := u.(*types.Map); ok {
-		t.noFuncIn(u.(*types.Map).Elem(), s, "a map")
-	}
 	return fmt.Sprintf("/-- `type %s %s` -/\nabbrev %s := %s\n", s.Name.Name, types.TypeString(u, t.qualifier), leanName(s.Name.Name), t.leanType(u, s))
 }
 
