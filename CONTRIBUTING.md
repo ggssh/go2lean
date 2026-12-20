@@ -15,7 +15,7 @@
 | `examples/<dir>/<pkg>_gen.lean` | The Lean model of each example, made by the translator |
 | `examples/<dir>/<pkg>_proofs.lean` | The proofs of its contracts |
 | `lakefile.toml`, `lean-toolchain` | The Lake project of this Go module, which builds the Lean files of the examples. It requires the library in `lean/` |
-| `lean/scripts/CheckAxioms.lean` | Fails if a proof uses `sorry` or an axiom other than the standard three, or if a contract has no proof |
+| `lean/scripts/CheckAxioms.lean` | Fails if a proof uses `sorry` or an axiom other than the standard three, or if a contract has no proof; lists the havoc and assumption models of `internal/libstatus/status.tsv` that the proofs reach |
 | `corpus/` | Popular Go modules at pinned versions, with contracts as patches and proofs ([corpus/README.md](corpus/README.md)). `make corpus` checks them; it is not a part of `make test` |
 | `scripts/corpus.sh` | The runner of `make corpus` |
 | `scripts/golean-corpus.sh`, `corpus/golean/pass.txt`, `corpus/golean/unknown.txt` | The runner of `make golean-corpus` (issue #301): the programs of [OathTech/golean](https://github.com/OathTech/golean) (Apache-2.0, fetched at a pinned commit, not copied), compared with `go run` by `run-diff`, and the lists of those that agree (`pass.txt`) and of those that agree-unknown (`unknown.txt`: no call differs, but some results are of an opaque model, such as the text of `fmt.Errorf`, and run-diff did not compare them). A program that differs only in functions that the corpus itself declares nondeterministic (lane `membership`, feature `nondet` in `cases.tsv`, such as `maps/range-first-key`) is `nondeterministic`, not `differ`. Slow; not a part of `make test` |

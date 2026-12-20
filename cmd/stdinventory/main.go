@@ -4,7 +4,6 @@ package main
 
 import (
 	"bytes"
-	_ "embed"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -14,10 +13,11 @@ import (
 	"os"
 	"runtime"
 	"sort"
+
+	"github.com/kitproj/go2lean/internal/libstatus"
 )
 
-//go:embed status.tsv
-var status []byte
+var status = libstatus.TSV
 
 type row struct {
 	Package, Name, Kind                string

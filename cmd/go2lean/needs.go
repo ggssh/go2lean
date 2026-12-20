@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"sort"
 	"strings"
 
+	"github.com/kitproj/go2lean/internal/libstatus"
 	"github.com/kitproj/go2lean/internal/translate"
 )
 
@@ -23,6 +25,12 @@ type needsReport struct {
 	// OtherModules are the functions, types and variables of packages of
 	// other modules, which go2lean does not translate (issue #78).
 	OtherModules []need `json:"otherModules"`
+	// Reached are the library models that the translated code uses and that
+	// are not exact: a havoc (the model gives an unknown value) or an
+	// assumption (one behaviour that Go permits, or a bound), by the status
+	// of the registry (internal/libstatus/status.tsv, issue #558). A proof
+	// of the code holds only under them.
+	Reached []reached `json:"reached"`
 	// Unsupported are the constructs that go2lean does not support yet.
 	Unsupported []need `json:"unsupported"`
 	// SharedMemory are the unsupported constructs that share memory, by
@@ -60,13 +68,31 @@ type blockedFunc struct {
 	Count  int    `json:"count"`
 }
 
+// reached is a library declaration whose model the translated code uses.
+type reached struct {
+	// Name is the Go declaration ("bytes.Buffer.Grow"), and Model the Lean
+	// declaration that models it ("State.lean:bufferGrowIO").
+	Name  string `json:"name"`
+	Model string `json:"model"`
+	// Fidelity is "havoc" or "assumption".
+	Fidelity string `json:"fidelity"`
+	Reason   string `json:"reason"`
+	// Count is the number of uses of the Lean declaration in the translation.
+	Count int `json:"count"`
+}
+
 type need struct {
-	Name        string `json:"name"`
-	Count       int    `json:"count"`
-	Issue       int    `json:"issue,omitempty"`
-	IssueURL    string `json:"issueURL,omitempty"`
-	SearchURL   string `json:"searchURL,omitempty"`
-	NewIssueURL string `json:"newIssueURL,omitempty"`
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+	// Status is the status of the registry for a library function with no
+	// model that the registry lists: "not yet" (the library has a helper that
+	// no translation uses yet, so it is not a supported call) or "rejected".
+	Status       string `json:"status,omitempty"`
+	StatusReason string `json:"statusReason,omitempty"`
+	Issue        int    `json:"issue,omitempty"`
+	IssueURL     string `json:"issueURL,omitempty"`
+	SearchURL    string `json:"searchURL,omitempty"`
+	NewIssueURL  string `json:"newIssueURL,omitempty"`
 	// Rules counts the uses of a construct that shares memory by the rule
 	// that would accept them.
 	Rules map[string]int `json:"rules,omitempty"`
@@ -107,7 +133,7 @@ type packageError struct {
 // constructs in the packages in dirs. It does not stop at the first error.
 // It returns false if a package could not be read.
 func needs(dirs []string, opts translate.Options, asJSON bool, stdout io.Writer) bool {
-	rep := needsReport{Models: []need{}, OtherModules: []need{}, Unsupported: []need{}, SharedMemory: []sharedRule{}, Other: []otherError{}, Packages: []packageError{}}
+	rep := needsReport{Reached: []reached{}, Models: []need{}, OtherModules: []need{}, Unsupported: []need{}, SharedMemory: []sharedRule{}, Other: []otherError{}, Packages: []packageError{}}
 	models := map[string]*need{}
 	others := map[string]*need{}
 	unsupported := map[string]*need{}
@@ -126,6 +152,7 @@ func needs(dirs []string, opts translate.Options, asJSON bool, stdout io.Writer)
 			n.Rules[e.Rule]++
 		}
 	}
+	reachedCounts := map[string]int{}
 	rules := map[string]*sharedRule{}
 	reasons := map[string]map[string]int{}
 	for _, dir := range dirs {
@@ -141,6 +168,7 @@ func needs(dirs []string, opts translate.Options, asJSON bool, stdout io.Writer)
 		if opts.All {
 			rep.Functions = append(rep.Functions, funcShare(dir, res.Funcs))
 		}
+		countReached(reachedCounts, res.Gen)
 		for _, e := range res.Errors {
 			if e.Cause != nil {
 				// The name has no value because of the cause: count it there.
@@ -175,6 +203,8 @@ func needs(dirs []string, opts translate.Options, asJSON bool, stdout io.Writer)
 		}
 	}
 	rep.Models = sortNeeds(models, true)
+	annotateStatus(rep.Models)
+	rep.Reached = reachedModels(reachedCounts)
 	rep.OtherModules = sortNeeds(others, false)
 	rep.Unsupported = sortNeeds(unsupported, false)
 	for _, r := range translate.Rules {
@@ -315,6 +345,13 @@ func printNeeds(w io.Writer, rep needsReport) {
 			case n.SearchURL != "":
 				fmt.Fprintf(w, "       no issue: search %s or open %s\n", n.SearchURL, n.NewIssueURL)
 			}
+			if n.Status != "" {
+				if n.Status == libstatus.NotYet {
+					fmt.Fprintf(w, "       status: not yet: a library helper exists that no translation uses, so this is not a supported call (%s)\n", n.StatusReason)
+				} else {
+					fmt.Fprintf(w, "       status: %s: %s\n", n.Status, n.StatusReason)
+				}
+			}
 			if len(n.Rules) > 0 {
 				fmt.Fprintf(w, "       shared memory, by rule: %s\n", ruleList(n.Rules))
 			}
@@ -325,6 +362,13 @@ func printNeeds(w io.Writer, rep needsReport) {
 		}
 	}
 	section("Library code with no model", rep.Models)
+	if len(rep.Reached) > 0 {
+		fmt.Fprintf(w, "\nLibrary models that the translated code uses and that are not exact: %d\n", len(rep.Reached))
+		fmt.Fprintln(w, "A proof about the code holds under them (internal/libstatus/status.tsv; the axiom check lists the ones a proof reaches).")
+		for _, r := range rep.Reached {
+			fmt.Fprintf(w, "\n%5d  %s: %s (%s)\n       %s\n", r.Count, r.Fidelity, r.Name, r.Model, r.Reason)
+		}
+	}
 	if len(rep.OtherModules) > 0 {
 		fmt.Fprintln(w)
 		section("Code from other modules, which go2lean does not translate", rep.OtherModules)
@@ -375,5 +419,94 @@ func printNeeds(w io.Writer, rep needsReport) {
 		for _, p := range rep.Packages {
 			fmt.Fprintf(w, "%s: %s\n", p.Dir, p.Error)
 		}
+	}
+}
+
+// modelRef finds the Lean names in a translation: Std.f, Go2Lean.T and
+// Go2Lean.Std.f, as the generated code writes them, with a field or a
+// function after a type (Go2Lean.Location.utc).
+var modelRef = regexp.MustCompile(`(?:Go2Lean\.Std\.|Go2Lean\.|Std\.)([A-Za-z_][A-Za-z0-9_']*(?:\.[A-Za-z_][A-Za-z0-9_']*)*)`)
+
+// countReached counts the uses in a translation of each library declaration
+// that the registry has a row for. A name that is longer than a declaration
+// (Std.bufferGrowIO.1, a field of a result) counts for the longest declaration
+// that it starts with.
+func countReached(counts map[string]int, gen string) {
+	bySymbol, _ := libraryRows()
+	for _, m := range modelRef.FindAllStringSubmatch(gen, -1) {
+		name := m[1]
+		for name != "" {
+			if _, ok := bySymbol[name]; ok {
+				counts[name]++
+				break
+			}
+			i := strings.LastIndex(name, ".")
+			if i < 0 {
+				break
+			}
+			name = name[:i]
+		}
+	}
+}
+
+// statusRegistry is the registry that needs reads: the embedded one, and in a
+// test a small one, so that the output does not change with the library.
+var statusRegistry = libstatus.TSV
+
+// libraryRows are the rows of the registry, by the name of the Lean
+// declaration for the rows that are not copies of the standard library
+// (Gen/…), and by the Go declaration.
+func libraryRows() (bySymbol map[string][]libstatus.Row, byKey map[string]libstatus.Row) {
+	rows, err := libstatus.Parse(statusRegistry)
+	if err != nil {
+		panic(err) // the file is embedded and checked by the tests
+	}
+	bySymbol, byKey = map[string][]libstatus.Row{}, map[string]libstatus.Row{}
+	for _, r := range rows {
+		byKey[r.Key] = r
+		if r.Symbol != "" && !strings.HasPrefix(r.File, "Gen/") {
+			bySymbol[r.Symbol] = append(bySymbol[r.Symbol], r)
+		}
+	}
+	return bySymbol, byKey
+}
+
+// reachedModels gives the havoc and assumption rows whose Lean declaration
+// the translations use, the havoc first and then by the number of uses.
+func reachedModels(counts map[string]int) []reached {
+	bySymbol, _ := libraryRows()
+	out := []reached{}
+	for sym, n := range counts {
+		for _, r := range bySymbol[sym] {
+			if r.Pending() || (r.Fidelity != libstatus.Havoc && r.Fidelity != libstatus.Assumption) {
+				continue
+			}
+			out = append(out, reached{Name: r.Key, Model: r.File + ":" + r.Symbol, Fidelity: r.Fidelity, Reason: r.Reason, Count: n})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.Fidelity != b.Fidelity {
+			return a.Fidelity == libstatus.Havoc
+		}
+		if a.Count != b.Count {
+			return a.Count > b.Count
+		}
+		return a.Name < b.Name
+	})
+	return out
+}
+
+// annotateStatus sets the status of the library functions with no model that
+// the registry lists. A "not yet" row has a helper in the library that no
+// translation uses: it is not a supported call.
+func annotateStatus(ns []need) {
+	_, byKey := libraryRows()
+	for i := range ns {
+		r, ok := byKey[ns[i].Name]
+		if !ok || (r.Status != libstatus.NotYet && r.Status != libstatus.Rejected) {
+			continue
+		}
+		ns[i].Status, ns[i].StatusReason = r.Status, r.Reason
 	}
 }

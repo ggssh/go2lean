@@ -16,7 +16,7 @@ This guide is for a coding agent, or a person, who adds contracts and proofs to 
 
 ## Before you write proofs
 
-Before you start, and after you add contracts, run `go tool go2lean needs ./...`. It lists all the library calls with no model and the unsupported constructs in the code that the contracts reach, at one time. Plan the trusted functions (see below) from this list before you write proofs.
+Before you start, and after you add contracts, run `go tool go2lean needs ./...`. It lists all the library calls with no model and the unsupported constructs in the code that the contracts reach, at one time. Plan the trusted functions (see below) from this list before you write proofs. It also lists the library models that the translated code uses and that are not exact (a *havoc*: the value is unknown, or an *assumption*: one behaviour that Go permits, or a bound), and a call with no model shows its status: "not yet" means the library has a helper that no translation uses, so the call is not supported. After `check`, the axiom check lists the same models that your proofs reach: a proof holds under them.
 
 ## When a proof fails
 

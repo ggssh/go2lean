@@ -51,6 +51,7 @@
       ]
     }
   ],
+  "reached": [],
   "unsupported": [
     {
       "name": "a copy of a pointer in a function that writes through a pointer",

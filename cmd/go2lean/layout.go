@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/kitproj/go2lean/internal/libstatus"
 	"github.com/kitproj/go2lean/internal/translate"
 )
 
@@ -365,7 +366,10 @@ var checkAxioms string
 // the packages and what they import, not the whole module.
 func (p *project) check(pkgs []*goPackage, stdout, stderr io.Writer) error {
 	build := []string{"lake", "build"}
-	axioms := []string{"lake", "env", "lean", "--run", filepath.Join(".lake", "go2lean", "CheckAxioms.lean")}
+	// The axiom check also lists the models of the library that the proofs
+	// reach (issue #558), from the registry that this go2lean embeds.
+	statusFile := filepath.Join(".lake", "go2lean", "status.tsv")
+	axioms := []string{"lake", "env", "lean", "--run", filepath.Join(".lake", "go2lean", "CheckAxioms.lean"), "--status", statusFile}
 	for _, pkg := range pkgs {
 		build = append(build, pkg.names().ProofModule)
 		for _, f := range []string{translate.GenFile(pkg.Name), translate.ProofFileName(pkg.Name)} {
@@ -377,6 +381,9 @@ func (p *project) check(pkgs []*goPackage, stdout, stderr io.Writer) error {
 		}
 	}
 	if err := writeFile(filepath.Join(p.dir, ".lake", "go2lean", "CheckAxioms.lean"), checkAxioms); err != nil {
+		return err
+	}
+	if err := writeFile(filepath.Join(p.dir, statusFile), string(libstatus.TSV)); err != nil {
 		return err
 	}
 	for _, s := range [][]string{build, axioms} {

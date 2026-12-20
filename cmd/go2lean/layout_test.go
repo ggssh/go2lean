@@ -174,3 +174,53 @@ func copyDir(src, dst string) error {
 		return writeFile(filepath.Join(dst, rel), string(b))
 	})
 }
+
+// TestCheckListsModels runs go2lean check on testdata/axiomstatus: its axiom
+// check lists the havoc and assumption models of the library that the proofs
+// reach, from the registry that go2lean embeds (issue #558), and does not fail
+// for them.
+func TestCheckListsModels(t *testing.T) {
+	if testing.Short() {
+		t.Skip("short")
+	}
+	if _, err := exec.LookPath("lake"); err != nil {
+		t.Skip("lake is not installed")
+	}
+	repo, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mod := t.TempDir()
+	if err := copyDir(filepath.Join(repo, "cmd", "go2lean", "testdata", "axiomstatus"), mod); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(mod)
+	go2lean := func(args ...string) (string, int) {
+		t.Helper()
+		var out bytes.Buffer
+		code := run(args, &out, &out)
+		return out.String(), code
+	}
+	if out, code := go2lean("init"); code != 0 {
+		t.Fatalf("init: %s", out)
+	}
+	lf := regexp.MustCompile(`(?m)^git = .*\nrev = .*\nsubDir = .*$`).
+		ReplaceAllString(readFile(t, "lakefile.toml"), `path = "`+filepath.Join(repo, "lean")+`"`)
+	if err := writeFile("lakefile.toml", lf); err != nil {
+		t.Fatal(err)
+	}
+	out, code := go2lean("check", "-no-lock", "./...")
+	if code != 0 {
+		t.Fatalf("check: %s", out)
+	}
+	for _, w := range []string{
+		"the proofs rest on these havoc models",
+		"os.Getwd (",
+		"the proofs rest on these assumptions about Go",
+		"bytes.Buffer.WriteString (",
+	} {
+		if !strings.Contains(out, w) {
+			t.Errorf("check output has no %q:\n%s", w, out)
+		}
+	}
+}

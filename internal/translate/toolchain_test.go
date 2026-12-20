@@ -57,10 +57,10 @@ func TestToolchainMatches(t *testing.T) {
 }
 
 // TestInventoryUnicodeModelsListed: each model that the library inventory
-// (cmd/stdinventory/status.tsv) marks as an assumption about Unicode 17 or
+// (internal/libstatus/status.tsv) marks as an assumption about Unicode 17 or
 // Go 1.24 is in unicodeUseRE, so that check and run-diff say so.
 func TestInventoryUnicodeModelsListed(t *testing.T) {
-	src, err := os.ReadFile("../../cmd/stdinventory/status.tsv")
+	src, err := os.ReadFile("../libstatus/status.tsv")
 	if err != nil {
 		t.Skip("no inventory:", err)
 	}

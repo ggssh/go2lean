@@ -139,10 +139,16 @@ go run ./cmd/stdinventory "$@"
 
 ## Maintaining status.tsv
 
+The file is `internal/libstatus/status.tsv`, so that `go2lean needs` can embed it
+(moved from this directory, #558).
+
 Use the package import path, receiver name if present, and declaration
 name as the key. The fourth column points to a declaration relative to
 `lean/Go2Lean`. The last column records restrictions or remaining review.
 The tests check the recorded declarations against Go exports, Lean names,
 and both translation registries. Special dispatch outside the registries
-needs manual review. The inventory does not change `needs` or the axiom
-checker.
+needs manual review. `go2lean needs` and
+`lean/scripts/CheckAxioms.lean` read the same file (#558): `needs` reports the
+havoc and assumption rows that the translated code reaches, and the status of a
+library call that has no model; the axiom check lists the rows that a proof
+reaches. A row that is wrong shows up there.

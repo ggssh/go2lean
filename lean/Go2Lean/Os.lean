@@ -11,7 +11,7 @@ verification give observable facts such as whether a FileInfo is nil.
 Writes assume non-panicking sinks. Their effects are outside the model.
 Global flags assume fresh registrations and a single parsed snapshot.
 Invalid names panic even when the flag is fresh. The status table in
-`cmd/stdinventory/status.tsv` lists the assumptions for each registration.
+`internal/libstatus/status.tsv` lists the assumptions for each registration.
 
 The calls on files and readers are inputs (issue #138): they run in `GoIO`
 (`Monad.lean`), and their values are `opaque` functions of a new tick

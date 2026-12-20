@@ -83,8 +83,7 @@ describes the translator's boundaries.
 | Rejected | The translator declines this operation. Run `go tool go2lean needs -all ./...` in the Go project to locate unsupported uses. |
 
 The [standard library inventory](../cmd/stdinventory/USAGE.md) lists registered
-models and the scope of their fidelity assessments. Integration of these
-statuses into proof reports is tracked in [#304](https://github.com/kitproj/go2lean/issues/304). An unlabelled definition or a passing comparison test
+models and the scope of their fidelity assessments. `go2lean needs` lists the havoc and assumption models that the translated code reaches, and shows the status of a library call with no model (a helper with no dispatch yet, "not yet", is not a supported call). The axiom check lists the same rows that a proof reaches ([#304](https://github.com/kitproj/go2lean/issues/304); the registry is `internal/libstatus/status.tsv`). An unlabelled definition or a passing comparison test
 alone gives no guarantee of exactness. In particular, a proof of a length
 bound need not establish the contents of the result.
 

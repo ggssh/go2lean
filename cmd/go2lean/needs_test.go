@@ -212,3 +212,72 @@ func TestNeedsFunctions(t *testing.T) {
 		t.Errorf("needs without -all has functions:\n%s", out.String())
 	}
 }
+
+// TestNeedsStatus checks that go2lean needs uses the registry of
+// internal/libstatus/status.tsv (issue #558): the havoc and assumption models
+// that the translated code reaches are listed, and a library call with no model
+// shows its status, with a helper that has no dispatch yet apart from the
+// supported calls. Run with -update to write testdata/needs-status.txt.
+func TestNeedsStatus(t *testing.T) {
+	golden, err := filepath.Abs("testdata")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir("testdata/needsstatus")
+	defer func(r []byte) { statusRegistry = r }(statusRegistry)
+	statusRegistry = []byte("os.Getwd\thavoc\thavoc\tOs.lean:osGetwd\tExternal input or effect\n" +
+		"time.Now\thavoc\thavoc\tSys.lean:timeNow\tExternal clock\n" +
+		"bytes.Buffer\tmodelled\tassumption\tState.lean:Buffer\tNo observable capacity\n" +
+		"bytes.Buffer.WriteString\tmodelled\tassumption\tState.lean:bufferWriteString\tUnder the size limit\n" +
+		"os.Getppid\tnot yet\tunreviewed\tOs.lean:osGetppid\tLibrary helper only, dispatch pending\n" +
+		"os.Getpagesize\trejected\trejected\t\tNo stable value\n")
+	var out, errOut bytes.Buffer
+	if code := run([]string{"needs", "."}, &out, &errOut); code != 0 {
+		t.Fatalf("needs = %d\n%s", code, errOut.String())
+	}
+	path := filepath.Join(golden, "needs-status.txt")
+	if *update {
+		if err := os.WriteFile(path, out.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != string(want) {
+		t.Errorf("needs:\n%s\nwant:\n%s", out.String(), want)
+	}
+	// The JSON has the same: the fidelity of each reached model and the status
+	// of each call with no model.
+	out.Reset()
+	if code := run([]string{"needs", "-json", "."}, &out, &errOut); code != 0 {
+		t.Fatalf("needs -json = %d\n%s", code, errOut.String())
+	}
+	var rep needsReport
+	if err := json.Unmarshal(out.Bytes(), &rep); err != nil {
+		t.Fatal(err)
+	}
+	fidelity := map[string]string{}
+	for _, r := range rep.Reached {
+		fidelity[r.Name] = r.Fidelity
+	}
+	for name, f := range map[string]string{"time.Now": "havoc", "os.Getwd": "havoc", "bytes.Buffer.WriteString": "assumption"} {
+		if fidelity[name] != f {
+			t.Errorf("reached[%s] = %q, want %q", name, fidelity[name], f)
+		}
+	}
+	for _, r := range rep.Reached {
+		if r.Fidelity != "havoc" && r.Fidelity != "assumption" {
+			t.Errorf("reached %s has fidelity %q", r.Name, r.Fidelity)
+		}
+	}
+	status := map[string]string{}
+	for _, n := range rep.Models {
+		status[n.Name] = n.Status
+	}
+	if status["os.Getppid"] != "not yet" || status["os.Getpagesize"] != "rejected" {
+		t.Errorf("status of os.Getppid = %q, os.Getpagesize = %q; want not yet, rejected", status["os.Getppid"], status["os.Getpagesize"])
+	}
+}

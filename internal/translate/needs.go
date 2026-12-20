@@ -14,6 +14,10 @@ type NeedsResult struct {
 	// Funcs are the functions and methods with a body, in the order of
 	// the files, with what stops each from translating.
 	Funcs []FuncStatus
+	// Gen is the Lean text of the translated declarations (also when there
+	// are errors: it holds the declarations that translated), so that
+	// needs can say which library models the code reaches (issue #558).
+	Gen string
 }
 
 // FuncStatus is the state of one function of a package.
@@ -77,7 +81,7 @@ func NeedsPackage(dir string, opts Options) (res *NeedsResult, err error) {
 		}
 	}
 	sortErrors(errs)
-	return &NeedsResult{Errors: errs, Funcs: t.funcStatuses(errs)}, nil
+	return &NeedsResult{Errors: errs, Funcs: t.funcStatuses(errs), Gen: t.genText}, nil
 }
 
 // funcStatuses gives the state of each function with a body, and sets Cause
