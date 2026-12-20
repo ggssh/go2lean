@@ -175,6 +175,15 @@ func TestRefute(t *testing.T) {
 		{"bits of numbers", []string{"./opaques.SameBits", "1.5", "2.5"}, 0, []string{
 			"Lean proved SameBits.refuted : ¬ SameBits.spec, by decide.",
 		}, nil},
+		// Issue #146: a struct with a String method is printed by its fields
+		// in Go too; a float is echoed as written; -- ends the flags.
+		{"String method", []string{"./shown.Make", "5"}, 0, []string{"Lean: {5 1}\n  Go:   {5 1}\n", "Lean proved Make.refuted"}, []string{"different results"}},
+		{"float argument", []string{"./shown.Neg", "--", "-1.5"}, 0, []string{"Neg(-1.5)\n", "Lean proved Neg.refuted"}, nil},
+		{"nil pointer field", []string{"./shown.Sum", "Node{V: 4}"}, 0, []string{"Sum({4 <nil>})", "Lean: 4\n  Go:   4\n", "Lean proved Sum.refuted"}, nil},
+		{"pointer field", []string{"./shown.Sum", "Node{V: 4, Next: &Node{V: 5}}"}, 0, []string{"Lean: 9\n  Go:   9\n", "Lean proved Sum.refuted"}, nil},
+		{"exists, refuted", []string{"./shown.Positive", "[]int{-1}"}, 0, []string{"Lean proved Positive.refuted"}, nil},
+		{"exists, holds", []string{"./shown.Positive", "[]int{-1, 2}"}, 1, []string{"holds for this input"}, nil},
+		{"forall, refuted", []string{"./shown.AllPositive", "[]int{1, -1}"}, 0, []string{"Lean proved AllPositive.refuted"}, nil},
 		{"bad literal", []string{"./ranges.Mid", "1", "x"}, 1, []string{"go2lean refute: x: undefined: x"}, nil},
 		{"bad type", []string{"./ranges.Name", "-1"}, 1, []string{"go2lean refute: -1: -1 overflows uint8"}, nil},
 		{"string without quotes", []string{"./argo.ParseStringToDuration", "10"}, 1, []string{

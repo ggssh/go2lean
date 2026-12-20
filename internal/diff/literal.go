@@ -261,11 +261,24 @@ func (c *litConv) value(e ast.Expr, t types.Type) (value, error) {
 		if isError(t) {
 			return nilError, nil
 		}
+		if _, ok := t.Underlying().(*types.Pointer); ok {
+			return c.zero(t)
+		}
 		return value{}, fmt.Errorf("nil of type %s", types.TypeString(t, qualifier))
 	}
 	switch x := e.(type) {
 	case *ast.CompositeLit:
 		return c.composite(x, t)
+	case *ast.UnaryExpr:
+		if p, ok := t.Underlying().(*types.Pointer); ok && x.Op == token.AND {
+			if cl, ok := ast.Unparen(x.X).(*ast.CompositeLit); ok {
+				v, err := c.composite(cl, p.Elem())
+				if err != nil {
+					return value{}, err
+				}
+				return value{goLit: "&" + v.goLit, leanLit: "(some " + v.leanLit + ")", show: "&" + v.show}, nil
+			}
+		}
 	case *ast.CallExpr:
 		// []byte("abc"): a conversion of a string constant.
 		if sl, ok := t.Underlying().(*types.Slice); ok && isByte(sl.Elem()) && len(x.Args) == 1 {
@@ -455,6 +468,8 @@ func (c *litConv) zero(t types.Type) (value, error) {
 		return c.composite(&ast.CompositeLit{}, t)
 	case *types.Map:
 		return mapValue(t, nil, nil), nil
+	case *types.Pointer:
+		return value{goLit: "(" + types.TypeString(t, qualifier) + ")(nil)", leanLit: "(none : Option " + leanType(u.Elem()) + ")", show: "<nil>"}, nil
 	}
 	if isError(t) {
 		return nilError, nil

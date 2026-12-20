@@ -176,7 +176,7 @@ func Refute(dir, name string, args []string, leanDir string, cells ...string) (*
 		scn = lc.scn
 		scn.showArgs(vals)
 	}
-	r := &Refutation{Func: name, Call: callString(*fn, vals)}
+	r := &Refutation{Func: name, Call: callStringAs(*fn, vals, true)}
 
 	// Lean: the requires lines, the result and the ensures lines.
 	out, err := runLeanFile(leanDir, leanEvalFile(res, *fn, vals, scn), true)
@@ -312,7 +312,7 @@ func refuteArgs(pkg *types.Package, name string, sig *types.Signature, args []st
 			if why := heapInputWhy(n); why != "" {
 				return nil, fmt.Errorf("go2lean refute cannot make a node for parameter %s of %s: %s", p.Name(), name, why)
 			}
-		} else if !supportedIn(p.Type(), true) {
+		} else if !supportedPtr(p.Type(), true, true) {
 			return nil, fmt.Errorf("go2lean refute cannot make a value of type %s (parameter %s of %s)", ps[i], p.Name(), name)
 		}
 		if sig.Variadic() && i == len(params)-1 {

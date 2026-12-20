@@ -86,7 +86,8 @@ var vars struct {
 		{"xs", "[]int{0: 1}", "an element with an index"},
 		{"i", "len(\"ab\")", ""},
 		{"xs", "append([]int{}, 1)", "is not a literal that go2lean refute can read"},
-		{"pp", "nil", "nil of type *Pt"},
+		{"pp", "nil", ""},
+		{"pp", "1", "not *Pt"},
 	} {
 		_, err := literal(pkg, tc.lit, typ(tc.field))
 		if tc.err == "" {

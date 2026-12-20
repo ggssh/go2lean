@@ -402,11 +402,16 @@ func isFloatType(t types.Type) bool {
 
 // supportedIn is supported, and floats too if floats is true: an input can
 // have floats anywhere, but a result prints them in decimal.
-func supportedIn(t types.Type, floats bool) bool {
+func supportedIn(t types.Type, floats bool) bool { return supportedPtr(t, floats, false) }
+
+// supportedPtr is supportedIn; with ptrs, a pointer to a struct that the
+// model owns (not a //lean:heap node) is a value too: nil or &T{...}, an
+// Option in the model. Only refute makes them.
+func supportedPtr(t types.Type, floats, ptrs bool) bool {
 	if stateKind(t) != "" {
 		return true
 	}
-	supported := func(t types.Type) bool { return supportedIn(t, floats) }
+	supported := func(t types.Type) bool { return supportedPtr(t, floats, ptrs) }
 	if n, ok := types.Unalias(t).(*types.Named); ok && n.Obj().Pkg() != nil {
 		switch n.Obj().Pkg().Path() {
 		case "sync", "sync/atomic":
@@ -414,6 +419,11 @@ func supportedIn(t types.Type, floats bool) bool {
 		}
 	}
 	switch u := t.Underlying().(type) {
+	case *types.Pointer:
+		if _, ok := u.Elem().Underlying().(*types.Struct); ptrs && ok && translate.HeapPtrElem(t) == nil {
+			return supportedPtr(u.Elem(), floats, false) || isOwnedSelf(u.Elem())
+		}
+		return false
 	case *types.Basic:
 		if floats && u.Info()&types.IsFloat != 0 {
 			return true
@@ -439,9 +449,31 @@ func supportedIn(t types.Type, floats bool) bool {
 	return false
 }
 
+// isOwnedSelf says that a struct with a pointer to itself (a list node) is
+// a value: its other fields are read one by one.
+func isOwnedSelf(t types.Type) bool {
+	st, ok := t.Underlying().(*types.Struct)
+	if !ok {
+		return false
+	}
+	for i := 0; i < st.NumFields(); i++ {
+		ft := st.Field(i).Type()
+		if p, ok := ft.Underlying().(*types.Pointer); ok && types.Identical(p.Elem(), t) {
+			continue
+		}
+		if !supportedPtr(ft, true, false) {
+			return false
+		}
+	}
+	return true
+}
+
 // value is an input, as a Go literal and as a Lean literal.
 type value struct {
 	goLit, leanLit, show string
+	// plain is how a person writes a float (refute prints it in the call);
+	// show is its bits, which the two sides of run-diff compare.
+	plain string
 	// ptr: the value is a pointer to a node of a marked type, and cell is
 	// the node of the initial heap that it points to, or -1 for nil (see
 	// heapinputs.go).
@@ -591,19 +623,21 @@ func (g *gen) float(t *types.Basic) value {
 // float32Value is the float32 with the bits b32.
 func float32Value(b32 uint32) value {
 	show := "NaN"
-	if f := math.Float32frombits(b32); f == f {
+	f32 := math.Float32frombits(b32)
+	if f32 == f32 {
 		show = strconv.FormatUint(uint64(b32), 10)
 	}
-	return value{goLit: fmt.Sprintf("math.Float32frombits(0x%08x)", b32), leanLit: fmt.Sprintf("(Float32.ofBits 0x%08x)", b32), show: show}
+	return value{goLit: fmt.Sprintf("math.Float32frombits(0x%08x)", b32), leanLit: fmt.Sprintf("(Float32.ofBits 0x%08x)", b32), show: show, plain: strconv.FormatFloat(float64(f32), 'g', -1, 32)}
 }
 
 // float64Value is the float64 with the bits.
 func float64Value(bits uint64) value {
 	show := "NaN"
-	if f := math.Float64frombits(bits); f == f {
+	f64 := math.Float64frombits(bits)
+	if f64 == f64 {
 		show = strconv.FormatUint(bits, 10)
 	}
-	return value{goLit: fmt.Sprintf("math.Float64frombits(0x%016x)", bits), leanLit: fmt.Sprintf("(Float.ofBits 0x%016x)", bits), show: show}
+	return value{goLit: fmt.Sprintf("math.Float64frombits(0x%016x)", bits), leanLit: fmt.Sprintf("(Float.ofBits 0x%016x)", bits), show: show, plain: strconv.FormatFloat(f64, 'g', -1, 64)}
 }
 
 func (g *gen) value(t types.Type) value {
@@ -1131,6 +1165,10 @@ func goCall(fn translate.Func, args []value, holds []string, scn *heapScenario) 
 				// A named type such as time.Duration has a String method that the
 				// model does not run: show the value of its underlying type.
 				shown[i] = "fmt.Sprint(" + b.Name() + "(" + s + "))"
+			} else if u := plainStruct(sig.Results().At(i).Type()); u != "" {
+				// A struct with a String or Error method: the model prints the
+				// fields, as fmt does without the method (issue #146).
+				shown[i] = "fmt.Sprint((" + u + ")(" + s + "))"
 			} else if u := basicContainer(sig.Results().At(i).Type()); u != "" {
 				// So is a named array or slice of a basic type, such as
 				// uuid.UUID ([16]byte), whose String method the model does not run.
@@ -1243,8 +1281,18 @@ func proj(i, n int) string {
 }
 
 func callString(fn translate.Func, args []value) string {
+	return callStringAs(fn, args, false)
+}
+
+// callStringAs writes the call; with plain, a float is written as a person
+// does (-1.5), not as its bits.
+func callStringAs(fn translate.Func, args []value, plain bool) string {
 	var ss []string
 	for _, a := range args {
+		if plain && a.plain != "" {
+			ss = append(ss, a.plain)
+			continue
+		}
 		ss = append(ss, a.show)
 	}
 	return fn.Name + "(" + strings.Join(ss, ", ") + ")"
@@ -1400,6 +1448,34 @@ func (r *Report) Print(w io.Writer, dir string) {
 // [16]uint8 for uuid.UUID, and "" for any other type. fmt.Sprint of the
 // underlying type prints the elements, as the Lean side does, and not the
 // text of a String method of the named type.
+func plainStruct(t types.Type) string {
+	if _, named := types.Unalias(t).(*types.Named); !named {
+		return ""
+	}
+	st, ok := t.Underlying().(*types.Struct)
+	if !ok {
+		return ""
+	}
+	has := false
+	for _, ty := range []types.Type{t, types.NewPointer(t)} {
+		ms := types.NewMethodSet(ty)
+		for i := 0; i < ms.Len(); i++ {
+			switch ms.At(i).Obj().Name() {
+			case "String":
+				has = true
+			case "Error":
+				// The model runs Error (fmt prints an error with it), so
+				// Go and the model print the same: leave it to fmt.
+				return ""
+			}
+		}
+	}
+	if !has {
+		return ""
+	}
+	return types.TypeString(st, qualifier)
+}
+
 func basicContainer(t types.Type) string {
 	if _, named := types.Unalias(t).(*types.Named); !named {
 		return ""

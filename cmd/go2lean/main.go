@@ -251,7 +251,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "go2lean refute: no function: write dir.F and the arguments, such as ./mypkg.F 1 '\"a\"'")
 			return 2
 		}
-		code, err := refute(fs.Arg(0), fs.Args()[1:], cells, *keep, stdout)
+		rest := fs.Args()[1:]
+		if len(rest) > 0 && rest[0] == "--" {
+			// go2lean refute F -- -1: the flags end at F, and -- only
+			// separates the arguments, as in other commands.
+			rest = rest[1:]
+		}
+		code, err := refute(fs.Arg(0), rest, cells, *keep, stdout)
 		if err != nil {
 			fmt.Fprintf(stderr, "go2lean refute: %v\n", err)
 		}
