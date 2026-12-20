@@ -307,9 +307,25 @@ theorem NumErrWrapped.correct : NumErrWrapped.spec := by
   all_goals grind
 go_spec NumErrWrapped.correct
 
+/-- `uint(n) % 14` of the switch is `n % 14` for an `n` that is not negative. -/
+theorem Build.mod (n : Int64) (h : 0 ≤ n.toInt) :
+    ((conv n : UInt64) % 14).toNat = n.toInt % 14 := by
+  rw [UInt64.toNat_mod, conv_int64_uint64]
+  have := Int64.toInt_lt n
+  have h14 : (14 : UInt64).toNat = 14 := rfl
+  rw [h14]
+  omega
+
+set_option maxHeartbeats 1000000 in
 theorem Build.correct : Build.spec := by
   intro n s
-  go_verify [Build]
+  have hmod := Build.mod n
+  vcgen [Build]
+  all_goals (try go_nodeep go_fn_inst)
+  -- The case of the switch that n selects: m is `uint(n) % 14`.
+  all_goals (generalize (conv n : UInt64) % 14 = m at *)
+  all_goals (try (subst_vars; simp at hmod; go_norm; go_tmod; omega))
+  go_vcs
 go_spec Build.correct
 
 theorem SentinelBits.correct : SentinelBits.spec := by

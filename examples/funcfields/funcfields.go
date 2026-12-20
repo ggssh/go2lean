@@ -55,8 +55,12 @@ type Range struct {
 
 // Clamp gives the integer of r nearest to x.
 //
-//lean:requires r.Lo <= r.Hi
-//lean:ensures r.Lo <= result && result <= r.Hi
+// It says what it gives for each r, also for Lo > Hi: Lo below the interval,
+// else Hi above it, else x.
+//
+//lean:ensures r.Lo <= r.Hi ==> r.Lo <= result && result <= r.Hi
+//lean:ensures x < r.Lo ==> result == r.Lo
+//lean:ensures x >= r.Lo && x > r.Hi ==> result == r.Hi
 //lean:ensures r.Lo <= x && x <= r.Hi ==> result == x
 func (r Range) Clamp(x int) int {
 	if x < r.Lo {
@@ -95,11 +99,20 @@ func WithStep(m Machine, f func(int) int) Machine {
 	return m
 }
 
-// Run runs the step of m n times from its state.
+// Run runs the step of m n times from its state. A contract cannot say the
+// n-fold composition of a function for each n, so it says the results for
+// n <= 0, 1 and 2.
 //
 //lean:requires forall y int :: returns(m.Step(y))
+//lean:ensures n <= 0 ==> result == m.State
+//lean:ensures n == 1 ==> result == m.Step(m.State)
+//lean:ensures n == 2 ==> result == m.Step(m.Step(m.State))
 func Run(m Machine, n int) int {
 	s := m.State
+	//lean:invariant 0 <= i && (n <= 0 ==> i == 0) && (n > 0 ==> i <= n)
+	//lean:invariant i == 0 ==> s == m.State
+	//lean:invariant i == 1 ==> s == m.Step(m.State)
+	//lean:invariant i == 2 ==> s == m.Step(m.Step(m.State))
 	//lean:decreases n - i
 	for i := 0; i < n; i++ {
 		s = m.Step(s)
@@ -109,6 +122,12 @@ func Run(m Machine, n int) int {
 
 // CountTo runs a machine that adds k, n times from 0, for an n of at most
 // 100.
+//
+//lean:requires -1000 <= k && k <= 1000
+//lean:ensures n <= 0 ==> result == 0
+//lean:ensures n == 1 ==> result == k
+//lean:ensures n == 2 ==> result == 2 * k
+//lean:weak the contract of Run says the results for n <= 2 only, so it cannot say that n is clamped to 100
 func CountTo(k, n int) int {
 	n = Range{Lo: 0, Hi: 100}.Clamp(n)
 	m := WithStep(Machine{}, func(x int) int { return x + k })

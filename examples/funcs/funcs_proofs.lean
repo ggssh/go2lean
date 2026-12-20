@@ -153,9 +153,18 @@ theorem FirstNegative.correct : FirstNegative.spec := by
   go_verify [FirstNegative]
 go_spec FirstNegative.correct
 
+set_option maxHeartbeats 1000000 in
 theorem KeepNonNegative.correct : KeepNonNegative.spec := by
   intro a
-  go_verify [KeepNonNegative]
+  vcgen [KeepNonNegative]
+  all_goals (try go_nodeep go_fn_inst)
+  -- A non-negative element of a is in the result.
+  case vc4 =>
+    go_norm
+    obtain ⟨_, _, _, h⟩ := ‹_ ∧ _ ∧ _ ∧ _›
+    have hx := ‹(_ ∧ _) ∧ _›
+    exact h _ hx.1 hx.2
+  go_vcs
 go_spec KeepNonNegative.correct
 
 theorem Compose.correct : Compose.spec := by
@@ -316,9 +325,35 @@ theorem CompareAges.correct : CompareAges.spec := by
   go_verify [CompareAges]
 go_spec CompareAges.correct
 
+/-- Two people of the same age: `slices.CompactFunc` keeps one. -/
+theorem onePerAge_two (s t : Slice Person) (hsz : (s.data.size : Int) = 2)
+    (hage : s.data[Int.toNat 0]!.Age.toInt = s.data[Int.toNat 1]!.Age.toInt)
+    (h : t.data.toList = match s.data.toList with
+      | [] => []
+      | x :: xs => x :: Std.compactFuncList (fun a b => decide (a.Age.toInt = b.Age.toInt)) x xs) :
+    (t.data.size : Int) = 1 := by
+  have hl : s.data.toList.length = 2 := by simp; omega
+  obtain ⟨x, y, hxy⟩ : ∃ x y, s.data.toList = [x, y] := by
+    match hh : s.data.toList, hl with
+    | [x, y], _ => exact ⟨x, y, rfl⟩
+  have hd : s.data = #[x, y] := Array.toList_inj.1 (by simpa using hxy)
+  rw [hd] at hage
+  simp at hage
+  rw [hxy] at h
+  simp only [Std.compactFuncList, hage, decide_true, ite_true] at h
+  have := congrArg List.length h
+  simp at this
+  omega
 theorem OnePerAge.correct : OnePerAge.spec := by
   intro people
-  go_verify [OnePerAge]
+  vcgen [OnePerAge]
+  all_goals (try go_nodeep go_fn_inst)
+  -- Two people of the same age give one.
+  case vc6 =>
+    go_norm
+    obtain ⟨hsz, hage⟩ := ‹(_ : Int) = 2 ∧ _›
+    exact onePerAge_two _ _ hsz hage (by grind)
+  go_vcs
 go_spec OnePerAge.correct
 
 set_option maxHeartbeats 1000000 in

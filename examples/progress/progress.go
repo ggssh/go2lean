@@ -41,6 +41,7 @@ func (in Progress) parts() []string {
 }
 
 //lean:requires len(string(in)) < 1000000000000
+//lean:weak a contract cannot call parseInt64 or in.parts(), and the model of strconv.ParseInt gives no value for a literal, so the contract cannot say the number that N reads
 func (in Progress) N() int64 {
 	return parseInt64(in.parts()[0])
 }
@@ -59,6 +60,7 @@ func (in Progress) M() int64 {
 
 //lean:requires len(string(in)) < 1000000000000
 //lean:ensures result ==> string(in) != ""
+//lean:weak a contract cannot call N and M, and the model of strconv.ParseInt gives no value for a literal, so the contract cannot say which strings are valid, only that "" is not
 func (in Progress) IsValid() bool {
 	return in != "" && in.N() >= 0 && in.N() <= in.M() && in.M() > 0
 }
@@ -84,6 +86,7 @@ func parseInt64(s string) int64 {
 // order.
 //
 //lean:requires strings.Index(name, "(") < 0 || strings.Index(name, ":") < 0 || strings.Index(name, "(") < strings.Index(name, ":")
+//lean:ensures (strings.Index(name, "(") < 0 || strings.Index(name, ":") < 0) ==> result == -1
 func RecoverIndexFromNodeName(name string) int {
 	startIndex := strings.Index(name, "(")
 	endIndex := strings.Index(name, ":")
@@ -107,6 +110,7 @@ func RecoverIndexFromNodeName(name string) int {
 //
 //lean:requires len(name) < 1000000000000 && len(desc) < 1000000000000
 //lean:requires !strings.Contains(name, "(") && !strings.Contains(name, ":")
+//lean:weak the contract does not give the text of the name, which a strings.Replacer and fmt.Sprintf make: it says that the function does not panic. The mutant that deletes the check of RecoverIndexFromNodeName is equivalent for the inputs that the contract allows
 func GenerateNodeName(name string, index int, desc string) string {
 	cleanName := strings.NewReplacer("(", "", ")", "").Replace(fmt.Sprint(desc))
 	newName := fmt.Sprintf("%s(%d:%v)", name, index, cleanName)

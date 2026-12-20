@@ -30,14 +30,14 @@ type KeyError struct {
 
 // Error gives the text of the error.
 //
-//lean:ensures true
+//lean:weak a contract cannot give the text of fmt.Sprintf("key %q: %v"): the example is a test of the models of errors with run-diff, which compares the text with Go
 func (e KeyError) Error() string {
 	return fmt.Sprintf("key %q: %v", e.Key, e.Err)
 }
 
 // Unwrap gives the error that e wraps.
 //
-//lean:ensures true
+//lean:ensures (result == nil) == (e.Err == nil)
 func (e KeyError) Unwrap() error {
 	return e.Err
 }
@@ -221,6 +221,7 @@ func IsRange(s string) bool {
 // Text gives the text of an error, or "" for nil.
 //
 //lean:ensures err == nil ==> result == ""
+//lean:weak a contract cannot call err.Error(), so it says nothing of the text of an error that is not nil: the example is a test of the models of errors with run-diff
 func Text(err error) string {
 	if err == nil {
 		return ""
@@ -230,7 +231,7 @@ func Text(err error) string {
 
 // KeyText gives the text of a KeyError.
 //
-//lean:ensures true
+//lean:weak a contract cannot give the text of fmt.Sprintf("key %q: %v"): the example is a test of the models of errors with run-diff, which compares the text with Go
 func KeyText(key string, code int) string {
 	return Text(KeyError{Key: key, Code: code, Err: ErrEmpty})
 }
@@ -320,7 +321,7 @@ func (e *PtrError) Error() string {
 // Unwrap gives the error that e wraps.
 //
 //lean:requires e != nil
-//lean:ensures true
+//lean:ensures (result == nil) == (e.Err == nil)
 func (e *PtrError) Unwrap() error {
 	return e.Err
 }
@@ -432,7 +433,7 @@ func PtrText(msg string) string {
 
 // PtrErrorf prints a *PtrError with %v: its text.
 //
-//lean:ensures true
+//lean:weak the model of fmt.Sprintf gives no text for a *PtrError that the contract can use: the example is a test of the models of errors with run-diff, which compares the text with Go
 func PtrErrorf(msg string) string {
 	return fmt.Sprintf("%v", &PtrError{Msg: msg})
 }
@@ -506,7 +507,7 @@ func MissingWrapped(name string) bool {
 
 // NumErrFunc gives the function name of the *strconv.NumError of Atoi(s).
 //
-//lean:ensures true
+//lean:weak the model of strconv.Atoi gives no error for a literal: a contract cannot say the Func of the error; the example is a test of the models with run-diff
 func NumErrFunc(s string) string {
 	_, err := strconv.Atoi(s)
 	var ne *strconv.NumError
@@ -518,7 +519,7 @@ func NumErrFunc(s string) string {
 
 // NumErrNum gives the input in the *strconv.NumError of Atoi(s).
 //
-//lean:ensures true
+//lean:weak the model of strconv.Atoi gives no error for a literal: a contract cannot say the Num of the error; the example is a test of the models with run-diff
 func NumErrNum(s string) string {
 	_, err := strconv.Atoi(s)
 	var ne *strconv.NumError
@@ -531,7 +532,7 @@ func NumErrNum(s string) string {
 // NumErrIsSyntax tells if the *strconv.NumError of ParseUint(s, 10, 8) wraps
 // ErrSyntax.
 //
-//lean:ensures true
+//lean:weak the model of strconv.ParseUint gives no error for a literal: a contract cannot say the Err of the error; the example is a test of the models with run-diff
 func NumErrIsSyntax(s string) bool {
 	_, err := strconv.ParseUint(s, 10, 8)
 	var ne *strconv.NumError
@@ -562,7 +563,13 @@ func NumErrWrapped(s string) bool {
 // Build gives an error of each kind that the models know, by n modulo 14, so
 // that the differential test reaches each of them.
 //
-//lean:ensures true
+//lean:ensures n >= 0 && n % 14 == 0 ==> result == nil
+//lean:ensures n >= 0 && n % 14 == 1 ==> result == io.EOF
+//lean:ensures n >= 0 && n % 14 == 3 ==> result == os.ErrNotExist
+//lean:ensures n >= 0 && n % 14 == 13 ==> result == ErrEmpty
+//lean:ensures n >= 0 && n % 14 == 2 ==> errors.Is(result, io.EOF) && result != io.EOF
+//lean:ensures n >= 0 && n % 14 == 4 ==> errors.Is(result, os.ErrNotExist) && result != os.ErrNotExist
+//lean:ensures n >= 0 && (n % 14 == 5 || n % 14 == 6 || n % 14 == 7 || n % 14 == 10 || n % 14 == 11 || n % 14 == 12) ==> result != nil
 func Build(n int, s string) error {
 	switch uint(n) % 14 {
 	case 0:
@@ -599,7 +606,8 @@ func Build(n int, s string) error {
 
 // SentinelBits has a bit for each sentinel that errors.Is and == find in err.
 //
-//lean:ensures true
+//lean:ensures err == nil ==> kind == 0
+//lean:weak the model of errors.Is does not say that an error that is one sentinel is not another, so a contract cannot give the bits of a sentinel: the example is a test of the models of errors with run-diff
 func SentinelBits(err error) (kind int) {
 	if errors.Is(err, io.EOF) {
 		kind |= 1
@@ -643,7 +651,8 @@ func TypeBits(err error) (kind int, code int, num string) {
 // ValueBits has a bit for KeyError and a bit for *KeyError that errors.As
 // finds in err.
 //
-//lean:ensures true
+//lean:ensures err == nil ==> kind == 0
+//lean:weak a contract cannot say which error types errors.As finds in an error that is not nil: the example is a test of the models of errors with run-diff
 func ValueBits(err error) (kind int) {
 	var kv KeyError
 	if errors.As(err, &kv) {
@@ -659,7 +668,7 @@ func ValueBits(err error) (kind int) {
 // Classify looks at the error of Build(n, s) with errors.Is and errors.As,
 // and gives its text.
 //
-//lean:ensures true
+//lean:weak the results come from SentinelBits, ValueBits and TypeBits, whose contracts say little of an error that is not nil, and from err.Error(), whose text a contract cannot give: the example is a test of the models of errors with run-diff
 func Classify(n int, s string) (sent int, types int, code int, num string, text string) {
 	err := Build(n, s)
 	sent = SentinelBits(err) + 1000*ValueBits(err)

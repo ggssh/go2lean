@@ -65,7 +65,23 @@ go_spec WithStep.correct
 theorem Run.correct : Run.spec := by
   intro m n
   have h_m_Step := fun a0 => GoM.triple_returns (GoFunc.call1 m.Step a0)
-  go_verify [Run]
+  vcgen [Run]
+  all_goals (try go_nodeep go_fn_inst)
+  -- The loop step: the new state is the step of the old one.
+  case vc6 =>
+    go_norm
+    have hcall := ‹GoFunc.call1 m.Step s = pure _›
+    have hinv := ‹(_ : Nat) = _ ∧ _›
+    have hlt := ‹i.toInt < n.toInt›
+    obtain ⟨hmb, ⟨⟨hi0, hi1⟩, hi2⟩, e0, e1, e2⟩ := hinv
+    have hv := GoM.valueD_eq_of (d := (0 : Int64)) hcall
+    clear hcall
+    refine ⟨by omega, ⟨⟨by omega, by omega⟩, by omega⟩, fun h => by omega, fun h => ?_, fun h => ?_⟩
+    · have hs : s = m.State := Int64.toInt_inj.1 (e0 (by omega))
+      rw [← hv, hs]
+    · have hs : s = (GoFunc.call1 m.Step m.State).valueD 0 := Int64.toInt_inj.1 (e1 (by omega))
+      rw [← hv, hs]
+  go_vcs
 go_spec Run.correct
 
 
@@ -77,7 +93,35 @@ go_spec Copied.correct
 
 theorem CountTo.correct : CountTo.spec := by
   intro k n
-  go_verify [CountTo]
+  vcgen [CountTo]
+  all_goals (try go_nodeep go_fn_inst)
+  -- n = 1: the machine adds k once to 0.
+  case vc4 =>
+    obtain ⟨hst, hy⟩ := ‹_ ∧ ∀ y : Int, _›
+    obtain ⟨_, hr1, _⟩ := ‹((_ : Int) ≤ 0 → _) ∧ _ ∧ _›
+    obtain ⟨_, _, _, hcl⟩ := ‹(_ → _) ∧ (n.toInt < _ → _) ∧ _›
+    have h1 := (hy (‹Machine›.State.toInt)).2
+    have h2 := hr1 (by have := hcl ⟨by first | (simp; omega) | simp | omega, by first | (simp; omega) | simp | omega⟩; omega)
+    simp only [Int64.ofInt_toInt, GoFunc.call1_some, GoM.valueD_pure] at h1 h2
+    have hs0 : ‹Machine›.State = 0 := Int64.toInt_inj.1 (by simpa using hst)
+    rw [h2, h1, hs0]
+    go_norm
+    omega
+  -- n = 2: the machine adds k twice.
+  case vc5 =>
+    obtain ⟨hst, hy⟩ := ‹_ ∧ ∀ y : Int, _›
+    obtain ⟨_, _, hr2⟩ := ‹((_ : Int) ≤ 0 → _) ∧ _ ∧ _›
+    obtain ⟨_, _, _, hcl⟩ := ‹(_ → _) ∧ (n.toInt < _ → _) ∧ _›
+    have h1 := (hy (‹Machine›.State.toInt)).2
+    have h2 := hr2 (by have := hcl ⟨by first | (simp; omega) | simp | omega, by first | (simp; omega) | simp | omega⟩; omega)
+    have h3 := (hy ((GoFunc.call1 ‹Machine›.Step (Int64.ofInt ‹Machine›.State.toInt)).valueD 0).toInt).2
+    simp only [Int64.ofInt_toInt, GoFunc.call1_some, GoM.valueD_pure] at h1 h2 h3
+    have hs0 : ‹Machine›.State = 0 := Int64.toInt_inj.1 (by simpa using hst)
+    have h1' := Int64.toInt_inj.1 h1
+    rw [h2, h3, h1', hs0]
+    go_norm
+    omega
+  go_vcs
 go_spec CountTo.correct
 
 

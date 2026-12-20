@@ -63,7 +63,7 @@ abbrev AddTwice.spec : Prop :=
   ∀ (k : Int64) (x : Int64),
     ⦃ ((((-1000) ≤ k.toInt) ∧ (k.toInt ≤ 1000)) ∧ ((-1000) ≤ x.toInt)) ∧ (x.toInt ≤ 1000) ⦄ AddTwice k x ⦃ fun result => result.toInt = (x.toInt + (2 * k.toInt)) ⦄
 
-/-- `func (r Range) Clamp(x int) int` (funcfields.go:61) -/
+/-- `func (r Range) Clamp(x int) int` (funcfields.go:65) -/
 def Range.Clamp (r : Range) (x : Int64) : GoM Int64 := do
   if x < r.Lo then
     return r.Lo
@@ -74,9 +74,9 @@ def Range.Clamp (r : Range) (x : Int64) : GoM Int64 := do
 /-- The contract of `Clamp`. -/
 abbrev Range.Clamp.spec : Prop :=
   ∀ (r : Range) (x : Int64),
-    ⦃ r.Lo.toInt ≤ r.Hi.toInt ⦄ Range.Clamp r x ⦃ fun result => ((r.Lo.toInt ≤ result.toInt) ∧ (result.toInt ≤ r.Hi.toInt)) ∧ (((r.Lo.toInt ≤ x.toInt) ∧ (x.toInt ≤ r.Hi.toInt)) → (result.toInt = x.toInt)) ⦄
+    ⦃ True ⦄ Range.Clamp r x ⦃ fun result => ((r.Lo.toInt ≤ r.Hi.toInt) → ((r.Lo.toInt ≤ result.toInt) ∧ (result.toInt ≤ r.Hi.toInt))) ∧ ((x.toInt < r.Lo.toInt) → (result.toInt = r.Lo.toInt)) ∧ (((x.toInt ≥ r.Lo.toInt) ∧ (x.toInt > r.Hi.toInt)) → (result.toInt = r.Hi.toInt)) ∧ (((r.Lo.toInt ≤ x.toInt) ∧ (x.toInt ≤ r.Hi.toInt)) → (result.toInt = x.toInt)) ⦄
 
-/-- `func ClampOp(r Range, x int) int` (funcfields.go:75) -/
+/-- `func ClampOp(r Range, x int) int` (funcfields.go:79) -/
 def ClampOp (r : Range) (x : Int64) : GoM Int64 := do
   let mut o : Op := {}
   o := { o with Name := GoString.ofList [99, 108, 97, 109, 112] }
@@ -88,7 +88,7 @@ abbrev ClampOp.spec : Prop :=
   ∀ (r : Range) (x : Int64),
     ⦃ r.Lo.toInt ≤ r.Hi.toInt ⦄ ClampOp r x ⦃ fun result => (r.Lo.toInt ≤ result.toInt) ∧ (result.toInt ≤ r.Hi.toInt) ⦄
 
-/-- `func WithStep(m Machine, f func(int) int) Machine` (funcfields.go:93) -/
+/-- `func WithStep(m Machine, f func(int) int) Machine` (funcfields.go:97) -/
 def WithStep (m : Machine) (f : (Option (Int64 → GoM Int64))) : GoM Machine := do
   let mut m_1 := m
   m_1 := { m_1 with Step := f }
@@ -99,13 +99,17 @@ abbrev WithStep.spec : Prop :=
   ∀ (m : Machine) (f : (Option (Int64 → GoM Int64))),
     ⦃ ∀ (y : Int), GoM.Returns (GoFunc.call1 f (Int64.ofInt y)) ⦄ WithStep m f ⦃ fun result => (result.State.toInt = m.State.toInt) ∧ (∀ (y : Int), (GoM.Returns (GoFunc.call1 result.Step (Int64.ofInt y))) ∧ (((GoM.valueD (GoFunc.call1 result.Step (Int64.ofInt y)) 0).toInt) = ((GoM.valueD (GoFunc.call1 f (Int64.ofInt y)) 0).toInt))) ⦄
 
-/-- `func Run(m Machine, n int) int` (funcfields.go:101) -/
+/-- `func Run(m Machine, n int) int` (funcfields.go:110) -/
 def Run (m : Machine) (n : Int64) : GoM Int64 := do
   let mut s : Int64 := m.State
   let mut i : Int64 := 0
   while i < n
     invariant done =>
-      (done → ¬ (i < n))
+      (((0 ≤ i.toInt) ∧ ((n.toInt ≤ 0) → (i.toInt = 0))) ∧ ((n.toInt > 0) → (i.toInt ≤ n.toInt))) ∧
+        ((i.toInt = 0) → (s.toInt = m.State.toInt)) ∧
+        ((i.toInt = 1) → (s.toInt = ((GoM.valueD (GoFunc.call1 m.Step (Int64.ofInt m.State.toInt)) 0).toInt))) ∧
+        ((i.toInt = 2) → (s.toInt = ((GoM.valueD (GoFunc.call1 m.Step (Int64.ofInt ((GoM.valueD (GoFunc.call1 m.Step (Int64.ofInt m.State.toInt)) 0).toInt))) 0).toInt))) ∧
+        (done → ¬ (i < n))
     decreasing (n.toInt - i.toInt).toNat
   do
     s := (← GoFunc.call1 m.Step s)
@@ -115,9 +119,9 @@ def Run (m : Machine) (n : Int64) : GoM Int64 := do
 /-- The contract of `Run`. -/
 abbrev Run.spec : Prop :=
   ∀ (m : Machine) (n : Int64),
-    ⦃ ∀ (y : Int), GoM.Returns (GoFunc.call1 m.Step (Int64.ofInt y)) ⦄ Run m n ⦃ fun _ => True ⦄
+    ⦃ ∀ (y : Int), GoM.Returns (GoFunc.call1 m.Step (Int64.ofInt y)) ⦄ Run m n ⦃ fun result => ((n.toInt ≤ 0) → (result.toInt = m.State.toInt)) ∧ ((n.toInt = 1) → (result.toInt = ((GoM.valueD (GoFunc.call1 m.Step (Int64.ofInt m.State.toInt)) 0).toInt))) ∧ ((n.toInt = 2) → (result.toInt = ((GoM.valueD (GoFunc.call1 m.Step (Int64.ofInt ((GoM.valueD (GoFunc.call1 m.Step (Int64.ofInt m.State.toInt)) 0).toInt))) 0).toInt))) ⦄
 
-/-- `func CountTo(k int, n int) int` (funcfields.go:112) -/
+/-- `func CountTo(k int, n int) int` (funcfields.go:131) -/
 def CountTo (k : Int64) (n : Int64) : GoM Int64 := do
   let mut n_1 := n
   n_1 := (← Range.Clamp ({ Lo := 0, Hi := 100 } : Range) n_1)
@@ -128,9 +132,9 @@ def CountTo (k : Int64) (n : Int64) : GoM Int64 := do
 /-- The contract of `CountTo`. -/
 abbrev CountTo.spec : Prop :=
   ∀ (k : Int64) (n : Int64),
-    ⦃ True ⦄ CountTo k n ⦃ fun _ => True ⦄
+    ⦃ ((-1000) ≤ k.toInt) ∧ (k.toInt ≤ 1000) ⦄ CountTo k n ⦃ fun result => ((n.toInt ≤ 0) → (result.toInt = 0)) ∧ ((n.toInt = 1) → (result.toInt = k.toInt)) ∧ ((n.toInt = 2) → (result.toInt = (2 * k.toInt))) ⦄
 
-/-- `func Copied(k int, x int) int` (funcfields.go:123) -/
+/-- `func Copied(k int, x int) int` (funcfields.go:142) -/
 def Copied (k : Int64) (x : Int64) : GoM Int64 := do
   let o : Op := (← Adder k)
   let mut c : Op := o
@@ -142,7 +146,7 @@ abbrev Copied.spec : Prop :=
   ∀ (k : Int64) (x : Int64),
     ⦃ ((((-1000) ≤ k.toInt) ∧ (k.toInt ≤ 1000)) ∧ ((-1000) ≤ x.toInt)) ∧ (x.toInt ≤ 1000) ⦄ Copied k x ⦃ fun result => result.toInt = (2 * (x.toInt + k.toInt)) ⦄
 
-/-- `func Pipeline(x int) int` (funcfields.go:134) -/
+/-- `func Pipeline(x int) int` (funcfields.go:153) -/
 def Pipeline (x : Int64) : GoM Int64 := do
   let steps : (Slice (Option (Int64 → GoM Int64))) := (Slice.ofList [some (fun (v : Int64) => do
       return v + (1 : Int64)), some (fun (v_1 : Int64) => do
@@ -154,7 +158,7 @@ abbrev Pipeline.spec : Prop :=
   ∀ (x : Int64),
     ⦃ ((-1000) ≤ x.toInt) ∧ (x.toInt ≤ 1000) ⦄ Pipeline x ⦃ fun result => result.toInt = (2 * (x.toInt + 1)) ⦄
 
-/-- `func ApplyNamed(name string, x int) int` (funcfields.go:148) -/
+/-- `func ApplyNamed(name string, x int) int` (funcfields.go:167) -/
 def ApplyNamed (name : GoString) (x : Int64) : GoM Int64 := do
   let ops : (GoMap GoString (Option (Int64 → GoM Int64))) := (GoMap.ofList [(GoString.ofList [100, 111, 117, 98, 108, 101], some (fun (v : Int64) => do
       return (2 : Int64) * v)), (GoString.ofList [105, 110, 99], some (fun (v_1 : Int64) => do
@@ -171,7 +175,7 @@ abbrev ApplyNamed.spec : Prop :=
   ∀ (name : GoString) (x : Int64),
     ⦃ ((-1000) ≤ x.toInt) ∧ (x.toInt ≤ 1000) ⦄ ApplyNamed name x ⦃ fun result => ((name = (GoString.ofList [100, 111, 117, 98, 108, 101])) → (result.toInt = (2 * x.toInt))) ∧ ((name = (GoString.ofList [105, 110, 99])) → (result.toInt = (x.toInt + 1))) ∧ (((name ≠ (GoString.ofList [100, 111, 117, 98, 108, 101])) ∧ (name ≠ (GoString.ofList [105, 110, 99]))) → (result.toInt = x.toInt)) ⦄
 
-/-- `func CallNil(x int) int` (funcfields.go:164) -/
+/-- `func CallNil(x int) int` (funcfields.go:183) -/
 def CallNil (x : Int64) : GoM Int64 := do
   let fs : (Slice (Option (Int64 → GoM Int64))) := (← (Slice.make 1 : GoM (Slice (Option (Int64 → GoM Int64)))))
   return (← GoFunc.call1 (← fs.get 0) x)

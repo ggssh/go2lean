@@ -51,6 +51,8 @@ func AddAll(a []int, n int) []int {
 
 // Adder returns a function that adds n. A contract cannot say what the
 // returned function does, so a proof of a caller cannot use it.
+//
+//lean:weak a contract cannot say what the returned function does, so it says nothing of the result
 func Adder(n int) func(int) int {
 	return func(x int) int { return x + n }
 }
@@ -59,10 +61,14 @@ func Adder(n int) func(int) int {
 // literal that a variable holds.
 //
 //lean:ensures 0 <= result && result <= len(a)
+//lean:ensures (forall i int :: 0 <= i && i < len(a) ==> a[i] <= t) ==> result == 0
+//lean:ensures (forall i int :: 0 <= i && i < len(a) ==> a[i] > t) ==> result == len(a)
 func CountAbove(a []int, t int) int {
 	above := func(x int) bool { return x > t }
 	n := 0
 	//lean:invariant 0 <= n && n <= i && i <= len(a)
+	//lean:invariant (forall k int :: 0 <= k && k < i ==> a[k] <= t) ==> n == 0
+	//lean:invariant (forall k int :: 0 <= k && k < i ==> a[k] > t) ==> n == i
 	//lean:decreases len(a) - i
 	for i := 0; i < len(a); i++ {
 		if above(a[i]) {
@@ -101,6 +107,7 @@ func (a byAge) Len() int { return len(a) }
 func (a byAge) Swap(i, j int) { a[i], a[j] = a[j], a[i] }
 
 //lean:requires 0 <= i && i < len(a) && 0 <= j && j < len(a)
+//lean:ensures result == (a[i].Age < a[j].Age)
 func (a byAge) Less(i, j int) bool { return a[i].Age < a[j].Age }
 
 // byOldest sorts the oldest first.
@@ -112,6 +119,7 @@ func (a byOldest) Len() int { return len(a) }
 func (a byOldest) Swap(i, j int) { a[i], a[j] = a[j], a[i] }
 
 //lean:requires 0 <= i && i < len(a) && 0 <= j && j < len(a)
+//lean:ensures result == (a[j].Age < a[i].Age)
 func (a byOldest) Less(i, j int) bool {
 	return a[j].Age < a[i].Age
 }
@@ -228,6 +236,7 @@ func FirstNegative(a []int) int {
 //
 //lean:ensures len(result) <= len(a)
 //lean:ensures forall i int :: 0 <= i && i < len(result) ==> result[i] >= 0
+//lean:ensures forall i int :: 0 <= i && i < len(a) && a[i] >= 0 ==> (exists j int :: 0 <= j && j < len(result) && result[j] == a[i])
 func KeepNonNegative(a []int) []int {
 	v := slices.Clone(a)
 	v = slices.DeleteFunc(v, func(x int) bool { return x < 0 })
@@ -238,6 +247,8 @@ func KeepNonNegative(a []int) []int {
 // loop and a return in it. A contract cannot say what the function literal
 // gives, so this function has no postcondition: the proof shows that it does
 // not panic and that its loop ends.
+//
+//lean:weak a contract cannot say what the function literal gives: the proof does not carry the loop invariants out of the literal, so the contract says nothing of the result
 func FirstNegativeIndex(a []int) int {
 	return func() int {
 		//lean:invariant 0 <= i && i <= len(a)
@@ -345,6 +356,9 @@ func CompareAges(a, b []Person) int {
 //
 //lean:ensures len(result) <= len(people)
 //lean:ensures len(people) > 0 ==> len(result) > 0 && result[0].Name == people[0].Name
+//lean:ensures len(people) == 0 ==> len(result) == 0
+//lean:ensures len(people) == 2 && people[0].Age == people[1].Age ==> len(result) == 1
+//lean:ensures forall i int :: 0 < i && i < len(people) && people[i].Age != people[i-1].Age ==> (exists j int :: 0 <= j && j < len(result) && result[j] == people[i])
 func OnePerAge(people []Person) []Person {
 	v := slices.Clone(people)
 	v = slices.CompactFunc(v, func(p, q Person) bool { return p.Age == q.Age })

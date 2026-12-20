@@ -61,7 +61,7 @@ error and the goal. -/
 -- `Strings.indexGo_spec`: the proof above adds it.
 /--
 error: go_verify could not prove this condition. Write its proof by hand in the proof file, or correct the contract or the code.
-case vc3
+case vc4
 name : GoString
 a✝⁴ :
   ((Strings.indexGo name (GoString.ofList [40] RecoverIndexFromNodeName._proof_1)).toInt < 0 ∨
