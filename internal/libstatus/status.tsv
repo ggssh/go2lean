@@ -115,6 +115,13 @@ encoding/binary.littleEndian.PutUint64	modelled	exact	Binary.lean:binaryLittlePu
 encoding/binary.littleEndian.Uint16	modelled	exact	Binary.lean:binaryLittleUint16	Little-endian 16-bit prefix read, short input panics
 encoding/binary.littleEndian.Uint32	modelled	exact	Binary.lean:binaryLittleUint32	Little-endian 32-bit prefix read, short input panics
 encoding/binary.littleEndian.Uint64	modelled	exact	Binary.lean:binaryLittleUint64	Little-endian 64-bit prefix read, short input panics
+encoding/csv.NewReader	modelled	assumption	CsvRead.lean:csvRead	Of strings.NewReader(s) or a new strings.Reader with no other use, read once by Read (#609)
+encoding/csv.NewWriter	modelled	assumption	CsvWrite.lean:csvWrite	Of a local bytes.Buffer made empty in the function, with Write and one Flush before the buffer is read (#609)
+encoding/csv.Reader	modelled	assumption	CsvRead.lean:csvRead	The string of the first Read; no Comma or other field, no ReadAll (#609)
+encoding/csv.Reader.Read	modelled	assumption	CsvRead.lean:csvRead	First record of a fresh reader, default settings; the error only against nil and io.EOF, its text is a placeholder (#609)
+encoding/csv.Writer	modelled	assumption	CsvWrite.lean:csvWrite	No state of its own: the bytes go to the buffer at each Write; no Comma, UseCRLF, Error or WriteAll (#609)
+encoding/csv.Writer.Flush	modelled	assumption	CsvWrite.lean:csvWrite	No effect in the model: Write has given the bytes, and the buffer is read only after Flush (#609)
+encoding/csv.Writer.Write	modelled	assumption	CsvWrite.lean:csvWrite	Appends the bytes of one record to the buffer; the error is nil (#609)
 encoding/hex.Decode	modelled	exact	Hex.lean:hexDecode	Writes decoded prefix before ErrLength or InvalidByteError, assumes disjoint slices
 encoding/hex.DecodeString	modelled	exact	Hex.lean:hexDecodeString	Returns decoded prefix and first invalid byte or odd-length error
 encoding/hex.DecodedLen	modelled	exact	Hex.lean:hexDecodedLen	Signed 64-bit division by two toward zero

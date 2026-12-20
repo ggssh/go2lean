@@ -123,6 +123,9 @@ var stateReadMethods = map[string]map[string]bool{
 // stateOpOf gives the operation of a call of a method of strings.Builder or
 // bytes.Buffer that the models have, or of fmt.Fprint* on one of them.
 func (t *translator) stateOpOf(c *ast.CallExpr) *stateOp {
+	if op := t.csv.writes[c]; op != nil {
+		return op // w.Write(vals) of a csv.Writer: the records go to its buffer (csv.go)
+	}
 	if fn := t.callee(c); fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == "sync/atomic" && fn.Type().(*types.Signature).Recv() == nil {
 		// atomic.AddInt64(&x, d): the operand of & is the value that changes.
 		op, ok := atomicFuncOp(fn.Name())
@@ -592,6 +595,15 @@ func (f *funcCtx) stateCall(c *ast.CallExpr) (string, bool) {
 	}
 	if t.inputCall(c) {
 		f.needIO(c) // r.Read(p) of a reader of the system
+	}
+	if op.method == "CsvWrite" {
+		// The records of Write are the bytes of the buffer (Std.csvWrite): the
+		// error and the buffer after WriteString, whose error is nil.
+		fn := "Std.bufferWriteString"
+		if op.ptr {
+			fn += "P"
+		}
+		return "(do let r ← " + fn + " " + atom(f.value(op.recv)) + " (← Std.csvWrite " + atom(f.value(op.args[0])) + "); pure (r.2.1, r.2.2))", true
 	}
 	s := op.stateFunc()
 	if op.typ == "Reader" && op.lead != nil && t.opaqueReader(op.lead) {

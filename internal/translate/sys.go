@@ -161,6 +161,16 @@ func sysType(ty types.Type) (string, bool) {
 		if !ptr {
 			return "Go2Lean.NetInterface", true
 		}
+	case "encoding/csv.Reader":
+		// The string that the first Read parses (csv.go).
+		if ptr {
+			return "GoString", true
+		}
+	case "encoding/csv.Writer":
+		// The bytes go to the buffer at each Write (csv.go).
+		if ptr {
+			return "Unit", true
+		}
 	case "net.IP", "net.IPMask":
 		// The bytes only (netip.go).
 		if !ptr {
@@ -383,6 +393,17 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 		case "os.WriteFile":
 			f.constArgs(c, 2)
 			return "Std.osWriteFile " + atom(f.valueAs(c.Args[0], types.Typ[types.String])) + " " + atom(f.valueAs(c.Args[1], sig.Params().At(1).Type())), sysValue, true
+		case "encoding/csv.NewReader":
+			if src, ok := t.csv.newReaders[c]; ok {
+				if src.str != nil {
+					return "pure " + atom(f.valueAs(src.str, types.Typ[types.String])), sysValue, true
+				}
+				return "pure (GoString.ofSlice (← Ptr.get " + atom(f.value(src.rd)) + ").data)", sysValue, true
+			}
+		case "encoding/csv.NewWriter":
+			if t.csv.newWriters[c] {
+				return "pure ()", sysValue, true
+			}
 		case "net.ParseIP":
 			return "Std.netParseIP " + atom(f.valueAs(c.Args[0], types.Typ[types.String])), sysValue, true
 		case "net.ParseCIDR":
@@ -515,6 +536,14 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 			return "Std.flagSetArg " + atom(x) + " " + atom(f.valueAs(c.Args[0], types.Typ[types.Int])), sysValue, true
 		}
 		return "Std.flagSet" + name + " " + atom(f.valueRecv(sel)), sysValue, true
+	case "encoding/csv.Reader.Read":
+		if t.csv.reads[c] {
+			return "Std.csvRead " + atom(f.value(sel.X)), sysValue, true
+		}
+	case "encoding/csv.Writer.Flush":
+		if t.csv.flushes[c] {
+			return "pure ()", sysStmt, true
+		}
 	case "net.IP.String", "net.IP.To4", "net.IPMask.String":
 		if s := t.info.Selections[sel]; s != nil && len(s.Index()) > 1 {
 			return t.unsupported(c, "a promoted "+name+" method"), sysValue, true

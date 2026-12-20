@@ -1,0 +1,126 @@
+input.go:11:9: unsupported: the error of csv.Reader.Read used other than in a comparison with nil or io.EOF (the model has the text of a parse error as a placeholder)
+    The model of encoding/csv is of two idioms only: the first Read of csv.NewReader on a new strings.Reader (the error compared with nil and io.EOF only), and Write and Flush of a csv.Writer on a local bytes.Buffer (issue #609)
+input.go:11:9: encoding/csv.Reader.Read has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Reader.Read, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Reader.Read
+input.go:15:12: unsupported: the error of csv.Reader.Read used other than in a comparison with nil or io.EOF (the model has the text of a parse error as a placeholder)
+    The model of encoding/csv is of two idioms only: the first Read of csv.NewReader on a new strings.Reader (the error compared with nil and io.EOF only), and Write and Flush of a csv.Writer on a local bytes.Buffer (issue #609)
+input.go:15:12: encoding/csv.Reader.Read has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Reader.Read, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Reader.Read
+input.go:23:7: unsupported: a csv.Reader that is not read exactly once by Read() (a Comma or another field, ReadAll, a second Read and the other methods are not modelled)
+    The model of encoding/csv is of two idioms only: the first Read of csv.NewReader on a new strings.Reader (the error compared with nil and io.EOF only), and Write and Flush of a csv.Writer on a local bytes.Buffer (issue #609)
+input.go:23:7: encoding/csv.NewReader has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.NewReader, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.NewReader
+input.go:24:10: encoding/csv.Reader.Read has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Reader.Read, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Reader.Read
+input.go:25:10: encoding/csv.Reader.Read has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Reader.Read, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Reader.Read
+input.go:30:7: encoding/csv.NewReader has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.NewReader, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.NewReader
+input.go:32:2: a for loop needs a //lean:decreases comment, so that the proof shows that it terminates
+input.go:33:11: unsupported: a Read of a csv.Reader in a loop or a function literal that does not make the reader (the model gives the first record only)
+    The model of encoding/csv is of two idioms only: the first Read of csv.NewReader on a new strings.Reader (the error compared with nil and io.EOF only), and Write and Flush of a csv.Writer on a local bytes.Buffer (issue #609)
+input.go:33:11: encoding/csv.Reader.Read has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Reader.Read, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Reader.Read
+input.go:40:7: unsupported: a csv.Reader that is not read exactly once by Read() (a Comma or another field, ReadAll, a second Read and the other methods are not modelled)
+    The model of encoding/csv is of two idioms only: the first Read of csv.NewReader on a new strings.Reader (the error compared with nil and io.EOF only), and Write and Flush of a csv.Writer on a local bytes.Buffer (issue #609)
+input.go:40:7: encoding/csv.NewReader has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.NewReader, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.NewReader
+input.go:42:10: encoding/csv.Reader.Read has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Reader.Read, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Reader.Read
+input.go:47:10: unsupported: csv.NewReader of a reader other than strings.NewReader(s) or a variable that holds one
+    The model of encoding/csv is of two idioms only: the first Read of csv.NewReader on a new strings.Reader (the error compared with nil and io.EOF only), and Write and Flush of a csv.Writer on a local bytes.Buffer (issue #609)
+input.go:47:10: encoding/csv.Reader.Read has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Reader.Read, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Reader.Read
+input.go:54:10: unsupported: csv.NewReader of a strings.Reader that is not new or has another use (the model reads the whole input from its start)
+    The model of encoding/csv is of two idioms only: the first Read of csv.NewReader on a new strings.Reader (the error compared with nil and io.EOF only), and Write and Flush of a csv.Writer on a local bytes.Buffer (issue #609)
+input.go:54:10: encoding/csv.Reader.Read has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Reader.Read, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Reader.Read
+input.go:59:10: unsupported: a csv.Reader that is not read exactly once by Read() (a Comma or another field, ReadAll, a second Read and the other methods are not modelled)
+    The model of encoding/csv is of two idioms only: the first Read of csv.NewReader on a new strings.Reader (the error compared with nil and io.EOF only), and Write and Flush of a csv.Writer on a local bytes.Buffer (issue #609)
+input.go:59:10: encoding/csv.Reader.ReadAll has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Reader.ReadAll, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Reader.ReadAll
+input.go:63:14: unsupported: a csv.Reader or csv.Writer other than in the first-Read idiom or the Write and Flush idiom (the models have only these)
+    Use csv.NewReader(strings.NewReader(s)).Read() or a variable for each, read once with the error compared with nil and io.EOF only, or a csv.Writer on a local bytes.Buffer with Write and Flush, and read the buffer after Flush (issue #609)
+input.go:64:10: unsupported: a csv.Reader or csv.Writer other than in the first-Read idiom or the Write and Flush idiom (the models have only these)
+    Use csv.NewReader(strings.NewReader(s)).Read() or a variable for each, read once with the error compared with nil and io.EOF only, or a csv.Writer on a local bytes.Buffer with Write and Flush, and read the buffer after Flush (issue #609)
+input.go:64:10: encoding/csv.Reader.Read has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Reader.Read, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Reader.Read
+input.go:70:7: encoding/csv.NewWriter has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.NewWriter, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.NewWriter
+input.go:71:2: encoding/csv.Writer.Write has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Writer.Write, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Writer.Write
+input.go:72:7: unsupported: a use of the buffer of a csv.Writer before Flush (the buffered bytes are not known to the model)
+    The model of encoding/csv is of two idioms only: the first Read of csv.NewReader on a new strings.Reader (the error compared with nil and io.EOF only), and Write and Flush of a csv.Writer on a local bytes.Buffer (issue #609)
+input.go:73:2: encoding/csv.Writer.Flush has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Writer.Flush, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Writer.Flush
+input.go:79:7: encoding/csv.NewWriter has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.NewWriter, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.NewWriter
+input.go:80:2: encoding/csv.Writer.Write has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Writer.Write, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Writer.Write
+input.go:82:3: unsupported: a Flush that is not in the block of csv.NewWriter (the buffer would be read without it)
+    The model of encoding/csv is of two idioms only: the first Read of csv.NewReader on a new strings.Reader (the error compared with nil and io.EOF only), and Write and Flush of a csv.Writer on a local bytes.Buffer (issue #609)
+input.go:82:3: encoding/csv.Writer.Flush has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Writer.Flush, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Writer.Flush
+input.go:89:7: encoding/csv.NewWriter has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.NewWriter, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.NewWriter
+input.go:90:2: encoding/csv.Writer.Write has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Writer.Write, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Writer.Write
+input.go:91:2: encoding/csv.Writer.Flush has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Writer.Flush, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Writer.Flush
+input.go:92:9: encoding/csv.Writer.Error has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Writer.Error, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Writer.Error
+input.go:92:11: unsupported: csv.Writer.Error (the model has Write and one Flush; Comma, UseCRLF, Error, WriteAll and a second Flush are not modelled)
+    The model of encoding/csv is of two idioms only: the first Read of csv.NewReader on a new strings.Reader (the error compared with nil and io.EOF only), and Write and Flush of a csv.Writer on a local bytes.Buffer (issue #609)
+input.go:97:7: encoding/csv.NewWriter has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.NewWriter, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.NewWriter
+input.go:98:2: unsupported: a csv.Writer used other than for Write and Flush
+    The model of encoding/csv is of two idioms only: the first Read of csv.NewReader on a new strings.Reader (the error compared with nil and io.EOF only), and Write and Flush of a csv.Writer on a local bytes.Buffer (issue #609)
+input.go:99:2: encoding/csv.Writer.Write has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Writer.Write, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Writer.Write
+input.go:100:2: encoding/csv.Writer.Flush has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Writer.Flush, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Writer.Flush
+input.go:106:7: unsupported: csv.NewWriter of a buffer that is not made empty in the function (&bytes.Buffer{}, new(bytes.Buffer) or var b bytes.Buffer) or that is assigned again
+    The model of encoding/csv is of two idioms only: the first Read of csv.NewReader on a new strings.Reader (the error compared with nil and io.EOF only), and Write and Flush of a csv.Writer on a local bytes.Buffer (issue #609)
+input.go:106:7: encoding/csv.NewWriter has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.NewWriter, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.NewWriter
+input.go:107:2: encoding/csv.Writer.Write has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Writer.Write, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Writer.Write
+input.go:108:2: encoding/csv.Writer.Flush has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Writer.Flush, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Writer.Flush
+input.go:114:7: unsupported: a csv.Writer that is not flushed or never written
+    The model of encoding/csv is of two idioms only: the first Read of csv.NewReader on a new strings.Reader (the error compared with nil and io.EOF only), and Write and Flush of a csv.Writer on a local bytes.Buffer (issue #609)
+input.go:114:7: encoding/csv.NewWriter has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.NewWriter, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.NewWriter
+input.go:115:2: encoding/csv.Writer.Write has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fcsv.Writer.Write, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fcsv.Writer.Write

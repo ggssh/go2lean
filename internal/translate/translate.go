@@ -414,6 +414,7 @@ func check(srcs map[string][]byte, opts Options) (*translator, error) {
 		opts.depModels = map[string]*depModel{}
 	}
 	t := &translator{
+		csv:   newCsvInfo(),
 		fset:  fset,
 		files: files,
 		pkg:   pkg,
@@ -463,6 +464,7 @@ func moduleGoVersion(dir string) string {
 }
 
 type translator struct {
+	csv *csvInfo // the idioms of encoding/csv (csv.go)
 	// flagSiteList and flagUseMap are the facts of flagcheck.go, once computed.
 	flagSiteList *[]flagSite
 	flagUseMap   map[types.Object][]flagUse
@@ -1662,6 +1664,7 @@ func (t *translator) run() (*Result, error) {
 	t.scope = t.newScope()
 	t.checkImportedFlagInits()
 	t.checkNetValues()
+	t.checkCsv()
 
 	var structs, ifaces []*ast.TypeSpec
 	var funcs []*ast.FuncDecl
