@@ -165,15 +165,15 @@ end FlagSet
 failure is outside the model. -/
 def FlagStatus.err : FlagStatus → Option Err
   | .ok => none
-  | .help => errorsSentinel "flag.ErrHelp" (.ofString "flag: help requested")
+  | .help => Std.flagErrHelp
   | .failed => errorsNew default
 
 @[go_simp] theorem FlagStatus.nil_iff (s : FlagStatus) : s.err = none ↔ s = .ok := by
-  cases s <;> simp [err]
+  cases s <;> simp [err, Std.flagErrHelp]
 
 @[go_simp] theorem FlagStatus.help_iff (s : FlagStatus) :
     Err.isSentinel s.err "flag.ErrHelp" = true ↔ s = .help := by
-  cases s <;> simp [err]
+  cases s <;> simp [err, Std.flagErrHelp]
 
 namespace Std
 

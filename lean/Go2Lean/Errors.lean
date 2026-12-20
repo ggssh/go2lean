@@ -509,6 +509,11 @@ end Fs
 
 namespace Std
 
+/-- Go flag.ErrHelp, returned for an unregistered -h or -help.
+[Go 1.24.11, flag](https://github.com/golang/go/blob/go1.24.11/src/flag/flag.go#L98-L101) -/
+@[go_simp] def flagErrHelp : Option Err :=
+  errorsSentinel "flag.ErrHelp" (GoString.ofString "flag: help requested")
+
 /-- Go `errors.Is(err, target)`. -/
 def errorsIs (e target : Option Err) : GoM Bool := pure (Go2Lean.errorsIs e target)
 

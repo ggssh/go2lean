@@ -42,6 +42,7 @@ def check (first argv : Slice GoString) (ok help v h : Bool) (n : Int64)
   let rest ← Std.flagSetArgs fs
   let info ← Std.flagSetLookup fs (.ofString "n")
   return err.isNone == ok && Err.isSentinel err "flag.ErrHelp" == help &&
+    errorsIs err Std.flagErrHelp == help &&
     parsed && actual == count && remaining == nargs && rest.data.toList == args &&
     Std.flagMutBool fs (.ofString "v") (!v) == v &&
     Std.flagMutBool fs (.ofString "h") (!h) == h &&
