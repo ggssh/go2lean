@@ -87,7 +87,7 @@ mathx/mathx.go:7: Clamp: the proof of its contract failed
 
 Now `check` passes. The proof is about the Lean model of `Clamp`, for all the `int` values that satisfy `//lean:requires`.
 
-If `check` says that a library function has no model, or that a construct is unsupported, run `go2lean needs ./...`. It lists all of them at one time, in the code that the contracts reach, with the count and the positions of each one. `go2lean needs -all ./...` does the same for all the code of the packages.
+If `check` says that a library function has no model, or that a construct is unsupported, run `go2lean needs ./...`. It lists all of them at one time, in the code that the contracts reach, with the count and the positions of each one. `go2lean needs -all ./...` does the same for all the code of the packages, and ends with the share of the functions of each package that translate (with `-json`, under `functions`). A name that an unsupported statement leaves with no value is not a blocker of its own: it is counted with that statement ("and 4 uses of the names it sets").
 
 Some constructs are unsupported because two names can share memory (see "Shared memory" in `docs/subset.md`). For each of them, `needs` also gives the rule of the design `docs/design/shared-memory.md` that would accept the use, and a last section counts the uses by rule:
 

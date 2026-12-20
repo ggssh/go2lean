@@ -32,6 +32,32 @@ type needsReport struct {
 	Other []otherError `json:"other"`
 	// Packages are the packages that go2lean could not read.
 	Packages []packageError `json:"packages"`
+	// Functions is, with -all, the share of the functions of each package
+	// that translate (issues #360, #369).
+	Functions []packageFuncs `json:"functions,omitempty"`
+}
+
+// packageFuncs counts the functions and methods with a body in a package.
+type packageFuncs struct {
+	Dir string `json:"dir"`
+	// Total is the number of functions. Translate has no blocker and no
+	// //lean:trusted; Trusted have //lean:trusted and no blocker; Blocked
+	// have a blocker. They add up to Total.
+	Total        int           `json:"total"`
+	Translate    int           `json:"translate"`
+	Trusted      int           `json:"trusted"`
+	Blocked      int           `json:"blocked"`
+	BlockedFuncs []blockedFunc `json:"blockedFunctions"`
+}
+
+// blockedFunc is a function that does not translate, with its first reason.
+type blockedFunc struct {
+	Name     string `json:"name"`
+	Position string `json:"position"`
+	// Reason is the first unsupported construct or missing model in the
+	// function, and Count the number of its blockers.
+	Reason string `json:"reason"`
+	Count  int    `json:"count"`
 }
 
 type need struct {
@@ -43,8 +69,11 @@ type need struct {
 	NewIssueURL string `json:"newIssueURL,omitempty"`
 	// Rules counts the uses of a construct that shares memory by the rule
 	// that would accept them.
-	Rules     map[string]int `json:"rules,omitempty"`
-	Positions []string       `json:"positions"`
+	Rules map[string]int `json:"rules,omitempty"`
+	// Cascade counts the names that the construct leaves with no value in
+	// its function (`the name ok`): they are not counted as places.
+	Cascade   int      `json:"cascade,omitempty"`
+	Positions []string `json:"positions"`
 }
 
 // sharedRule is a rule of the design for shared memory, with the uses that
@@ -100,7 +129,7 @@ func needs(dirs []string, opts translate.Options, asJSON bool, stdout io.Writer)
 	rules := map[string]*sharedRule{}
 	reasons := map[string]map[string]int{}
 	for _, dir := range dirs {
-		errs, err := translate.Needs(dir, opts)
+		res, err := translate.NeedsPackage(dir, opts)
 		if err != nil {
 			rep.Packages = append(rep.Packages, packageError{Dir: dir, Error: err.Error()})
 			if errors.Is(err, translate.ErrNewerGo) {
@@ -109,7 +138,17 @@ func needs(dirs []string, opts translate.Options, asJSON bool, stdout io.Writer)
 			}
 			continue
 		}
-		for _, e := range errs {
+		if opts.All {
+			rep.Functions = append(rep.Functions, funcShare(dir, res.Funcs))
+		}
+		for _, e := range res.Errors {
+			if e.Cause != nil {
+				// The name has no value because of the cause: count it there.
+				if n := causeNeed(e.Cause, models, others, unsupported); n != nil {
+					n.Cascade++
+					continue
+				}
+			}
 			pos := fmt.Sprintf("%s:%d:%d", e.Pos.Filename, e.Pos.Line, e.Pos.Column)
 			switch e.Kind {
 			case translate.NoModel:
@@ -163,6 +202,57 @@ func needs(dirs []string, opts translate.Options, asJSON bool, stdout io.Writer)
 		printNeeds(stdout, rep)
 	}
 	return len(rep.Packages) == 0
+}
+
+// shorten cuts a long reason at the first ": " or " (", or at 100
+// characters; the JSON output has the whole text.
+func shorten(s string) string {
+	for _, sep := range []string{": ", " ("} {
+		if i := strings.Index(s, sep); i > 0 {
+			s = s[:i]
+		}
+	}
+	if r := []rune(s); len(r) > 100 {
+		s = string(r[:100]) + "…"
+	}
+	return s
+}
+
+// funcShare counts the functions of a package by what stops them.
+func funcShare(dir string, funcs []translate.FuncStatus) packageFuncs {
+	pf := packageFuncs{Dir: dir, Total: len(funcs), BlockedFuncs: []blockedFunc{}}
+	for _, f := range funcs {
+		switch {
+		case len(f.Blockers) > 0:
+			b := f.Blockers[0]
+			pf.Blocked++
+			pf.BlockedFuncs = append(pf.BlockedFuncs, blockedFunc{Name: f.Name,
+				Position: fmt.Sprintf("%s:%d:%d", f.Pos.Filename, f.Pos.Line, f.Pos.Column),
+				Reason:   b.Name, Count: len(f.Blockers)})
+			if b.Name == "" {
+				pf.BlockedFuncs[len(pf.BlockedFuncs)-1].Reason, _, _ = strings.Cut(b.Msg, "\n")
+			}
+		case f.Trusted:
+			pf.Trusted++
+		default:
+			pf.Translate++
+		}
+	}
+	return pf
+}
+
+// causeNeed gives the need that counts the error cause, or nil if the error
+// is not one of those lists (an other error).
+func causeNeed(cause *translate.Error, models, others, unsupported map[string]*need) *need {
+	switch cause.Kind {
+	case translate.NoModel:
+		return models[cause.Name]
+	case translate.OtherModule:
+		return others[cause.Name]
+	case translate.Unsupported:
+		return unsupported[cause.Name]
+	}
+	return nil
 }
 
 // sortNeeds gives the needs with the most uses first, and fills in the
@@ -228,6 +318,9 @@ func printNeeds(w io.Writer, rep needsReport) {
 			if len(n.Rules) > 0 {
 				fmt.Fprintf(w, "       shared memory, by rule: %s\n", ruleList(n.Rules))
 			}
+			if n.Cascade > 0 {
+				fmt.Fprintf(w, "       and %d uses of the names it sets, not counted\n", n.Cascade)
+			}
 			fmt.Fprintf(w, "       at: %s\n", positions(n.Positions))
 		}
 	}
@@ -251,6 +344,25 @@ func printNeeds(w io.Writer, rep needsReport) {
 			}
 			fmt.Fprintf(w, "       at: %s\n", positions(r.Positions))
 		}
+	}
+	if len(rep.Functions) > 0 {
+		fmt.Fprintf(w, "\nFunctions that translate, by package:\n")
+		var all packageFuncs
+		for _, p := range rep.Functions {
+			all.Total, all.Translate, all.Trusted, all.Blocked = all.Total+p.Total, all.Translate+p.Translate, all.Trusted+p.Trusted, all.Blocked+p.Blocked
+			if p.Total == 0 {
+				continue
+			}
+			fmt.Fprintf(w, "\n%s: %d functions: %d translate, %d //lean:trusted, %d blocked\n", p.Dir, p.Total, p.Translate, p.Trusted, p.Blocked)
+			for _, b := range p.BlockedFuncs {
+				more := ""
+				if b.Count > 1 {
+					more = fmt.Sprintf(" (and %d more)", b.Count-1)
+				}
+				fmt.Fprintf(w, "    %s (%s): %s%s\n", b.Name, b.Position, shorten(b.Reason), more)
+			}
+		}
+		fmt.Fprintf(w, "\nAll packages: %d functions: %d translate, %d //lean:trusted, %d blocked\n", all.Total, all.Translate, all.Trusted, all.Blocked)
 	}
 	if len(rep.Other) > 0 {
 		fmt.Fprintf(w, "\nOther errors: %d\n\n", len(rep.Other))

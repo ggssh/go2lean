@@ -211,6 +211,11 @@ type Error struct {
 	// of docs/design/shared-memory.md that would accept the use (RuleAlias
 	// and the others, see shared.go). Else it is empty.
 	Rule string
+	// Cause is, for a cascade, the earlier error of the same function that
+	// it follows from: a name that has no value in the model because the
+	// statement that sets it did not translate (go2lean needs counts it
+	// with its cause). Else it is nil. Only NeedsPackage sets it.
+	Cause *Error
 }
 
 // The kinds of Error.

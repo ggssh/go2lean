@@ -328,5 +328,169 @@
       "message": "a for loop needs a //lean:decreases comment, so that the proof shows that it terminates"
     }
   ],
-  "packages": []
+  "packages": [],
+  "functions": [
+    {
+      "dir": "./acme",
+      "total": 2,
+      "translate": 0,
+      "trusted": 0,
+      "blocked": 2,
+      "blockedFunctions": [
+        {
+          "name": "Digit",
+          "position": "acme/acme.go:8:1",
+          "reason": "github.com/acme/lib.Parse",
+          "count": 2
+        },
+        {
+          "name": "X",
+          "position": "acme/acme.go:11:1",
+          "reason": "github.com/acme/lib.Point",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "dir": "./greet",
+      "total": 2,
+      "translate": 0,
+      "trusted": 0,
+      "blocked": 2,
+      "blockedFunctions": [
+        {
+          "name": "Hello",
+          "position": "greet/greet.go:10:1",
+          "reason": "os.Getppid",
+          "count": 1
+        },
+        {
+          "name": "Host",
+          "position": "greet/greet.go:15:1",
+          "reason": "os.Hostname",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "dir": "./shapes",
+      "total": 3,
+      "translate": 0,
+      "trusted": 0,
+      "blocked": 3,
+      "blockedFunctions": [
+        {
+          "name": "Label",
+          "position": "shapes/shapes.go:13:1",
+          "reason": "os.Getppid",
+          "count": 1
+        },
+        {
+          "name": "Width",
+          "position": "shapes/shapes.go:21:1",
+          "reason": "os.Getppid",
+          "count": 1
+        },
+        {
+          "name": "Unused",
+          "position": "shapes/shapes.go:26:1",
+          "reason": "channels",
+          "count": 5
+        }
+      ]
+    },
+    {
+      "dir": "./shared",
+      "total": 24,
+      "translate": 10,
+      "trusted": 0,
+      "blocked": 14,
+      "blockedFunctions": [
+        {
+          "name": "List.Walk",
+          "position": "shared/shared.go:61:1",
+          "reason": "a for loop needs a //lean:decreases comment, so that the proof shows that it terminates",
+          "count": 2
+        },
+        {
+          "name": "Same",
+          "position": "shared/shared.go:68:1",
+          "reason": "comparison of two pointers (the model has no pointer identity)",
+          "count": 1
+        },
+        {
+          "name": "Unclassified",
+          "position": "shared/shared.go:80:1",
+          "reason": "a copy of a slice or map shares its memory",
+          "count": 1
+        },
+        {
+          "name": "Keep",
+          "position": "shared/shared.go:107:1",
+          "reason": "a slice in a struct or a slice shares its memory",
+          "count": 1
+        },
+        {
+          "name": "Choose",
+          "position": "shared/shared.go:112:1",
+          "reason": "a copy of a pointer in a function that writes through a pointer",
+          "count": 2
+        },
+        {
+          "name": "SetParam",
+          "position": "shared/shared.go:122:1",
+          "reason": "an assignment to a pointer, slice or map parameter that the function writes: in Go the caller keeps its own value, and the model gives the caller the value of the new one (use a new variable)",
+          "count": 1
+        },
+        {
+          "name": "WriteCopy",
+          "position": "shared/shared.go:130:1",
+          "reason": "a write through a slice, a map or a pointer in a parameter that is a struct or an array: in Go the caller sees the write, and the model writes a copy (pass a pointer)",
+          "count": 1
+        },
+        {
+          "name": "CopyDeref",
+          "position": "shared/shared.go:136:1",
+          "reason": "a write through a slice, a map or a pointer in a copy of a struct or an array value: in Go the value that it was copied from sees the write, and the model writes only the copy (use a pointer)",
+          "count": 1
+        },
+        {
+          "name": "CopyMoved",
+          "position": "shared/shared.go:143:1",
+          "reason": "a write through a slice, a map or a pointer in a copy of a struct or an array value: in Go the value that it was copied from sees the write, and the model writes only the copy (use a pointer)",
+          "count": 1
+        },
+        {
+          "name": "CopyField",
+          "position": "shared/shared.go:152:1",
+          "reason": "a write to memory that a copy made before shares: in Go the copy sees the write, and the model writes only the place (use one name, or a pointer)",
+          "count": 1
+        },
+        {
+          "name": "CopyResult",
+          "position": "shared/shared.go:165:1",
+          "reason": "a write through a copy of a slice or a map: in Go the place that it was copied from sees the write, and the model writes only the copy (use one name)",
+          "count": 1
+        },
+        {
+          "name": "StoreField",
+          "position": "shared/shared.go:172:1",
+          "reason": "a slice, a map or a pointer that shares memory with another place, stored in a field, an element, a map, an append, a variable of the package or a channel: in Go a write through one place is seen through the other, and the model has two copies (use one name, or store a new value)",
+          "count": 1
+        },
+        {
+          "name": "StoreResult",
+          "position": "shared/shared.go:179:1",
+          "reason": "a slice, a map or a pointer that shares memory with another place, stored in a field, an element, a map, an append, a variable of the package or a channel: in Go a write through one place is seen through the other, and the model has two copies (use one name, or store a new value)",
+          "count": 1
+        },
+        {
+          "name": "RangePart",
+          "position": "shared/shared.go:186:1",
+          "reason": "a slice expression in a function that writes a slice (the copy and the slice share memory)",
+          "count": 1
+        }
+      ]
+    }
+  ]
 }

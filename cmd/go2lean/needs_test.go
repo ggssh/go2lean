@@ -159,7 +159,7 @@ func TestNewerGo(t *testing.T) {
 // command, as it does with each package analysed on its own. The modules
 // have packages that import each other, with and without contracts.
 func TestNeedsSession(t *testing.T) {
-	for _, mod := range []string{"needs", "multipkg", "samename", "needslib", "tags"} {
+	for _, mod := range []string{"needs", "multipkg", "samename", "needslib", "tags", "cascade"} {
 		for _, all := range []bool{false, true} {
 			for _, asJSON := range []bool{false, true} {
 				name := fmt.Sprintf("%s/all=%v/json=%v", mod, all, asJSON)
@@ -178,5 +178,37 @@ func TestNeedsSession(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+// TestNeedsFunctions checks the share of functions of -all, and that the
+// names that an unsupported statement leaves with no value are counted with
+// it, not as blockers of their own (issues #360, #369). In testdata/cascade
+// Count has one unsupported assertion, and four uses of the names it sets.
+func TestNeedsFunctions(t *testing.T) {
+	t.Chdir("testdata/cascade")
+	var out, errOut bytes.Buffer
+	if code := run([]string{"needs", "-all", "-json", "./..."}, &out, &errOut); code != 0 {
+		t.Fatalf("run = %d\n%s", code, errOut.String())
+	}
+	var rep needsReport
+	if err := json.Unmarshal(out.Bytes(), &rep); err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Unsupported) != 1 || rep.Unsupported[0].Count != 1 || rep.Unsupported[0].Cascade != 4 {
+		t.Errorf("unsupported = %+v, want one construct at one place with 4 in the cascade", rep.Unsupported)
+	}
+	if len(rep.Functions) != 1 {
+		t.Fatalf("functions = %+v", rep.Functions)
+	}
+	f := rep.Functions[0]
+	if f.Total != 3 || f.Translate != 1 || f.Trusted != 1 || f.Blocked != 1 || len(f.BlockedFuncs) != 1 || f.BlockedFuncs[0].Name != "Count" {
+		t.Errorf("functions = %+v, want 3: 1 translate, 1 trusted, 1 blocked (Count)", f)
+	}
+	// Without -all the share is not given: only the code that contracts
+	// reach is translated.
+	out.Reset()
+	if code := run([]string{"needs", "-json", "./..."}, &out, &errOut); code == 0 && strings.Contains(out.String(), `"functions"`) {
+		t.Errorf("needs without -all has functions:\n%s", out.String())
 	}
 }

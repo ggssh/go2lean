@@ -111,6 +111,39 @@ Shared memory, by the rule of docs/design/shared-memory.md that would accept the
           1  a copy of a slice or map shares its memory
        at: shared/shared.go:82:7
 
+Functions that translate, by package:
+
+./acme: 2 functions: 0 translate, 0 //lean:trusted, 2 blocked
+    Digit (acme/acme.go:8:1): github.com/acme/lib.Parse (and 1 more)
+    X (acme/acme.go:11:1): github.com/acme/lib.Point
+
+./greet: 2 functions: 0 translate, 0 //lean:trusted, 2 blocked
+    Hello (greet/greet.go:10:1): os.Getppid
+    Host (greet/greet.go:15:1): os.Hostname
+
+./shapes: 3 functions: 0 translate, 0 //lean:trusted, 3 blocked
+    Label (shapes/shapes.go:13:1): os.Getppid
+    Width (shapes/shapes.go:21:1): os.Getppid
+    Unused (shapes/shapes.go:26:1): channels (and 4 more)
+
+./shared: 24 functions: 10 translate, 0 //lean:trusted, 14 blocked
+    List.Walk (shared/shared.go:61:1): a for loop needs a //lean:decreases comment, so that the proof shows that it terminates (and 1 more)
+    Same (shared/shared.go:68:1): comparison of two pointers
+    Unclassified (shared/shared.go:80:1): a copy of a slice or map shares its memory
+    Keep (shared/shared.go:107:1): a slice in a struct or a slice shares its memory
+    Choose (shared/shared.go:112:1): a copy of a pointer in a function that writes through a pointer (and 1 more)
+    SetParam (shared/shared.go:122:1): an assignment to a pointer, slice or map parameter that the function writes
+    WriteCopy (shared/shared.go:130:1): a write through a slice, a map or a pointer in a parameter that is a struct or an array
+    CopyDeref (shared/shared.go:136:1): a write through a slice, a map or a pointer in a copy of a struct or an array value
+    CopyMoved (shared/shared.go:143:1): a write through a slice, a map or a pointer in a copy of a struct or an array value
+    CopyField (shared/shared.go:152:1): a write to memory that a copy made before shares
+    CopyResult (shared/shared.go:165:1): a write through a copy of a slice or a map
+    StoreField (shared/shared.go:172:1): a slice, a map or a pointer that shares memory with another place, stored in a field, an element, a …
+    StoreResult (shared/shared.go:179:1): a slice, a map or a pointer that shares memory with another place, stored in a field, an element, a …
+    RangePart (shared/shared.go:186:1): a slice expression in a function that writes a slice
+
+All packages: 31 functions: 10 translate, 0 //lean:trusted, 21 blocked
+
 Other errors: 1
 
 shared/shared.go:62:2: a for loop needs a //lean:decreases comment, so that the proof shows that it terminates
