@@ -644,13 +644,13 @@ func structValue(t types.Type, fs []value) value {
 	for i, v := range fs {
 		f := st.Field(i)
 		gs = append(gs, f.Name()+": "+v.goLit)
-		ls = append(ls, f.Name()+" := "+v.leanLit)
+		ls = append(ls, translate.LeanName(f.Name())+" := "+v.leanLit)
 		ss = append(ss, v.show)
 	}
 	name := types.TypeString(t, qualifier)
 	return value{
 		goLit:   name + "{" + strings.Join(gs, ", ") + "}",
-		leanLit: "({ " + strings.Join(ls, ", ") + " } : " + name + ")",
+		leanLit: "({ " + strings.Join(ls, ", ") + " } : " + leanTypeName(t) + ")",
 		show:    "{" + strings.Join(ss, " ") + "}",
 	}
 }
@@ -864,6 +864,16 @@ func leanType(t types.Type) string {
 	}
 	if isError(t) {
 		return "(Option Go2Lean.Err)"
+	}
+	return leanTypeName(t)
+}
+
+// leanTypeName is the Lean name of a named type of the package under test,
+// which is in «» if it is a token of Lean (issue #364): the name of a type of
+// another package is qualified, as Go qualifies it.
+func leanTypeName(t types.Type) string {
+	if n, ok := types.Unalias(t).(*types.Named); ok && n.Obj().Pkg() == testPkg && n.TypeArgs().Len() == 0 {
+		return translate.LeanName(n.Obj().Name())
 	}
 	return types.TypeString(t, qualifier)
 }
@@ -1236,7 +1246,7 @@ func leanShowInstance(s *types.TypeName) string {
 	st := s.Type().Underlying().(*types.Struct)
 	var parts []string
 	for i := 0; i < st.NumFields(); i++ {
-		parts = append(parts, "goShow x."+st.Field(i).Name())
+		parts = append(parts, "goShow x."+translate.LeanName(st.Field(i).Name()))
 	}
 	body := `"{}"`
 	if len(parts) > 0 {
@@ -1246,7 +1256,7 @@ func leanShowInstance(s *types.TypeName) string {
 		// fmt prints a value of an error type with its Error method.
 		body = "goShow (Err.textOf (toErr x))"
 	}
-	return fmt.Sprintf("\ninstance : GoShow %s := ⟨fun x => %s⟩\n", s.Name(), body)
+	return fmt.Sprintf("\ninstance : GoShow %s := ⟨fun x => %s⟩\n", translate.LeanName(s.Name()), body)
 }
 
 // runGo adds the test file to the package with -overlay and runs it. The

@@ -8,6 +8,7 @@
 | `internal/translate` | The translator, and its golden tests in `testdata/` |
 | `internal/diff` | The differential test (`run-diff`), and `refute` |
 | `internal/mutate` | The mutants of a Go function, for `mutate` |
+| `internal/translate/leanmatrix` | The test of the names that are Lean tokens (issue #364): a model with each token in each position must build in Lean. `lean/scripts/DumpTokens.lean` lists the tokens |
 | `internal/golden` | The golden test harness for the translator |
 | `examples/` | Go examples with `//lean:` contracts |
 | `lean/Go2Lean/` | The Lean library: the `GoM` monad, Go integers and operations, slices, pointers, the `go_verify` tactic, and the concurrency model (`Conc.lean`) |

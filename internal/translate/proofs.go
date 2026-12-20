@@ -63,8 +63,8 @@ func funcHyps(b *strings.Builder, ty types.Type, term, name string, depth int) {
 		for k := 0; k < n; k++ {
 			args = append(args, fmt.Sprintf("a%d", k))
 		}
-		fmt.Fprintf(b, "  have h_%s := fun %s => GoM.triple_returns (%s %s)\n",
-			name, strings.Join(args, " "), term, strings.Join(args, " "))
+		fmt.Fprintf(b, "  have %s := fun %s => GoM.triple_returns (%s %s)\n",
+			leanName("h_"+name), strings.Join(args, " "), term, strings.Join(args, " "))
 	case *types.Struct:
 		if depth == 0 {
 			return

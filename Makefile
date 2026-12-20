@@ -11,7 +11,7 @@ SPIKE = spike/heap/heap_verify.lean spike/heap/heap_diff.lean
 # Lake package. The target go leaves them out, and the target lean runs them
 # after those builds, as the lean job of CI does. (In the go job of CI there is
 # no lake, so their tests skip.)
-LEAN_GO_PKGS = internal/diff internal/explore cmd/go2lean spike/heap
+LEAN_GO_PKGS = internal/diff internal/explore cmd/go2lean spike/heap internal/translate/leanmatrix
 
 all: test
 
@@ -28,7 +28,7 @@ lean:
 	cd lean && lake build && lake env lean --run scripts/CheckAxioms.lean $(LIB)
 	lake build && lake env lean --run lean/scripts/CheckAxioms.lean
 	lake env lean --run lean/scripts/CheckAxioms.lean $(SPIKE)
-	go test $(foreach p,$(LEAN_GO_PKGS),./$(p)/)
+	go test -timeout 30m $(foreach p,$(LEAN_GO_PKGS),./$(p)/)
 
 # The corpus of popular Go modules (corpus/, issue #255 item 4): fetch each one
 # at its pinned version, add the contracts of its patch (comments only), and

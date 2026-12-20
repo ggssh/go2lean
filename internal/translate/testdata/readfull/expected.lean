@@ -10,7 +10,10 @@ namespace readfull
 /-- `type Holder struct` -/
 structure Holder where
   id : (Slice UInt8) := Slice.ofList (List.replicate 16 0)
-  deriving Repr, DecidableEq, Inhabited
+  deriving Repr, DecidableEq
+
+/-- The zero value of `Holder`: its fields have the zero values of Go, which `default` of a fixed array does not give (issue #388). -/
+instance : Inhabited Holder := ⟨{}⟩
 
 /-- `func Full(r io.Reader, buf []byte) (int, error)` (input.go:8) -/
 def Full (r : Go2Lean.Reader) (buf : (Slice UInt8)) : GoIO (Int64 × (Option Go2Lean.Err) × (Slice UInt8)) := do

@@ -328,7 +328,10 @@ func intBits(ty types.Type) int {
 	return 0
 }
 
-// leanKeywords are words that a Lean identifier cannot be without «».
+// leanKeywords are words that a Lean identifier cannot be without «». The
+// tokens of the Lean parser (LeanTokenWords) are added to them in init: the
+// words here are the older, hand-written list, which stays so that nothing
+// that was escaped is no longer.
 var leanKeywords = map[string]bool{
 	"at": true, "by": true, "do": true, "else": true, "end": true, "fun": true,
 	"have": true, "if": true, "in": true, "let": true, "match": true, "mut": true,
@@ -347,12 +350,64 @@ var leanKeywords = map[string]bool{
 	"result": false,
 }
 
-// leanName makes a Go identifier into a Lean identifier.
+func init() {
+	for _, w := range LeanTokenWords {
+		leanKeywords[w] = true
+	}
+}
+
+// leanName makes a Go identifier into a Lean identifier: the name itself, or
+// the name in «» if it is not a plain Lean identifier (issue #364):
+//   - a token of the Lean parser (matches, using, at, exists, ...), which
+//     Lean reads as a keyword; or
+//   - a name with a character that Lean does not read as a part of an
+//     identifier. Go has letters that Lean has not: é, 世, and λ, which Lean
+//     reads as the token of fun.
+//
+// «x» is the identifier x, and a plain name is never written in «», so the
+// mapping is one to one: two Go names never get one Lean name. A Go name has
+// no «, » or ', which the other names of the translator use (x', x_1, a
+// name in «» that declare makes with a suffix).
 func leanName(s string) string {
-	if leanKeywords[s] {
+	if leanKeywords[s] || !plainLeanIdent(s) {
 		return "«" + s + "»"
 	}
 	return s
+}
+
+// LeanName is leanName, for the code that writes Lean about a Go package
+// (run-diff, refute): the Lean name of a Go name of the package.
+func LeanName(s string) string { return leanName(s) }
+
+// plainLeanIdent tells if s is an identifier that Lean reads as one token
+// with no «» (Lean.isIdFirst and Lean.isIdRest, with the ' of the names that
+// the translator makes from a Go name, x', and without ! and ?).
+func plainLeanIdent(s string) bool {
+	for i, r := range s {
+		switch {
+		case r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || leanLetterLike(r):
+		case i > 0 && (r >= '0' && r <= '9' || r == '\'' || leanSubscript(r)):
+		default:
+			return false
+		}
+	}
+	return s != ""
+}
+
+// leanLetterLike is Lean.isLetterLike: the Greek letters except λ, Π and Σ,
+// the Coptic letters, the letter-like symbols and the math script letters.
+func leanLetterLike(r rune) bool {
+	return 0x3b1 <= r && r <= 0x3c9 && r != 0x3bb ||
+		0x391 <= r && r <= 0x3a9 && r != 0x3a0 && r != 0x3a3 ||
+		0x3ca <= r && r <= 0x3fb ||
+		0x1f00 <= r && r <= 0x1ffe ||
+		0x2100 <= r && r <= 0x214f ||
+		0x1d49c <= r && r <= 0x1d59f
+}
+
+// leanSubscript is Lean.isSubScriptAlnum.
+func leanSubscript(r rune) bool {
+	return 0x2080 <= r && r <= 0x2089 || 0x2090 <= r && r <= 0x209c || 0x1d62 <= r && r <= 0x1d6a
 }
 
 // isError tells if a type is the predeclared error interface.

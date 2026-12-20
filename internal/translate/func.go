@@ -344,10 +344,9 @@ func (f *funcCtx) declare(obj types.Object, goName string, index int) string {
 	if base == "" || base == "_" {
 		base = fmt.Sprintf("arg%d", index)
 	}
-	base = leanName(base)
-	n := base
+	n := leanName(base)
 	for i := 1; f.usedNames[n]; i++ {
-		n = fmt.Sprintf("%s_%d", strings.Trim(base, "«»"), i)
+		n = leanName(fmt.Sprintf("%s_%d", base, i))
 	}
 	f.usedNames[n] = true
 	if obj != nil {

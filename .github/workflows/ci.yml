@@ -56,4 +56,4 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Differential test (Go against the Lean models), the bounded check of concurrent programs, and the layout of go2lean init
-        run: go test ./internal/diff/ ./internal/explore/ ./cmd/go2lean/ ./spike/heap/ -v
+        run: go test -timeout 30m ./internal/diff/ ./internal/explore/ ./cmd/go2lean/ ./spike/heap/ ./internal/translate/leanmatrix/ -v
