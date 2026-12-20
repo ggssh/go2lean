@@ -616,6 +616,24 @@ abbrev MatchBytes.spec : Prop :=
   ∀ (pattern_1 : GoString) (b : (Slice UInt8)),
     ⦃ True ⦄ MatchBytes pattern_1 b ⦃ fun (result0, result1) => (result0 = true) ↔ (result1 = true) ⦄
 
+/-- `func IsSHA(s string) bool` (regexps.go:448) -/
+def IsSHA (s : GoString) : GoM Bool := do
+  return (← Std.regexpMatchString (← Std.regexpMustCompile (GoString.ofList [94, 91, 48, 45, 57, 65, 45, 70, 97, 45, 102, 93, 123, 52, 48, 125, 36])) s)
+
+/-- The contract of `IsSHA`. -/
+abbrev IsSHA.spec : Prop :=
+  ∀ (s : GoString),
+    ⦃ True ⦄ IsSHA s ⦃ fun _ => True ⦄
+
+/-- `func IsSSH(s string) bool` (regexps.go:455) -/
+def IsSSH (s : GoString) : GoM Bool := do
+  return (← Std.regexpMatchString (← Std.regexpMustCompile (GoString.ofList [94, 40, 115, 115, 104, 58, 47, 47, 41, 63, 40, 91, 94, 47, 58, 93, 42, 63, 41, 64, 91, 94, 64, 93, 43, 36])) s)
+
+/-- The contract of `IsSSH`. -/
+abbrev IsSSH.spec : Prop :=
+  ∀ (s : GoString),
+    ⦃ True ⦄ IsSSH s ⦃ fun _ => True ⦄
+
 /-- `func LiteralBytes(pattern string, src []byte, repl []byte) (string, string)` (replace.go:8) -/
 def LiteralBytes (pattern_1 : GoString) (src : (Slice UInt8)) (repl : (Slice UInt8)) : GoM (GoString × GoString) := do
   let r ← Std.regexpCompile pattern_1

@@ -18,7 +18,7 @@ def table : (Slice encoding) :=
 set_option maxRecDepth 20000 in
 @[go_simp] theorem table.size_eq : table.data.size = 256 := rfl
 
-/-- `func ishex(c byte) bool` (url.go:13) -/
+/-- `func ishex(c byte) bool` (url.go:12) -/
 def ishex (c : UInt8) : GoM Bool := do
   return decide (((← table.get (conv c : Int64)) &&& (128 : encoding)) ≠ 0)
 
@@ -27,13 +27,22 @@ abbrev ishex.spec : Prop :=
   ∀ (c : UInt8),
     ⦃ True ⦄ ishex c ⦃ fun result => (result = true) ↔ ((((48 ≤ (c.toNat : Int)) ∧ ((c.toNat : Int) ≤ 57)) ∨ ((97 ≤ (c.toNat : Int)) ∧ ((c.toNat : Int) ≤ 102))) ∨ ((65 ≤ (c.toNat : Int)) ∧ ((c.toNat : Int) ≤ 70))) ⦄
 
-/-- `func unhexByte(c byte) byte` (url.go:22) -/
+/-- `func unhexByte(c byte) byte` (url.go:21) -/
 def unhexByte (c : UInt8) : GoM UInt8 := do
-  return ((c >>> 6) * (9 : UInt8)) + (c &&& (15 : UInt8))
+  return ((9 : UInt8) * (c >>> 6)) + (c &&& (15 : UInt8))
 
 /-- The contract of `unhexByte`. -/
 abbrev unhexByte.spec : Prop :=
   ∀ (c : UInt8),
     ⦃ (((48 ≤ (c.toNat : Int)) ∧ ((c.toNat : Int) ≤ 57)) ∨ ((97 ≤ (c.toNat : Int)) ∧ ((c.toNat : Int) ≤ 102))) ∨ ((65 ≤ (c.toNat : Int)) ∧ ((c.toNat : Int) ≤ 70)) ⦄ unhexByte c ⦃ fun result => ((result.toNat : Int) < 16) ∧ (((c.toNat : Int) ≤ 57) → ((result.toNat : Int) = ((c.toNat : Int) - 48))) ∧ (((65 ≤ (c.toNat : Int)) ∧ ((c.toNat : Int) ≤ 70)) → ((result.toNat : Int) = (((c.toNat : Int) - 65) + 10))) ∧ ((97 ≤ (c.toNat : Int)) → ((result.toNat : Int) = (((c.toNat : Int) - 97) + 10))) ⦄
+
+/-- `func shouldEscapeByte(c byte, mode encoding) bool` (url.go:30) -/
+def shouldEscapeByte (c : UInt8) (mode : encoding) : GoM Bool := do
+  return decide (((← table.get (conv c : Int64)) &&& mode) = 0)
+
+/-- The contract of `shouldEscapeByte`. -/
+abbrev shouldEscapeByte.spec : Prop :=
+  ∀ (c : UInt8) (mode : encoding),
+    ⦃ ((mode.toNat : Int) = 32) ∨ ((mode.toNat : Int) = 2) ⦄ shouldEscapeByte c mode ⦃ fun result => (result = true) ↔ (¬ (((((((((97 ≤ (c.toNat : Int)) ∧ ((c.toNat : Int) ≤ 122)) ∨ ((65 ≤ (c.toNat : Int)) ∧ ((c.toNat : Int) ≤ 90))) ∨ ((48 ≤ (c.toNat : Int)) ∧ ((c.toNat : Int) ≤ 57))) ∨ ((c.toNat : Int) = 45)) ∨ ((c.toNat : Int) = 95)) ∨ ((c.toNat : Int) = 46)) ∨ ((c.toNat : Int) = 126)) ∨ (((mode.toNat : Int) = 2) ∧ (((((((c.toNat : Int) = 36) ∨ ((c.toNat : Int) = 38)) ∨ ((c.toNat : Int) = 43)) ∨ ((c.toNat : Int) = 58)) ∨ ((c.toNat : Int) = 61)) ∨ ((c.toNat : Int) = 64))))) ⦄
 
 end Go2Lean.Url

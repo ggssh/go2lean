@@ -327,7 +327,8 @@ theorem index_le (s sub : GoString) (k : Nat) (h : index s sub = some k) : k + s
   simp only [GoString.size]
   omega
 
-/-- Go `strings.Index(s, sub)`: the first index of `sub` in `s`, or -1. -/
+/-- Go `strings.Index(s, sub)`: the first index of `sub` in `s`, or -1. Status: exact.
+[Go 1.24.11, src/internal/stringslite/strings.go:28–106](https://github.com/golang/go/blob/go1.24.11/src/internal/stringslite/strings.go#L28-L106) -/
 def indexGo (s sub : GoString) : Int64 :=
   match index s sub with
   | some k => Int64.ofNat k
@@ -347,24 +348,57 @@ theorem hasPrefix_size (s pre : GoString) (h : hasPrefix s pre = true) : pre.siz
   simp only [GoString.size]
   omega
 
+/-- A nonnegative result is a match. Any match forces a nonnegative result
+at or before that match, including when the substring is empty. -/
+structure IsFirstIndex (s sub : List UInt8) (r : Int) : Prop where
+  lower : -1 ≤ r
+  found : 0 ≤ r → r + sub.length ≤ s.length ∧ sub <+: s.drop r.toNat
+  minimal : ∀ i : Nat, i ≤ s.length → sub <+: s.drop i → 0 ≤ r ∧ r ≤ i
+
+theorem IsFirstIndex.eq_neg_one_iff {s sub : List UInt8} {r : Int} (h : IsFirstIndex s sub r) :
+    r = -1 ↔ ∀ i, i ≤ s.length → ¬ sub <+: s.drop i := by
+  constructor
+  · intro hr i hi hp
+    have := (h.minimal i hi hp).1
+    omega
+  · intro hn
+    have := h.lower
+    by_cases hne : r = -1
+    · exact hne
+    obtain ⟨hl, hp⟩ := h.found (by omega)
+    exact False.elim (hn r.toNat (by omega) hp)
+
+@[go_simp] theorem indexGo_isFirstIndex (s sub : GoString) :
+    IsFirstIndex s.data.toList sub.data.toList (indexGo s sub).toInt := by
+  unfold indexGo
+  split
+  · rename_i k hk
+    have hs := s.size_lt
+    have hl := index_le s sub k hk
+    obtain ⟨_, _, hp, hmin⟩ := indexFrom_some _ _ 0 k hk
+    have hk' : (Int64.ofNat k).toInt = k := by
+      rw [Int64.toInt_ofNat', Int64.size]
+      simp only [GoString.size] at hl
+      exact Int.bmod_eq_of_le (by omega) (by omega)
+    rw [hk']
+    refine ⟨by omega, fun _ => ⟨?_, by simpa using hp⟩, ?_⟩
+    · simp only [Array.length_toList, GoString.size] at *
+      omega
+    · intro i _ hpre
+      have : ¬ i < k := fun hi => hmin i (Nat.zero_le i) hi hpre
+      omega
+  · rename_i hk
+    rw [show (-1 : Int64).toInt = -1 by decide]
+    refine ⟨by omega, by omega, ?_⟩
+    intro i _ hp
+    exact False.elim (indexFrom_none _ _ 0 hk i (Nat.zero_le i) hp)
+
 /-- The result of `strings.Index` is -1, or an index where `sub` fits in `s`. -/
 theorem indexGo_spec (s sub : GoString) :
     -1 ≤ (indexGo s sub).toInt ∧
       (0 ≤ (indexGo s sub).toInt → (indexGo s sub).toInt + sub.size ≤ s.size) := by
-  have hs := s.size_lt
-  simp only [indexGo]
-  split
-  · rename_i k hk
-    have := index_le s sub k hk
-    have hk' : (Int64.ofNat k).toInt = k := by
-      rw [Int64.toInt_ofNat']
-      simp only [Int64.size]
-      exact Int.bmod_eq_of_le (by simp only [GoString.size] at *; omega) (by simp only [GoString.size] at *; omega)
-    rw [hk']
-    omega
-  · have : (-1 : Int64).toInt = -1 := by decide
-    rw [this]
-    omega
+  have h := indexGo_isFirstIndex s sub
+  exact ⟨h.lower, fun hr => by simpa [GoString.size] using (h.found hr).1⟩
 
 /-- `strings.Cut`: when `found`, the parts and `sep` have the length of `s`;
 else `before` is `s` and `after` is "". -/
@@ -2231,8 +2265,11 @@ def stringsHasPrefix (s pre : GoString) : GoM Bool := pure (Strings.hasPrefix s 
 def stringsIndex (s sub : GoString) : GoM Int64 := pure (Strings.indexGo s sub)
 
 @[spec] theorem stringsIndex_spec (s sub : GoString) :
-    ⦃ True ⦄ stringsIndex s sub ⦃ fun r => r = Strings.indexGo s sub ⦄ := by
+    ⦃ True ⦄ stringsIndex s sub
+    ⦃ fun r => r = Strings.indexGo s sub ∧
+        Strings.IsFirstIndex s.data.toList sub.data.toList r.toInt ⦄ := by
   vcgen [stringsIndex]
+  exact Strings.indexGo_isFirstIndex s sub
 
 /-- Go `strings.Cut(s, sep)`. -/
 def stringsCut (s sep : GoString) : GoM (GoString × GoString × Bool) := pure (Strings.cut s sep)

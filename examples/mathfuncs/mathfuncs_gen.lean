@@ -7,7 +7,7 @@ set_option linter.unusedVariables false
 
 namespace examples.mathfuncs
 
-/-- `func Compound(principal float64, rate float64, years int) float64` (mathfuncs.go:15) -/
+/-- `func Compound(principal float64, rate float64, years int) float64` (mathfuncs.go:13) -/
 def Compound (principal : Float) (rate : Float) (years : Int64) : GoM Float := do
   return principal * (← Std.mathPow ((Float.ofBits 0x3ff0000000000000) + rate) (Int64.toFloat years))
 
@@ -16,7 +16,7 @@ abbrev Compound.spec : Prop :=
   ∀ (principal : Float) (rate : Float) (years : Int64),
     ⦃ True ⦄ Compound principal rate years ⦃ fun _ => True ⦄
 
-/-- `func Decibels(ratio float64) float64` (mathfuncs.go:22) -/
+/-- `func Decibels(ratio float64) float64` (mathfuncs.go:21) -/
 def Decibels (ratio : Float) : GoM Float := do
   if ¬ (ratio > (Float.ofBits 0x0000000000000000)) then
     return Float.ofBits 0x0000000000000000
@@ -38,7 +38,7 @@ abbrev Bits.spec : Prop :=
   ∀ (n : Int64),
     ⦃ True ⦄ Bits n ⦃ fun _ => True ⦄
 
-/-- `func Growth(x float64) (float64, float64)` (mathfuncs.go:42) -/
+/-- `func Growth(x float64) (float64, float64)` (mathfuncs.go:43) -/
 def Growth (x : Float) : GoM (Float × Float) := do
   return (((← Std.mathExp x) - (Float.ofBits 0x3ff0000000000000)), (← Std.mathLog ((Float.ofBits 0x3ff0000000000000) + x)))
 
@@ -47,7 +47,7 @@ abbrev Growth.spec : Prop :=
   ∀ (x : Float),
     ⦃ True ⦄ Growth x ⦃ fun _ => True ⦄
 
-/-- `func UnitPoint(x float64) (float64, float64)` (mathfuncs.go:49) -/
+/-- `func UnitPoint(x float64) (float64, float64)` (mathfuncs.go:51) -/
 def UnitPoint (x : Float) : GoM (Float × Float) := do
   return ((← Std.mathCos x), (← Std.mathSin x))
 
@@ -56,7 +56,7 @@ abbrev UnitPoint.spec : Prop :=
   ∀ (x : Float),
     ⦃ True ⦄ UnitPoint x ⦃ fun _ => True ⦄
 
-/-- `func CubeRoot(x float64) float64` (mathfuncs.go:56) -/
+/-- `func CubeRoot(x float64) float64` (mathfuncs.go:59) -/
 def CubeRoot (x : Float) : GoM Float := do
   return (← Std.mathCbrt x)
 
@@ -65,7 +65,7 @@ abbrev CubeRoot.spec : Prop :=
   ∀ (x : Float),
     ⦃ True ⦄ CubeRoot x ⦃ fun _ => True ⦄
 
-/-- `func Distance(x float64, y float64) float64` (mathfuncs.go:63) -/
+/-- `func Distance(x float64, y float64) float64` (mathfuncs.go:67) -/
 def Distance (x : Float) (y : Float) : GoM Float := do
   return (← Std.mathHypot x y)
 
@@ -74,7 +74,7 @@ abbrev Distance.spec : Prop :=
   ∀ (x : Float) (y : Float),
     ⦃ True ⦄ Distance x y ⦃ fun _ => True ⦄
 
-/-- `func Polar(x float64, y float64) (float64, float64)` (mathfuncs.go:70) -/
+/-- `func Polar(x float64, y float64) (float64, float64)` (mathfuncs.go:75) -/
 def Polar (x : Float) (y : Float) : GoM (Float × Float) := do
   let a : Float := (← Std.mathAtan2 y x)
   return (a, (← Std.mathTan a))
@@ -84,7 +84,7 @@ abbrev Polar.spec : Prop :=
   ∀ (x : Float) (y : Float),
     ⦃ True ⦄ Polar x y ⦃ fun _ => True ⦄
 
-/-- `func Angles(x float64) (float64, float64, float64)` (mathfuncs.go:78) -/
+/-- `func Angles(x float64) (float64, float64, float64)` (mathfuncs.go:84) -/
 def Angles (x : Float) : GoM (Float × Float × Float) := do
   return ((← Std.mathAsin x), (← Std.mathAcos x), (← Std.mathAtan x))
 
@@ -93,7 +93,7 @@ abbrev Angles.spec : Prop :=
   ∀ (x : Float),
     ⦃ True ⦄ Angles x ⦃ fun _ => True ⦄
 
-/-- `func Hyperbolic(x float64) (float64, float64, float64)` (mathfuncs.go:85) -/
+/-- `func Hyperbolic(x float64) (float64, float64, float64)` (mathfuncs.go:92) -/
 def Hyperbolic (x : Float) : GoM (Float × Float × Float) := do
   return ((← Std.mathSinh x), (← Std.mathCosh x), (← Std.mathTanh x))
 
@@ -102,7 +102,7 @@ abbrev Hyperbolic.spec : Prop :=
   ∀ (x : Float),
     ⦃ True ⦄ Hyperbolic x ⦃ fun _ => True ⦄
 
-/-- `func Interest(x float64) (float64, float64, float64)` (mathfuncs.go:92) -/
+/-- `func Interest(x float64) (float64, float64, float64)` (mathfuncs.go:100) -/
 def Interest (x : Float) : GoM (Float × Float × Float) := do
   return ((← Std.mathExp2 x), (← Std.mathExpm1 x), (← Std.mathLog1p x))
 
@@ -111,7 +111,7 @@ abbrev Interest.spec : Prop :=
   ∀ (x : Float),
     ⦃ True ⦄ Interest x ⦃ fun _ => True ⦄
 
-/-- `func Normal(x float64) (float64, float64, float64)` (mathfuncs.go:99) -/
+/-- `func Normal(x float64) (float64, float64, float64)` (mathfuncs.go:108) -/
 def Normal (x : Float) : GoM (Float × Float × Float) := do
   return ((← Std.mathErf x), (← Std.mathErfc x), (← Std.mathGamma x))
 
@@ -120,7 +120,7 @@ abbrev Normal.spec : Prop :=
   ∀ (x : Float),
     ⦃ True ⦄ Normal x ⦃ fun _ => True ⦄
 
-/-- `func Scale(x float64, n int) (float64, float64)` (mathfuncs.go:107) -/
+/-- `func Scale(x float64, n int) (float64, float64)` (mathfuncs.go:116) -/
 def Scale (x : Float) (n : Int64) : GoM (Float × Float) := do
   let y : Float := x * (← Std.mathPow10 n)
   return (y, (← Std.mathRoundToEven y))
@@ -130,7 +130,7 @@ abbrev Scale.spec : Prop :=
   ∀ (x : Float) (n : Int64),
     ⦃ True ⦄ Scale x n ⦃ fun _ => True ⦄
 
-/-- `func Step32(x float32, y float32) float32` (mathfuncs.go:115) -/
+/-- `func Step32(x float32, y float32) float32` (mathfuncs.go:124) -/
 def Step32 (x : Float32) (y : Float32) : GoM Float32 := do
   return (← Std.mathNextafter32 x y)
 
@@ -139,7 +139,7 @@ abbrev Step32.spec : Prop :=
   ∀ (x : Float32) (y : Float32),
     ⦃ True ⦄ Step32 x y ⦃ fun _ => True ⦄
 
-/-- `func Special(x float64, n int) []float64` (mathfuncs.go:124) -/
+/-- `func Special(x float64, n int) []float64` (mathfuncs.go:133) -/
 def Special (x : Float) (n : Int64) : GoM (Slice Float) := do
   let r ← Std.mathSincos x
   let s : Float := r.1
@@ -152,6 +152,15 @@ def Special (x : Float) (n : Int64) : GoM (Slice Float) := do
 /-- The contract of `Special`. -/
 abbrev Special.spec : Prop :=
   ∀ (x : Float) (n : Int64),
-    ⦃ True ⦄ Special x n ⦃ fun _ => True ⦄
+    ⦃ True ⦄ Special x n ⦃ fun result => (result.size : Int) = 15 ⦄
+
+/-- `func SpecialCount(x float64, n int) int` (mathfuncs.go:147) -/
+def SpecialCount (x : Float) (n : Int64) : GoM Int64 := do
+  return (← Special x (n % (8 : Int64))).len
+
+/-- The contract of `SpecialCount`. -/
+abbrev SpecialCount.spec : Prop :=
+  ∀ (x : Float) (n : Int64),
+    ⦃ True ⦄ SpecialCount x n ⦃ fun result => result.toInt = 15 ⦄
 
 end examples.mathfuncs

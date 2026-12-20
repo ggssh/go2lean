@@ -44,4 +44,39 @@ theorem unhexByte.correct : unhexByte.spec := by
   all_goals revert c; apply allBytes; decide +kernel
 go_spec unhexByte.correct
 
+private theorem escape_decision (mode : encoding) (m : Mode)
+    (h : ∀ i : Fin 256, (shouldEscapeByte (.ofFin i) mode).toOption =
+      some (shouldEscape (.ofFin i) m)) (c : UInt8) :
+    shouldEscapeByte c mode = pure (shouldEscape c m) := by
+  have hc : (shouldEscapeByte c mode).toOption = some (shouldEscape c m) := h c.toFin
+  cases he : shouldEscapeByte c mode <;> simp [he, Except.toOption] at hc
+  rw [hc]; rfl
+
+set_option maxHeartbeats 5000000 in
+/-- The translated encodeQueryComponent bit agrees with the query escape decision. -/
+theorem shouldEscapeByte_query_eq (c : UInt8) :
+    shouldEscapeByte c 32 = pure (shouldEscape c .queryComponent) :=
+  escape_decision 32 .queryComponent (by decide +kernel) c
+
+set_option maxHeartbeats 5000000 in
+/-- PathEscape uses encodePathSegment, so even a slash must be escaped. -/
+theorem shouldEscapeByte_pathSegment_eq (c : UInt8) :
+    shouldEscapeByte c 2 = pure (shouldEscape c .pathSegment) :=
+  escape_decision 2 .pathSegment (by decide +kernel) c
+
+set_option maxHeartbeats 5000000 in
+theorem shouldEscapeByte.correct : shouldEscapeByte.spec := by
+  intro c mode
+  refine Std.triple_of fun h => ?_
+  rcases h with h | h
+  · have hm : mode = 32 := UInt8.toNat_inj.mp (by simp only [UInt8.reduceToNat]; omega)
+    subst mode
+    refine ⟨_, shouldEscapeByte_query_eq c, ?_⟩
+    revert c; apply allBytes; decide +kernel
+  · have hm : mode = 2 := UInt8.toNat_inj.mp (by simp only [UInt8.reduceToNat]; omega)
+    subst mode
+    refine ⟨_, shouldEscapeByte_pathSegment_eq c, ?_⟩
+    revert c; apply allBytes; decide +kernel
+go_spec shouldEscapeByte.correct
+
 end Go2Lean.Url

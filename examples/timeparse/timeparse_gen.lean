@@ -21,7 +21,7 @@ abbrev Deadline.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ Deadline s ⦃ fun _ => True ⦄
 
-/-- `func Timeout(s string, def time.Duration) time.Duration` (timeparse.go:23) -/
+/-- `func Timeout(s string, def time.Duration) time.Duration` (timeparse.go:24) -/
 def Timeout (s : GoString) («def» : Go2Lean.Duration) : GoM Go2Lean.Duration := do
   let r ← Std.timeParseDuration s
   let d : Go2Lean.Duration := r.1
@@ -35,7 +35,7 @@ abbrev Timeout.spec : Prop :=
   ∀ (s : GoString) («def» : Go2Lean.Duration),
     ⦃ True ⦄ Timeout s «def» ⦃ fun _ => True ⦄
 
-/-- `func Span(from string, to string) (time.Duration, error)` (timeparse.go:34) -/
+/-- `func Span(from string, to string) (time.Duration, error)` (timeparse.go:36) -/
 def Span («from» : GoString) (to : GoString) : GoM (Go2Lean.Duration × (Option Go2Lean.Err)) := do
   let r ← Std.timeParse (GoString.ofList [50, 48, 48, 54, 45, 48, 49, 45, 48, 50]) «from»
   let a : Go2Lean.Time := r.1
@@ -54,7 +54,7 @@ abbrev Span.spec : Prop :=
   ∀ («from» : GoString) (to : GoString),
     ⦃ True ⦄ Span «from» to ⦃ fun _ => True ⦄
 
-/-- `func Rounded(s string) time.Duration` (timeparse.go:49) -/
+/-- `func Rounded(s string) time.Duration` (timeparse.go:52) -/
 def Rounded (s : GoString) : GoM Go2Lean.Duration := do
   let r ← Std.timeParseDuration s
   let d : Go2Lean.Duration := r.1

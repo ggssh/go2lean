@@ -441,3 +441,17 @@ func MatchBytes(pattern string, b []byte) (bool, bool) {
 	}
 	return re.Match(b), re.MatchString(string(b))
 }
+
+// IsSHA checks the shape of a full commit ID.
+//
+//lean:ensures true
+func IsSHA(s string) bool {
+	return regexp.MustCompile("^[0-9A-Fa-f]{40}$").MatchString(s)
+}
+
+// IsSSH exercises an optional group and a lazy repetition in one literal.
+//
+//lean:ensures true
+func IsSSH(s string) bool {
+	return regexp.MustCompile("^(ssh://)?([^/:]*?)@[^@]+$").MatchString(s)
+}

@@ -25,4 +25,9 @@ theorem Check.correct : Check.spec := by
   go_verify [Check]
 go_spec Check.correct
 
+theorem Format.correct : Format.spec := by
+  intro x
+  go_verify [Format]
+go_spec Format.correct
+
 end examples.floatstr

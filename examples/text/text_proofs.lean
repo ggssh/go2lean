@@ -76,11 +76,8 @@ go_spec HasPrefix.correct
 theorem Index.correct : Index.spec := by
   intro s sub
   vcgen [Index]
-  all_goals
-    subst_vars
-    have := Strings.indexGo_spec s sub
-    simp only [GoString.size, Go2Lean.natCast_eq_cast] at *
-    omega
+  case vc1 r h => exact h.2.lower
+  case vc2 r h hr => simpa [GoString.size] using (h.2.found hr).1
 go_spec Index.correct
 
 theorem Cut.correct : Cut.spec := by
@@ -145,12 +142,26 @@ theorem TrimSpace.correct : TrimSpace.spec := by
   intro s
   vcgen [TrimSpace]
   all_goals subst_vars
-  · have := Strings.trimSpace_size s
-    simp only [GoString.size, Go2Lean.natCast_eq_cast] at *
-    omega
+  · go_auto
   · simp [(Strings.trimSpace_space s).1]
   · simp [(Strings.trimSpace_space s).2]
 go_spec TrimSpace.correct
+
+/-- The default proof combines the length bounds even if either trim
+does not match (#365). -/
+theorem trim_size_le (s pre suf : GoString) :
+    ⦃ True ⦄ (do
+      let t ← Std.stringsTrimPrefix s pre
+      Std.stringsTrimSuffix t suf)
+    ⦃ fun r => (r.size : Int) ≤ s.size ⦄ := by
+  go_verify []
+
+/-- An ASCII lowercasing and a replacement by a shorter string can
+precede a trim without increasing the original byte count. -/
+theorem normalize_size_le (s old new : GoString) (n : Int)
+    (ha : Strings.isAscii s.data.toList = true) (ho : old.size ≠ 0) (hn : new.size ≤ old.size) :
+    (Strings.trimSpace (Strings.replace (Strings.toLower s) old new n)).size ≤ s.size := by
+  go_auto
 
 theorem Join2.correct : Join2.spec := by
   intro a b sep

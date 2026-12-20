@@ -1,6 +1,17 @@
 package floatstr
 
-import "testing"
+import (
+	"math"
+	"strconv"
+	"testing"
+)
+
+// roundTrips checks Format for run-diff. Text preserves the sign of zero,
+// but does not distinguish the different bit patterns of NaN.
+func roundTrips(x float64, s string) bool {
+	v, err := strconv.ParseFloat(s, 64)
+	return err == nil && (math.Float64bits(v) == math.Float64bits(x) || (math.IsNaN(v) && math.IsNaN(x)))
+}
 
 func TestParse(t *testing.T) {
 	if v, ok := Parse("2.5"); !ok || v != 2.5 {

@@ -117,11 +117,7 @@ go_spec MulFull.correct
 
 theorem CleanPath.correct : CleanPath.spec := by
   intro p
-  vcgen [CleanPath]
-  go_norm
-  have := Path.clean_size p
-  simp only [GoString.size] at this
-  omega
+  go_verify [CleanPath]
 go_spec CleanPath.correct
 
 theorem JoinTwo.correct : JoinTwo.spec := by
@@ -152,10 +148,7 @@ theorem BaseDir.correct : BaseDir.spec := by
   intro p
   vcgen [BaseDir]
   go_norm
-  have := Path.base_size p
-  have := Path.dir_size p
-  simp only [GoString.size, Int.toNat_zero] at *
-  exact ⟨⟨by omega, by omega⟩, Path.isAbs_iff_int p⟩
+  exact ⟨by go_auto, Path.isAbs_iff_int p⟩
 go_spec BaseDir.correct
 
 theorem Extension.correct : Extension.spec := by
@@ -224,11 +217,7 @@ go_spec TitleOf.correct
 
 theorem FileClean.correct : FileClean.spec := by
   intro p
-  vcgen [FileClean]
-  go_norm
-  have := Path.clean_size p
-  simp only [GoString.size] at this
-  omega
+  go_verify [FileClean]
 go_spec FileClean.correct
 
 theorem FileJoin.correct : FileJoin.spec := by
@@ -259,10 +248,7 @@ theorem FileBaseDir.correct : FileBaseDir.spec := by
   intro p
   vcgen [FileBaseDir]
   go_norm
-  have := Path.base_size p
-  have := Path.dir_size p
-  simp only [GoString.size, Int.toNat_zero] at *
-  exact ⟨⟨by omega, by omega⟩, Path.isAbs_iff_int p⟩
+  exact ⟨by go_auto, Path.isAbs_iff_int p⟩
 go_spec FileBaseDir.correct
 
 theorem FileExt.correct : FileExt.spec := by

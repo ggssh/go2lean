@@ -97,9 +97,7 @@ go_spec Source.correct
 
 theorem Version.correct : Version.spec := by
   intro s
-  vcgen [Version]
-  case vc1 => decide +kernel
-  all_goals go_auto
+  go_verify [Version]
 go_spec Version.correct
 
 theorem Named.correct : Named.spec := by
@@ -125,16 +123,12 @@ go_spec Battery.correct
 
 theorem Octal.correct : Octal.spec := by
   intro s
-  vcgen [Octal]
-  case vc1 => decide +kernel
-  all_goals go_auto
+  go_verify [Octal]
 go_spec Octal.correct
 
 theorem SameName.correct : SameName.spec := by
   intro s
-  vcgen [SameName]
-  case vc1 => decide +kernel
-  all_goals go_auto
+  go_verify [SameName]
 go_spec SameName.correct
 
 theorem limitPattern.correct : limitPattern.spec := by
@@ -159,7 +153,7 @@ go_spec Split.correct
 
 theorem SplitEmpty.correct : SplitEmpty.spec := by
   intro s n
-  vcgen [SplitEmpty] <;> first | decide +kernel | simp_all
+  go_verify [SplitEmpty]
 go_spec SplitEmpty.correct
 
 theorem SplitZero.correct : SplitZero.spec := by
@@ -222,6 +216,16 @@ theorem DuplicateCapture.correct : DuplicateCapture.spec := by
   go_verify [DuplicateCapture]
 go_spec DuplicateCapture.correct
 
+theorem IsSHA.correct : IsSHA.spec := by
+  intro s
+  go_verify [IsSHA]
+go_spec IsSHA.correct
+
+theorem IsSSH.correct : IsSSH.spec := by
+  intro s
+  go_verify [IsSSH]
+go_spec IsSSH.correct
+
 end examples.regexps
 
 -- Go consumes the entire unbraced reference before deciding whether it is numeric.
@@ -244,3 +248,6 @@ end examples.regexps
 #guard match Std.regexpSubexpIndex none default with
   | .ok i => i == -1
   | _ => false
+
+-- The unmatched opening parenthesis fails the same validity check.
+example : (Re.compile (GoString.ofList [40])).toBool = false := by go_norm

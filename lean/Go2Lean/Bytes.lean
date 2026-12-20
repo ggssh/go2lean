@@ -193,18 +193,29 @@ def hasSuffix (s suf : Slice UInt8) : Bool := Strings.hasSuffix (str s) (str suf
 /-- Go `bytes.Contains(s, sub)`. -/
 def contains (s sub : Slice UInt8) : Bool := Strings.contains (str s) (str sub)
 
-/-- Go `bytes.Index(s, sep)`. -/
+/-- Go `bytes.Index(s, sep)`. Status: exact.
+[Go 1.24.11, src/bytes/bytes.go:1305–1390](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L1305-L1390) -/
 def index (s sep : Slice UInt8) : Int64 := Strings.indexGo (str s) (str sep)
 
-/-- Go [`bytes.LastIndex(s, sep)`](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L111). -/
+@[go_simp] theorem index_isFirstIndex (s sep : Slice UInt8) :
+    Strings.IsFirstIndex s.data.toList sep.data.toList (index s sep).toInt :=
+  Strings.indexGo_isFirstIndex (str s) (str sep)
+
+/-- Go `bytes.LastIndex(s, sep)`. Status: exact.
+[Go 1.24.11, src/bytes/bytes.go:111–127](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L111-L127) -/
 def lastIndex (s sep : Slice UInt8) : Int64 := Strings.lastIndexGo (str s) (str sep)
 
 @[go_simp] theorem lastIndex_isLastIndex (s sep : Slice UInt8) :
     Strings.IsLastIndex s.data.toList sep.data.toList (lastIndex s sep).toInt :=
   Strings.lastIndexGo_isLastIndex (str s) (str sep)
 
-/-- Go `bytes.IndexByte(b, c)`. -/
+/-- Go `bytes.IndexByte(b, c)`. Status: exact.
+[Go 1.24.11, src/bytes/bytes.go:97–99](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L97-L99) -/
 def indexByte (s : Slice UInt8) (c : UInt8) : Int64 := Strings.indexByteGo (str s) c
+
+@[go_simp] theorem indexByte_isFirstIndex (s : Slice UInt8) (c : UInt8) :
+    Strings.IsFirstIndex s.data.toList [c] (indexByte s c).toInt :=
+  Strings.indexByteGo_isFirstIndex (str s) c
 
 /-- Go `bytes.Count(s, sep)`. -/
 def count (s sep : Slice UInt8) : Int64 := Strings.countGo (str s) (str sep)
@@ -371,10 +382,13 @@ def bytesIndex (s sep : Slice UInt8) : GoM GoInt := stringsIndex (str s) (str se
 
 @[spec] theorem bytesIndex_spec (s sep : Slice UInt8) :
     ⦃ True ⦄ bytesIndex s sep
-    ⦃ fun r => r = Bytes.index s sep ∧ -1 ≤ r.toInt ∧ (0 ≤ r.toInt → r.toInt + sep.size ≤ s.size) ⦄ := by
+    ⦃ fun r => r = Bytes.index s sep ∧ -1 ≤ r.toInt ∧
+        (0 ≤ r.toInt → r.toInt + sep.size ≤ s.size) ∧
+        Strings.IsFirstIndex s.data.toList sep.data.toList r.toInt ⦄ := by
   have ⟨h1, h2⟩ := Strings.indexGo_spec (str s) (str sep)
   vcgen [bytesIndex, stringsIndex]
   all_goals first
+    | exact Bytes.index_isFirstIndex s sep
     | exact h1
     | exact h2 ‹_›
     | rfl
@@ -401,10 +415,12 @@ def bytesIndexByte (s : Slice UInt8) (c : UInt8) : GoM GoInt := stringsIndexByte
 @[spec] theorem bytesIndexByte_spec (s : Slice UInt8) (c : UInt8) :
     ⦃ True ⦄ bytesIndexByte s c
     ⦃ fun r => r = Bytes.indexByte s c ∧ -1 ≤ r.toInt ∧
-        (0 ≤ r.toInt → r.toInt < s.size ∧ s.at! r.toInt.toNat = c) ⦄ := by
+        (0 ≤ r.toInt → r.toInt < s.size ∧ s.at! r.toInt.toNat = c) ∧
+        Strings.IsFirstIndex s.data.toList [c] r.toInt ⦄ := by
   have ⟨h1, h2⟩ := Strings.indexByteGo_spec (str s) c
   vcgen [bytesIndexByte, stringsIndexByte]
   all_goals first
+    | exact Bytes.indexByte_isFirstIndex s c
     | exact h1
     | exact (h2 ‹_›).1
     | exact (h2 ‹_›).2

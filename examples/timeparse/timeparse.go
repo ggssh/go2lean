@@ -1,13 +1,13 @@
-// Package timeparse has time.Parse and time.ParseDuration, for go2lean issue #60. The
-// model does not parse: the value and the error are opaque, so a proof shows that the
-// code does not panic and uses the result when there is no error. The differential test
-// does not run this package.
+// Package timeparse uses time.Parse and time.ParseDuration. The model leaves
+// the results opaque. The differential test checks defaults, error paths and
+// rounding on Go's results.
 package timeparse
 
 import "time"
 
 // Deadline parses an RFC 3339 text and gives its Unix time, or 0 if the text is not valid.
 //
+//diff:holds s != "" || r0 == 0
 //lean:ensures true
 func Deadline(s string) int64 {
 	t, err := time.Parse(time.RFC3339, s)
@@ -19,6 +19,7 @@ func Deadline(s string) int64 {
 
 // Timeout parses a duration such as "1m30s", or gives the default if the text is not valid.
 //
+//diff:holds s != "" || r0 == def
 //lean:ensures true
 func Timeout(s string, def time.Duration) time.Duration {
 	d, err := time.ParseDuration(s)
@@ -30,6 +31,7 @@ func Timeout(s string, def time.Duration) time.Duration {
 
 // Span gives the time between two dates of the form 2006-01-02.
 //
+//diff:holds (r1 == nil || r0 == 0) && ((from != "" && to != "") || r1 != nil)
 //lean:ensures true
 func Span(from, to string) (time.Duration, error) {
 	a, err := time.Parse(time.DateOnly, from)
@@ -45,6 +47,7 @@ func Span(from, to string) (time.Duration, error) {
 
 // Rounded parses a duration and rounds it to the minute.
 //
+//diff:holds (s != "" || r0 == 0) && (r0 % time.Minute == 0 || r0 == math.MaxInt64 || r0 == math.MinInt64)
 //lean:ensures true
 func Rounded(s string) time.Duration {
 	d, err := time.ParseDuration(s)

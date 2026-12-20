@@ -757,6 +757,21 @@ def compile (src : GoString) : Except B Regexp :=
     else if h : ps.ncap < 2 ^ 61 then .ok ⟨src, x, ps.ncap, ps.names.reverse, h⟩
     else .error (msg "too many capture groups")
 
+open Lean Meta in
+/-- Reduce the validity check for a literal pattern before `go_norm` visits
+its bytes. Kernel reduction keeps the recursive parser out of the elaborator
+and needs no native axiom. The translator emits `default` for the empty string. -/
+dsimproc ↓ [go_simp] reduceCompileLit ((compile _).toBool) := fun e => do
+  let_expr Except.toBool _ _ r := e | return .continue
+  let_expr compile p := r | return .continue
+  if e.hasFVar || e.hasMVar then return .continue
+  unless p.isAppOf ``Inhabited.default do
+    let_expr GoString.ofList bs _ := p | return .continue
+    let some _ ← GoString.bytesLit? bs | return .continue
+  let .ok b := Kernel.whnf (← getEnv) {} e | return .continue
+  if b.isConstOf ``true || b.isConstOf ``false then return .done b
+  return .continue
+
 theorem compile_src (p : GoString) (r : Regexp) (h : compile p = .ok r) : r.src = p := by
   unfold compile at h
   simp only [] at h

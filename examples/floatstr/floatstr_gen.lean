@@ -11,7 +11,7 @@ namespace examples.floatstr
 @[go_simp] def ErrNotNumber : Option Go2Lean.Err :=
   errorsSentinel "examples.floatstr.ErrNotNumber" (GoString.ofList [110, 111, 116, 32, 97, 32, 110, 117, 109, 98, 101, 114])
 
-/-- `func Parse(s string) (float64, bool)` (floatstr.go:16) -/
+/-- `func Parse(s string) (float64, bool)` (floatstr.go:15) -/
 def Parse (s : GoString) : GoM (Float × Bool) := do
   let r ← Std.strconvParseFloat s 64
   let v : Float := r.1
@@ -39,7 +39,7 @@ abbrev ParseOr.spec : Prop :=
   ∀ (s : GoString) («def» : Float32),
     ⦃ True ⦄ ParseOr s «def» ⦃ fun _ => True ⦄
 
-/-- `func Check(s string) error` (floatstr.go:41) -/
+/-- `func Check(s string) error` (floatstr.go:42) -/
 def Check (s : GoString) : GoM (Option Go2Lean.Err) := do
   let r ← Std.strconvParseFloat s 64
   let err : (Option Go2Lean.Err) := r.2
@@ -51,5 +51,14 @@ def Check (s : GoString) : GoM (Option Go2Lean.Err) := do
 abbrev Check.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ Check s ⦃ fun result => (result = none) ∨ (errorsIs result ErrNotNumber = true) ⦄
+
+/-- `func Format(x float64) string` (floatstr.go:53) -/
+def Format (x : Float) : GoM GoString := do
+  return (← Std.strconvFormatFloat x 103 (-1) 64)
+
+/-- The contract of `Format`. -/
+abbrev Format.spec : Prop :=
+  ∀ (x : Float),
+    ⦃ True ⦄ Format x ⦃ fun _ => True ⦄
 
 end examples.floatstr

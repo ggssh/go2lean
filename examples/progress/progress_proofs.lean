@@ -69,8 +69,12 @@ a✝⁴ :
     (Strings.indexGo name (GoString.ofList [40] RecoverIndexFromNodeName._proof_1)).toInt <
       (Strings.indexGo name (GoString.ofList [58] RecoverIndexFromNodeName._proof_2)).toInt
 a✝³ a✝² : Int64
-a✝¹ : a✝³.toInt = (Strings.indexGo name (GoString.ofList [40] RecoverIndexFromNodeName._proof_1)).toInt
-a✝ : a✝².toInt = (Strings.indexGo name (GoString.ofList [58] RecoverIndexFromNodeName._proof_2)).toInt
+a✝¹ :
+  a✝³.toInt = (Strings.indexGo name (GoString.ofList [40] RecoverIndexFromNodeName._proof_1)).toInt ∧
+    Strings.IsFirstIndex name.data.toList [40] a✝³.toInt
+a✝ :
+  a✝².toInt = (Strings.indexGo name (GoString.ofList [58] RecoverIndexFromNodeName._proof_2)).toInt ∧
+    Strings.IsFirstIndex name.data.toList [58] a✝².toInt
 hbound✝³ : name.data.size < 2 ^ 63
 hbound✝² : -2 ^ 63 ≤ a✝³.toInt
 hbound✝¹ : a✝³.toInt < 2 ^ 63
@@ -268,6 +272,8 @@ theorem GenerateNodeName.correct : GenerateNodeName.spec := by
   simp only [hm, Nat.mul_zero, Nat.zero_add, Nat.mul_one] at hr
   vcgen [GenerateNodeName, RecoverIndexFromNodeName]
   all_goals go_norm
+  all_goals try have hOpen := (‹_ = _ ∧ Strings.IsFirstIndex _ [40] _›).1
+  all_goals try have hColon := (‹_ = _ ∧ Strings.IsFirstIndex _ [58] _›).1
   all_goals (try (simp; done))
   all_goals obtain ⟨⟨hn, hd⟩, hc40, hc58⟩ : ((name.data.size : Int) < 1000000000000 ∧
       (desc.data.size : Int) < 1000000000000) ∧

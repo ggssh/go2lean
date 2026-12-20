@@ -546,8 +546,14 @@ theorem lastIndexGo_spec (s sub : GoString) :
   rw [hasPrefix, List.isPrefixOf_iff_prefix, GoString.ofBytes_data (by have := s.size_lt; simp; omega)]
   exact hp
 
-/-- Go `strings.IndexByte(s, c)`: `strings.Index` of the string of one byte. -/
+/-- Go `strings.IndexByte(s, c)`: `strings.Index` of the string of one byte. Status: exact.
+[Go 1.24.11, src/internal/stringslite/strings.go:24–26](https://github.com/golang/go/blob/go1.24.11/src/internal/stringslite/strings.go#L24-L26) -/
 def indexByteGo (s : GoString) (c : UInt8) : Int64 := indexGo s (GoString.ofList [c] (by simp))
+
+@[go_simp] theorem indexByteGo_isFirstIndex (s : GoString) (c : UInt8) :
+    IsFirstIndex s.data.toList [c] (indexByteGo s c).toInt := by
+  simpa only [indexByteGo, GoString.ofList, List.toList_toArray] using
+    indexGo_isFirstIndex s (GoString.ofList [c] (by simp))
 
 /-- The result of `strings.IndexByte(s, c)` is -1, or an index of a byte `c`
 in `s`. -/
@@ -555,31 +561,15 @@ theorem indexByteGo_spec (s : GoString) (c : UInt8) :
     -1 ≤ (indexByteGo s c).toInt ∧
       (0 ≤ (indexByteGo s c).toInt → (indexByteGo s c).toInt < s.size ∧
         s.at! (indexByteGo s c).toInt.toNat = c) := by
-  have hs := s.size_lt
-  simp only [indexByteGo, indexGo]
-  split
-  · rename_i k hk
-    obtain ⟨_, _, hp, _⟩ := indexFrom_some _ _ 0 k hk
-    have hk' : (Int64.ofNat k).toInt = k := by
-      have := index_le s (GoString.ofList [c] (by simp)) k hk
-      rw [Int64.toInt_ofNat']
-      simp only [Int64.size]
-      exact Int.bmod_eq_of_le (by simp only [GoString.size] at *; omega) (by simp only [GoString.size] at *; omega)
-    rw [hk']
-    obtain ⟨t, ht⟩ := hp
-    simp only [GoString.ofList, List.toList_toArray, Nat.sub_zero, List.cons_append, List.nil_append] at ht
-    have hl := congrArg List.length ht
-    simp only [List.length_cons, List.length_drop, Array.length_toList] at hl
-    refine ⟨by omega, fun _ => ⟨by simp only [GoString.size]; omega, ?_⟩⟩
-    simp only [Int.toNat_natCast, GoString.at!]
-    have h1 : (s.data.toList.drop k)[0]? = some c := by rw [← ht]; rfl
-    rw [List.getElem?_drop, Nat.add_zero, Array.getElem?_toList] at h1
-    rw [getElem!_pos s.data k (by omega)]
-    rw [Array.getElem?_eq_getElem (by omega)] at h1
-    simpa using h1
-  · have : (-1 : Int64).toInt = -1 := by decide
-    rw [this]
-    omega
+  have h := indexByteGo_isFirstIndex s c
+  refine ⟨h.lower, fun hr => ?_⟩
+  obtain ⟨hl, t, ht⟩ := h.found hr
+  simp only [List.length_singleton, Array.length_toList] at hl
+  refine ⟨by simp only [GoString.size]; omega, ?_⟩
+  have h1 : (s.data.toList.drop (indexByteGo s c).toInt.toNat)[0]? = some c := by rw [← ht]; rfl
+  rw [List.getElem?_drop, Nat.add_zero, Array.getElem?_toList, Array.getElem?_eq_getElem (by omega)] at h1
+  rw [GoString.at!, getElem!_pos _ _ (by omega)]
+  simpa using h1
 
 /-! ### Repeat -/
 
@@ -1843,10 +1833,12 @@ def stringsIndexByte (s : GoString) (c : UInt8) : GoM GoInt := pure (Strings.ind
 @[spec] theorem stringsIndexByte_spec (s : GoString) (c : UInt8) :
     ⦃ True ⦄ stringsIndexByte s c
     ⦃ fun r => r = Strings.indexByteGo s c ∧ -1 ≤ r.toInt ∧
-        (0 ≤ r.toInt → r.toInt < s.size ∧ s.at! r.toInt.toNat = c) ⦄ := by
+        (0 ≤ r.toInt → r.toInt < s.size ∧ s.at! r.toInt.toNat = c) ∧
+        Strings.IsFirstIndex s.data.toList [c] r.toInt ⦄ := by
   have ⟨h1, h2⟩ := Strings.indexByteGo_spec s c
   vcgen [stringsIndexByte]
   all_goals first
+    | exact Strings.indexByteGo_isFirstIndex s c
     | exact (h2 ‹_›).1
     | exact (h2 ‹_›).2
     | strings_spec_close

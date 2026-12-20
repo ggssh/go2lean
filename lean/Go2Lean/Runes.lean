@@ -46,23 +46,92 @@ theorem findRune_mem (p : Int32 → Bool) (l : List (Nat × Int32)) (i : Nat) (h
 
 /-- Go `strings.IndexRune(s, r)`: the byte index of the first rune of `s` that is `r`, or -1.
 A byte that is not valid UTF-8 is the rune U+FFFD, so `IndexRune(s, utf8.RuneError)` finds
-it; a rune that is not valid is never found. -/
+it; a rune that is not valid is never found. Status: exact.
+[Go 1.24.11, src/strings/strings.go:127–197](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L127-L197) -/
 def indexRuneGo (s : GoString) (r : Int32) : GoInt :=
   idxOpt (findRune (· == r) (GoString.runesFrom s.data 0))
 
 /-- Go `strings.IndexAny(s, chars)`: the byte index of the first rune of `s` that is in
-`chars`, or -1. -/
+`chars`, or -1. Status: exact.
+[Go 1.24.11, src/strings/strings.go:201–230](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L201-L230) -/
 def indexAnyGo (s chars : GoString) : GoInt :=
   idxOpt (findRune (fun c => decide (0 ≤ (indexRuneGo chars c).toInt)) (GoString.runesFrom s.data 0))
 
 /-- Go `strings.LastIndexAny(s, chars)`: the byte index of the last rune of `s` (decoded from
-the end) that is in `chars`, or -1. -/
+the end) that is in `chars`, or -1. Status: exact.
+[Go 1.24.11, src/strings/strings.go:235–282](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L235-L282) -/
 def lastIndexAnyGo (s chars : GoString) : GoInt :=
   idxOpt (findRune (fun c => decide (0 ≤ (indexRuneGo chars c).toInt)) (lastRunesFrom s.data s.data.size))
 
 /-- Go `strings.LastIndexByte(s, c)`: the index of the last byte `c` of `s`, or -1. -/
 def lastIndexByteGo (s : GoString) (c : UInt8) : GoInt :=
   idxOpt ((List.range s.data.size).reverse.find? (fun i => s.data.getD i 0 == c))
+
+/-- On decoded (byte offset, rune) pairs, a match is first in the search
+order. The order is ascending for IndexRune and IndexAny and descending
+for LastIndexAny. The decoder also supplies U+FFFD for malformed bytes. -/
+structure IsRuneIndex (rs : List (GoInt × Int32)) (p : Int32 → Prop)
+    (before : Int → Int → Prop) (r : GoInt) : Prop where
+  lower : -1 ≤ r.toInt
+  eq_neg_one_iff : r.toInt = -1 ↔ ∀ e ∈ rs, ¬ p e.2
+  found : 0 ≤ r.toInt → ∃ c, (r, c) ∈ rs ∧ p c ∧
+    ∀ e ∈ rs, before e.1.toInt r.toInt → ¬ p e.2
+
+private theorem runeIndex_of (s : GoString) (test : Int32 → Bool)
+    (p : Int32 → Prop) (hp : ∀ c, test c = true ↔ p c) (l : List (Nat × Int32))
+    (before : Int → Int → Prop) (hasym : ∀ a b, before a b → ¬ before b a)
+    (hlt : ∀ x ∈ l, x.1 < s.size) (hw : l.Pairwise (fun x y => before x.1 y.1)) :
+    IsRuneIndex (asRunes l) p before (idxOpt (findRune test l)) := by
+  obtain ⟨⟨hl, _⟩, hn, hf⟩ := indexFunc_post s test l before hasym hlt hw
+  refine ⟨hl, ⟨?_, ?_⟩, ?_⟩
+  · intro h e he hmatch
+    exact Bool.false_ne_true ((hn h e he).symm.trans ((hp _).mpr hmatch))
+  · intro h
+    have : ¬ 0 ≤ (idxOpt (findRune test l)).toInt := by
+      intro hpos
+      obtain ⟨c, hc, ht, _⟩ := hf hpos
+      exact h _ hc ((hp c).mp ht)
+    omega
+  · intro h
+    obtain ⟨c, hc, ht, hfirst⟩ := hf h
+    refine ⟨c, hc, (hp c).mp ht, fun e he hb hmatch => ?_⟩
+    exact Bool.false_ne_true ((hfirst e he hb).symm.trans ((hp _).mpr hmatch))
+
+@[go_simp] theorem indexRuneGo_spec (s : GoString) (r : Int32) :
+    IsRuneIndex s.runes (· = r) (· < ·) (indexRuneGo s r) :=
+  runeIndex_of s (· == r) (· = r) (by simp) (GoString.runesFrom s.data 0) (· < ·)
+    (fun a b h h' => by omega) (fun x hx => (runesFrom_lt _ _ x hx).2)
+    ((runesFrom_pairwise _ _).imp (fun h => by exact_mod_cast h))
+
+/-- Membership is in the decoded rune list, including malformed bytes. -/
+def inRunes (chars : GoString) (c : Int32) : Prop := ∃ i, (i, c) ∈ chars.runes
+
+theorem indexRuneGo_nonneg_iff (chars : GoString) (c : Int32) :
+    0 ≤ (indexRuneGo chars c).toInt ↔ inRunes chars c := by
+  have h := indexRuneGo_spec chars c
+  constructor
+  · intro hpos
+    obtain ⟨_, hm, rfl, _⟩ := h.found hpos
+    exact ⟨_, hm⟩
+  · rintro ⟨i, hi⟩
+    have hn : (indexRuneGo chars c).toInt ≠ -1 :=
+      fun he => h.eq_neg_one_iff.mp he (i, c) hi rfl
+    have := h.lower
+    omega
+
+@[go_simp] theorem indexAnyGo_spec (s chars : GoString) :
+    IsRuneIndex s.runes (inRunes chars) (· < ·) (indexAnyGo s chars) :=
+  runeIndex_of s (fun c => decide (0 ≤ (indexRuneGo chars c).toInt)) (inRunes chars)
+    (by simp [indexRuneGo_nonneg_iff]) (GoString.runesFrom s.data 0) (· < ·)
+    (fun a b h h' => by omega) (fun x hx => (runesFrom_lt _ _ x hx).2)
+    ((runesFrom_pairwise _ _).imp (fun h => by exact_mod_cast h))
+
+@[go_simp] theorem lastIndexAnyGo_spec (s chars : GoString) :
+    IsRuneIndex (lastRunes s) (inRunes chars) (· > ·) (lastIndexAnyGo s chars) :=
+  runeIndex_of s (fun c => decide (0 ≤ (indexRuneGo chars c).toInt)) (inRunes chars)
+    (by simp [indexRuneGo_nonneg_iff]) (lastRunesFrom s.data s.data.size) (· > ·)
+    (fun a b h h' => by omega) (fun x hx => lastRunesFrom_lt _ _ x hx)
+    ((lastRunesFrom_pairwise _ _).imp (fun h => by exact_mod_cast h))
 
 theorem indexRuneGo_bounds (s : GoString) (r : Int32) :
     -1 ≤ (indexRuneGo s r).toInt ∧ (indexRuneGo s r).toInt < s.size :=
@@ -98,15 +167,10 @@ def stringsIndexRune (s : GoString) (r : Int32) : GoM GoInt := pure (Strings.ind
 
 @[spec] theorem stringsIndexRune_spec (s : GoString) (r : Int32) :
     ⦃ True ⦄ stringsIndexRune s r
-    ⦃ fun x => x = Strings.indexRuneGo s r ∧ -1 ≤ x.toInt ∧ x.toInt < s.size ⦄ := by
-  have := Strings.indexRuneGo_bounds s r
-  vcgen [stringsIndexRune]
-  all_goals first
-    | exact ⟨rfl, this⟩
-    | exact this
-    | exact this.1
-    | exact this.2
-    | rfl
+    ⦃ fun x => x = Strings.indexRuneGo s r ∧ -1 ≤ x.toInt ∧ x.toInt < s.size ∧
+        Strings.IsRuneIndex s.runes (· = r) (· < ·) x ⦄ := by
+  have h := Strings.indexRuneGo_bounds s r
+  exact triple_of fun _ => ⟨_, rfl, rfl, h.1, h.2, Strings.indexRuneGo_spec s r⟩
 
 /-- Go `strings.ContainsRune(s, r)`. -/
 def stringsContainsRune (s : GoString) (r : Int32) : GoM Bool :=
@@ -121,15 +185,10 @@ def stringsIndexAny (s chars : GoString) : GoM GoInt := pure (Strings.indexAnyGo
 
 @[spec] theorem stringsIndexAny_spec (s chars : GoString) :
     ⦃ True ⦄ stringsIndexAny s chars
-    ⦃ fun x => x = Strings.indexAnyGo s chars ∧ -1 ≤ x.toInt ∧ x.toInt < s.size ⦄ := by
-  have := Strings.indexAnyGo_bounds s chars
-  vcgen [stringsIndexAny]
-  all_goals first
-    | exact ⟨rfl, this⟩
-    | exact this
-    | exact this.1
-    | exact this.2
-    | rfl
+    ⦃ fun x => x = Strings.indexAnyGo s chars ∧ -1 ≤ x.toInt ∧ x.toInt < s.size ∧
+        Strings.IsRuneIndex s.runes (Strings.inRunes chars) (· < ·) x ⦄ := by
+  have h := Strings.indexAnyGo_bounds s chars
+  exact triple_of fun _ => ⟨_, rfl, rfl, h.1, h.2, Strings.indexAnyGo_spec s chars⟩
 
 /-- Go `strings.ContainsAny(s, chars)`. -/
 def stringsContainsAny (s chars : GoString) : GoM Bool :=
@@ -144,15 +203,10 @@ def stringsLastIndexAny (s chars : GoString) : GoM GoInt := pure (Strings.lastIn
 
 @[spec] theorem stringsLastIndexAny_spec (s chars : GoString) :
     ⦃ True ⦄ stringsLastIndexAny s chars
-    ⦃ fun x => x = Strings.lastIndexAnyGo s chars ∧ -1 ≤ x.toInt ∧ x.toInt < s.size ⦄ := by
-  have := Strings.lastIndexAnyGo_bounds s chars
-  vcgen [stringsLastIndexAny]
-  all_goals first
-    | exact ⟨rfl, this⟩
-    | exact this
-    | exact this.1
-    | exact this.2
-    | rfl
+    ⦃ fun x => x = Strings.lastIndexAnyGo s chars ∧ -1 ≤ x.toInt ∧ x.toInt < s.size ∧
+        Strings.IsRuneIndex (Strings.lastRunes s) (Strings.inRunes chars) (· > ·) x ⦄ := by
+  have h := Strings.lastIndexAnyGo_bounds s chars
+  exact triple_of fun _ => ⟨_, rfl, rfl, h.1, h.2, Strings.lastIndexAnyGo_spec s chars⟩
 
 /-- Go `strings.LastIndexByte(s, c)`. -/
 def stringsLastIndexByte (s : GoString) (c : UInt8) : GoM GoInt := pure (Strings.lastIndexByteGo s c)
@@ -203,20 +257,15 @@ def stringsCutSuffix (s suf : GoString) : GoM (GoString × Bool) :=
     ⦃ fun r => r = (Strings.trimSuffix s suf, Strings.hasSuffix s suf) ⦄ := by
   vcgen [stringsCutSuffix]
 
-/-- Go `bytes.IndexRune(s, r)`. -/
+/-- Go `bytes.IndexRune(s, r)`. Status: exact.
+[Go 1.24.11, src/bytes/bytes.go:139–215](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L139-L215) -/
 def bytesIndexRune (s : Slice UInt8) (r : Int32) : GoM GoInt := stringsIndexRune (Bytes.str s) r
 
 @[spec] theorem bytesIndexRune_spec (s : Slice UInt8) (r : Int32) :
     ⦃ True ⦄ bytesIndexRune s r
-    ⦃ fun x => x = Strings.indexRuneGo (Bytes.str s) r ∧ -1 ≤ x.toInt ∧ x.toInt < s.size ⦄ := by
-  have := Strings.indexRuneGo_bounds (Bytes.str s) r
-  vcgen [bytesIndexRune, stringsIndexRune]
-  all_goals first
-    | exact ⟨rfl, this⟩
-    | exact this
-    | exact this.1
-    | exact this.2
-    | rfl
+    ⦃ fun x => x = Strings.indexRuneGo (Bytes.str s) r ∧ -1 ≤ x.toInt ∧ x.toInt < s.size ∧
+        Strings.IsRuneIndex (Bytes.str s).runes (· = r) (· < ·) x ⦄ :=
+  stringsIndexRune_spec (Bytes.str s) r
 
 /-- Go `bytes.ContainsRune(s, r)`. -/
 def bytesContainsRune (s : Slice UInt8) (r : Int32) : GoM Bool := stringsContainsRune (Bytes.str s) r
@@ -225,20 +274,15 @@ def bytesContainsRune (s : Slice UInt8) (r : Int32) : GoM Bool := stringsContain
     ⦃ True ⦄ bytesContainsRune s r ⦃ fun x => x = decide (0 ≤ (Strings.indexRuneGo (Bytes.str s) r).toInt) ⦄ := by
   vcgen [bytesContainsRune, stringsContainsRune]
 
-/-- Go `bytes.IndexAny(s, chars)`: `chars` is a string. -/
+/-- Go `bytes.IndexAny(s, chars)`: `chars` is a string. Status: exact.
+[Go 1.24.11, src/bytes/bytes.go:221–293](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L221-L293) -/
 def bytesIndexAny (s : Slice UInt8) (chars : GoString) : GoM GoInt := stringsIndexAny (Bytes.str s) chars
 
 @[spec] theorem bytesIndexAny_spec (s : Slice UInt8) (chars : GoString) :
     ⦃ True ⦄ bytesIndexAny s chars
-    ⦃ fun x => x = Strings.indexAnyGo (Bytes.str s) chars ∧ -1 ≤ x.toInt ∧ x.toInt < s.size ⦄ := by
-  have := Strings.indexAnyGo_bounds (Bytes.str s) chars
-  vcgen [bytesIndexAny, stringsIndexAny]
-  all_goals first
-    | exact ⟨rfl, this⟩
-    | exact this
-    | exact this.1
-    | exact this.2
-    | rfl
+    ⦃ fun x => x = Strings.indexAnyGo (Bytes.str s) chars ∧ -1 ≤ x.toInt ∧ x.toInt < s.size ∧
+        Strings.IsRuneIndex (Bytes.str s).runes (Strings.inRunes chars) (· < ·) x ⦄ :=
+  stringsIndexAny_spec (Bytes.str s) chars
 
 /-- Go `bytes.ContainsAny(s, chars)`. -/
 def bytesContainsAny (s : Slice UInt8) (chars : GoString) : GoM Bool := stringsContainsAny (Bytes.str s) chars
@@ -247,20 +291,15 @@ def bytesContainsAny (s : Slice UInt8) (chars : GoString) : GoM Bool := stringsC
     ⦃ True ⦄ bytesContainsAny s chars ⦃ fun x => x = decide (0 ≤ (Strings.indexAnyGo (Bytes.str s) chars).toInt) ⦄ := by
   vcgen [bytesContainsAny, stringsContainsAny]
 
-/-- Go `bytes.LastIndexAny(s, chars)`. -/
+/-- Go `bytes.LastIndexAny(s, chars)`. Status: exact.
+[Go 1.24.11, src/bytes/bytes.go:299–377](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L299-L377) -/
 def bytesLastIndexAny (s : Slice UInt8) (chars : GoString) : GoM GoInt := stringsLastIndexAny (Bytes.str s) chars
 
 @[spec] theorem bytesLastIndexAny_spec (s : Slice UInt8) (chars : GoString) :
     ⦃ True ⦄ bytesLastIndexAny s chars
-    ⦃ fun x => x = Strings.lastIndexAnyGo (Bytes.str s) chars ∧ -1 ≤ x.toInt ∧ x.toInt < s.size ⦄ := by
-  have := Strings.lastIndexAnyGo_bounds (Bytes.str s) chars
-  vcgen [bytesLastIndexAny, stringsLastIndexAny]
-  all_goals first
-    | exact ⟨rfl, this⟩
-    | exact this
-    | exact this.1
-    | exact this.2
-    | rfl
+    ⦃ fun x => x = Strings.lastIndexAnyGo (Bytes.str s) chars ∧ -1 ≤ x.toInt ∧ x.toInt < s.size ∧
+        Strings.IsRuneIndex (Strings.lastRunes (Bytes.str s)) (Strings.inRunes chars) (· > ·) x ⦄ :=
+  stringsLastIndexAny_spec (Bytes.str s) chars
 
 /-- Go `bytes.LastIndexByte(s, c)`. -/
 def bytesLastIndexByte (s : Slice UInt8) (c : UInt8) : GoM GoInt := stringsLastIndexByte (Bytes.str s) c

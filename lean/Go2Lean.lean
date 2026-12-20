@@ -32,6 +32,7 @@ import Go2Lean.Regexp
 import Go2Lean.Float
 import Go2Lean.Time
 import Go2Lean.Path
+import Go2Lean.StringBounds
 import Go2Lean.Conc
 import Go2Lean.Slice
 import Go2Lean.Map

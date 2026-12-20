@@ -82,7 +82,13 @@ go_spec Step32.correct
 
 theorem Special.correct : Special.spec := by
   intro x n
-  go_verify [Special]
+  vcgen [Special]
+  all_goals rfl
 go_spec Special.correct
+
+theorem SpecialCount.correct : SpecialCount.spec := by
+  intro x n
+  go_verify [SpecialCount]
+go_spec SpecialCount.correct
 
 end examples.mathfuncs

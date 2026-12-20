@@ -1,6 +1,7 @@
 package url
 
 import (
+	"fmt"
 	"net/url"
 	"os"
 	"testing"
@@ -25,6 +26,35 @@ func TestSameAsStd(t *testing.T) {
 				if len(want) != 1 || got != want[0] {
 					t.Fatalf("%q: decoded byte = %#x, standard library result = %q", s, got, want)
 				}
+			}
+		}
+	}
+}
+
+// TestEscapeDecisions compares every byte, including invalid UTF-8, with
+// the public APIs. A query space is escaped as "+" rather than "%20".
+func TestEscapeDecisions(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		mode   encoding
+		escape func(string) string
+	}{
+		{"QueryEscape", encodeQueryComponent, url.QueryEscape},
+		{"PathEscape", encodePathSegment, url.PathEscape},
+	} {
+		for i := range 256 {
+			c := byte(i)
+			s := string([]byte{c})
+			got := s
+			if shouldEscapeByte(c, tc.mode) {
+				if tc.mode == encodeQueryComponent && c == ' ' {
+					got = "+"
+				} else {
+					got = fmt.Sprintf("%%%02X", c)
+				}
+			}
+			if want := tc.escape(s); got != want {
+				t.Errorf("%s(%q): got %q, want %q", tc.name, s, got, want)
 			}
 		}
 	}
