@@ -418,7 +418,7 @@ path/filepath.Dir	modelled	exact	Path.lean:pathDir	Unix only, cleaned directory 
 path/filepath.Ext	modelled	exact	Path.lean:pathExt	Unix only, last dot suffix in final component
 path/filepath.FromSlash	modelled	exact	Path.lean:filepathSlash	Unix only, slash is already the native separator
 path/filepath.IsAbs	modelled	exact	Path.lean:pathIsAbs	Unix only, leading slash test
-path/filepath.Join	modelled	assumption	Path.lean:pathJoin	Unix only, bounded length sum and count until distinct overflow dispatch (#498)
+path/filepath.Join	modelled	exact	Path.lean:filepathJoin	Unix only, own dispatch apart from path.Join, panics on strings.Join length overflow
 path/filepath.Split	modelled	exact	Path.lean:pathSplit	Unix only, splits after last slash, retaining directory separator
 path/filepath.ToSlash	modelled	exact	Path.lean:filepathSlash	Unix only, native separator is already slash
 regexp.Compile	modelled	assumption	Regexp.lean:regexpCompile	Supported syntax up to 1000 bytes, compile errors omit pattern fragment

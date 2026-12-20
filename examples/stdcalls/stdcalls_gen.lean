@@ -206,7 +206,7 @@ abbrev FileClean.spec : Prop :=
 
 /-- `func FileJoin(dir string, name string) string` (filepath.go:18) -/
 def FileJoin (dir : GoString) (name : GoString) : GoM GoString := do
-  return (← Std.pathJoin (Slice.ofList [dir, name] : (Slice GoString)))
+  return (← Std.filepathJoin (Slice.ofList [dir, name] : (Slice GoString)))
 
 /-- The contract of `FileJoin`. -/
 abbrev FileJoin.spec : Prop :=
@@ -215,7 +215,7 @@ abbrev FileJoin.spec : Prop :=
 
 /-- `func FileJoinAll(parts []string) string` (filepath.go:27) -/
 def FileJoinAll (parts : (Slice GoString)) : GoM GoString := do
-  return (← Std.pathJoin parts)
+  return (← Std.filepathJoin parts)
 
 /-- The contract of `FileJoinAll`. -/
 abbrev FileJoinAll.spec : Prop :=
