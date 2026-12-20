@@ -119,13 +119,13 @@ abbrev double.spec : Prop :=
     ⦃ True ⦄ double x ⦃ fun _ => True ⦄
 
 /-- `func Ref() bool` (input.go:26) -/
-def Ref : GoM Bool := do
+def Ref' : GoM Bool := do
   let f : (Option (Int64 → GoM Int64)) := some double
   return f.isSome
 
 /-- The contract of `Ref`. -/
-abbrev Ref.spec : Prop :=
-  ⦃ True ⦄ Ref ⦃ fun _ => True ⦄
+abbrev Ref'.spec : Prop :=
+  ⦃ True ⦄ Ref' ⦃ fun _ => True ⦄
 
 /-- `func Default(f func(int) int, x int) int` (input.go:31) -/
 def Default (f : (Option (Int64 → GoM Int64))) (x : Int64) : GoM Int64 := do

@@ -56,9 +56,9 @@ abbrev Pipeline.spec : Prop :=
     ⦃ (0 ≤ x.toInt) ∧ (x.toInt ≤ 1000) ⦄ Pipeline x usePre usePost ⦃ fun result => (((usePre = true) ∧ (usePost = true)) → (result.toInt = ((2 * x.toInt) + 1))) ∧ (((usePre = true) ∧ (¬ (usePost = true))) → (result.toInt = (2 * x.toInt))) ∧ (((¬ (usePre = true)) ∧ (usePost = true)) → (result.toInt = (x.toInt + 1))) ∧ (((¬ (usePre = true)) ∧ (¬ (usePost = true))) → (result.toInt = x.toInt)) ⦄
 
 /-- `func OrDefault(set bool, x int) int` (funcnil.go:45) -/
-def OrDefault (set : Bool) (x : Int64) : GoM Int64 := do
+def OrDefault (set' : Bool) (x : Int64) : GoM Int64 := do
   let mut f : (Option (Int64 → GoM Int64)) := none
-  if set then
+  if set' then
     f := some inc
   if f.isNone then
     f := some double
@@ -66,8 +66,8 @@ def OrDefault (set : Bool) (x : Int64) : GoM Int64 := do
 
 /-- The contract of `OrDefault`. -/
 abbrev OrDefault.spec : Prop :=
-  ∀ (set : Bool) (x : Int64),
-    ⦃ (0 ≤ x.toInt) ∧ (x.toInt ≤ 1000) ⦄ OrDefault set x ⦃ fun result => ((set = true) → (result.toInt = (x.toInt + 1))) ∧ ((¬ (set = true)) → (result.toInt = (2 * x.toInt))) ⦄
+  ∀ (set' : Bool) (x : Int64),
+    ⦃ (0 ≤ x.toInt) ∧ (x.toInt ≤ 1000) ⦄ OrDefault set' x ⦃ fun result => ((set' = true) → (result.toInt = (x.toInt + 1))) ∧ ((¬ (set' = true)) → (result.toInt = (2 * x.toInt))) ⦄
 
 /-- `func Lookup(k int, x int) int` (funcnil.go:63) -/
 def Lookup (k : Int64) (x : Int64) : GoM Int64 := do

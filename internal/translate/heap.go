@@ -710,7 +710,7 @@ func (f *funcCtx) heapAssign(l ast.Expr, value string, ind int) bool {
 				t.heapNeeds(x, "a write through a pointer that is not //lean:heap in a //lean:heap node")
 				return true
 			}
-			steps = append(steps, step{kind: 'f', name: leanName(x.Sel.Name)})
+			steps = append(steps, step{kind: 'f', name: leanField(x.Sel.Name)})
 		case *ast.StarExpr:
 			// *p = v: the whole node.
 		case *ast.IndexExpr:
@@ -815,7 +815,7 @@ func (f *funcCtx) heapMeasure(obj types.Object, tn *types.Named, at ast.Node) (s
 	if field == "" {
 		return "", false
 	}
-	return fmt.Sprintf("((_h.%s.length %s.%s %s : Nat) : Int)", storeField(tn.Obj()), t.typeRef(tn.Obj().Name()), leanName(field), n), true
+	return fmt.Sprintf("((_h.%s.length %s.%s %s : Nat) : Int)", storeField(tn.Obj()), t.typeRef(tn.Obj().Name()), leanField(field), n), true
 }
 
 // throughHeap tells if a place is in the heap: its path reads a node
@@ -1094,7 +1094,7 @@ func (t *translator) frameText(eff *heapEffect, io bool, now, old string) []stri
 			if eff.writes[tn][f.Name()] {
 				continue
 			}
-			same = append(same, fmt.Sprintf("(%s.%s.read r).%s = (%s.%s.read r).%s", now, fld, leanName(f.Name()), old, fld, leanName(f.Name())))
+			same = append(same, fmt.Sprintf("(%s.%s.read r).%s = (%s.%s.read r).%s", now, fld, leanField(f.Name()), old, fld, leanField(f.Name())))
 		}
 		if len(same) > 0 {
 			out = append(out, "(∀ r, "+strings.Join(same, " ∧ ")+")")

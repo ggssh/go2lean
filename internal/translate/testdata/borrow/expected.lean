@@ -48,15 +48,15 @@ abbrev fill.spec : Prop :=
     ⦃ True ⦄ fill a v ⦃ fun _ => True ⦄
 
 /-- `func set(c *Config, n int)` (input.go:28) -/
-def set (c : (Option Config)) (n : Int64) : GoM (Option Config) := do
+def set' (c : (Option Config)) (n : Int64) : GoM (Option Config) := do
   let mut c_1 := c
   c_1 ← Ptr.modify c_1 (fun s0 => pure { s0 with N := n })
   return c_1
 
 /-- The contract of `set`. -/
-abbrev set.spec : Prop :=
+abbrev set'.spec : Prop :=
   ∀ (c : (Option Config)) (n : Int64),
-    ⦃ True ⦄ set c n ⦃ fun _ => True ⦄
+    ⦃ True ⦄ set' c n ⦃ fun _ => True ⦄
 
 /-- `func (c *Config) Bump()` (input.go:32) -/
 def Config.Bump (c : (Option Config)) : GoM (Option Config) := do
@@ -115,9 +115,9 @@ abbrev Part.spec : Prop :=
 def Addr (g : (Option Grid)) : GoM (Int64 × (Option Grid)) := do
   let mut g_1 := g
   let mut c : Config := {}
-  let r ← set (some c) 3
+  let r ← set' (some c) 3
   c := r.getD default
-  let r_1 ← set (some ((← Ptr.get ((← Ptr.get g_1).box)).conf)) 4
+  let r_1 ← set' (some ((← Ptr.get ((← Ptr.get g_1).box)).conf)) 4
   g_1 ← Ptr.modify g_1 (fun s0 => (do return { s0 with box := (← Ptr.modify s0.box (fun s2 => pure { s2 with conf := r_1.getD default })) }))
   return (c.N, g_1)
 

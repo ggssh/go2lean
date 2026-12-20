@@ -2114,7 +2114,7 @@ func (t *translator) structDecl(s *ast.TypeSpec) string {
 			continue
 		}
 		ty := t.leanType(f.Type(), s)
-		fmt.Fprintf(&b, "  %s : %s := %s\n", leanName(f.Name()), ty, t.zero(f.Type(), s))
+		fmt.Fprintf(&b, "  %s : %s := %s\n", leanField(f.Name()), ty, t.zero(f.Type(), s))
 	}
 	// Lean derives Inhabited from the `default` of the field types, which is
 	// not the zero value of a field of a fixed array type (issue #388). Such

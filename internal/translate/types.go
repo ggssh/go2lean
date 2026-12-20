@@ -404,6 +404,28 @@ func leanName(s string) string {
 	if leanKeywords[s] || !plainLeanIdent(s) {
 		return "«" + s + "»"
 	}
+	if leanReserved[s] {
+		return s + "'" // see LeanReservedNames (issues #390, #549)
+	}
+	return s
+}
+
+// leanField is the Lean name of a field of a struct. It is leanName, with the
+// prime of LeanReservedNames only for the names that a structure can read in
+// its own fields and defaults: the types (a field `Int64` hides the type of
+// the field after it: `zb : Int64 := 0` is "type expected") and `none`, `some`
+// and the values of a default. The other names of the list (`get`, `max`,
+// `Err`, ...) are fields as they are: a field is a name of the namespace of its
+// struct (`T.get`), a field `Err` or `max` is common, and the library names
+// that its methods use are not read as the field, or are a type error if they
+// are. `Err` is written `Go2Lean.Err` in a structure.
+func leanField(s string) string {
+	if leanKeywords[s] || !plainLeanIdent(s) {
+		return "«" + s + "»"
+	}
+	if leanReserved[s] && s != "Err" && (s[0] >= 'A' && s[0] <= 'Z' || s == "none" || s == "some" || s == "true" || s == "false") {
+		return s + "'"
+	}
 	return s
 }
 

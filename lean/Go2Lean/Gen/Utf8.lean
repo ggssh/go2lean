@@ -143,8 +143,8 @@ def decodeRuneInStringSlow (s : GoString) : GoM (Int32 × Int64) := do
   let n : Int64 := s.len
   if n < 1 then
     return (65533, 0)
-  let s0 : UInt8 := (← s.get 0)
-  let x : UInt8 := (← first.get (conv s0 : Int64))
+  let s0_1 : UInt8 := (← s.get 0)
+  let x : UInt8 := (← first.get (conv s0_1 : Int64))
   if x ≥ 240 then
     let mask : Int32 := ((conv x : Int32) <<< 31) >>> 31
     return ((((conv (← s.get 0) : Int32) &&& ~~~mask) ||| ((65533 : Int32) &&& mask)), 1)
@@ -152,20 +152,20 @@ def decodeRuneInStringSlow (s : GoString) : GoM (Int32 × Int64) := do
   let accept : acceptRange := (← acceptRanges.get (conv (x >>> 4) : Int64))
   if n < sz then
     return (65533, 1)
-  let s1 : UInt8 := (← s.get 1)
-  if (s1 < accept.lo) ∨ (accept.hi < s1) then
+  let s1_1 : UInt8 := (← s.get 1)
+  if (s1_1 < accept.lo) ∨ (accept.hi < s1_1) then
     return (65533, 1)
   if sz ≤ 2 then
-    return ((((conv (s0 &&& (31 : UInt8)) : Int32) <<< 6) ||| (conv (s1 &&& (63 : UInt8)) : Int32)), 2)
-  let s2 : UInt8 := (← s.get 2)
-  if (s2 < 128) ∨ (191 < s2) then
+    return ((((conv (s0_1 &&& (31 : UInt8)) : Int32) <<< 6) ||| (conv (s1_1 &&& (63 : UInt8)) : Int32)), 2)
+  let s2_1 : UInt8 := (← s.get 2)
+  if (s2_1 < 128) ∨ (191 < s2_1) then
     return (65533, 1)
   if sz ≤ 3 then
-    return (((((conv (s0 &&& (15 : UInt8)) : Int32) <<< 12) ||| ((conv (s1 &&& (63 : UInt8)) : Int32) <<< 6)) ||| (conv (s2 &&& (63 : UInt8)) : Int32)), 3)
-  let s3 : UInt8 := (← s.get 3)
-  if (s3 < 128) ∨ (191 < s3) then
+    return (((((conv (s0_1 &&& (15 : UInt8)) : Int32) <<< 12) ||| ((conv (s1_1 &&& (63 : UInt8)) : Int32) <<< 6)) ||| (conv (s2_1 &&& (63 : UInt8)) : Int32)), 3)
+  let s3_1 : UInt8 := (← s.get 3)
+  if (s3_1 < 128) ∨ (191 < s3_1) then
     return (65533, 1)
-  return ((((((conv (s0 &&& (7 : UInt8)) : Int32) <<< 18) ||| ((conv (s1 &&& (63 : UInt8)) : Int32) <<< 12)) ||| ((conv (s2 &&& (63 : UInt8)) : Int32) <<< 6)) ||| (conv (s3 &&& (63 : UInt8)) : Int32)), 4)
+  return ((((((conv (s0_1 &&& (7 : UInt8)) : Int32) <<< 18) ||| ((conv (s1_1 &&& (63 : UInt8)) : Int32) <<< 12)) ||| ((conv (s2_1 &&& (63 : UInt8)) : Int32) <<< 6)) ||| (conv (s3_1 &&& (63 : UInt8)) : Int32)), 4)
 
 /-- The contract of `decodeRuneInStringSlow`. -/
 abbrev decodeRuneInStringSlow.spec : Prop :=
@@ -505,8 +505,8 @@ def ValidString (s : GoString) : GoM Bool := do
       (done → ret = none → ¬ (s_1.len > 0))
     decreasing (s_1.size : Int).toNat
   do
-    let s0 : UInt8 := (← s_1.get 0)
-    if s0 < 128 then
+    let s0_1 : UInt8 := (← s_1.get 0)
+    if s0_1 < 128 then
       s_1 := (← s_1.slice 1 s_1.len)
       if (← if (s_1.len > 8) then (do return decide (((← word_string s_1) &&& (9259542123273814144 : UInt64)) = 0)) else pure false) then
         s_1 := (← s_1.slice 8 s_1.len)
@@ -522,7 +522,7 @@ def ValidString (s : GoString) : GoM Bool := do
               break
             s_1 := (← s_1.slice 32 s_1.len)
       continue
-    let x : UInt8 := (← first.get (conv s0 : Int64))
+    let x : UInt8 := (← first.get (conv s0_1 : Int64))
     let size : Int64 := (conv (x &&& (7 : UInt8)) : Int64)
     let accept : acceptRange := (← acceptRanges.get (conv (x >>> 4) : Int64))
     if size = 2 then

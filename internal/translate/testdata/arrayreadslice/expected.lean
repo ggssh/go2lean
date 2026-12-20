@@ -26,16 +26,16 @@ abbrev encodeHex.spec : Prop :=
     ⦃ True ⦄ encodeHex dst uuid ⦃ fun _ => True ⦄
 
 /-- `func (uuid UUID) String() string` (input.go:16) -/
-def UUID.String (uuid : UUID) : GoM GoString := do
+def UUID.String' (uuid : UUID) : GoM GoString := do
   let mut buf : (Slice UInt8) := Slice.ofList (List.replicate 36 0)
   let r ← encodeHex (← buf.extract 0 buf.len) uuid
   buf := (← buf.splice 0 buf.len r)
   return GoString.ofSlice (← buf.slice 0 buf.len)
 
 /-- The contract of `String`. -/
-abbrev UUID.String.spec : Prop :=
+abbrev UUID.String'.spec : Prop :=
   ∀ (uuid : UUID),
-    ⦃ True ⦄ UUID.String uuid ⦃ fun _ => True ⦄
+    ⦃ True ⦄ UUID.String' uuid ⦃ fun _ => True ⦄
 
 /-- `func Len(r io.Reader) (int, error)` (input.go:22) -/
 def Len (r : Go2Lean.Reader) : GoIO (Int64 × (Option Go2Lean.Err)) := do

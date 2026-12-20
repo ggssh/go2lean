@@ -188,7 +188,7 @@ func (f *funcCtx) expr(e ast.Expr) val {
 				// The fields of Lean's NetInterface start with a lower case letter (Net.lean).
 				return val{s: atom(x) + "." + netInterfaceField(e.Sel.Name)}
 			}
-			return val{s: atom(x) + "." + leanName(e.Sel.Name)}
+			return val{s: atom(x) + "." + leanField(e.Sel.Name)}
 		}
 		if l, ok := t.sysVar(e); ok {
 			return val{s: l}
@@ -1171,9 +1171,9 @@ func (f *funcCtx) compositeLitOf(e *ast.CompositeLit, ty types.Type) string {
 			if v, ok := t.info.Uses[id].(*types.Var); ok {
 				ft = v.Type()
 			}
-			fields = append(fields, leanName(id.Name)+" := "+fieldValue(kv.Value, ft))
+			fields = append(fields, leanField(id.Name)+" := "+fieldValue(kv.Value, ft))
 		} else {
-			fields = append(fields, leanName(st.Field(i).Name())+" := "+fieldValue(el, st.Field(i).Type()))
+			fields = append(fields, leanField(st.Field(i).Name())+" := "+fieldValue(el, st.Field(i).Type()))
 		}
 	}
 	for _, fd := range fields[:len(fields)-1] {

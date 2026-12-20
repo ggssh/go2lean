@@ -187,13 +187,13 @@ abbrev WriteArrayField.spec : Prop :=
     ⦃ True ⦄ WriteArrayField t ⦃ fun _ => True ⦄
 
 /-- `func get(p *N) int` (input.go:94) -/
-def get (p : (Option N)) : GoM Int64 := do
+def get' (p : (Option N)) : GoM Int64 := do
   return (← Ptr.get p).x
 
 /-- The contract of `get`. -/
-abbrev get.spec : Prop :=
+abbrev get'.spec : Prop :=
   ∀ (p : (Option N)),
-    ⦃ True ⦄ get p ⦃ fun _ => True ⦄
+    ⦃ True ⦄ get' p ⦃ fun _ => True ⦄
 
 /-- `func ReadPtrs(t *T) int` (input.go:84) -/
 def ReadPtrs (t : (Option T)) : GoM Int64 := do
@@ -211,7 +211,7 @@ def ReadPtrs (t : (Option T)) : GoM Int64 := do
     let v : (Option N) := (← xs.get i)
     i := i + 1
     if v.isSome then
-      s := s + (((← Ptr.get v).x) + (← get v))
+      s := s + (((← Ptr.get v).x) + (← get' v))
   return s
 
 /-- The contract of `ReadPtrs`. -/

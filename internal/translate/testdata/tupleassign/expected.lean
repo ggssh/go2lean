@@ -153,7 +153,7 @@ abbrev ElemField.spec : Prop :=
     ⦃ True ⦄ ElemField a i ⦃ fun _ => True ⦄
 
 /-- `func Ptr(p *int, q *int)` (input.go:65) -/
-def Ptr (p : (Option Int64)) (q : (Option Int64)) : GoM ((Option Int64) × (Option Int64)) := do
+def Ptr' (p : (Option Int64)) (q : (Option Int64)) : GoM ((Option Int64) × (Option Int64)) := do
   let mut p_1 := p
   let mut q_1 := q
   let t := (← Ptr.get q_1)
@@ -163,8 +163,8 @@ def Ptr (p : (Option Int64)) (q : (Option Int64)) : GoM ((Option Int64) × (Opti
   return (p_1, q_1)
 
 /-- The contract of `Ptr`. -/
-abbrev Ptr.spec : Prop :=
+abbrev Ptr'.spec : Prop :=
   ∀ (p : (Option Int64)) (q : (Option Int64)),
-    ⦃ True ⦄ Ptr p q ⦃ fun _ => True ⦄
+    ⦃ True ⦄ Ptr' p q ⦃ fun _ => True ⦄
 
 end tupleassign

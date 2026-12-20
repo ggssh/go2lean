@@ -374,9 +374,9 @@ def LastIndex (a : (Slice Int64)) : GoM Int64 := do
         (done → ¬ (i < a.len))
     decreasing ((a.size : Int) - i.toInt).toNat
   do
-    let get : (Option (Unit → GoM Int64)) := some (fun (_ : Unit) => do
+    let get' : (Option (Unit → GoM Int64)) := some (fun (_ : Unit) => do
         return i)
-    last := (← GoFunc.call0 get)
+    last := (← GoFunc.call0 get')
     i := i + 1
   return last
 

@@ -80,7 +80,7 @@ func funcHyps(b *strings.Builder, ty types.Type, term, name string, depth int) {
 			if f.Embedded() || !holdsFunc(f.Type()) {
 				continue
 			}
-			funcHyps(b, f.Type(), term+"."+leanName(f.Name()), name+"_"+f.Name(), depth-1)
+			funcHyps(b, f.Type(), term+"."+leanField(f.Name()), name+"_"+f.Name(), depth-1)
 		}
 	}
 }

@@ -13,18 +13,18 @@ structure nilSelNode where
   deriving Repr, DecidableEq, Inhabited
 
 /-- `func (v nilSelNode) get() int` (input.go:5) -/
-def nilSelNode.get (v : nilSelNode) : GoM Int64 := do
+def nilSelNode.get' (v : nilSelNode) : GoM Int64 := do
   return v.n
 
 /-- The contract of `get`. -/
-abbrev nilSelNode.get.spec : Prop :=
+abbrev nilSelNode.get'.spec : Prop :=
   ∀ (v : nilSelNode),
-    ⦃ True ⦄ nilSelNode.get v ⦃ fun _ => True ⦄
+    ⦃ True ⦄ nilSelNode.get' v ⦃ fun _ => True ⦄
 
 /-- `func nilValueReceiverMethodValue() int` (input.go:7) -/
 def nilValueReceiverMethodValue : GoM Int64 := do
   let p : (Option nilSelNode) := none
-  let f : (Option (Unit → GoM Int64)) := some ((fun recv => (fun (_ : Unit) => nilSelNode.get recv)) (← Ptr.get p))
+  let f : (Option (Unit → GoM Int64)) := some ((fun recv => (fun (_ : Unit) => nilSelNode.get' recv)) (← Ptr.get p))
   let _ := f
   return 1
 
@@ -35,7 +35,7 @@ abbrev nilValueReceiverMethodValue.spec : Prop :=
 /-- `func methodValueOfPointer(n int) int` (input.go:15) -/
 def methodValueOfPointer (n : Int64) : GoM Int64 := do
   let mut p : (Option nilSelNode) := some ({ n := n } : nilSelNode)
-  let f : (Option (Unit → GoM Int64)) := some ((fun recv => (fun (_ : Unit) => nilSelNode.get recv)) (← Ptr.get p))
+  let f : (Option (Unit → GoM Int64)) := some ((fun recv => (fun (_ : Unit) => nilSelNode.get' recv)) (← Ptr.get p))
   p ← Ptr.modify p (fun s0 => pure { s0 with n := 0 })
   return (← GoFunc.call0 f)
 

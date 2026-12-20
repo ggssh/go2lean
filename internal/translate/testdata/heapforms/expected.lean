@@ -156,15 +156,15 @@ abbrev Kid.spec : Prop :=
         (h.heapTree.next = h0.heapTree.next); fun _ => True ⦄
 
 /-- `func Collect(n *Node, max int) []*Node` (input.go:95) -/
-def Collect (n : (Option (Ref Node))) (max : Int64) : (HeapM Mem) (Slice (Option (Ref Node))) := do
+def Collect (n : (Option (Ref Node))) (max' : Int64) : (HeapM Mem) (Slice (Option (Ref Node))) := do
   let mut out : (Slice (Option (Ref Node))) := default
   let mut p : (Option (Ref Node)) := n
   let loop_h ← get
-  while p.isSome && (decide (out.len < max))
+  while p.isSome && (decide (out.len < max'))
     invariant done _h =>
       (_h = loop_h) ∧
-        (done → ¬ (p.isSome && (decide (out.len < max))))
-    decreasing (max.toInt - (out.size : Int)).toNat
+        (done → ¬ (p.isSome && (decide (out.len < max'))))
+    decreasing (max'.toInt - (out.size : Int)).toNat
   do
     out ← out.push p
     p := (← Heap.load p).Next
@@ -172,8 +172,8 @@ def Collect (n : (Option (Ref Node))) (max : Int64) : (HeapM Mem) (Slice (Option
 
 /-- The contract of `Collect`. -/
 abbrev Collect.spec : Prop :=
-  ∀ (n : (Option (Ref Node))) (max : Int64) (h0 : Mem),
-    ⦃ fun h => h = h0 ∧ True ⦄ Collect n max
+  ∀ (n : (Option (Ref Node))) (max' : Int64) (h0 : Mem),
+    ⦃ fun h => h = h0 ∧ True ⦄ Collect n max'
     ⦃ fun _ h => True ∧
         (h.world = h0.world) ∧
         (h.heapNode = h0.heapNode) ∧

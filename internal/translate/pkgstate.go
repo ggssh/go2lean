@@ -107,7 +107,7 @@ func (t *translator) findStateVars(decls []*ast.GenDecl, funcs []*ast.FuncDecl) 
 			}
 			for _, n := range vs.Names {
 				o := t.info.Defs[n]
-				fld := leanName(n.Name)
+				fld := leanField(n.Name)
 				for used[fld] {
 					fld += "'"
 				}

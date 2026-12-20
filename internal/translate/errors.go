@@ -568,7 +568,7 @@ func (t *translator) errTypeInstance(tn *types.TypeName) string {
 	var fields, errs, fpats, epats, inits []string
 	for i := 0; i < st.NumFields(); i++ {
 		fl := st.Field(i)
-		fn := leanName(fl.Name())
+		fn := leanField(fl.Name())
 		if isError(fl.Type()) {
 			v := fmt.Sprintf("e%d", len(errs))
 			errs = append(errs, "x."+fn)

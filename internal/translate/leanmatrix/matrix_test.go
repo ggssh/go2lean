@@ -31,6 +31,12 @@ func nameCandidates(tokens bool) []string {
 		// Names with a letter that Go has and Lean has not, or that Lean has.
 		"π", "héllo", "日本", "Ωx", "αβ", "λ", "λx", "xλ", "Σ", "Π", "Πi", "ℕ", "Ünï",
 	}
+	// The names that the generated code writes without a namespace (issues
+	// #390, #549): a Go name of them must not hide them. And the binder names
+	// of the translator.
+	extra = append(extra, translate.LeanReservedNames...)
+	extra = append(extra, translate.LeanNamespaceNames...)
+	extra = append(extra, "s0", "s1", "mem", "old_h", "v_1", "h0_1")
 	seen := map[string]bool{}
 	var out []string
 	words := extra
@@ -38,7 +44,9 @@ func nameCandidates(tokens bool) []string {
 		words = slices.Clone(translate.LeanTokenWords)
 	}
 	for _, w := range words {
-		if seen[w] || token.IsKeyword(w) || w == "init" || w == "main" || w == "_" {
+		// true and false: the contracts of go2lean are Go code that names
+		// them, so a package that redeclares them does not type check.
+		if seen[w] || token.IsKeyword(w) || w == "true" || w == "false" || w == "init" || w == "main" || w == "_" {
 			continue
 		}
 		seen[w] = true

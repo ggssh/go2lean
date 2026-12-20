@@ -8,13 +8,13 @@ set_option linter.unusedVariables false
 namespace heapzerook
 
 /-- `type Unit struct` -/
-structure Unit where
+structure Unit' where
   deriving Repr, DecidableEq, Inhabited
 
 /-- `type Node struct` (`//lean:heap`: its values are in the heap) -/
 structure Node where
   N : Int64 := 0
-  U : Unit := {}
+  U : Unit' := {}
   Tail : (Slice Int64) := Slice.ofList (List.replicate 0 0)
   deriving Repr, DecidableEq, Inhabited
 
@@ -63,12 +63,12 @@ abbrev Fresh.spec : Prop :=
         (h.world = h0.world) ⦄
 
 /-- `func Same(x Unit, y Unit) bool` (input.go:26) -/
-def Same (x : Unit) (y : Unit) : GoM Bool := do
+def Same (x : Unit') (y : Unit') : GoM Bool := do
   return decide (x = y)
 
 /-- The contract of `Same`. -/
 abbrev Same.spec : Prop :=
-  ∀ (x : Unit) (y : Unit),
+  ∀ (x : Unit') (y : Unit'),
     ⦃ True ⦄ Same x y ⦃ fun _ => True ⦄
 
 end heapzerook

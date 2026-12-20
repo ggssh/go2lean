@@ -352,7 +352,7 @@ func (f *funcCtx) declare(obj types.Object, goName string, index int) string {
 		base = fmt.Sprintf("arg%d", index)
 	}
 	n := leanName(base)
-	for i := 1; f.usedNames[n]; i++ {
+	for i := 1; f.usedNames[n] || binderName.MatchString(base) && i == 1; i++ {
 		n = leanName(fmt.Sprintf("%s_%d", base, i))
 	}
 	f.usedNames[n] = true
@@ -1091,7 +1091,7 @@ func (f *funcCtx) path(l ast.Expr, ind int) (*ast.Ident, []step, bool) {
 		if t.isPointer(x.X) {
 			steps = append(steps, step{kind: 'd'})
 		}
-		return root, append(steps, step{kind: 'f', name: leanName(x.Sel.Name)}), ok
+		return root, append(steps, step{kind: 'f', name: leanField(x.Sel.Name)}), ok
 	case *ast.IndexExpr:
 		if se := f.t.partOf(x.X); se != nil {
 			// a[lo:hi][k] = v: an alias b := a[lo:hi] (issue #86) is the

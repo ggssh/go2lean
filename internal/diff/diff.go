@@ -664,7 +664,7 @@ func structValue(t types.Type, fs []value) value {
 	for i, v := range fs {
 		f := st.Field(i)
 		gs = append(gs, f.Name()+": "+v.goLit)
-		ls = append(ls, translate.LeanName(f.Name())+" := "+v.leanLit)
+		ls = append(ls, translate.LeanFieldName(f.Name())+" := "+v.leanLit)
 		ss = append(ss, v.show)
 	}
 	name := types.TypeString(t, qualifier)
@@ -1269,7 +1269,7 @@ func leanShowInstance(s *types.TypeName) string {
 	st := s.Type().Underlying().(*types.Struct)
 	var parts []string
 	for i := 0; i < st.NumFields(); i++ {
-		parts = append(parts, "goShow x."+translate.LeanName(st.Field(i).Name()))
+		parts = append(parts, "goShow x."+translate.LeanFieldName(st.Field(i).Name()))
 	}
 	body := `"{}"`
 	if len(parts) > 0 {

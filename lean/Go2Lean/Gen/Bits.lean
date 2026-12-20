@@ -458,13 +458,13 @@ def Add (x : UInt64) (y : UInt64) (carry : UInt64) : GoM (UInt64 × UInt64) := d
   let mut carryOut : UInt64 := 0
   if false then
     let r ← Add32 (conv x : UInt32) (conv y : UInt32) (conv carry : UInt32)
-    let s32 : UInt32 := r.1
+    let s32_1 : UInt32 := r.1
     let c32 : UInt32 := r.2
-    return ((conv s32 : UInt64), (conv c32 : UInt64))
+    return ((conv s32_1 : UInt64), (conv c32 : UInt64))
   let r_1 ← Add64 x y carry
-  let s64 : UInt64 := r_1.1
+  let s64_1 : UInt64 := r_1.1
   let c64 : UInt64 := r_1.2
-  return (s64, c64)
+  return (s64_1, c64)
 
 /-- The contract of `Add`. -/
 abbrev Add.spec : Prop :=

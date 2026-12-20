@@ -22,7 +22,7 @@ structure Ops where
 abbrev Pair := (Option (Int64 → GoString → GoM (Int64 × Bool)))
 
 /-- `type Thunk func() int` -/
-abbrev Thunk := (Option (Unit → GoM Int64))
+abbrev Thunk' := (Option (Unit → GoM Int64))
 
 /-- `func (o Op) Apply(x int) int` (input.go:9) -/
 def Op.Apply (o : Op) (x : Int64) : GoM Int64 := do
@@ -170,16 +170,16 @@ abbrev Compose.spec : Prop :=
     ⦃ True ⦄ Compose a b ⦃ fun _ => True ⦄
 
 /-- `func (t Thunk) Get() int` (input.go:67) -/
-def Thunk.Get (t : Thunk) : GoM Int64 := do
+def Thunk'.Get (t : Thunk') : GoM Int64 := do
   return (← GoFunc.call0 t)
 
 /-- The contract of `Get`. -/
-abbrev Thunk.Get.spec : Prop :=
-  ∀ (t : Thunk),
-    ⦃ True ⦄ Thunk.Get t ⦃ fun _ => True ⦄
+abbrev Thunk'.Get.spec : Prop :=
+  ∀ (t : Thunk'),
+    ⦃ True ⦄ Thunk'.Get t ⦃ fun _ => True ⦄
 
 /-- `func K() Thunk` (input.go:69) -/
-def K : GoM Thunk := do
+def K : GoM Thunk' := do
   return some (fun (_ : Unit) => do
       return 7)
 

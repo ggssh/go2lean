@@ -18,4 +18,4 @@ func HeapStoreField(tn *types.TypeName) string { return storeField(tn) }
 
 // LeanFieldName gives the name that the model has for a field of a struct:
 // the Go name, in guillemets if it is a Lean keyword.
-func LeanFieldName(s string) string { return leanName(s) }
+func LeanFieldName(s string) string { return leanField(s) }

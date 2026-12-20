@@ -46,17 +46,17 @@ structure Wrap where
   deriving Repr, DecidableEq, Inhabited
 
 /-- `func get(p *Box) int` (input.go:27) -/
-def get (p : (Option Box)) : GoM Int64 := do
+def get' (p : (Option Box)) : GoM Int64 := do
   return ((← Ptr.get p).n) + (((← Ptr.get p).items).len)
 
 /-- The contract of `get`. -/
-abbrev get.spec : Prop :=
+abbrev get'.spec : Prop :=
   ∀ (p : (Option Box)),
-    ⦃ True ⦄ get p ⦃ fun _ => True ⦄
+    ⦃ True ⦄ get' p ⦃ fun _ => True ⦄
 
 /-- `func sum(p *Box) int` (input.go:32) -/
 def sum (p : (Option Box)) : GoM Int64 := do
-  return (← get p) + ((← Ptr.get p).n)
+  return (← get' p) + ((← Ptr.get p).n)
 
 /-- The contract of `sum`. -/
 abbrev sum.spec : Prop :=
@@ -86,7 +86,7 @@ abbrev Lent.spec : Prop :=
 /-- `func LentField() int` (input.go:49) -/
 def LentField : GoM Int64 := do
   let w : Wrap := ({ b := ({ n := 2 } : Box) } : Wrap)
-  return (← get (some w.b)) + w.k
+  return (← get' (some w.b)) + w.k
 
 /-- The contract of `LentField`. -/
 abbrev LentField.spec : Prop :=

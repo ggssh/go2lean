@@ -30,7 +30,7 @@ structure Item where
   deriving Repr, DecidableEq, Inhabited
 
 /-- `func (k Kind) String() string` (input.go:21) -/
-def Kind.String (k : Kind) : GoM GoString := do
+def Kind.String' (k : Kind) : GoM GoString := do
   if k = 0 then
     return GoString.ofList [97]
   else if k = 1 then
@@ -38,9 +38,9 @@ def Kind.String (k : Kind) : GoM GoString := do
   return GoString.ofList [111, 116, 104, 101, 114]
 
 /-- The contract of `String`. -/
-abbrev Kind.String.spec : Prop :=
+abbrev Kind.String'.spec : Prop :=
   ∀ (k : Kind),
-    ⦃ True ⦄ Kind.String k ⦃ fun _ => True ⦄
+    ⦃ True ⦄ Kind.String' k ⦃ fun _ => True ⦄
 
 /-- `func (id ID) Len() int` (input.go:31) -/
 def ID.Len (id : ID) : GoM Int64 := do

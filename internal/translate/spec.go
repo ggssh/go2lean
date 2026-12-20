@@ -477,7 +477,7 @@ func (c *specCtx) expr(e ast.Expr) specVal {
 			if !ok {
 				return specVal{kind: kOther}
 			}
-			return c.typed("(Heap.at! "+h+" "+atom(x.s)+")."+leanName(e.Sel.Name), sel.Type())
+			return c.typed("(Heap.at! "+h+" "+atom(x.s)+")."+leanField(e.Sel.Name), sel.Type())
 		}
 		x := c.expr(e.X)
 		base := atom(x.s)
@@ -485,7 +485,7 @@ func (c *specCtx) expr(e ast.Expr) specVal {
 			// In a contract, a nil pointer reads as the zero value; guard it with p != nil.
 			base = "(" + base + ".getD default)"
 		}
-		return c.typed(base+"."+leanName(e.Sel.Name), sel.Type())
+		return c.typed(base+"."+leanField(e.Sel.Name), sel.Type())
 	case *ast.StarExpr:
 		if isHeapPtr(c.info.Types[e.X].Type) {
 			x := c.expr(e.X)
