@@ -144,7 +144,7 @@ func (f *funcCtx) checkParamWrites(body *ast.BlockStmt, params []*types.Var) {
 					// shares its bytes with the copies of the struct.
 					_, path := t.placeRoot(op.recv)
 					buf := !op.ptr && path && sharesBytes(op.typ)
-					write(op.recv, op.ptr || buf, buf)
+					write(op.recv, op.ptr || buf || op.typ == "UrlValues", buf)
 				}
 				// r.Read(s.buf) writes the memory of s.buf, which the
 				// copies of s share (issue #141).

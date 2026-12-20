@@ -123,6 +123,9 @@ var stateReadMethods = map[string]map[string]bool{
 // stateOpOf gives the operation of a call of a method of strings.Builder or
 // bytes.Buffer that the models have, or of fmt.Fprint* on one of them.
 func (t *translator) stateOpOf(c *ast.CallExpr) *stateOp {
+	if op := t.json.unmarshal[c]; op != nil {
+		return op // json.Unmarshal(data, &s): the model gives the error and the new s (json.go)
+	}
 	if op := t.csv.writes[c]; op != nil {
 		return op // w.Write(vals) of a csv.Writer: the records go to its buffer (csv.go)
 	}
@@ -205,6 +208,16 @@ func (t *translator) stateOpOf(c *ast.CallExpr) *stateOp {
 	s := t.info.Selections[sel]
 	if s == nil || s.Kind() != types.MethodVal || len(s.Index()) != 1 {
 		return nil
+	}
+	if path, name, ptr := sysNamed(t.info.Types[sel.X].Type); path == "net/url" && name == "Values" && !ptr {
+		// v.Set, v.Add and v.Del change the map that v is: the model gives the new map
+		// (urlvalues.go).
+		switch sel.Sel.Name {
+		case "Set", "Add":
+			return &stateOp{typ: "UrlValues", method: sel.Sel.Name, recv: sel.X, write: true, args: c.Args}
+		case "Del":
+			return &stateOp{typ: "UrlValues", method: "Del", recv: sel.X, write: true, args: c.Args}
+		}
 	}
 	typ, ptr, ok := stateNamed(t.info.Types[sel.X].Type)
 	if !ok {
@@ -595,6 +608,9 @@ func (f *funcCtx) stateCall(c *ast.CallExpr) (string, bool) {
 	}
 	if t.inputCall(c) {
 		f.needIO(c) // r.Read(p) of a reader of the system
+	}
+	if op.typ == "Json" {
+		return "Std.jsonUnmarshalString " + atom(f.valueAs(op.args[0], types.NewSlice(types.Typ[types.Uint8]))) + " " + atom(f.value(op.recv)), true
 	}
 	if op.method == "CsvWrite" {
 		// The records of Write are the bytes of the buffer (Std.csvWrite): the

@@ -129,8 +129,8 @@ encoding/hex.Encode	modelled	exact	Hex.lean:hexEncode	Lowercase byte pairs in di
 encoding/hex.EncodeToString	modelled	exact	Hex.lean:hexEncodeToString	Two lowercase hex digits per byte within string size limit
 encoding/hex.EncodedLen	modelled	exact	Hex.lean:hexEncodedLen	Signed 64-bit multiplication by two with wraparound
 encoding/hex.ErrLength	modelled	exact	Hex.lean:hexErrLength	Named odd-length sentinel with Go error text
-encoding/json.Marshal	not yet	unreviewed	Json.lean:jsonMarshalString	Library helper only, dispatch pending (#475)
-encoding/json.Unmarshal	not yet	unreviewed	Json.lean:jsonUnmarshalString	Library helper only, dispatch pending (#475)
+encoding/json.Marshal	modelled	exact	Json.lean:jsonMarshalString	Of a value of the type string only (a named type, struct, map or interface is rejected); the error is nil (#475)
+encoding/json.Unmarshal	modelled	assumption	Json.lean:jsonUnmarshalString	Into &s of a local string variable only; the error is compared with nil only (its text and type are a placeholder), no UnmarshalJSON (#475)
 errors.As	modelled	exact	Errors.lean:errorsAsF	Supported error targets and wrappers without custom matching methods
 errors.Is	modelled	exact	Errors.lean:errorsIs	Supported error targets and wrappers without custom matching methods
 errors.New	modelled	exact	Str.lean:errorsNew	Non-nil error with given message, fresh identity outside supported comparisons
@@ -360,7 +360,7 @@ net.Interfaces	havoc	havoc	Net.lean:netInterfaces	Fresh interface table or error
 net.ParseCIDR	modelled	assumption	NetCIDR.lean:netParseCIDR	Exact bytes and nil results; the error is a *net.ParseError by text only: tested against nil, not by type or identity (#608)
 net.ParseIP	modelled	exact	NetIP.lean:netParseIP	IPv4 and IPv6 syntax of Go 1.24, nil for invalid text, 16 bytes otherwise (#608)
 net/url.Parse	modelled	assumption	Url.lean:urlParse	Go 1.24 parser port, error text uses Unicode 17, no concrete *url.Error
-net/url.ParseQuery	not yet	unreviewed	UrlValues.lean:urlParseQuery	Library helper only, dispatch pending (#475)
+net/url.ParseQuery	modelled	unreviewed	UrlValues.lean:urlParseQuery	Dispatched (#475); the map is an in-out variable, no second name for it
 net/url.PathEscape	modelled	exact	Url.lean:urlPathEscape	Path segment byte escapes including slash, uppercase hex
 net/url.PathUnescape	modelled	assumption	Url.lean:urlPathUnescape	Percent decoding preserves plus, errors carry text without EscapeError type
 net/url.QueryEscape	modelled	exact	Url.lean:urlQueryEscape	Query component byte escapes, space becomes plus
@@ -371,7 +371,7 @@ net/url.URL.Hostname	modelled	exact	Url.lean:urlHostname	Strips valid port and s
 net/url.URL.IsAbs	modelled	exact	Url.lean:urlIsAbs	True exactly for nonempty scheme
 net/url.URL.JoinPath	modelled	assumption	Url.lean:urlJoinPath	Result is a new URL; JoinPath size bounds use the parse input or the Path and RawPath fields
 net/url.URL.Port	modelled	exact	Url.lean:urlPort	Final colon suffix only for valid numeric port
-net/url.URL.Query	not yet	unreviewed	UrlValues.lean:urlQuery	Library helper only, dispatch pending (#475)
+net/url.URL.Query	modelled	unreviewed	UrlValues.lean:urlQuery	Dispatched (#475); the map is an in-out variable, no second name for it
 net/url.URL.Redacted	modelled	exact	Url.lean:urlRedacted	Masks present passwords before rendering, empty for nil URL
 net/url.URL.ResolveReference	modelled	assumption	Url.lean:urlResolveReference	Result is a new URL
 net/url.URL.String	modelled	exact	Url.lean:urlString	Go 1.24 URL rendering with escaped path, query flags and fragment
@@ -381,13 +381,13 @@ net/url.Userinfo	modelled	exact	Url.lean:Userinfo	Username, password and passwor
 net/url.Userinfo.Password	modelled	exact	Url.lean:urlPassword	Password and presence flag, empty and false for nil
 net/url.Userinfo.String	modelled	exact	Url.lean:urlUserinfoString	Escaped credentials with optional password, empty for nil receiver
 net/url.Userinfo.Username	modelled	exact	Url.lean:urlUsername	Username or empty string for nil
-net/url.Values	not yet	unreviewed	UrlValues.lean:UrlValues	Library helper only, dispatch pending (#475)
-net/url.Values.Add	not yet	unreviewed	UrlValues.lean:urlValuesAdd	Library helper only, dispatch pending (#475)
-net/url.Values.Del	not yet	unreviewed	UrlValues.lean:urlValuesDel	Library helper only, dispatch pending (#475)
-net/url.Values.Encode	not yet	unreviewed	UrlValues.lean:urlValuesEncode	Library helper only, dispatch pending (#475)
-net/url.Values.Get	not yet	unreviewed	UrlValues.lean:urlValuesGet	Library helper only, dispatch pending (#475)
-net/url.Values.Has	not yet	unreviewed	UrlValues.lean:urlValuesHas	Library helper only, dispatch pending (#475)
-net/url.Values.Set	not yet	unreviewed	UrlValues.lean:urlValuesSet	Library helper only, dispatch pending (#475)
+net/url.Values	modelled	unreviewed	UrlValues.lean:UrlValues	A GoMap of slices used through Get, Has, Encode, Set, Add and Del only: no index, range, delete, element literal, conversion or pointer (#475)
+net/url.Values.Add	modelled	unreviewed	UrlValues.lean:urlValuesAdd	Dispatched (#475); the map is an in-out variable, no second name for it
+net/url.Values.Del	modelled	unreviewed	UrlValues.lean:urlValuesDel	Dispatched (#475); the map is an in-out variable, no second name for it
+net/url.Values.Encode	modelled	unreviewed	UrlValues.lean:urlValuesEncode	Dispatched (#475); the map is an in-out variable, no second name for it
+net/url.Values.Get	modelled	unreviewed	UrlValues.lean:urlValuesGet	Dispatched (#475); the map is an in-out variable, no second name for it
+net/url.Values.Has	modelled	unreviewed	UrlValues.lean:urlValuesHas	Dispatched (#475); the map is an in-out variable, no second name for it
+net/url.Values.Set	modelled	unreviewed	UrlValues.lean:urlValuesSet	Dispatched (#475); the map is an in-out variable, no second name for it
 os.Args	havoc	havoc	Os.lean:osArgs	Opaque initial command line, mutation unsupported
 os.Create	havoc	havoc	Os.lean:osCreate	External input or effect
 os.Environ	havoc	havoc	Os.lean:osEnviron	External input or effect
