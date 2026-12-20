@@ -71,3 +71,17 @@ func TestCoverageRegressions(t *testing.T) {
 		t.Errorf("improvements: %v", imp)
 	}
 }
+
+func TestTieOrderModels(t *testing.T) {
+	if got := tieOrderOfModels([]string{"Std.stringsContains", "Std.sortSlice"}); len(got) != 1 || got[0] != tieOrderPlaceholder {
+		t.Errorf("sort.Slice: %v", got)
+	}
+	for _, m := range []string{"Std.sortSliceStable", "Std.slicesSortStableFunc", "Std.sortInts", "Std.slicesSort"} {
+		if got := tieOrderOfModels([]string{m}); got != nil {
+			t.Errorf("%s: %v", m, got)
+		}
+	}
+	if exactPlaceholder(tieOrderPlaceholder) {
+		t.Error("the tie order must not be an exact placeholder")
+	}
+}

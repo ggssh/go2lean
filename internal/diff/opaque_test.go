@@ -91,3 +91,29 @@ func TestOpaqueFailedProperty(t *testing.T) {
 	}
 	t.Logf("%d failed, such as %s", len(rep.Failed), rep.Failed[0].Call)
 }
+
+// TestUnstableSortTieOrder: a call that reaches an unstable sort is never an
+// exact comparison and never a difference, because Go may order equal keys
+// as it likes (issues #521, #441); the stable sort is compared.
+func TestUnstableSortTieOrder(t *testing.T) {
+	t.Parallel()
+	lean := needLean(t)
+	rep, err := Run(filepath.Join("testdata", "unstablesort"), Options{LeanDir: lean, Cases: 40, Seed: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range rep.Mismatches {
+		t.Errorf("mismatch (a tie order is not a difference): %s: Go %s, Lean %s", m.Call, m.Go, m.Lean)
+	}
+	if u := rep.Coverage["Std.sortSlice"]; u == nil || u.Reached == 0 || u.Compared != 0 || u.Differed != 0 {
+		t.Errorf("Std.sortSlice: %+v", u)
+	}
+	if s := rep.Coverage["Std.sortSliceStable"]; s == nil || s.Reached == 0 || s.Compared != s.Reached {
+		t.Errorf("Std.sortSliceStable: %+v", s)
+	}
+	for _, u := range rep.Unknown {
+		if strings.HasPrefix(u.Call, "ByParityStable") {
+			t.Errorf("the stable sort is compared: %v", u)
+		}
+	}
+}

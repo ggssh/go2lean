@@ -51,6 +51,32 @@ const callMarker = "GO2LEAN-CALL "
 // the model does not know.
 var exactPlaceholders = []string{"floatOut", "GoMap.", "shared", "bufferGrowMoves"}
 
+// tieOrderModels are the models of the unstable sorts of Go (sort.Slice,
+// sort.Sort, slices.SortFunc, slices.SortedFunc, sorted maps.Keys and
+// maps.Values with a comparison). Go may order equal keys as it likes (issue
+// #521: pdqsort gave [10 2 4 ...] where the Lean merge sort gives [2 4 6 ...]),
+// so only the sorted permutation is promised, and a call that reaches one is
+// never an exact comparison, whether the results are equal (by luck of this
+// input) or not (a legitimate reordering of ties: not a difference). It gets
+// the placeholder tieOrderPlaceholder. The stable sorts and the sorts of
+// ordered basic values (sort.Ints, slices.Sort: equal keys are equal values)
+// are not listed.
+var tieOrderModels = map[string]bool{
+	"Std.sortSlice": true, "Std.slicesSortFunc": true,
+	"Std.mapsKeysSortedFunc": true, "Std.mapsValuesSortedFunc": true,
+}
+
+const tieOrderPlaceholder = "unstableSortTieOrder"
+
+func tieOrderOfModels(models []string) []string {
+	for _, m := range models {
+		if tieOrderModels[m] {
+			return []string{tieOrderPlaceholder}
+		}
+	}
+	return nil
+}
+
 func exactPlaceholder(name string) bool {
 	for _, p := range exactPlaceholders {
 		if strings.HasPrefix(name, p) {
@@ -203,6 +229,7 @@ func (r *Report) compare(leanDir string, res *translate.Result, calls []call, go
 			earlier[key] = ph
 		}
 		ph = mergeNames(ph, opaqueOfModels(leanDir, reach[c.fn.Name]))
+		ph = mergeNames(ph, tieOrderOfModels(reach[c.fn.Name]))
 		for _, f := range goFails[i] {
 			r.Failed = append(r.Failed, Mismatch{Call: name, Go: g, Lean: "//diff:holds " + f})
 		}

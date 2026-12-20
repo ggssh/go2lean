@@ -98,6 +98,8 @@ floats/to-uint-truncation
 floats/typed-constant-adaptation
 functions/bare-call-discard-result
 functions/closure-param-shadows-capture
+functions/composite-function-values
+functions/function-nil-compare
 functions/function-reassign
 functions/higher-order-arg
 functions/nil-function-call-panic
@@ -396,9 +398,11 @@ strings/string-slice
 strings/string-slice-bounds
 strings/string-slice-low-high-panic
 strings/string-to-rune-copy
+strings/sweep-s27-bytes
 strings/sweep-s27-literals
 strings/sweep-s27-source-bom
 strings/sweep-s27-source-crlf
+strings/sweep-s27-strings
 structs/comparable
 structs/copy-value
 structs/field-incdec

@@ -11,5 +11,3 @@ fmt/sweep-s21-alone-fprintf
 fmt/sweep-s21-alone-sprint
 fmt/sweep-s21-alone-sprintf
 strconv/sweep-s11-width
-strings/sweep-s27-bytes
-strings/sweep-s27-strings
