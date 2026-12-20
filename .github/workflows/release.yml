@@ -20,7 +20,7 @@ jobs:
           go-version-file: go.mod
       - name: The Lean library has the version of the tag
         run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" lean/lakefile.toml
-      - run: go test ./...
+      - run: go test -timeout 30m ./...
       - name: Build
         env:
           VERSION: ${{ github.ref_name }}

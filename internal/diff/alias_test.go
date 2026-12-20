@@ -621,6 +621,9 @@ func writeAliasPkg(t *testing.T, dir string, cases []aliasCase) {
 
 // TestAliasing is the differential test of aliasing (issue #104). The
 // cases of summary_test.go call helpers (issue #88).
+// aliasShards is the number of files that TestAliasing splits its cases into.
+const aliasShards = 4
+
 func TestAliasing(t *testing.T) {
 	t.Parallel()
 	lean := needLean(t)
@@ -773,22 +776,37 @@ func TestAliasing(t *testing.T) {
 	if len(run) == 0 {
 		return
 	}
-	dir := t.TempDir()
-	writeAliasPkg(t, dir, run)
-	rep, err := Run(dir, Options{LeanDir: lean, Cases: 1, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// The helpers of types.go with int parameters are called too.
-	if rep.Calls < len(run) {
-		t.Errorf("%d calls, want %d or more", rep.Calls, len(run))
-	}
-	for _, m := range rep.Mismatches {
-		name := strings.TrimSuffix(strings.TrimPrefix(m.Call, "Case_"), "()")
-		for _, c := range run {
-			if c.name == name {
-				t.Errorf("%s: Go %s, Lean %s\n%s", m.Call, m.Go, m.Lean, c.src)
-			}
+	// The cases are independent. One Lean file of all of them elaborates on
+	// one core for most of the time of the whole package (issue #352): run
+	// them in aliasShards files, each case in exactly one, side by side.
+	for i := 0; i < aliasShards; i++ {
+		var part []aliasCase
+		for j := i; j < len(run); j += aliasShards {
+			part = append(part, run[j])
 		}
+		if len(part) == 0 {
+			continue
+		}
+		t.Run(fmt.Sprintf("shard%d", i), func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			writeAliasPkg(t, dir, part)
+			rep, err := Run(dir, Options{LeanDir: lean, Cases: 1, Seed: 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			// The helpers of types.go with int parameters are called too.
+			if rep.Calls < len(part) {
+				t.Errorf("%d calls, want %d or more", rep.Calls, len(part))
+			}
+			for _, m := range rep.Mismatches {
+				name := strings.TrimSuffix(strings.TrimPrefix(m.Call, "Case_"), "()")
+				for _, c := range part {
+					if c.name == name {
+						t.Errorf("%s: Go %s, Lean %s\n%s", m.Call, m.Go, m.Lean, c.src)
+					}
+				}
+			}
+		})
 	}
 }

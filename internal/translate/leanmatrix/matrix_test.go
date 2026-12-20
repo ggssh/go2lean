@@ -150,6 +150,7 @@ func TestLeanNameMatrix(t *testing.T) {
 		sort.Strings(positions)
 		for _, pos := range positions {
 			t.Run(kind+"/"+pos, func(t *testing.T) {
+				t.Parallel()
 				res, err := translate.Sources(map[string][]byte{"p.go": []byte(srcs[pos])}, translate.Options{})
 				if err != nil {
 					t.Fatalf("translate: %v", err)

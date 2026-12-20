@@ -20,7 +20,7 @@ test: go lean
 go:
 	@test -z "$$(gofmt -l .)" || (echo "Run gofmt on:"; gofmt -l .; exit 1)
 	go vet ./...
-	go test $$(go list ./... | grep -vxF $(foreach p,$(LEAN_GO_PKGS),-e github.com/kitproj/go2lean/$(p)))
+	go test -timeout 30m $$(go list ./... | grep -vxF $(foreach p,$(LEAN_GO_PKGS),-e github.com/kitproj/go2lean/$(p)))
 
 # The library in lean/, then the examples: the Lake project of this Go module
 # is at the root, and the Lean files of each example are next to its Go code.
