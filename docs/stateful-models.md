@@ -4,6 +4,33 @@ This audit tracks [#60](https://github.com/kitproj/go2lean/issues/60) and [#139]
 A model in Lean can be used by a translated Go program only once the translator recognizes the call.
 See [the Go subset](subset.md) for the supported calls and [the trust assumptions](trust.md) for the limits of their proofs.
 
+## Helpers for pflag and logging
+
+These helpers are ready for translator integration. The inventory counts a
+call once its dispatch is implemented.
+
+- [NetIP](../lean/Go2Lean/NetIP.lean), [NetIPText](../lean/Go2Lean/NetIPText.lean)
+  and [NetCIDR](../lean/Go2Lean/NetCIDR.lean) cover IPv4, IPv6, masks and
+  network prefixes (#608). A successful `ParseIP` returns 16 bytes.
+  `To4` can share storage with the original address. Use the result read-only
+  or transfer ownership. Restrict nil checks to results whose empty slice
+  can only be nil. The model cannot distinguish identities of separately
+  allocated network pointers or parse errors.
+- [CsvRead](../lean/Go2Lean/CsvRead.lean) and [CsvWrite](../lean/Go2Lean/CsvWrite.lean)
+  cover the default CSV settings in pflag's `readAsCSV` and `writeAsCSV`
+  (#609). Read the first record from known bytes and inspect the fields,
+  nil error and EOF. Malformed records can return completed fields.
+  Write one record to a new, exclusively owned buffer, flush and then
+  observe its bytes. A caller that removes the final newline can use
+  `Csv.trim_record`. Embedded CRLF is normalized on read, so callers
+  cannot assume a byte-for-byte round trip.
+- [LogInputs](../lean/Go2Lean/LogInputs.lean) offers `Result` variants of
+  the package and logger print, fatal and panic methods (#606). Each call
+  takes a fresh input. A writer can panic or exit before a fatal call exits
+  with code 1 or a panic call raises the formatted message. Ordinary write
+  errors are ignored. A proof must exclude observable mutations by the
+  writer or formatting callbacks.
+
 ## What a call can change
 
 | Area | What the model records | Limits and remaining work |
