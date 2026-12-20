@@ -1,0 +1,110 @@
+input.go:11:29: unsupported: of a flag set whose error handling is not flag.ContinueOnError (the others exit or panic in Parse)
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:13:2: unsupported: of IntVar that is not a statement of the block of a local flag.NewFlagSet(name, flag.ContinueOnError) before its Parse
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:13:2: flag.FlagSet.IntVar has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.IntVar, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.IntVar
+input.go:14:2: unsupported: of Parse that is not a statement of the block of a local flag.NewFlagSet(name, flag.ContinueOnError), or that follows another Parse
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:14:2: flag.FlagSet.Parse has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.Parse, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.Parse
+input.go:20:2: unsupported: of IntVar whose destination is not the address of a local variable
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:20:2: unsupported: of IntVar that is not a statement of the block of a local flag.NewFlagSet(name, flag.ContinueOnError) before its Parse
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:20:2: flag.FlagSet.IntVar has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.IntVar, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.IntVar
+input.go:21:2: unsupported: of Parse that is not a statement of the block of a local flag.NewFlagSet(name, flag.ContinueOnError), or that follows another Parse
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:21:2: flag.FlagSet.Parse has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.Parse, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.Parse
+input.go:26:2: unsupported: of IntVar whose destination is not a distinct local variable of exactly type int
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:26:2: unsupported: of IntVar that is not a statement of the block of a local flag.NewFlagSet(name, flag.ContinueOnError) before its Parse
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:26:2: flag.FlagSet.IntVar has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.IntVar, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.IntVar
+input.go:26:12: unsupported: the address of a package-level variable that a function changes (&v)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+input.go:27:2: unsupported: of Parse that is not a statement of the block of a local flag.NewFlagSet(name, flag.ContinueOnError), or that follows another Parse
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:27:2: flag.FlagSet.Parse has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.Parse, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.Parse
+input.go:33:2: flag.FlagSet.Int64Var has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.Int64Var, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.Int64Var
+input.go:34:2: unsupported: of Parse that is not a statement of the block of a local flag.NewFlagSet(name, flag.ContinueOnError), or that follows another Parse
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:34:2: flag.FlagSet.Parse has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.Parse, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.Parse
+input.go:42:2: unsupported: of IntVar whose destination is not a distinct local variable of exactly type int
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:42:2: unsupported: of IntVar that is not a statement of the block of a local flag.NewFlagSet(name, flag.ContinueOnError) before its Parse
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:42:2: flag.FlagSet.IntVar has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.IntVar, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.IntVar
+input.go:43:2: unsupported: of Parse that is not a statement of the block of a local flag.NewFlagSet(name, flag.ContinueOnError), or that follows another Parse
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:43:2: flag.FlagSet.Parse has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.Parse, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.Parse
+input.go:52:2: unsupported: of Parse that is not a statement of the block of a local flag.NewFlagSet(name, flag.ContinueOnError), or that follows another Parse
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:52:2: flag.FlagSet.Parse has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.Parse, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.Parse
+input.go:70:29: unsupported: that uses n in a function literal
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:78:10: unsupported: that uses the error of Parse other than to compare it with nil or flag.ErrHelp (its text is not modelled)
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:89:9: unsupported: that uses the error of Parse other than to compare it with nil or flag.ErrHelp (its text is not modelled)
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:96:2: unsupported: of Parse that is not a statement of the block of a local flag.NewFlagSet(name, flag.ContinueOnError), or that follows another Parse
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:96:2: flag.FlagSet.Parse has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.Parse, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.Parse
+input.go:96:11: unsupported: of Parse whose argument is not a variable that the function only reads, or a literal (the set shares its memory)
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:106:3: unsupported: of Parse that is not a statement of the block of a local flag.NewFlagSet(name, flag.ContinueOnError), or that follows another Parse
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:106:3: flag.FlagSet.Parse has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.Parse, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.Parse
+input.go:116:2: unsupported: of Parse that is not a statement of the block of a local flag.NewFlagSet(name, flag.ContinueOnError), or that follows another Parse
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:116:2: flag.FlagSet.Parse has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.Parse, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.Parse
+input.go:120:31: unsupported: of Parse that is not a statement of the block of a local flag.NewFlagSet(name, flag.ContinueOnError), or that follows another Parse
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:120:31: flag.FlagSet.Parse has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.Parse, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.Parse
+input.go:124:9: unsupported: that uses the flag set other than by its methods
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:129:2: unsupported: that uses the flag set other than by its methods
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:129:2: unsupported: the Usage callback of flag.FlagSet
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:129:2: unsupported: assignment to this expression
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:130:2: unsupported: of Parse that is not a statement of the block of a local flag.NewFlagSet(name, flag.ContinueOnError), or that follows another Parse
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
+input.go:130:2: flag.FlagSet.Parse has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.Parse, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.Parse
+input.go:137:9: unsupported: comparison of a slice with nil (the model has no nil slice that is different from an empty slice)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/61
+input.go:137:27: unsupported: builtin cap
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:144:9: unsupported: append other than a = append(a, …)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

@@ -141,18 +141,18 @@ flag.Bool	havoc	havoc	Sys.lean:flagBool	Requires fresh registration and successf
 flag.BoolVar	havoc	havoc	Os.lean:flagBoolVar	Requires fresh registration and successful parsing, opaque value by name (#527)
 flag.Duration	havoc	havoc	Os.lean:flagDuration	Requires fresh registration and successful parsing, opaque value by name (#527)
 flag.DurationVar	havoc	havoc	Os.lean:flagDurationVar	Requires fresh registration and successful parsing, opaque value by name (#527)
-flag.FlagSet	modelled	assumption	FlagSet.lean:FlagSet	Read-only observations, local parser dispatch pending (#475)
+flag.FlagSet	modelled	assumption	FlagSet.lean:FlagSet	Read-only observations, and the registration and Parse of a local set (flagset.go)
 flag.FlagSet.Arg	modelled	exact	FlagSet.lean:flagSetArg	Positional lookup with empty string outside bounds
 flag.FlagSet.Args	modelled	exact	FlagSet.lean:flagSetArgs	Read-only positional arguments
-flag.FlagSet.BoolVar	not yet	unreviewed	FlagMutation.lean:flagMutBoolVar	Library helper only, dispatch pending (#475)
-flag.FlagSet.IntVar	not yet	unreviewed	FlagMutation.lean:flagMutIntVar	Library helper only, dispatch pending (#475)
+flag.FlagSet.BoolVar	modelled	assumption	FlagMutation.lean:flagMutBoolVar	Local set with ContinueOnError only: one registration of a distinct local int, bool or string and one Parse per block, error compared with nil or flag.ErrHelp (flagset.go). The text a failed Parse writes to os.Stderr is not modelled. run-diff: 1200 calls, 0 differ
+flag.FlagSet.IntVar	modelled	assumption	FlagMutation.lean:flagMutIntVar	Local set with ContinueOnError only: one registration of a distinct local int, bool or string and one Parse per block, error compared with nil or flag.ErrHelp (flagset.go). The text a failed Parse writes to os.Stderr is not modelled. run-diff: 1200 calls, 0 differ
 flag.FlagSet.Lookup	modelled	exact	FlagSet.lean:flagSetLookup	Registered names and read-only metadata, excluding Value
 flag.FlagSet.NArg	modelled	exact	FlagSet.lean:flagSetNArg	Number of positional arguments
 flag.FlagSet.NFlag	modelled	exact	FlagSet.lean:flagSetNFlag	Count of explicitly set names
 flag.FlagSet.Name	modelled	exact	FlagSet.lean:flagSetName	Stored flag set name
-flag.FlagSet.Parse	not yet	unreviewed	FlagMutation.lean:flagMutParse	Library helper only, dispatch pending (#475)
+flag.FlagSet.Parse	modelled	assumption	FlagMutation.lean:flagMutParse	Local set with ContinueOnError only: one registration of a distinct local int, bool or string and one Parse per block, error compared with nil or flag.ErrHelp (flagset.go). The text a failed Parse writes to os.Stderr is not modelled. run-diff: 1200 calls, 0 differ
 flag.FlagSet.Parsed	modelled	exact	FlagSet.lean:flagSetParsed	Stored parse status
-flag.FlagSet.StringVar	not yet	unreviewed	FlagMutation.lean:flagMutStringVar	Library helper only, dispatch pending (#475)
+flag.FlagSet.StringVar	modelled	assumption	FlagMutation.lean:flagMutStringVar	Local set with ContinueOnError only: one registration of a distinct local int, bool or string and one Parse per block, error compared with nil or flag.ErrHelp (flagset.go). The text a failed Parse writes to os.Stderr is not modelled. run-diff: 1200 calls, 0 differ
 flag.Int	havoc	havoc	Sys.lean:flagInt	Requires fresh registration and successful parsing, opaque value by name (#527)
 flag.IntVar	havoc	havoc	Os.lean:flagIntVar	Requires fresh registration and successful parsing, opaque value by name (#527)
 flag.NArg	havoc	havoc	Os.lean:flagNArg	Derived from an opaque positional argument list fixed for the run

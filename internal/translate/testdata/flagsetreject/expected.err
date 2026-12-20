@@ -2,6 +2,8 @@ input.go:5:49: unsupported: return of the result of flag.FlagSet.Args shares mem
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:8:7: unsupported: a call of flag.FlagSet.Args in a function that writes a slice (its result shares memory with its argument)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:12:45: unsupported: of Parse that is not a statement of the block of a local flag.NewFlagSet(name, flag.ContinueOnError), or that follows another Parse
+    Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)
 input.go:12:45: flag.FlagSet.Parse has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.Parse, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.Parse

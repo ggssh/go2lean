@@ -414,14 +414,15 @@ func check(srcs map[string][]byte, opts Options) (*translator, error) {
 		opts.depModels = map[string]*depModel{}
 	}
 	t := &translator{
-		csv:   newCsvInfo(),
-		json:  newJsonInfo(),
-		fset:  fset,
-		files: files,
-		pkg:   pkg,
-		info:  info,
-		opts:  opts,
-		used:  map[*ast.CommentGroup]bool{},
+		csv:     newCsvInfo(),
+		json:    newJsonInfo(),
+		flagMut: newFlagMutInfo(),
+		fset:    fset,
+		files:   files,
+		pkg:     pkg,
+		info:    info,
+		opts:    opts,
+		used:    map[*ast.CommentGroup]bool{},
 
 		goVersion: moduleGoVersion(opts.Dir),
 	}
@@ -465,8 +466,9 @@ func moduleGoVersion(dir string) string {
 }
 
 type translator struct {
-	json *jsonInfo // the calls of encoding/json that the model has (json.go)
-	csv  *csvInfo  // the idioms of encoding/csv (csv.go)
+	json    *jsonInfo    // the calls of encoding/json that the model has (json.go)
+	flagMut *flagMutInfo // the registrations and Parse of local flag sets that the model has (flagset.go)
+	csv     *csvInfo     // the idioms of encoding/csv (csv.go)
 	// flagSiteList and flagUseMap are the facts of flagcheck.go, once computed.
 	flagSiteList *[]flagSite
 	flagUseMap   map[types.Object][]flagUse
@@ -1686,6 +1688,7 @@ func (t *translator) run() (*Result, error) {
 	t.checkNetValues()
 	t.checkCsv()
 	t.checkJson()
+	t.checkFlagMut()
 	t.checkUrlValues()
 
 	var structs, ifaces []*ast.TypeSpec

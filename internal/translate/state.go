@@ -30,6 +30,9 @@ type stateOp struct {
 	write  bool     // the call writes the buffer
 	bytes  bool     // typ is StrReader and the receiver is a bytes.Reader (its errors and ReadAt differ)
 	args   []ast.Expr
+	extra  []ast.Expr // more values that the call writes: the destinations of a flag.FlagSet.Parse
+	reg    *flagReg   // typ is FlagSet: a registration
+	parse  *flagParse // typ is FlagSet: Parse
 }
 
 // stateNamed tells if ty is strings.Builder or bytes.Buffer, or a pointer
@@ -155,6 +158,9 @@ func (t *translator) stateOpOf(c *ast.CallExpr) *stateOp {
 			return &stateOp{typ: "Flag", method: fn.Name(), recv: u.X, write: true, fn: true, args: c.Args[1:]}
 		}
 		return nil
+	}
+	if op := t.flagMutOp(c); op != nil {
+		return op
 	}
 	if sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr); ok && len(c.Args) == 1 {
 		// r.Read(p): the model gives the count, the error and the new p.
@@ -293,6 +299,9 @@ func (t *translator) freshSlice(e ast.Expr) bool {
 // (issue #141).
 func (op *stateOp) slices() []ast.Expr {
 	var out []ast.Expr
+	if op.typ == "FlagSet" {
+		return nil
+	}
 	if op.typ == "Reader" && op.recv != nil {
 		out = append(out, op.recv)
 	}
@@ -608,6 +617,9 @@ func (f *funcCtx) stateCall(c *ast.CallExpr) (string, bool) {
 	}
 	if t.inputCall(c) {
 		f.needIO(c) // r.Read(p) of a reader of the system
+	}
+	if op.typ == "FlagSet" {
+		return f.flagMutTerm(op), true
 	}
 	if op.typ == "Json" {
 		return "Std.jsonUnmarshalString " + atom(f.valueAs(op.args[0], types.NewSlice(types.Typ[types.Uint8]))) + " " + atom(f.value(op.recv)), true
