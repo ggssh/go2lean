@@ -18,7 +18,7 @@ func needLean(t *testing.T) string {
 func TestExamples(t *testing.T) {
 	t.Parallel()
 	lean := needLean(t)
-	for _, ex := range []string{"abs", "numbers", "features", "binsearch", "sort", "semantics", "shapes", "parse", "wordcount", "text", "textmore", "textbytes", "port", "httpget", "probe", "errs", "collections", "stdcalls", "../std/utf8", "../std/unicode", "../std/bits", "funcs", "strfuncs", "lang", "iosync", "state", "floats", "clock", "syncs", "urls", "regexps", "osfiles", "readers", "timefuncs", "borrow", "moves", "aliases", "summaries", "appends", "funcfields", "progress", "statuses", "replacer"} {
+	for _, ex := range []string{"abs", "numbers", "features", "binsearch", "sort", "semantics", "shapes", "parse", "wordcount", "text", "textmore", "textbytes", "port", "httpget", "probe", "errs", "collections", "stdcalls", "../std/utf8", "../std/unicode", "../std/bits", "funcs", "strfuncs", "lang", "iosync", "state", "floats", "clock", "syncs", "urls", "regexps", "osfiles", "readers", "timefuncs", "borrow", "moves", "aliases", "summaries", "appends", "funcfields", "progress", "statuses", "replacer", "stack"} {
 		t.Run(ex, func(t *testing.T) {
 			t.Parallel()
 			rep, err := Run(filepath.Join("..", "..", "examples", ex), Options{LeanDir: lean, Cases: 30, Seed: 1})

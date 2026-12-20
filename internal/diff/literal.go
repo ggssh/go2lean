@@ -10,6 +10,9 @@ import (
 	"go/types"
 	"math"
 	"strconv"
+	"strings"
+
+	"github.com/kitproj/go2lean/internal/translate"
 )
 
 // literal reads the Go literal src as a value of type t, for go2lean refute.
@@ -17,23 +20,188 @@ import (
 // name the types and constants of the package (Span{Lo: 1}, Kind(3),
 // MaxLen), but not those of the packages that it imports.
 func literal(pkg *types.Package, src string, t types.Type) (value, error) {
+	return (&litConv{}).read(pkg, src, t)
+}
+
+// check parses and type-checks src in the scope of pkg. The names of the
+// cells of the heap (see declare) are nil for the checker, and c.refs
+// remembers where they were.
+func (c *litConv) check(pkg *types.Package, src string) (ast.Expr, error) {
 	e, err := parser.ParseExpr(src)
 	if err != nil {
-		return value{}, fmt.Errorf("%s is not a Go expression: %v", src, err)
+		return nil, fmt.Errorf("%s is not a Go expression: %v", src, err)
+	}
+	c.refs = map[*ast.Ident]string{}
+	if len(c.names) > 0 {
+		e = c.rewrite(e)
 	}
 	info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
 	if err := types.CheckExpr(token.NewFileSet(), pkg, token.NoPos, e, info); err != nil {
 		if te, ok := err.(types.Error); ok {
 			err = errors.New(te.Msg)
 		}
-		return value{}, fmt.Errorf("%s: %v%s", src, err, quoteHint(e, t))
+		return nil, fmt.Errorf("%s: %v", src, err)
 	}
-	c := &litConv{info: info}
+	c.info = info
+	return e, nil
+}
+
+// read reads the literal src as a value of type t.
+func (c *litConv) read(pkg *types.Package, src string, t types.Type) (value, error) {
+	e, err := c.check(pkg, src)
+	if err != nil {
+		if p, perr := parser.ParseExpr(src); perr == nil {
+			err = fmt.Errorf("%v%s", err, quoteHint(p, t))
+		}
+		return value{}, err
+	}
 	v, err := c.value(e, t)
 	if err != nil {
 		return value{}, fmt.Errorf("%s: %v%s", src, err, quoteHint(e, t))
 	}
 	return v, nil
+}
+
+// rewrite replaces the names of cells in the places where a pointer can be
+// (the value of a field, an element, the operand of a parenthesis or of &)
+// by nil, which has the type of each pointer.
+func (c *litConv) rewrite(e ast.Expr) ast.Expr {
+	switch x := e.(type) {
+	case *ast.Ident:
+		if _, ok := c.names[x.Name]; ok {
+			n := &ast.Ident{Name: "nil", NamePos: x.NamePos}
+			c.refs[n] = x.Name
+			return n
+		}
+	case *ast.ParenExpr:
+		x.X = c.rewrite(x.X)
+	case *ast.UnaryExpr:
+		x.X = c.rewrite(x.X)
+	case *ast.CompositeLit:
+		for i, el := range x.Elts {
+			if kv, ok := el.(*ast.KeyValueExpr); ok {
+				kv.Value = c.rewrite(kv.Value)
+			} else {
+				x.Elts[i] = c.rewrite(el)
+			}
+		}
+	}
+	return e
+}
+
+// declare makes the cell name from the literal src, &T{…} with T marked
+// //lean:heap (go2lean refute -cell name=&T{…}). Later cells and arguments
+// can name it, so that two pointers are one node: an alias, or a tail that
+// two lists share. A cell can point only to the cells declared before it.
+func (c *litConv) declare(pkg *types.Package, decl string) error {
+	name, src, ok := strings.Cut(decl, "=")
+	name = strings.TrimSpace(name)
+	if !ok || !token.IsIdentifier(name) || name == "_" {
+		return fmt.Errorf("-cell %q: write name=&T{...}", decl)
+	}
+	if _, dup := c.names[name]; dup {
+		return fmt.Errorf("-cell %s is declared twice", name)
+	}
+	if pkg.Scope().Lookup(name) != nil || types.Universe.Lookup(name) != nil {
+		return fmt.Errorf("-cell %s: the name is already used in package %s or in Go; take another", name, pkg.Name())
+	}
+	e, err := c.check(pkg, src)
+	if err != nil {
+		return fmt.Errorf("-cell %s: %v", name, err)
+	}
+	e = ast.Unparen(e)
+	tv := c.info.Types[e]
+	n := translate.HeapPtrElem(tv.Type)
+	if u, isAddr := e.(*ast.UnaryExpr); n == nil || !isAddr || u.Op != token.AND {
+		return fmt.Errorf("-cell %s: %s is not &T{...} with T a //lean:heap type", name, strings.TrimSpace(src))
+	}
+	v, err := c.heapPtr(e, n)
+	if err != nil {
+		return fmt.Errorf("-cell %s: %v", name, err)
+	}
+	if c.names == nil {
+		c.names = map[string]int{}
+	}
+	c.names[name] = v.cell
+	return nil
+}
+
+// heapPtr reads e as a pointer to a marked type n: nil, the name of a cell,
+// or &n{…}, which makes a new cell.
+func (c *litConv) heapPtr(e ast.Expr, n *types.Named) (value, error) {
+	if c.scn == nil {
+		return value{}, fmt.Errorf("a pointer to the //lean:heap type %s needs the heap of go2lean refute", n.Obj().Name())
+	}
+	if why := heapInputWhy(n); why != "" {
+		return value{}, fmt.Errorf("go2lean refute cannot make a node of %s: %s", n.Obj().Name(), why)
+	}
+	e = ast.Unparen(e)
+	if id, ok := e.(*ast.Ident); ok {
+		if name, ok := c.refs[id]; ok {
+			i := c.names[name]
+			if got := c.scn.cells[i].typ; got.Obj() != n.Obj() {
+				return value{}, fmt.Errorf("%s points to a %s, not a %s", name, got.Obj().Name(), n.Obj().Name())
+			}
+			return c.scn.ptr(n, i), nil
+		}
+	}
+	if c.info.Types[e].IsNil() {
+		return c.scn.ptr(n, -1), nil
+	}
+	if u, ok := e.(*ast.UnaryExpr); ok && u.Op == token.AND {
+		if cl, ok := ast.Unparen(u.X).(*ast.CompositeLit); ok {
+			return c.newCell(cl, n)
+		}
+	}
+	return value{}, fmt.Errorf("%s is not a pointer that go2lean refute can make: write nil, &%s{...}, or the name of a cell (-cell name=&%s{...})", types.ExprString(e), n.Obj().Name(), n.Obj().Name())
+}
+
+// newCell makes a cell of type n from the composite literal cl. The cells
+// that its fields point to are made first, so a cell points only to earlier
+// cells: the graph has no cycle.
+func (c *litConv) newCell(cl *ast.CompositeLit, n *types.Named) (value, error) {
+	st := cellStruct(n)
+	fields := make([]heapField, st.NumFields())
+	set := make([]bool, st.NumFields())
+	for i, el := range cl.Elts {
+		fi := i
+		if kv, ok := el.(*ast.KeyValueExpr); ok {
+			name := kv.Key.(*ast.Ident).Name
+			for j := 0; j < st.NumFields(); j++ {
+				if st.Field(j).Name() == name {
+					fi = j
+				}
+			}
+			el = kv.Value
+		}
+		if fi >= len(fields) {
+			return value{}, fmt.Errorf("too many values in %s{...}", n.Obj().Name())
+		}
+		v, err := c.value(el, st.Field(fi).Type())
+		if err != nil {
+			return value{}, err
+		}
+		fields[fi], set[fi] = fieldOf(v), true
+	}
+	for i := range fields {
+		if !set[i] {
+			z, err := c.zero(st.Field(i).Type())
+			if err != nil {
+				return value{}, err
+			}
+			fields[i] = fieldOf(z)
+		}
+	}
+	c.scn.cells = append(c.scn.cells, heapCell{typ: n, fields: fields})
+	return c.scn.ptr(n, len(c.scn.cells)-1), nil
+}
+
+// fieldOf makes the field of a node from the value of its type.
+func fieldOf(v value) heapField {
+	if v.ptr {
+		return heapField{ptr: true, ref: v.cell}
+	}
+	return heapField{val: v}
 }
 
 // quoteHint reminds that a string literal needs its quotes, which the shell
@@ -54,6 +222,14 @@ func isIdent(e ast.Expr) bool {
 
 type litConv struct {
 	info *types.Info
+
+	// scn is the initial heap that a pointer to a marked type goes into (a
+	// refute with pointer arguments), and names the cells that -cell
+	// declared, by name. refs are the places in the checked expression where
+	// a name stood.
+	scn   *heapScenario
+	names map[string]int
+	refs  map[*ast.Ident]string
 }
 
 // value converts e to a value of type t: a constant, nil, a composite
@@ -63,6 +239,9 @@ func (c *litConv) value(e ast.Expr, t types.Type) (value, error) {
 	tv := c.info.Types[e]
 	if !assignable(tv, t) {
 		return value{}, fmt.Errorf("%s has type %s, not %s", types.ExprString(e), tv.Type, types.TypeString(t, qualifier))
+	}
+	if n := translate.HeapPtrElem(t); n != nil {
+		return c.heapPtr(e, n)
 	}
 	if tv.Value != nil {
 		v, err := c.constant(tv.Value, t)
@@ -246,6 +425,9 @@ func (c *litConv) composite(x *ast.CompositeLit, t types.Type) (value, error) {
 
 // zero is the zero value of type t.
 func (c *litConv) zero(t types.Type) (value, error) {
+	if n := translate.HeapPtrElem(t); n != nil && c.scn != nil {
+		return c.scn.ptr(n, -1), nil
+	}
 	switch u := t.Underlying().(type) {
 	case *types.Basic:
 		switch {

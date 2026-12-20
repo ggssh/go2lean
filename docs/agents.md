@@ -53,6 +53,7 @@ Clamp(0, 5, 1)
 
 - The arguments are Go literals, one for each parameter, with the receiver first. A string needs shell quotes: `'"abc"'`.
 - `refute` runs the input in Go and in the Lean model, and then proves that the contract fails. The result is a reproducible finding, not a guess.
+- A parameter that is a pointer to a `//lean:heap` type is `nil`, `&T{...}`, or a node that you named with `-cell`, so that two pointers can be one node: `go tool go2lean refute -cell 'c=&Counter{N: 5}' ./pkg.Add2 c c`. `run-diff` makes such heaps itself, with aliases, nil pointers and shared tails (no cycles).
 - If `refute` says the input "is not a counterexample", the contract holds for that input. Try another input, or look again at the proof.
 - If it says "Cannot decide", the call reaches a model whose value Lean doesn't know, such as a `//lean:trusted` function or `time.ParseDuration`.
 - Decide what the input means. Either the code has a bug (fix the code, or report it), or the contract is too strong (fix the contract). Don't weaken a contract only so that it proves: the contract states the intent.

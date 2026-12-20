@@ -117,7 +117,12 @@ func axiomsIn(out string) ([]string, bool) {
 // in the Lean model, and proves that its contract is false for them.
 // leanDir is the Lake project of the module, where the generated module of
 // the package is built.
-func Refute(dir, name string, args []string, leanDir string) (*Refutation, error) {
+//
+// A parameter that is a pointer to a //lean:heap type is nil, &T{…} (a new
+// node, whose pointer fields can be &T{…} too), or the name of one of cells,
+// which are "name=&T{…}" and make the nodes that two pointers share (issue
+// #327). The initial heap is the nodes, and the theorem is about it.
+func Refute(dir, name string, args []string, leanDir string, cells ...string) (*Refutation, error) {
 	res, err := translate.Dir(dir, translate.Options{})
 	if err != nil {
 		return nil, err
@@ -142,21 +147,39 @@ func Refute(dir, name string, args []string, leanDir string) (*Refutation, error
 	if fn.Trusted {
 		return nil, fmt.Errorf("%s is trusted (//lean:trusted): it has no model to run", name)
 	}
-	if fn.HeapContract {
-		return nil, fmt.Errorf("the contract of %s reads the heap of //lean:heap nodes: go2lean refute does not decide it yet (issue #90)", name)
-	}
 	sig := fn.Obj.Type().(*types.Signature)
 	if sig.TypeParams().Len() > 0 || sig.RecvTypeParams().Len() > 0 {
 		return nil, fmt.Errorf("%s is generic: go2lean refute takes a function with no type parameters", name)
 	}
-	vals, err := refuteArgs(res.Package, name, sig, args)
+	// The initial heap: the nodes that the pointer arguments reach. A
+	// function whose contract reads the heap runs from it too, from the empty
+	// one when it has no pointer argument.
+	lc := &litConv{scn: &heapScenario{lit: true}}
+	for _, d := range cells {
+		if err := lc.declare(res.Package, d); err != nil {
+			return nil, err
+		}
+	}
+	vals, err := refuteArgs(res.Package, name, sig, args, lc)
 	if err != nil {
 		return nil, err
+	}
+	_, _, hasPtr := heapPtrs(*fn)
+	var scn *heapScenario
+	if hasPtr || len(cells) > 0 || fn.HeapContract {
+		if fn.Input {
+			return nil, fmt.Errorf("%s reads an input and uses the heap: go2lean refute does not make a heap for it yet (issue #327)", name)
+		}
+		if len(fn.Defs) > 0 {
+			return nil, fmt.Errorf("the contract of %s calls the //lean:def definition %s, a Prop that Lean cannot decide: go2lean refute cannot check it", name, strings.Join(fn.Defs, ", "))
+		}
+		scn = lc.scn
+		scn.showArgs(vals)
 	}
 	r := &Refutation{Func: name, Call: callString(*fn, vals)}
 
 	// Lean: the requires lines, the result and the ensures lines.
-	out, err := runLeanFile(leanDir, leanEvalFile(res, *fn, vals), true)
+	out, err := runLeanFile(leanDir, leanEvalFile(res, *fn, vals, scn), true)
 	if err != nil {
 		return nil, err
 	}
@@ -193,8 +216,9 @@ func Refute(dir, name string, args []string, leanDir string) (*Refutation, error
 	fmt.Fprintf(&goTest, "package %s\n\nimport (\n\t\"bytes\"\n\t\"fmt\"\n\t\"math\"\n\t\"strings\"\n\t\"testing\"\n\t\"time\"\n)\n\n", res.Package.Name())
 	goTest.WriteString(goHelpers)
 	goTest.WriteString(goShowHelper)
+	goTest.WriteString(goHeapHelpers(res))
 	goTest.WriteString(goRefuteHelper)
-	fmt.Fprintf(&goTest, "func TestGo2LeanDiff(t *testing.T) {\n\tgo2leanRefute(func() string {\n%s\t})\n}\n", goCall(*fn, vals, nil))
+	fmt.Fprintf(&goTest, "func TestGo2LeanDiff(t *testing.T) {\n\tgo2leanRefute(func() string {\n%s\t})\n}\n", goCall(*fn, vals, nil, scn))
 	goOut, err := runGo(dir, goTest.String(), nil)
 	if err != nil {
 		return nil, err
@@ -220,7 +244,7 @@ func Refute(dir, name string, args []string, leanDir string) (*Refutation, error
 	// The theorem: decide evaluates the model in the kernel. If it cannot
 	// (most loops), native_decide runs the compiled model, as run-diff does.
 	for _, tactic := range tactics {
-		r.Theorem = theoremFile(res, *fn, vals, r, tactic)
+		r.Theorem = theoremFile(res, *fn, vals, r, tactic, scn)
 		out, err := runLeanFile(leanDir, r.Theorem, false)
 		if err != nil {
 			r.ProofError = out
@@ -251,7 +275,7 @@ func Refute(dir, name string, args []string, leanDir string) (*Refutation, error
 			continue
 		}
 		r.Proved, r.Tactic, r.ProofError, r.Axioms = true, tactic, "", axs
-		r.Theorem = theoremFile(res, *fn, vals, r, tactic)
+		r.Theorem = theoremFile(res, *fn, vals, r, tactic, scn)
 		return r, nil
 	}
 	r.Undecided = r.Placeholders != nil
@@ -265,7 +289,7 @@ func has(m map[string]string, k string) bool {
 
 // refuteArgs reads the arguments of the function. The arguments of a ...
 // parameter are its elements, as in a Go call.
-func refuteArgs(pkg *types.Package, name string, sig *types.Signature, args []string) ([]value, error) {
+func refuteArgs(pkg *types.Package, name string, sig *types.Signature, args []string, lc *litConv) ([]value, error) {
 	params := allParams(sig)
 	var ps []string
 	for _, p := range params {
@@ -284,14 +308,18 @@ func refuteArgs(pkg *types.Package, name string, sig *types.Signature, args []st
 	}
 	var vals []value
 	for i, p := range params {
-		if !supportedIn(p.Type(), true) {
+		if n := translate.HeapPtrElem(p.Type()); n != nil {
+			if why := heapInputWhy(n); why != "" {
+				return nil, fmt.Errorf("go2lean refute cannot make a node for parameter %s of %s: %s", p.Name(), name, why)
+			}
+		} else if !supportedIn(p.Type(), true) {
 			return nil, fmt.Errorf("go2lean refute cannot make a value of type %s (parameter %s of %s)", ps[i], p.Name(), name)
 		}
 		if sig.Variadic() && i == len(params)-1 {
 			sl := p.Type().(*types.Slice)
 			var es []value
 			for _, a := range args[i:] {
-				v, err := literal(pkg, a, sl.Elem())
+				v, err := lc.read(pkg, a, sl.Elem())
 				if err != nil {
 					return nil, err
 				}
@@ -300,7 +328,7 @@ func refuteArgs(pkg *types.Package, name string, sig *types.Signature, args []st
 			vals = append(vals, sliceValue(p.Type(), es))
 			continue
 		}
-		v, err := literal(pkg, args[i], p.Type())
+		v, err := lc.read(pkg, args[i], p.Type())
 		if err != nil {
 			return nil, err
 		}
@@ -344,7 +372,10 @@ func printable(fn translate.Func) bool {
 // whether the requires lines hold; if they do, RESULT and the result, and
 // POST and whether the ensures lines hold, or PANIC and the message of a
 // panic. Go2Lean.placeholder prints the placeholders that it reaches.
-func leanEvalFile(res *translate.Result, fn translate.Func, vals []value) string {
+func leanEvalFile(res *translate.Result, fn translate.Func, vals []value, scn *heapScenario) string {
+	if scn != nil {
+		return leanEvalFileHeap(res, fn, vals, scn)
+	}
 	var b strings.Builder
 	b.WriteString(leanHeader(res))
 	b.WriteString(leanStateShow)
@@ -387,7 +418,7 @@ func leanEvalFile(res *translate.Result, fn translate.Func, vals []value) string
 
 // theoremFile is the Lean file with the theorem that the contract of fn is
 // false for the inputs.
-func theoremFile(res *translate.Result, fn translate.Func, vals []value, r *Refutation, tactic string) string {
+func theoremFile(res *translate.Result, fn translate.Func, vals []value, r *Refutation, tactic string, scn *heapScenario) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "/-\ngo2lean refute: the contract of %s is false for %s.\n", fn.Name, r.Call)
 	fmt.Fprintf(&b, "Lean: %s\nGo:   %s\n", r.Lean, r.Go)
@@ -399,6 +430,26 @@ func theoremFile(res *translate.Result, fn translate.Func, vals []value, r *Refu
 	}
 	b.WriteString("Check it with lake env lean <this file>, in the directory of go.mod.\n-/\n")
 	b.WriteString(leanHeader(res))
+	if scn != nil {
+		// The inputs have a heap: the contract is false from it, the heap
+		// that the run started from (issue #327). Both heaps of the
+		// contract are the one at the call and the one after it
+		// (HeapM.not_triple_state).
+		b.WriteString("\n" + scn.leanMem(refuteMem, res.MemName))
+		lemma := "HeapM.not_triple_state"
+		if fn.MayPanic {
+			lemma += "_mayPanic"
+		}
+		var lits []string
+		for _, v := range vals {
+			lits = append(lits, v.leanLit)
+		}
+		fmt.Fprintf(&b, "\ntheorem %s.refuted : ¬ %s.spec := fun h =>\n  %s (h %s) %s (by %s) (by %s)\n",
+			fn.Name, fn.Name, lemma, strings.Join(lits, " "), refuteMem, tactic, tactic)
+		fmt.Fprintf(&b, "\n#print axioms %s.refuted\n", fn.Name)
+		fmt.Fprintf(&b, "\nend %s\n", res.Namespace)
+		return b.String()
+	}
 	lemma := "GoM.not_triple"
 	if fn.MayPanic {
 		lemma = "GoM.not_triple_mayPanic"
@@ -426,6 +477,51 @@ func theoremFile(res *translate.Result, fn translate.Func, vals []value, r *Refu
 		fn.Name, fn.Name, lemma, strings.Join(lits, " "), tactic, world, tactic)
 	fmt.Fprintf(&b, "\n#print axioms %s.refuted\n", fn.Name)
 	fmt.Fprintf(&b, "\nend %s\n", res.Namespace)
+	return b.String()
+}
+
+// refuteMem is the Lean name of the initial state of a refutation with a
+// heap.
+const refuteMem = "go2leanRefuteMem"
+
+// leanEvalFileHeap is leanEvalFile for a function that runs from a heap: the
+// state is the nodes of the pointer arguments (refuteMem), the requires lines
+// are about it (h), and the ensures lines about the state after the call (h)
+// and the one at the call (h0). The result is printed with the nodes that the
+// pointers reach, as the Go side prints it.
+func leanEvalFileHeap(res *translate.Result, fn translate.Func, vals []value, scn *heapScenario) string {
+	var b strings.Builder
+	b.WriteString(leanHeader(res))
+	b.WriteString(leanStateShow)
+	for _, s := range res.Structs {
+		if supported(s.Type()) {
+			b.WriteString(leanShowInstance(s))
+		}
+	}
+	if len(res.Any) > 0 {
+		b.WriteString(leanShowAny(res.Any))
+	}
+	b.WriteString(leanHeapHelpers(res))
+	b.WriteString("\n" + scn.leanMem(refuteMem, res.MemName))
+	b.WriteString("\ndef go2leanRefute : IO Unit := do\n")
+	fmt.Fprintf(&b, "  let h0 : %s := %s\n  let h := h0\n", res.MemName, refuteMem)
+	vars := make([]value, len(vals))
+	for i, v := range vals {
+		fmt.Fprintf(&b, "  let %s := %s\n", fn.Params[i], v.leanLit)
+		vars[i] = value{leanLit: fn.Params[i], ptr: v.ptr, cell: v.cell}
+	}
+	fmt.Fprintf(&b, "  let go2leanPre := decide (%s)\n", fn.Pre)
+	b.WriteString("  IO.println (\"PRE \" ++ toString go2leanPre)\n")
+	b.WriteString("  if !go2leanPre then return\n")
+	// The function can be in GoM (it only compares pointers): it runs in
+	// HeapM by the lift.
+	fmt.Fprintf(&b, "  match ((%s : HeapM %s _)).run h0 with\n", leanFnCall(fn, vars), res.MemName)
+	b.WriteString("  | .ok (go2leanR, h) =>\n")
+	b.WriteString(leanHeapText(fn, vars, "go2leanR", "    ", "h"))
+	fmt.Fprintf(&b, "    IO.println (\"POST \" ++ toString (decide ((%s) go2leanR)))\n", fn.Post)
+	b.WriteString("  | .error (.panic go2leanM) => IO.println (\"PANIC \" ++ go2leanM)\n")
+	b.WriteString("  | .error (.exit go2leanC) => IO.println (\"EXIT \" ++ toString go2leanC)\n")
+	fmt.Fprintf(&b, "\nend %s\n\ndef main : IO Unit := %s.go2leanRefute\n", res.Namespace, res.Namespace)
 	return b.String()
 }
 

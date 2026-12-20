@@ -13,9 +13,10 @@ import (
 
 // refute runs go2lean refute (issue #115) on the function target, such as
 // ./mypkg.F, with the Go literals args. It runs gen on the package and
-// builds its generated module, which the theorem imports. The exit code is 0
+// builds its generated module, which the theorem imports. cells make the
+// nodes of the heap that pointer arguments name (issue #327). The exit code is 0
 // if Lean proved that the contract is false for the inputs.
-func refute(target string, args []string, keep bool, stdout io.Writer) (int, error) {
+func refute(target string, args, cells []string, keep bool, stdout io.Writer) (int, error) {
 	dir, name, err := splitTarget(target)
 	if err != nil {
 		return 2, err
@@ -41,7 +42,7 @@ func refute(target string, args []string, keep bool, stdout io.Writer) (int, err
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return 1, fmt.Errorf("lake build %s: %v\n%s", gen, err, out)
 	}
-	r, err := diff.Refute(pkg.Dir, name, args, p.dir)
+	r, err := diff.Refute(pkg.Dir, name, args, p.dir, cells...)
 	if err != nil {
 		return 1, err
 	}

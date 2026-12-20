@@ -47,9 +47,12 @@ type Mismatch struct {
 
 // Report is the result of a test of one package.
 type Report struct {
-	Calls      int
-	Skipped    []string // functions with types that the test cannot make inputs for
-	Mismatches []Mismatch
+	Calls   int
+	Skipped []string // functions with types that the test cannot make inputs for
+	// SkipReasons say why, for the functions whose pointers to //lean:heap
+	// types the test cannot make (issue #327), by function.
+	SkipReasons map[string]string
+	Mismatches  []Mismatch
 	// Unknown are the calls with a different result, whose model reached a
 	// value that it does not know (an opaque value): not mismatches. See
 	// opaque.go.
@@ -82,8 +85,9 @@ func Run(dir string, opts Options) (*Report, error) {
 		}
 	}
 	defer unlock()
-	calls, skipped := makeCalls(res, opts, "")
+	calls, skipped, reasons := makeCalls(res, opts, "")
 	rep.Skipped = skipped
+	rep.SkipReasons = reasons
 	if len(calls) == 0 {
 		return rep, nil
 	}
@@ -110,6 +114,14 @@ func Run(dir string, opts Options) (*Report, error) {
 	if len(res.Any) > 0 {
 		lean.WriteString(leanShowAny(res.Any))
 	}
+	// The calls with pointers to marked types are actions of HeapM: they make
+	// the nodes, call the function and print the nodes it reaches (#327).
+	lean.WriteString(leanHeapHelpers(res))
+	for i, c := range calls {
+		if c.scn != nil {
+			lean.WriteString(leanHeapAct(res, fmt.Sprintf("diffAct%d", i), c))
+		}
+	}
 	// A do block with hundreds of lines nests too deep for the elaborator,
 	// so main calls parts of 50 calls.
 	const partSize = 50
@@ -133,10 +145,17 @@ func Run(dir string, opts Options) (*Report, error) {
 				fmt.Fprintf(&lean, "\ndef %s : IO Unit := do\n", name)
 			}
 		}
-		if res.State {
+		switch {
+		case c.scn != nil && res.State:
+			fmt.Fprintf(&lean, "  IO.eprintln \"%s%d\"\n", callMarker, i)
+			fmt.Fprintf(&lean, "  let (out, mem') := diffRunState (fun (s : String) => s) diffAct%d mem\n  mem := mem'\n  IO.println (\"RESULT %d \" ++ out)\n", i, i)
+		case c.scn != nil:
+			fmt.Fprintf(&lean, "  IO.eprintln \"%s%d\"\n", callMarker, i)
+			fmt.Fprintf(&lean, "  IO.println (\"RESULT %d \" ++ showResult (fun (s : String) => s) ((diffAct%d).run' {}))\n", i, i)
+		case res.State:
 			fmt.Fprintf(&lean, "  IO.eprintln \"%s%d\"\n", callMarker, i)
 			fmt.Fprintf(&lean, "  let (out, mem') := %s\n  mem := mem'\n  IO.println (\"RESULT %d \" ++ out)\n", leanStateCall(c.fn, c.args), i)
-		} else {
+		default:
 			fmt.Fprintf(&lean, "  IO.eprintln \"%s%d\"\n", callMarker, i)
 			fmt.Fprintf(&lean, "  IO.println (\"RESULT %d \" ++ %s)\n", i, leanCall(c.fn, c.args))
 		}
@@ -189,13 +208,18 @@ func Run(dir string, opts Options) (*Report, error) {
 type call struct {
 	fn   translate.Func
 	args []value
+	// scn is the initial heap of a call with pointers to marked types in
+	// its parameters or results: its nodes, which may be none. It is nil
+	// for the other calls.
+	scn *heapScenario
 }
 
 // makeCalls sets testPkg (call it with testPkgMu held, and make the sources
 // before you unlock) and makes the calls of the test: opts.Cases inputs for each function
 // (only for the function named only, if it is not ""). It gives the
 // functions that have no calls too.
-func makeCalls(res *translate.Result, opts Options, only string) (calls []call, skipped []string) {
+func makeCalls(res *translate.Result, opts Options, only string) (calls []call, skipped []string, reasons map[string]string) {
+	reasons = map[string]string{}
 	rng := rand.New(rand.NewSource(opts.Seed))
 	testPkg = res.Package
 	var anyCases []translate.AnyCase
@@ -213,7 +237,7 @@ func makeCalls(res *translate.Result, opts Options, only string) (calls []call, 
 		params := allParams(fn.Obj.Type().(*types.Signature))
 		ok := true
 		for _, p := range params {
-			if !supportedIn(p.Type(), true) {
+			if !supportedIn(p.Type(), true) && !heapPtrOK(p.Type()) {
 				ok = false
 			}
 		}
@@ -222,7 +246,7 @@ func makeCalls(res *translate.Result, opts Options, only string) (calls []call, 
 			// A float result is printed by its bits: only as a result of its
 			// own, not inside a slice or a struct, which fmt prints in decimal.
 			rt := sig.Results().At(i).Type()
-			if !supported(rt) && !isFloatType(rt) {
+			if !supported(rt) && !isFloatType(rt) && !heapPtrOK(rt) {
 				ok = false
 			}
 		}
@@ -233,15 +257,29 @@ func makeCalls(res *translate.Result, opts Options, only string) (calls []call, 
 		}
 		if !ok || fn.Trusted {
 			skipped = append(skipped, fn.Name)
+			if why := skipReason(fn); why != "" {
+				reasons[fn.Name] = why
+			}
 			continue
 		}
+		_, _, heap := heapPtrs(fn)
 		for k := 0; k < opts.Cases; k++ {
 			g := &gen{rng: rng, small: fn.HasLoop, edge: k, anyCases: anyCases}
 			var args []value
 			for _, p := range params {
 				args = append(args, g.value(p.Type()))
 			}
-			calls = append(calls, call{fn, args})
+			c := call{fn: fn, args: args}
+			if heap {
+				// The nodes that the pointers reach, the same in Go and in
+				// the model (issue #327).
+				if g.scn == nil {
+					g.scn = &heapScenario{}
+				}
+				g.scn.showArgs(args)
+				c.scn = g.scn
+			}
+			calls = append(calls, c)
 		}
 	}
 	if res.State {
@@ -249,7 +287,7 @@ func makeCalls(res *translate.Result, opts Options, only string) (calls []call, 
 		// the functions mix, so that one reads what another wrote.
 		rng.Shuffle(len(calls), func(i, j int) { calls[i], calls[j] = calls[j], calls[i] })
 	}
-	return calls, skipped
+	return calls, skipped, reasons
 }
 
 // goTestSource gives the test file of the Go side: it runs the calls and
@@ -260,13 +298,14 @@ func goTestSource(res *translate.Result, calls []call, holds map[string][]string
 	goTest.WriteString(goHelpers)
 	goTest.WriteString(goChildHelpers)
 	goTest.WriteString(goShowHelper)
+	goTest.WriteString(goHeapHelpers(res))
 	// With package-level variables that change (issue #134), a panic ends
 	// the program in the model: the next call runs in a new process, from
 	// the state at the start, and the Lean side starts from {} again.
 	fmt.Fprintf(&goTest, "var go2leanReset = %v\n\n", res.State)
 	goTest.WriteString("func TestGo2LeanDiff(t *testing.T) {\n\tgo2leanMain(t, []func() string{\n")
 	for i, c := range calls {
-		fmt.Fprintf(&goTest, "\t\t// %d\n\t\tfunc() string {\n%s\t\t},\n", i, goCall(c.fn, c.args, holds[c.fn.Name]))
+		fmt.Fprintf(&goTest, "\t\t// %d\n\t\tfunc() string {\n%s\t\t},\n", i, goCall(c.fn, c.args, holds[c.fn.Name], c.scn))
 	}
 	goTest.WriteString("\t})\n}\n")
 	return goTest.String()
@@ -283,7 +322,7 @@ func GoResults(dir string, res *translate.Result, fn string, opts Options, repla
 		opts.Cases = 40
 	}
 	testPkgMu.Lock()
-	calls, _ := makeCalls(res, opts, fn)
+	calls, _, _ := makeCalls(res, opts, fn)
 	src := ""
 	if len(calls) > 0 {
 		src = goTestSource(res, calls, nil)
@@ -387,6 +426,11 @@ func supportedIn(t types.Type, floats bool) bool {
 // value is an input, as a Go literal and as a Lean literal.
 type value struct {
 	goLit, leanLit, show string
+	// ptr: the value is a pointer to a node of a marked type, and cell is
+	// the node of the initial heap that it points to, or -1 for nil (see
+	// heapinputs.go).
+	ptr  bool
+	cell int
 }
 
 type gen struct {
@@ -401,6 +445,10 @@ type gen struct {
 
 	// anyCases are the dynamic types of an any input.
 	anyCases []translate.AnyCase
+
+	// scn is the initial heap of the call: the nodes that its pointer
+	// arguments point to (issue #327).
+	scn *heapScenario
 }
 
 func (g *gen) int(t *types.Basic) value {
@@ -608,6 +656,9 @@ func structValue(t types.Type, fs []value) value {
 }
 
 func (g *gen) value1(t types.Type) value {
+	if translate.HeapPtrElem(t) != nil {
+		return g.heapPtr(t)
+	}
 	if k := stateKind(t); k != "" {
 		return g.stateValue(k)
 	}
@@ -987,9 +1038,13 @@ func go2leanChild(from int) (int, error) {
 
 `
 
-func goCall(fn translate.Func, args []value, holds []string) string {
+func goCall(fn translate.Func, args []value, holds []string, scn *heapScenario) string {
 	var b strings.Builder
 	sig := fn.Obj.Type().(*types.Signature)
+	if scn != nil {
+		// The nodes that the pointer arguments reach (issue #327).
+		b.WriteString(scn.goSetup())
+	}
 	for i, a := range args {
 		fmt.Fprintf(&b, "\t\ta%d := %s\n", i, a.goLit)
 	}
@@ -1050,13 +1105,21 @@ func goCall(fn translate.Func, args []value, holds []string) string {
 			}
 		}
 	}
+	suffix := ""
+	if scn != nil {
+		// The nodes that the pointer arguments and results reach, numbered
+		// in one walk, are printed after the results (as the model does).
+		var lines string
+		lines, suffix = goHeapShown(fn, shown, results)
+		b.WriteString(lines)
+	}
 	switch len(shown) {
 	case 0:
-		b.WriteString("\t\treturn \"()\"\n")
+		fmt.Fprintf(&b, "\t\treturn \"()\"%s\n", suffix)
 	case 1:
-		fmt.Fprintf(&b, "\t\treturn %s\n", shown[0])
+		fmt.Fprintf(&b, "\t\treturn %s%s\n", shown[0], suffix)
 	default:
-		fmt.Fprintf(&b, "\t\treturn \"(\" + %s + \")\"\n", strings.Join(shown, " + \", \" + "))
+		fmt.Fprintf(&b, "\t\treturn \"(\" + %s + \")\"%s\n", strings.Join(shown, " + \", \" + "), suffix)
 	}
 	b.WriteString("\t\t_ = 0\n")
 	return strings.Replace(b.String(), "\t\t_ = 0\n", "", 1)
@@ -1283,6 +1346,10 @@ func (r *Report) Print(w io.Writer, dir string) {
 	fmt.Fprintln(w)
 	sort.Strings(r.Skipped)
 	for _, s := range r.Skipped {
+		if why := r.SkipReasons[s]; why != "" {
+			fmt.Fprintf(w, "  skipped %s: the test cannot make a heap for its pointers: %s\n", s, why)
+			continue
+		}
 		fmt.Fprintf(w, "  skipped %s: the test cannot make inputs of its types or print its results\n", s)
 	}
 	for _, m := range r.Mismatches {

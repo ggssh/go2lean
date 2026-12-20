@@ -23,12 +23,11 @@ func TestHeapRuns(t *testing.T) {
 	for _, m := range rep.Mismatches {
 		t.Errorf("%s: Go %s, Lean %s", m.Call, m.Go, m.Lean)
 	}
-	// The functions with a pointer parameter are skipped: run-diff makes no
-	// node (PLAN.md 8.65).
+	// The functions with a pointer parameter or result run too (issue
+	// #327): run-diff makes the nodes of the arguments, and prints the
+	// nodes of the results. See heapin_test.go.
 	for _, s := range rep.Skipped {
-		if s != "build" && s != "set" && s != "id" {
-			t.Errorf("%s was skipped", s)
-		}
+		t.Errorf("%s was skipped", s)
 	}
 	t.Logf("%d calls, skipped %v", rep.Calls, rep.Skipped)
 }

@@ -59,12 +59,35 @@ Its flags:
   -all    look at all the code of the packages, with or without contracts
   -json   print JSON
 
+run-diff calls each function of the package with inputs that it makes, in Go
+and in the Lean model, and compares the results and the panics. A parameter
+that is a pointer to a type marked //lean:heap gets a heap of nodes: nil, the
+same node as another pointer argument (an alias), or a new node, whose
+pointer fields are nil, a new node or a node that another field points to (a
+shared tail). A node points only to nodes made before it, so the heap has no
+cycle and no back pointer, which the contracts about lists assume. Go builds
+the same nodes with &T{...}. After the call both sides print the result and
+the nodes that the pointer arguments and results reach, numbered in the order
+of a walk (T#0{1 T#1{2 nil}}, T#0 again for a node seen twice), so a write
+that the model loses or an alias that it breaks is a difference. A function
+whose pointer type has a field that the test cannot make (a slice or a map of
+pointers, a float) is skipped, with the reason.
+
 refute takes a function F (or a method T.M) of the package in dir, as
 ./mypkg.F, and Go literals for its parameters (the receiver first; the
 arguments of a ... parameter one by one). It runs gen, runs the call in Go
 and in the Lean model, and proves with Lean the theorem F.refuted : ¬ F.spec.
-It exits with 0 if Lean proved the theorem. Its flags:
-  -keep   write the theorem to dir/<pkg>_refute.lean
+It exits with 0 if Lean proved the theorem. A parameter that is a pointer to
+a //lean:heap type is nil, &T{...} (a new node; a pointer field can be
+&T{...} or nil too), or the name of a node that -cell declared. The initial
+heap is these nodes, and the theorem is about it. A node points only to the
+nodes declared before it. Its flags:
+  -keep            write the theorem to dir/<pkg>_refute.lean
+  -cell name=&T{...}  make a node that arguments and later nodes can name, so
+                   that two pointers are one node (an alias) or two lists
+                   share a tail; it can be repeated. For example:
+                   -cell 't=&Node{Val: 3}' -cell 'a=&Node{Val: 1, next: t}'
+                   ./stack.Push a 42
 
 mutate measures how much the contracts say. For each function with a proved
 contract, it makes mutants: copies with one small change (< for <=, + for -,
@@ -191,6 +214,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "refute":
 		fs := flags(stderr)
 		keep := fs.Bool("keep", false, "refute: write the theorem to <dir>/<pkg>_refute.lean")
+		var cells []string
+		fs.Func("cell", "refute: a node of the heap, name=&T{...}, that the arguments and later nodes can name (can be repeated)", func(s string) error {
+			cells = append(cells, s)
+			return nil
+		})
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
 		}
@@ -198,7 +226,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "go2lean refute: no function: write dir.F and the arguments, such as ./mypkg.F 1 '\"a\"'")
 			return 2
 		}
-		code, err := refute(fs.Arg(0), fs.Args()[1:], *keep, stdout)
+		code, err := refute(fs.Arg(0), fs.Args()[1:], cells, *keep, stdout)
 		if err != nil {
 			fmt.Fprintf(stderr, "go2lean refute: %v\n", err)
 		}

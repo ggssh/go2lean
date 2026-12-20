@@ -207,3 +207,141 @@ func TestRefute(t *testing.T) {
 		t.Errorf("lake env lean argo/argo_refute.lean: %v\n%s", err, b)
 	}
 }
+
+// TestRefuteHeap runs go2lean refute with pointer arguments (issue #327), on
+// the package of nodes of internal/diff/testdata/heapin: a counter, a list and
+// a tree. The heap that the call starts from is made from the arguments:
+// &T{...} makes a node, and -cell names one, so that two pointers are one
+// node.
+func TestRefuteHeap(t *testing.T) {
+	if testing.Short() {
+		t.Skip("short")
+	}
+	if _, err := exec.LookPath("lake"); err != nil {
+		t.Skip("lake is not installed")
+	}
+	repo, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mod := t.TempDir()
+	if err := writeFile(filepath.Join(mod, "go.mod"), "module example.com/refute\n\ngo 1.24\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := copyDir(filepath.Join(repo, "internal", "diff", "testdata", "heapin"), filepath.Join(mod, "heapin")); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(mod)
+	go2lean := func(args ...string) (string, int) {
+		t.Helper()
+		var out bytes.Buffer
+		code := run(args, &out, &out)
+		return out.String(), code
+	}
+	if out, code := go2lean("init"); code != 0 {
+		t.Fatalf("init: %s", out)
+	}
+	lf := regexp.MustCompile(`(?m)^git = .*\nrev = .*\nsubDir = .*$`).
+		ReplaceAllString(readFile(t, "lakefile.toml"), `path = "`+filepath.Join(repo, "lean")+`"`)
+	if err := writeFile("lakefile.toml", lf); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name string
+		args []string
+		code int
+		want []string
+		deny []string
+	}{
+		// A counter at the largest int: N wraps, and the contract is false.
+		{"counter", []string{"./heapin.Bump", "&Counter{N: 9223372036854775807}"}, 0, []string{
+			`Bump(Counter#0{9223372036854775807 "" []})`,
+			"Lean: () | Counter#0{-9223372036854775808  [9223372036854775807]}\n",
+			"Go:   () | Counter#0{-9223372036854775808  [9223372036854775807]}\n",
+			"Lean proved Bump.refuted : ¬ Bump.spec, by decide.",
+		}, []string{"different results"}},
+		{"counter holds", []string{"./heapin.Bump", "&Counter{N: 3}"}, 1, []string{
+			"The contract of Bump holds for this input: it is not a counterexample.",
+		}, nil},
+		{"nil pointer", []string{"./heapin.Bump", "nil"}, 1, []string{
+			"The input does not meet the requires lines of Bump",
+		}, nil},
+		{"nil pointer panics", []string{"./heapin.Get", "nil"}, 0, []string{
+			"Lean: panic: invalid memory address or nil pointer dereference\n", "Lean proved Get.refuted : ¬ Get.spec, by decide.",
+		}, nil},
+		// Two pointers to one counter: a.N and b.N change by 11 together.
+		{"alias", []string{"-cell", "c=&Counter{N: 5}", "./heapin.Add2", "c", "c"}, 0, []string{
+			`Add2(Counter#0{5 "" []}, Counter#0)`,
+			"Lean: () | Counter#0{16  []} Counter#0\n",
+			"Lean proved Add2.refuted : ¬ Add2.spec, by decide.",
+		}, nil},
+		{"no alias", []string{"./heapin.Add2", "&Counter{N: 5}", "&Counter{N: 7}"}, 1, []string{
+			`Add2(Counter#0{5 "" []}, Counter#1{7 "" []})`,
+			"The contract of Add2 holds for this input: it is not a counterexample.",
+		}, nil},
+		// The two children of a tree are one node.
+		{"shared subtree", []string{"-cell", "s=&Tree{Key: 2}", "./heapin.Mirror", "&Tree{Key: 1, Left: s, Right: s}"}, 0, []string{
+			"Mirror(Tree#0{1 Tree#1{2 nil nil} Tree#1})",
+			"Lean proved Mirror.refuted : ¬ Mirror.spec, by decide.",
+		}, nil},
+		{"two subtrees", []string{"./heapin.Mirror", "&Tree{Key: 1, Left: &Tree{Key: 2}, Right: &Tree{Key: 3}}"}, 1, []string{
+			"Lean: () | Tree#0{1 Tree#1{3 nil nil} Tree#2{2 nil nil}}\n",
+			"The contract of Mirror holds for this input",
+		}, nil},
+		{"nil children", []string{"./heapin.Mirror", "&Tree{Key: 1}"}, 0, []string{
+			"Lean proved Mirror.refuted : ¬ Mirror.spec, by decide.",
+		}, nil},
+		// A list that another list shares the tail of; a pointer result.
+		{"shared tail", []string{"-cell", "t=&Node{Val: 3}", "-cell", "a=&Node{Val: 1, Next: t}", "./heapin.Cons", "a", "7"}, 1, []string{
+			"Cons(Node#0{1 \"\" Node#1{3 \"\" nil}}, 7)",
+			"Lean: Node#2{7  Node#0} | Node#0{1  Node#1{3  nil}}\n",
+			"The contract of Cons holds for this input",
+		}, nil},
+		// What is rejected, with the reason.
+		{"cell that is not declared", []string{"./heapin.Add2", "c", "c"}, 1, []string{"undefined: c"}, nil},
+		{"cell that points forward", []string{"-cell", "a=&Node{Next: b}", "-cell", "b=&Node{}", "./heapin.Len", "a"}, 1, []string{"-cell a: ", "undefined: b"}, nil},
+		{"cell twice", []string{"-cell", "a=&Node{}", "-cell", "a=&Node{}", "./heapin.Len", "a"}, 1, []string{"-cell a is declared twice"}, nil},
+		{"cell of a type of the wrong kind", []string{"-cell", "a=&Node{}", "./heapin.Bump", "a"}, 1, []string{"a points to a Node, not a Counter"}, nil},
+		{"cell not a pointer literal", []string{"-cell", "a=nil", "./heapin.Len", "a"}, 1, []string{"-cell a: nil is not &T{...} with T a //lean:heap type"}, nil},
+		{"type that the test cannot make", []string{"./heapin.Count", "&Reg{}"}, 1, []string{
+			"go2lean refute cannot make a node for parameter r of Count: the field Items of Reg is []*Node",
+		}, nil},
+	} {
+		out, code := go2lean(append([]string{"refute"}, tc.args...)...)
+		if code != tc.code {
+			t.Errorf("%s: refute %v = %d, want %d:\n%s", tc.name, tc.args, code, tc.code, out)
+			continue
+		}
+		for _, w := range tc.want {
+			if !strings.Contains(out, w) {
+				t.Errorf("%s: refute %v: no %q in:\n%s", tc.name, tc.args, w, out)
+			}
+		}
+		for _, d := range tc.deny {
+			if strings.Contains(out, d) {
+				t.Errorf("%s: refute %v: %q in:\n%s", tc.name, tc.args, d, out)
+			}
+		}
+	}
+
+	// -keep writes the theorem, with the heap that it starts from; Lean
+	// checks it.
+	out, code := go2lean("refute", "-keep", "-cell", "c=&Counter{N: 5}", "./heapin.Add2", "c", "c")
+	if code != 0 || !strings.Contains(out, "Wrote heapin/heapin_refute.lean") {
+		t.Fatalf("refute -keep = %d:\n%s", code, out)
+	}
+	thm := readFile(t, "heapin/heapin_refute.lean")
+	for _, w := range []string{
+		"def go2leanRefuteMem : Mem :=\n  let s_Counter : Store Counter := default\n  let s_Counter := (s_Counter.alloc ({ N := (5 : Int64), Name := (GoString.ofList []), Hist := (Slice.ofList [] : (Slice Int64)) } : Counter)).2\n  { heapCounter := s_Counter }\n",
+		"theorem Add2.refuted : ¬ Add2.spec := fun h =>\n  HeapM.not_triple_state (h (some (⟨0⟩ : Ref Counter)) (some (⟨0⟩ : Ref Counter))) go2leanRefuteMem (by decide) (by decide)\n",
+		"#print axioms Add2.refuted\n",
+	} {
+		if !strings.Contains(thm, w) {
+			t.Errorf("heapin_refute.lean has no %q:\n%s", w, thm)
+		}
+	}
+	cmd := exec.Command("lake", "env", "lean", "heapin/heapin_refute.lean")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Errorf("lake env lean heapin/heapin_refute.lean: %v\n%s", err, b)
+	}
+}
