@@ -140,7 +140,12 @@ go2lean="$work/go2lean"
 (cd "$root" && go build -o "$go2lean" ./cmd/go2lean)
 
 if [ $# -eq 0 ]; then
-	set -- "$root"/corpus/*/
+	# Only the modules: corpus/golean and corpus/goose hold the pass lists of
+	# the other runners, and have no module.txt.
+	set --
+	for d in "$root"/corpus/*/; do
+		if [ -f "$d/module.txt" ]; then set -- "$@" "$d"; fi
+	done
 fi
 
 status=0
