@@ -25,7 +25,7 @@ def FieldsPlusOne (s : GoString) : GoM Int64 := do
   let n : Int64 := (← Fields s)
   if n > 1000 then
     return 1
-  return n + 1
+  return n + (1 : Int64)
 
 /-- The contract of `FieldsPlusOne`. -/
 abbrev FieldsPlusOne.spec : Prop :=

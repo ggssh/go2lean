@@ -85,7 +85,7 @@ def RecoverIndexFromNodeName (name : GoString) : GoM Int64 := do
   let endIndex : Int64 := (← Std.stringsIndex name (GoString.ofList [58]))
   if (startIndex < 0) ∨ (endIndex < 0) then
     return -1
-  let r ← Std.strconvAtoi (← name.slice (startIndex + 1) endIndex)
+  let r ← Std.strconvAtoi (← name.slice (startIndex + (1 : Int64)) endIndex)
   let out : Int64 := r.1
   let err : (Option Go2Lean.Err) := r.2
   if err.isSome then

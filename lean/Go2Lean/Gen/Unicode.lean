@@ -135,7 +135,7 @@ def is16 (ranges : (Slice Range16)) (r : UInt16) : GoM Bool := do
     if r < range__1.Lo then
       hi := m
     else
-      lo := m + 1
+      lo := m + (1 : Int64)
   match ret with
   | some v => return v
   | none => pure ()
@@ -188,7 +188,7 @@ def is32 (ranges : (Slice Range32)) (r : UInt32) : GoM Bool := do
     if r < range__1.Lo then
       hi := m
     else
-      lo := m + 1
+      lo := m + (1 : Int64)
   match ret with
   | some v => return v
   | none => pure ()
@@ -202,7 +202,7 @@ abbrev is32.spec : Prop :=
 /-- `func is(rangeTab RangeTable, r rune) bool` (unicode.go:186) -/
 def is (rangeTab : RangeTable) (r : Int32) : GoM Bool := do
   let r16 : (Slice Range16) := rangeTab.R16
-  if (← if (r16.len > 0) then (do return decide ((conv r : UInt32) ≤ (conv ((← r16.get (r16.len - 1)).Hi) : UInt32))) else pure false) then
+  if (← if (r16.len > 0) then (do return decide ((conv r : UInt32) ≤ (conv ((← r16.get (r16.len - (1 : Int64))).Hi) : UInt32))) else pure false) then
     return (← is16 r16 (conv r : UInt16))
   let r32 : (Slice Range32) := rangeTab.R32
   if (← if (r32.len > 0) then (do return decide (r ≥ (conv ((← r32.get 0).Lo) : Int32))) else pure false) then
@@ -218,7 +218,7 @@ abbrev is.spec : Prop :=
 def isExcludingLatin (rangeTab : RangeTable) (r : Int32) : GoM Bool := do
   let r16 : (Slice Range16) := rangeTab.R16
   let off : Int64 := rangeTab.LatinOffset
-  if (← if (r16.len > off) then (do return decide ((conv r : UInt32) ≤ (conv ((← r16.get (r16.len - 1)).Hi) : UInt32))) else pure false) then
+  if (← if (r16.len > off) then (do return decide ((conv r : UInt32) ≤ (conv ((← r16.get (r16.len - (1 : Int64))).Hi) : UInt32))) else pure false) then
     return (← is16 (← r16.slice off r16.len) (conv r : UInt16))
   let r32 : (Slice Range32) := rangeTab.R32
   if (← if (r32.len > 0) then (do return decide (r ≥ (conv ((← r32.get 0).Lo) : Int32))) else pure false) then
@@ -272,7 +272,7 @@ def lookupCaseRange (r : Int32) (caseRange : (Slice CaseRange)) : GoM Int64 := d
     if r < (conv cr.Lo : Int32) then
       hi := m
     else
-      lo := m + 1
+      lo := m + (1 : Int64)
   match ret with
   | some v => return v
   | none => pure ()
@@ -328,7 +328,7 @@ def ToUpper (r : Int32) : GoM Int32 := do
   let mut r_1 := r
   if r_1 ≤ 127 then
     if (97 ≤ r_1) ∧ (r_1 ≤ 122) then
-      r_1 := r_1 - 32
+      r_1 := r_1 - (32 : Int32)
     return r_1
   return (← To 0 r_1)
 
@@ -342,7 +342,7 @@ def ToLower (r : Int32) : GoM Int32 := do
   let mut r_1 := r
   if r_1 ≤ 127 then
     if (65 ≤ r_1) ∧ (r_1 ≤ 90) then
-      r_1 := r_1 + 32
+      r_1 := r_1 + (32 : Int32)
     return r_1
   return (← To 1 r_1)
 
@@ -477,7 +477,7 @@ def ToTitle (r : Int32) : GoM Int32 := do
   let mut r_1 := r
   if r_1 ≤ 127 then
     if (97 ≤ r_1) ∧ (r_1 ≤ 122) then
-      r_1 := r_1 - 32
+      r_1 := r_1 - (32 : Int32)
     return r_1
   return (← To 2 r_1)
 

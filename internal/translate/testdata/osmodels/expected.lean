@@ -134,7 +134,7 @@ abbrev Tidy.spec : Prop :=
 
 /-- `func Owner() int` (input.go:77) -/
 def Owner : GoIO Int64 := do
-  return ((← Std.osGetuid) * 1000) + (← Std.osGetgid)
+  return ((← Std.osGetuid) * (1000 : Int64)) + (← Std.osGetgid)
 
 /-- The contract of `Owner`. -/
 abbrev Owner.spec : Prop :=

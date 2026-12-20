@@ -16,7 +16,7 @@ def Digit (s : GoString) : GoM (Int64 × (Option Go2Lean.Err)) := do
   let c : UInt8 := (← s.get 0)
   if (c < 48) ∨ (c > 57) then
     return (0, (errorsNew (GoString.ofList [110, 111, 116, 32, 97, 32, 100, 105, 103, 105, 116])))
-  return ((conv (c - 48) : Int64), (none : Option Go2Lean.Err))
+  return ((conv (c - (48 : UInt8)) : Int64), (none : Option Go2Lean.Err))
 
 /-- The contract of `Digit`. -/
 abbrev Digit.spec : Prop :=
@@ -42,7 +42,7 @@ def DigitSum (s : GoString) : GoM (Int64 × (Option Go2Lean.Err)) := do
     if (c < 48) ∨ (c > 57) then
       ok := false
     else
-      sum := sum + (conv (c - 48) : Int64)
+      sum := sum + (conv (c - (48 : UInt8)) : Int64)
     i := i + 1
   if !ok then
     return (0, (errorsNew (GoString.ofList [110, 111, 116, 32, 97, 32, 100, 105, 103, 105, 116])))

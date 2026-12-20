@@ -30,7 +30,7 @@ abbrev B.spec : Prop :=
 
 /-- `func C(n int) IDs` (input.go:7) -/
 def C (n : Int64) : GoM IDs := do
-  return (← (Slice.makeCap n (n + 1) : GoM (Slice GoString)))
+  return (← (Slice.makeCap n (n + (1 : Int64)) : GoM (Slice GoString)))
 
 /-- The contract of `C`. -/
 abbrev C.spec : Prop :=

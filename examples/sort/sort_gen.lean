@@ -27,12 +27,12 @@ def InsertionSort (a : (Slice Int64)) : GoM (Slice Int64) := do
           (∀ (p : Int) (q : Int), (((0 ≤ p) ∧ (p ≤ q)) ∧ (q < j.toInt)) → (((a_1.at! p.toNat).toInt) ≤ ((a_1.at! q.toNat).toInt))) ∧
           (∀ (p : Int) (q : Int), (((j.toInt ≤ p) ∧ (p ≤ q)) ∧ (q ≤ i.toInt)) → (((a_1.at! p.toNat).toInt) ≤ ((a_1.at! q.toNat).toInt))) ∧
           (∀ (p : Int) (q : Int), ((((0 ≤ p) ∧ (p < j.toInt)) ∧ (j.toInt < q)) ∧ (q ≤ i.toInt)) → (((a_1.at! p.toNat).toInt) ≤ ((a_1.at! q.toNat).toInt))) ∧
-          (done → ¬ ((j > 0) ∧ ((a_1.at! (j - 1).toInt.toNat) > (a_1.at! j.toInt.toNat))))
+          (done → ¬ ((j > 0) ∧ ((a_1.at! (j - (1 : Int64)).toInt.toNat) > (a_1.at! j.toInt.toNat))))
       decreasing j.toInt.toNat
     do
-      if ¬ (← if (j > 0) then (do return decide ((← a_1.get (j - 1)) > (← a_1.get j))) else pure false) then
+      if ¬ (← if (j > 0) then (do return decide ((← a_1.get (j - (1 : Int64))) > (← a_1.get j))) else pure false) then
         break
-      a_1 ← a_1.swap (j - 1) j
+      a_1 ← a_1.swap (j - (1 : Int64)) j
       j := j - 1
     i := i + 1
   return a_1

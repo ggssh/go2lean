@@ -29,7 +29,7 @@ abbrev ishex.spec : Prop :=
 
 /-- `func unhexByte(c byte) byte` (url.go:22) -/
 def unhexByte (c : UInt8) : GoM UInt8 := do
-  return ((c >>> 6) * 9) + (c &&& (15 : UInt8))
+  return ((c >>> 6) * (9 : UInt8)) + (c &&& (15 : UInt8))
 
 /-- The contract of `unhexByte`. -/
 abbrev unhexByte.spec : Prop :=

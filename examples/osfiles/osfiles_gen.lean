@@ -212,7 +212,7 @@ def Retry (name : GoString) : GoIO Int64 := do
     decreasing (3 - i.toInt).toNat
   do
     if (← Opens name) then
-      ret := some (i + 1)
+      ret := some (i + (1 : Int64))
       break
     i := i + 1
   match ret with

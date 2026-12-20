@@ -146,7 +146,7 @@ abbrev LocalLit.spec : Prop :=
 def Pop (n : Int64) : GoM Int64 := do
   let mut stack : (Slice Int64) := (Slice.ofList [1, 2, 3] : (Slice Int64))
   stack ← stack.set 0 n
-  stack := (← stack.slice 0 (stack.len - 1))
+  stack := (← stack.slice 0 (stack.len - (1 : Int64)))
   return stack.len + (← stack.get 0)
 
 /-- The contract of `Pop`. -/
@@ -172,7 +172,7 @@ abbrev Shift.spec : Prop :=
 def TrimRow (rows : (Slice (Slice Int64))) : GoM (Slice (Slice Int64)) := do
   let mut rows_1 := rows
   if (← if (rows_1.len > 0) then (do return decide (((← rows_1.get 0).len) > 0)) else pure false) then
-    let v := (← (← rows_1.get 0).slice 0 (((← rows_1.get 0).len) - 1))
+    let v := (← (← rows_1.get 0).slice 0 (((← rows_1.get 0).len) - (1 : Int64)))
     rows_1 ← rows_1.set 0 v
   return rows_1
 
@@ -225,7 +225,7 @@ abbrev AppendAssign.spec : Prop :=
 def Grow (n : Int64) : GoM (Slice Int64) := do
   let mut s : (Slice Int64) := (← (Slice.makeCap 0 2 : GoM (Slice Int64)))
   s ← s.push n
-  s ← s.set 0 (n + 1)
+  s ← s.set 0 (n + (1 : Int64))
   return s
 
 /-- The contract of `Grow`. -/

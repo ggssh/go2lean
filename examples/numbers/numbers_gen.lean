@@ -65,10 +65,10 @@ def Isqrt (n : Int64) : GoM Int64 := do
   while true
     invariant done =>
       ((0 ≤ r.toInt) ∧ ((r.toInt * r.toInt) ≤ n.toInt)) ∧
-        (done → ¬ ((r + 1) ≤ (n / (r + 1))))
+        (done → ¬ ((r + (1 : Int64)) ≤ (n / (r + (1 : Int64)))))
     decreasing (n.toInt - r.toInt).toNat
   do
-    if ¬ ((r + 1) ≤ (← goDiv n (r + 1))) then
+    if ¬ ((r + (1 : Int64)) ≤ (← goDiv n (r + (1 : Int64)))) then
       break
     r := r + 1
   return r

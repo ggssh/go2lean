@@ -17,7 +17,7 @@ def Sum (n : Int64) : GoM Int64 := do
         (done → ¬ (i < n))
     decreasing (n.toInt - i.toInt).toNat
   do
-    s := s + 1
+    s := s + (1 : Int64)
     i := i + 1
   return s
 

@@ -117,7 +117,7 @@ abbrev Second.spec : Prop :=
 
 /-- `func (n Node) Shift() Node` (input.go:60) -/
 def Node.Shift (n : Node) : GoM Node := do
-  let p : _root_.methodtype.Pos := ({ X := (n.Pos.X + 1) } : _root_.methodtype.Pos)
+  let p : _root_.methodtype.Pos := ({ X := (n.Pos.X + (1 : Int64)) } : _root_.methodtype.Pos)
   return ({ Pos := p, limit := n.limit } : Node)
 
 /-- The contract of `Shift`. -/
@@ -214,7 +214,7 @@ abbrev Use.spec : Prop :=
 
 /-- `func mk(n int) int` (input.go:129) -/
 def mk (n : Int64) : GoM Int64 := do
-  return n + 1
+  return n + (1 : Int64)
 
 /-- The contract of `mk`. -/
 abbrev mk.spec : Prop :=

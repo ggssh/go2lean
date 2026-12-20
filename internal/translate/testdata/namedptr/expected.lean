@@ -47,7 +47,7 @@ abbrev Stack.Push.spec : Prop :=
 def Stack.Pop (s : (Option Stack)) : GoM (Int64 × Bool) := do
   if ((← Ptr.get s).len) = 0 then
     return (0, false)
-  let x : Int64 := (← (← Ptr.get s).get (((← Ptr.get s).len) - 1))
+  let x : Int64 := (← (← Ptr.get s).get (((← Ptr.get s).len) - (1 : Int64)))
   return (x, true)
 
 /-- The contract of `Pop`. -/

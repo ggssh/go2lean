@@ -49,7 +49,7 @@ def Ring.Pop (r : (Option Ring)) : GoM (Int64 × Bool × (Option Ring)) := do
   if ((← Ptr.get r_1).n) = 0 then
     return (0, false, r_1)
   x := (← ((← Ptr.get r_1).buf).get ((← Ptr.get r_1).start))
-  let v := (← goMod (((← Ptr.get r_1).start) + 1) (((← Ptr.get r_1).buf).len))
+  let v := (← goMod (((← Ptr.get r_1).start) + (1 : Int64)) (((← Ptr.get r_1).buf).len))
   r_1 ← Ptr.modify r_1 (fun s0 => pure { s0 with start := v })
   let v_1 := ((← Ptr.get r_1).n) - 1
   r_1 ← Ptr.modify r_1 (fun s0 => pure { s0 with n := v_1 })

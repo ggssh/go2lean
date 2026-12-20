@@ -77,7 +77,7 @@ abbrev AppendAll.spec : Prop :=
 def AppendLen (p : (Slice Int64)) : GoM (Slice Int64) := do
   let mut p_1 := p
   p_1 ← p_1.push p_1.len
-  p_1 ← p_1.push ((← p_1.get 0) + (← p_1.get (p_1.len - 1)))
+  p_1 ← p_1.push ((← p_1.get 0) + (← p_1.get (p_1.len - (1 : Int64))))
   return p_1
 
 /-- The contract of `AppendLen`. -/
@@ -114,7 +114,7 @@ def Total : GoM Int64 := do
   p := (← AppendSigned p (-2))
   p := (← AppendAll p (Slice.ofList [3, 0, 4] : (Slice Int64)))
   p := (← AppendLen p)
-  return p.len + (← p.get (p.len - 1))
+  return p.len + (← p.get (p.len - (1 : Int64)))
 
 /-- The contract of `Total`. -/
 abbrev Total.spec : Prop :=

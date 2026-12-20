@@ -479,3 +479,11 @@ func CodeThroughAny(c int) int {
 	}
 	return -1
 }
+
+// Digit is 9*(c>>6) + (c&15): the untyped constants are bytes, also next to a
+// shift (issue #331).
+//
+//lean:ensures 0 <= int(result) && int(result) <= 255
+func Digit(c byte) byte {
+	return 9*(c>>6) + (c & 15)
+}

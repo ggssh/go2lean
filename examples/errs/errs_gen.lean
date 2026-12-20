@@ -707,7 +707,7 @@ abbrev NumErrWrapped.spec : Prop :=
 
 /-- `func Build(n int, s string) error` (errs.go:566) -/
 def Build (n : Int64) (s : GoString) : GoM (Option Go2Lean.Err) := do
-  let tag := ((conv n : UInt64) % 14)
+  let tag := ((conv n : UInt64) % (14 : UInt64))
   if tag = 0 then
     return (none : Option Go2Lean.Err)
   else if tag = 1 then
@@ -819,7 +819,7 @@ def Classify (n : Int64) (s : GoString) : GoM (Int64 × Int64 × Int64 × GoStri
   let mut num : GoString := default
   let mut text : GoString := default
   let err : (Option Go2Lean.Err) := (← Build n s)
-  sent := (← SentinelBits err) + (1000 * (← ValueBits err))
+  sent := (← SentinelBits err) + ((1000 : Int64) * (← ValueBits err))
   let r ← TypeBits err
   types := r.1
   code := r.2.1

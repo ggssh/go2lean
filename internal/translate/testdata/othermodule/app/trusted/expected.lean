@@ -22,7 +22,7 @@ go_spec Digit.trusted
 
 /-- `func DigitPlusOne(s string) int` (trusted.go:19) -/
 def DigitPlusOne (s : GoString) : GoM Int64 := do
-  return (← Digit s) + 1
+  return (← Digit s) + (1 : Int64)
 
 /-- The contract of `DigitPlusOne`. -/
 abbrev DigitPlusOne.spec : Prop :=

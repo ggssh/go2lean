@@ -19,9 +19,9 @@ def Search (a : (Slice Int64)) (target : Int64) : GoM Int64 := do
         (done → ¬ (lo < hi))
     decreasing (hi.toInt - lo.toInt).toNat
   do
-    let mid : Int64 := lo + ((hi - lo) / 2)
+    let mid : Int64 := lo + ((hi - lo) / (2 : Int64))
     if (← a.get mid) < target then
-      lo := mid + 1
+      lo := mid + (1 : Int64)
     else
       hi := mid
   return lo

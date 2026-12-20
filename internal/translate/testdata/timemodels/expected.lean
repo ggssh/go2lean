@@ -27,7 +27,7 @@ abbrev Left.spec : Prop :=
 
 /-- `func Units(d time.Duration) (int64, float64, string)` (input.go:20) -/
 def Units (d : Go2Lean.Duration) : GoM (Int64 × Float × GoString) := do
-  return (((← Std.durationMilliseconds d) + (d / 1000)), (((← Std.durationSeconds d) + (← Std.durationMinutes d)) + (← Std.durationHours d)), (← Std.durationString d))
+  return (((← Std.durationMilliseconds d) + (d / (1000 : Go2Lean.Duration))), (((← Std.durationSeconds d) + (← Std.durationMinutes d)) + (← Std.durationHours d)), (← Std.durationString d))
 
 /-- The contract of `Units`. -/
 abbrev Units.spec : Prop :=

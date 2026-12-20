@@ -145,8 +145,8 @@ abbrev Copied.spec : Prop :=
 /-- `func Pipeline(x int) int` (funcfields.go:134) -/
 def Pipeline (x : Int64) : GoM Int64 := do
   let steps : (Slice (Int64 → GoM Int64)) := (Slice.ofList [fun (v : Int64) => do
-      return v + 1, fun (v_1 : Int64) => do
-      return 2 * v_1] : (Slice (Int64 → GoM Int64)))
+      return v + (1 : Int64), fun (v_1 : Int64) => do
+      return (2 : Int64) * v_1] : (Slice (Int64 → GoM Int64)))
   return (← (← steps.get 1) (← (← steps.get 0) x))
 
 /-- The contract of `Pipeline`. -/
@@ -157,8 +157,8 @@ abbrev Pipeline.spec : Prop :=
 /-- `func ApplyNamed(name string, x int) int` (funcfields.go:148) -/
 def ApplyNamed (name : GoString) (x : Int64) : GoM Int64 := do
   let ops : (GoMap GoString (Int64 → GoM Int64)) := (GoMap.ofList [(GoString.ofList [100, 111, 117, 98, 108, 101], fun (v : Int64) => do
-      return 2 * v), (GoString.ofList [105, 110, 99], fun (v_1 : Int64) => do
-      return v_1 + 1)] : (GoMap GoString (Int64 → GoM Int64)))
+      return (2 : Int64) * v), (GoString.ofList [105, 110, 99], fun (v_1 : Int64) => do
+      return v_1 + (1 : Int64))] : (GoMap GoString (Int64 → GoM Int64)))
   let r := (ops.find name, ops.has name)
   let f : (Int64 → GoM Int64) := r.1
   let ok : Bool := r.2

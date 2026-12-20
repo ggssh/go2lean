@@ -204,7 +204,7 @@ def GroupsOK (pattern_1 : GoString) (s : GoString) : GoM Bool := do
   if err.isSome then
     return true
   let m : (Slice GoString) := (← Std.regexpFindStringSubmatch re s)
-  return (← if (m.len = 0) then pure true else (do return decide (m.len = ((← Std.regexpNumSubexp re) + 1))))
+  return (← if (m.len = 0) then pure true else (do return decide (m.len = ((← Std.regexpNumSubexp re) + (1 : Int64)))))
 
 /-- The contract of `GroupsOK`. -/
 abbrev GroupsOK.spec : Prop :=
@@ -443,27 +443,27 @@ def Battery (s : GoString) : GoM (Slice GoString) := do
         (done → ¬ (k < 308))
     decreasing (308 - k.toInt).toNat
   do
-    let r ← Std.regexpCompile (← pattern (k / 11))
+    let r ← Std.regexpCompile (← pattern (k / (11 : Int64)))
     let re : (Option Go2Lean.Regexp) := r.1
     let err : (Option Go2Lean.Err) := r.2
     let mut t : GoString := s
-    if (k % 11) ≠ 10 then
-      t := (← text (k % 11))
+    if (k % (11 : Int64)) ≠ 10 then
+      t := (← text (k % (11 : Int64)))
     if err.isNone then
       out ← out.push (← Std.regexpFindString re t)
       out ← out.push (← Std.regexpReplaceAllString re t (GoString.ofList [91, 36, 48, 93]))
       let m : (Slice GoString) := (← Std.regexpFindStringSubmatch re t)
       out ← out.push (← Std.strconvItoa m.len)
       if m.len > 0 then
-        out ← out.push (← m.get (m.len - 1))
+        out ← out.push (← m.get (m.len - (1 : Int64)))
       let all : (Slice GoString) := (← Std.regexpFindAllString re t (-1))
       out ← out.push (← Std.strconvItoa all.len)
       if all.len > 0 then
-        out ← out.push (← all.get (all.len - 1))
+        out ← out.push (← all.get (all.len - (1 : Int64)))
       let idx : (Slice Int64) := (← Std.regexpFindStringSubmatchIndex re t)
       if idx.len > 0 then
         out ← out.push (← Std.strconvItoa (← idx.get 0))
-        out ← out.push (← Std.strconvItoa (← idx.get (idx.len - 1)))
+        out ← out.push (← Std.strconvItoa (← idx.get (idx.len - (1 : Int64))))
     k := k + 1
   return out
 

@@ -24,7 +24,7 @@ def Count (x : Int64) : GoM Int64 := do
     let rv : Int64 := 1
     let _ ← note d
     return rv
-  let rv_1 : Int64 := x + 1
+  let rv_1 : Int64 := x + (1 : Int64)
   let _ ← note d
   return rv_1
 

@@ -68,7 +68,7 @@ def Field (s : (Option List)) : GoM (Int64 × (Option List)) := do
   let mut s_1 := s
   let _ := (← Ptr.get s_1).size
   s_1 ← Ptr.modify s_1 (fun s0 => pure { s0 with size := 3 })
-  let v := ((← Ptr.get s_1).size) + 1
+  let v := ((← Ptr.get s_1).size) + (1 : Int64)
   s_1 ← Ptr.modify s_1 (fun s0 => pure { s0 with size := v })
   return ((← Ptr.get s_1).size, s_1)
 

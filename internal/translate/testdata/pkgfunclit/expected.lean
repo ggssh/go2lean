@@ -10,7 +10,7 @@ namespace pkgfunclit
 /-- `var double` (no function changes it) -/
 def double : (Int64 → GoM Int64) :=
   fun (x : Int64) => do
-    return x * 2
+    return x * (2 : Int64)
 
 /-- `var offset` (no function changes it) -/
 def offset : Int64 :=

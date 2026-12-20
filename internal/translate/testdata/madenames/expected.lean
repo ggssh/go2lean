@@ -105,7 +105,7 @@ abbrev Sq.ctorIdx'.spec : Prop :=
 
 /-- `func chainLength(x int) int` (input.go:55) -/
 def chainLength (x : Int64) : GoM Int64 := do
-  return x * 2
+  return x * (2 : Int64)
 
 /-- The contract of `chainLength`. -/
 abbrev chainLength.spec : Prop :=
@@ -132,7 +132,7 @@ abbrev Node.chainLength_none'.spec : Prop :=
 
 /-- `func (n Node) chainLength_some() int` (input.go:33) -/
 def Node.chainLength_some' (n : Node) : GoM Int64 := do
-  return n.val + 1
+  return n.val + (1 : Int64)
 
 /-- The contract of `chainLength_some`. -/
 abbrev Node.chainLength_some'.spec : Prop :=
@@ -141,7 +141,7 @@ abbrev Node.chainLength_some'.spec : Prop :=
 
 /-- `func (n Node) mk() int` (input.go:34) -/
 def Node.mk' (n : Node) : GoM Int64 := do
-  return n.val + 2
+  return n.val + (2 : Int64)
 
 /-- The contract of `mk`. -/
 abbrev Node.mk'.spec : Prop :=
@@ -150,7 +150,7 @@ abbrev Node.mk'.spec : Prop :=
 
 /-- `func (n Node) rec() int` (input.go:35) -/
 def Node.rec' (n : Node) : GoM Int64 := do
-  return n.val + 3
+  return n.val + (3 : Int64)
 
 /-- The contract of `rec`. -/
 abbrev Node.rec'.spec : Prop :=
@@ -159,7 +159,7 @@ abbrev Node.rec'.spec : Prop :=
 
 /-- `func (n Node) recOn() int` (input.go:36) -/
 def Node.recOn' (n : Node) : GoM Int64 := do
-  return n.val + 4
+  return n.val + (4 : Int64)
 
 /-- The contract of `recOn`. -/
 abbrev Node.recOn'.spec : Prop :=
@@ -168,7 +168,7 @@ abbrev Node.recOn'.spec : Prop :=
 
 /-- `func (n Node) casesOn() int` (input.go:37) -/
 def Node.casesOn' (n : Node) : GoM Int64 := do
-  return n.val + 5
+  return n.val + (5 : Int64)
 
 /-- The contract of `casesOn`. -/
 abbrev Node.casesOn'.spec : Prop :=
@@ -177,7 +177,7 @@ abbrev Node.casesOn'.spec : Prop :=
 
 /-- `func (n Node) noConfusion() int` (input.go:38) -/
 def Node.noConfusion' (n : Node) : GoM Int64 := do
-  return n.val + 6
+  return n.val + (6 : Int64)
 
 /-- The contract of `noConfusion`. -/
 abbrev Node.noConfusion'.spec : Prop :=
@@ -186,7 +186,7 @@ abbrev Node.noConfusion'.spec : Prop :=
 
 /-- `func (n Node) noConfusionType() int` (input.go:39) -/
 def Node.noConfusionType' (n : Node) : GoM Int64 := do
-  return n.val + 7
+  return n.val + (7 : Int64)
 
 /-- The contract of `noConfusionType`. -/
 abbrev Node.noConfusionType'.spec : Prop :=
@@ -195,7 +195,7 @@ abbrev Node.noConfusionType'.spec : Prop :=
 
 /-- `func (n Node) ctorIdx() int` (input.go:40) -/
 def Node.ctorIdx' (n : Node) : GoM Int64 := do
-  return n.val + 8
+  return n.val + (8 : Int64)
 
 /-- The contract of `ctorIdx`. -/
 abbrev Node.ctorIdx'.spec : Prop :=
@@ -204,7 +204,7 @@ abbrev Node.ctorIdx'.spec : Prop :=
 
 /-- `func (n Node) ctorElim() int` (input.go:41) -/
 def Node.ctorElim' (n : Node) : GoM Int64 := do
-  return n.val + 9
+  return n.val + (9 : Int64)
 
 /-- The contract of `ctorElim`. -/
 abbrev Node.ctorElim'.spec : Prop :=
@@ -213,7 +213,7 @@ abbrev Node.ctorElim'.spec : Prop :=
 
 /-- `func (n Node) ctorElimType() int` (input.go:42) -/
 def Node.ctorElimType' (n : Node) : GoM Int64 := do
-  return n.val + 10
+  return n.val + (10 : Int64)
 
 /-- The contract of `ctorElimType`. -/
 abbrev Node.ctorElimType'.spec : Prop :=
@@ -222,7 +222,7 @@ abbrev Node.ctorElimType'.spec : Prop :=
 
 /-- `func (n Node) below() int` (input.go:43) -/
 def Node.below' (n : Node) : GoM Int64 := do
-  return n.val + 11
+  return n.val + (11 : Int64)
 
 /-- The contract of `below`. -/
 abbrev Node.below'.spec : Prop :=
@@ -231,7 +231,7 @@ abbrev Node.below'.spec : Prop :=
 
 /-- `func (n Node) brecOn() int` (input.go:44) -/
 def Node.brecOn' (n : Node) : GoM Int64 := do
-  return n.val + 12
+  return n.val + (12 : Int64)
 
 /-- The contract of `brecOn`. -/
 abbrev Node.brecOn'.spec : Prop :=

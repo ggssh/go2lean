@@ -205,11 +205,11 @@ def DecodeLastRune (p : (Slice UInt8)) : GoM (Int32 × Int64) := do
   let «end» : Int64 := p.len
   if «end» = 0 then
     return (65533, 0)
-  let mut start : Int64 := «end» - 1
+  let mut start : Int64 := «end» - (1 : Int64)
   r := (conv (← p.get start) : Int32)
   if r < 128 then
     return (r, 1)
-  let lim : Int64 := max («end» - 4) 0
+  let lim : Int64 := max («end» - (4 : Int64)) 0
   start := start - 1
   while start ≥ lim
     invariant done =>
@@ -240,11 +240,11 @@ def DecodeLastRuneInString (s : GoString) : GoM (Int32 × Int64) := do
   let «end» : Int64 := s.len
   if «end» = 0 then
     return (65533, 0)
-  let mut start : Int64 := «end» - 1
+  let mut start : Int64 := «end» - (1 : Int64)
   r := (conv (← s.get start) : Int32)
   if r < 128 then
     return (r, 1)
-  let lim : Int64 := max («end» - 4) 0
+  let lim : Int64 := max («end» - (4 : Int64)) 0
   start := start - 1
   while start ≥ lim
     invariant done =>

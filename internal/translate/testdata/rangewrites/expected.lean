@@ -96,7 +96,7 @@ def Double (t : (Option T)) : GoM (Option T) := do
     let v : Int64 := (← xs.get i)
     let i_1 : Int64 := i
     i := i + 1
-    t_1 ← Ptr.modify t_1 (fun s0 => (do return { s0 with items := (← s0.items.set i_1 (2 * v)) }))
+    t_1 ← Ptr.modify t_1 (fun s0 => (do return { s0 with items := (← s0.items.set i_1 ((2 : Int64) * v)) }))
   return t_1
 
 /-- The contract of `Double`. -/

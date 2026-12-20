@@ -57,7 +57,7 @@ abbrev Count.spec : Prop :=
 def Last {T : Type} [Inhabited T] (d : T) (xs : (Slice T)) : GoM T := do
   if xs.len = 0 then
     return d
-  return (← xs.get (xs.len - 1))
+  return (← xs.get (xs.len - (1 : Int64)))
 
 /-- The contract of `Last`. -/
 abbrev Last.spec : Prop :=

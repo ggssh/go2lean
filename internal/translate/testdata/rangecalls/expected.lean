@@ -32,7 +32,7 @@ def evens (n : Int64) : GoM (Slice Int64) := do
       (done → ¬ (i < n))
     decreasing (n.toInt - i.toInt).toNat
   do
-    out ← out.push (2 * i)
+    out ← out.push ((2 : Int64) * i)
     i := i + 1
   return out
 

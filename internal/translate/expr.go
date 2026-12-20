@@ -549,6 +549,19 @@ func (f *funcCtx) binop(op token.Token, x, y ast.Expr, ty types.Type, at ast.Nod
 	} else {
 		ys = atom(f.value(y))
 	}
+	// A constant gets the type that Go infers for it (the type of the
+	// operation), also in a position where Lean would not: in 9 * (c >>> 6)
+	// with c a byte, Lean elaborates 9 as a Nat (issue #331). The count of
+	// a shift keeps its own type.
+	{
+		lt := t.leanType(ty, at)
+		if t.info.Types[x].Value != nil {
+			xs = "(" + strip(xs) + " : " + lt + ")"
+		}
+		if t.info.Types[y].Value != nil && op != token.SHL && op != token.SHR {
+			ys = "(" + strip(ys) + " : " + lt + ")"
+		}
+	}
 	switch op {
 	case token.ADD, token.SUB, token.MUL:
 		return "(" + xs + " " + op.String() + " " + ys + ")"
@@ -563,16 +576,6 @@ func (f *funcCtx) binop(op token.Token, x, y ast.Expr, ty types.Type, at ast.Nod
 		}
 		// Go panics on division by zero; Lean gives 0.
 		return "(← " + fn + " " + xs + " " + ys + ")"
-	case token.AND, token.OR, token.XOR, token.AND_NOT:
-		// Lean does not give a literal the type of the other operand of a
-		// bit operation, so a constant gets its type.
-		lt := t.leanType(ty, at)
-		if t.info.Types[x].Value != nil {
-			xs = "(" + strip(xs) + " : " + lt + ")"
-		}
-		if t.info.Types[y].Value != nil {
-			ys = "(" + strip(ys) + " : " + lt + ")"
-		}
 	}
 	switch op {
 	case token.AND:

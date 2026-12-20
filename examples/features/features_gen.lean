@@ -64,7 +64,7 @@ abbrev Move.spec : Prop :=
 /-- `func Widen(r Rect) Rect` (features.go:61) -/
 def Widen (r : Rect) : GoM Rect := do
   let mut r_1 := r
-  r_1 := { r_1 with Max := { r_1.Max with X := r_1.Max.X + 1 } }
+  r_1 := { r_1 with Max := { r_1.Max with X := r_1.Max.X + (1 : Int64) } }
   return r_1
 
 /-- The contract of `Widen`. -/
@@ -91,7 +91,7 @@ abbrev Swap.spec : Prop :=
 def Shadow (x : Int64) : GoM Int64 := do
   let mut y : Int64 := x
   let x_1 : Int64 := 7
-  y := (y + x_1) - 7
+  y := (y + x_1) - (7 : Int64)
   return y
 
 /-- The contract of `Shadow`. -/

@@ -407,7 +407,7 @@ abbrev TrimSpaces.spec : Prop :=
 def Shout (s : (Slice UInt8)) : GoM GoString := do
   return GoString.ofSlice (← Std.bytesMap (fun (r : Int32) => do
       if (97 ≤ r) ∧ (r ≤ 122) then
-        return (r - 97) + 65
+        return (r - (97 : Int32)) + (65 : Int32)
       return r) s)
 
 /-- The contract of `Shout`. -/

@@ -23,7 +23,7 @@ def Backoff (attempt : Int64) : GoM Go2Lean.Duration := do
     decreasing (attempt_1.toInt - i.toInt).toNat
   do
     if d ≤ 3200000000 then
-      d := d * 2
+      d := d * (2 : Go2Lean.Duration)
     i := i + 1
   return d
 
@@ -182,7 +182,7 @@ abbrev Epoch.spec : Prop :=
 def Half (d : Go2Lean.Duration) : GoM Go2Lean.Duration := do
   if d < 0 then
     return 0
-  return d / 2
+  return d / (2 : Go2Lean.Duration)
 
 /-- The contract of `Half`. -/
 abbrev Half.spec : Prop :=

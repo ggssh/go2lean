@@ -111,7 +111,7 @@ def DropDashes (s : GoString) : GoM GoString := do
       if r = 45 then
         return -1
       if (97 ≤ r) ∧ (r ≤ 122) then
-        return r - 32
+        return r - (32 : Int32)
       return r) s)
 
 /-- The contract of `DropDashes`. -/

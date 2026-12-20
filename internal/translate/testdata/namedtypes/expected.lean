@@ -99,7 +99,7 @@ abbrev M.Total.spec : Prop :=
 def Next (k : Kind) : GoM Kind := do
   if k = 2 then
     return 0
-  return k + 1
+  return k + (1 : Kind)
 
 /-- The contract of `Next`. -/
 abbrev Next.spec : Prop :=

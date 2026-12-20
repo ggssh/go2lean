@@ -44,7 +44,7 @@ abbrev Op.Twice.spec : Prop :=
 
 /-- `func double(x int) int` (input.go:14) -/
 def double (x : Int64) : GoM Int64 := do
-  return x * 2
+  return x * (2 : Int64)
 
 /-- The contract of `double`. -/
 abbrev double.spec : Prop :=
@@ -62,7 +62,7 @@ abbrev Double.spec : Prop :=
 /-- `func Inc() Op` (input.go:18) -/
 def Inc : GoM Op := do
   return fun (x : Int64) => do
-      return x + 1
+      return x + (1 : Int64)
 
 /-- The contract of `Inc`. -/
 abbrev Inc.spec : Prop :=

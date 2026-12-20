@@ -62,7 +62,7 @@ def Len32 (x : UInt32) : GoM Int64 := do
     n := 16
   if x_1 ≥ 256 then
     x_1 := x_1 >>> 8
-    n := n + 8
+    n := n + (8 : Int64)
   return n + (conv (← len8tab.get (conv (conv x_1 : UInt8) : Int64)) : Int64)
 
 /-- The contract of `Len32`. -/
@@ -79,10 +79,10 @@ def Len64 (x : UInt64) : GoM Int64 := do
     n := 32
   if x_1 ≥ 65536 then
     x_1 := x_1 >>> 16
-    n := n + 16
+    n := n + (16 : Int64)
   if x_1 ≥ 256 then
     x_1 := x_1 >>> 8
-    n := n + 8
+    n := n + (8 : Int64)
   return n + (conv (← len8tab.get (conv (conv x_1 : UInt8) : Int64)) : Int64)
 
 /-- The contract of `Len64`. -/
@@ -103,7 +103,7 @@ abbrev Len.spec : Prop :=
 
 /-- `func LeadingZeros(x uint) int` (bits.go:30) -/
 def LeadingZeros (x : UInt64) : GoM Int64 := do
-  return 64 - (← Len x)
+  return (64 : Int64) - (← Len x)
 
 /-- The contract of `LeadingZeros`. -/
 abbrev LeadingZeros.spec : Prop :=
@@ -121,7 +121,7 @@ abbrev Len8.spec : Prop :=
 
 /-- `func LeadingZeros8(x uint8) int` (bits.go:35) -/
 def LeadingZeros8 (x : UInt8) : GoM Int64 := do
-  return 8 - (← Len8 x)
+  return (8 : Int64) - (← Len8 x)
 
 /-- The contract of `LeadingZeros8`. -/
 abbrev LeadingZeros8.spec : Prop :=
@@ -144,7 +144,7 @@ abbrev Len16.spec : Prop :=
 
 /-- `func LeadingZeros16(x uint16) int` (bits.go:40) -/
 def LeadingZeros16 (x : UInt16) : GoM Int64 := do
-  return 16 - (← Len16 x)
+  return (16 : Int64) - (← Len16 x)
 
 /-- The contract of `LeadingZeros16`. -/
 abbrev LeadingZeros16.spec : Prop :=
@@ -153,7 +153,7 @@ abbrev LeadingZeros16.spec : Prop :=
 
 /-- `func LeadingZeros32(x uint32) int` (bits.go:45) -/
 def LeadingZeros32 (x : UInt32) : GoM Int64 := do
-  return 32 - (← Len32 x)
+  return (32 : Int64) - (← Len32 x)
 
 /-- The contract of `LeadingZeros32`. -/
 abbrev LeadingZeros32.spec : Prop :=
@@ -162,7 +162,7 @@ abbrev LeadingZeros32.spec : Prop :=
 
 /-- `func LeadingZeros64(x uint64) int` (bits.go:50) -/
 def LeadingZeros64 (x : UInt64) : GoM Int64 := do
-  return 64 - (← Len64 x)
+  return (64 : Int64) - (← Len64 x)
 
 /-- The contract of `LeadingZeros64`. -/
 abbrev LeadingZeros64.spec : Prop :=
@@ -173,7 +173,7 @@ abbrev LeadingZeros64.spec : Prop :=
 def TrailingZeros32 (x : UInt32) : GoM Int64 := do
   if x = 0 then
     return 32
-  return (conv (← deBruijn32tab.get (conv (((x &&& (-x)) * 125613361) >>> 27) : Int64)) : Int64)
+  return (conv (← deBruijn32tab.get (conv (((x &&& (-x)) * (125613361 : UInt32)) >>> 27) : Int64)) : Int64)
 
 /-- The contract of `TrailingZeros32`. -/
 abbrev TrailingZeros32.spec : Prop :=
@@ -184,7 +184,7 @@ abbrev TrailingZeros32.spec : Prop :=
 def TrailingZeros64 (x : UInt64) : GoM Int64 := do
   if x = 0 then
     return 64
-  return (conv (← deBruijn64tab.get (conv (((x &&& (-x)) * 285870213051353865) >>> 58) : Int64)) : Int64)
+  return (conv (← deBruijn64tab.get (conv (((x &&& (-x)) * (285870213051353865 : UInt64)) >>> 58) : Int64)) : Int64)
 
 /-- The contract of `TrailingZeros64`. -/
 abbrev TrailingZeros64.spec : Prop :=
@@ -215,7 +215,7 @@ abbrev TrailingZeros8.spec : Prop :=
 def TrailingZeros16 (x : UInt16) : GoM Int64 := do
   if x = 0 then
     return 16
-  return (conv (← deBruijn32tab.get (conv (((conv (x &&& (-x)) : UInt32) * 125613361) >>> 27) : Int64)) : Int64)
+  return (conv (← deBruijn32tab.get (conv (((conv (x &&& (-x)) : UInt32) * (125613361 : UInt32)) >>> 27) : Int64)) : Int64)
 
 /-- The contract of `TrailingZeros16`. -/
 abbrev TrailingZeros16.spec : Prop :=
@@ -279,7 +279,7 @@ abbrev OnesCount16.spec : Prop :=
 /-- `func RotateLeft32(x uint32, k int) uint32` (bits.go:243) -/
 def RotateLeft32 (x : UInt32) (k : Int64) : GoM UInt32 := do
   let s : UInt64 := (conv k : UInt64) &&& (31 : UInt64)
-  return (if s.toNat < 32 then (x <<< UInt32.ofNat s.toNat) else 0) ||| (if (32 - s).toNat < 32 then (x >>> UInt32.ofNat (32 - s).toNat) else 0)
+  return (if s.toNat < 32 then (x <<< UInt32.ofNat s.toNat) else 0) ||| (if ((32 : UInt64) - s).toNat < 32 then (x >>> UInt32.ofNat ((32 : UInt64) - s).toNat) else 0)
 
 /-- The contract of `RotateLeft32`. -/
 abbrev RotateLeft32.spec : Prop :=
@@ -289,7 +289,7 @@ abbrev RotateLeft32.spec : Prop :=
 /-- `func RotateLeft64(x uint64, k int) uint64` (bits.go:253) -/
 def RotateLeft64 (x : UInt64) (k : Int64) : GoM UInt64 := do
   let s : UInt64 := (conv k : UInt64) &&& (63 : UInt64)
-  return (if s.toNat < 64 then (x <<< UInt64.ofNat s.toNat) else 0) ||| (if (64 - s).toNat < 64 then (x >>> UInt64.ofNat (64 - s).toNat) else 0)
+  return (if s.toNat < 64 then (x <<< UInt64.ofNat s.toNat) else 0) ||| (if ((64 : UInt64) - s).toNat < 64 then (x >>> UInt64.ofNat ((64 : UInt64) - s).toNat) else 0)
 
 /-- The contract of `RotateLeft64`. -/
 abbrev RotateLeft64.spec : Prop :=
@@ -310,7 +310,7 @@ abbrev RotateLeft.spec : Prop :=
 /-- `func RotateLeft8(x uint8, k int) uint8` (bits.go:223) -/
 def RotateLeft8 (x : UInt8) (k : Int64) : GoM UInt8 := do
   let s : UInt64 := (conv k : UInt64) &&& (7 : UInt64)
-  return (if s.toNat < 8 then (x <<< UInt8.ofNat s.toNat) else 0) ||| (if (8 - s).toNat < 8 then (x >>> UInt8.ofNat (8 - s).toNat) else 0)
+  return (if s.toNat < 8 then (x <<< UInt8.ofNat s.toNat) else 0) ||| (if ((8 : UInt64) - s).toNat < 8 then (x >>> UInt8.ofNat ((8 : UInt64) - s).toNat) else 0)
 
 /-- The contract of `RotateLeft8`. -/
 abbrev RotateLeft8.spec : Prop :=
@@ -320,7 +320,7 @@ abbrev RotateLeft8.spec : Prop :=
 /-- `func RotateLeft16(x uint16, k int) uint16` (bits.go:233) -/
 def RotateLeft16 (x : UInt16) (k : Int64) : GoM UInt16 := do
   let s : UInt64 := (conv k : UInt64) &&& (15 : UInt64)
-  return (if s.toNat < 16 then (x <<< UInt16.ofNat s.toNat) else 0) ||| (if (16 - s).toNat < 16 then (x >>> UInt16.ofNat (16 - s).toNat) else 0)
+  return (if s.toNat < 16 then (x <<< UInt16.ofNat s.toNat) else 0) ||| (if ((16 : UInt64) - s).toNat < 16 then (x >>> UInt16.ofNat ((16 : UInt64) - s).toNat) else 0)
 
 /-- The contract of `RotateLeft16`. -/
 abbrev RotateLeft16.spec : Prop :=

@@ -22,7 +22,7 @@ def IndexAfter : GoM Int64 := do
   let t_1 := 2
   i := t
   a ← a.set i_1 t_1
-  return (((i * 1000) + ((← a.get 0) * 100)) + ((← a.get 1) * 10)) + (← a.get 2)
+  return (((i * (1000 : Int64)) + ((← a.get 0) * (100 : Int64))) + ((← a.get 1) * (10 : Int64))) + (← a.get 2)
 
 /-- The contract of `IndexAfter`. -/
 abbrev IndexAfter.spec : Prop :=
@@ -37,7 +37,7 @@ def IndexBefore : GoM Int64 := do
   let t_1 := 1
   a ← a.set i_1 t
   i := t_1
-  return (((i * 1000) + ((← a.get 0) * 100)) + ((← a.get 1) * 10)) + (← a.get 2)
+  return (((i * (1000 : Int64)) + ((← a.get 0) * (100 : Int64))) + ((← a.get 1) * (10 : Int64))) + (← a.get 2)
 
 /-- The contract of `IndexBefore`. -/
 abbrev IndexBefore.spec : Prop :=
@@ -52,7 +52,7 @@ def MapKey : GoM Int64 := do
   let t_1 := 7
   i := t
   m ← m.insert i_1 t_1
-  return ((i * 100) + ((m.find 0) * 10)) + (m.find 1)
+  return ((i * (100 : Int64)) + ((m.find 0) * (10 : Int64))) + (m.find 1)
 
 /-- The contract of `MapKey`. -/
 abbrev MapKey.spec : Prop :=
@@ -66,7 +66,7 @@ def MapKeyFromTarget : GoM Int64 := do
   let t_1 := ((m.find 0) + (m.find 1))
   m ← m.insert 0 t
   m ← m.insert i t_1
-  return ((m.find 0) * 100) + (m.find 1)
+  return ((m.find 0) * (100 : Int64)) + (m.find 1)
 
 /-- The contract of `MapKeyFromTarget`. -/
 abbrev MapKeyFromTarget.spec : Prop :=
@@ -92,7 +92,7 @@ def FromCall : GoM Int64 := do
   s := r.2.2
   i := r.1
   s ← s.set i_1 r.2.1
-  return ((i * 100) + ((← s.get 0) * 10)) + (← s.get 1)
+  return ((i * (100 : Int64)) + ((← s.get 0) * (10 : Int64))) + (← s.get 1)
 
 /-- The contract of `FromCall`. -/
 abbrev FromCall.spec : Prop :=
@@ -105,7 +105,7 @@ def MapSwap : GoM Int64 := do
   let t_1 := (m.find 0)
   m ← m.insert 0 t
   m ← m.insert 1 t_1
-  return ((m.find 0) * 10) + (m.find 1)
+  return ((m.find 0) * (10 : Int64)) + (m.find 1)
 
 /-- The contract of `MapSwap`. -/
 abbrev MapSwap.spec : Prop :=

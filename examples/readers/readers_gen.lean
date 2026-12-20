@@ -80,7 +80,7 @@ def FirstLine (s : GoString) : GoM (GoString × GoString) := do
   let err : (Option Go2Lean.Err) := r.2.1
   if err.isSome then
     return (line, (default : GoString))
-  return ((← line.slice 0 (line.len - 1)), (Std.bufferStringP b))
+  return ((← line.slice 0 (line.len - (1 : Int64))), (Std.bufferStringP b))
 
 /-- The contract of `FirstLine`. -/
 abbrev FirstLine.spec : Prop :=

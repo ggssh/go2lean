@@ -9,7 +9,7 @@ namespace examples.semantics
 
 /-- `func Wrap(x int64) int64` (semantics.go:9) -/
 def Wrap (x : Int64) : GoM Int64 := do
-  return x + 1
+  return x + (1 : Int64)
 
 /-- The contract of `Wrap`. -/
 abbrev Wrap.spec : Prop :=

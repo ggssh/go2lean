@@ -14,7 +14,7 @@ structure T where
 
 /-- `func (a T) M() int` (input.go:5) -/
 def T.M (a : T) : GoM Int64 := do
-  return a.X + 1
+  return a.X + (1 : Int64)
 
 /-- The contract of `M`. -/
 abbrev T.M.spec : Prop :=

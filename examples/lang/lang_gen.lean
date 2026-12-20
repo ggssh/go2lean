@@ -142,7 +142,7 @@ abbrev BufferAny.spec : Prop :=
 
 /-- `func WithSeven(n uint8) []int` (lang.go:33) -/
 def WithSeven (n : UInt8) : GoM (Slice Int64) := do
-  let mut s : (Slice Int64) := (← (Slice.makeCap (conv n : Int64) ((conv n : Int64) + 1) : GoM (Slice Int64)))
+  let mut s : (Slice Int64) := (← (Slice.makeCap (conv n : Int64) ((conv n : Int64) + (1 : Int64)) : GoM (Slice Int64)))
   s ← s.push 7
   return s
 
@@ -170,7 +170,7 @@ abbrev Color.Name.spec : Prop :=
 def Color.Next (c : Color) : GoM Color := do
   if c ≥ 2 then
     return 0
-  return c + 1
+  return c + (1 : Color)
 
 /-- The contract of `Next`. -/
 abbrev Color.Next.spec : Prop :=
@@ -265,7 +265,7 @@ abbrev Stack.Len.spec : Prop :=
 
 /-- `func (s Stack) Top() int` (lang.go:158) -/
 def Stack.Top (s : Stack) : GoM Int64 := do
-  return (← s.get (s.len - 1))
+  return (← s.get (s.len - (1 : Int64)))
 
 /-- The contract of `Top`. -/
 abbrev Stack.Top.spec : Prop :=
@@ -650,5 +650,14 @@ def CodeThroughAny (c : Int64) : GoM Int64 := do
 abbrev CodeThroughAny.spec : Prop :=
   ∀ (c : Int64),
     ⦃ True ⦄ CodeThroughAny c ⦃ fun result => result.toInt = c.toInt ⦄
+
+/-- `func Digit(c byte) byte` (lang.go:487) -/
+def Digit (c : UInt8) : GoM UInt8 := do
+  return ((9 : UInt8) * (c >>> 6)) + (c &&& (15 : UInt8))
+
+/-- The contract of `Digit`. -/
+abbrev Digit.spec : Prop :=
+  ∀ (c : UInt8),
+    ⦃ True ⦄ Digit c ⦃ fun result => (0 ≤ (result.toNat : Int)) ∧ ((result.toNat : Int) ≤ 255) ⦄
 
 end examples.lang

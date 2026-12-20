@@ -415,7 +415,7 @@ abbrev DoubleTwice.spec : Prop :=
 /-- `func DoubleThenInc(x int) int` (funcs.go:300) -/
 def DoubleThenInc (x : Int64) : GoM Int64 := do
   return (← Compose Double (fun (y : Int64) => do
-      return y + 1) x)
+      return y + (1 : Int64)) x)
 
 /-- The contract of `DoubleThenInc`. -/
 abbrev DoubleThenInc.spec : Prop :=

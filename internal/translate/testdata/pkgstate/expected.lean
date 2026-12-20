@@ -88,7 +88,7 @@ abbrev Inc.spec : Prop :=
 def Add (n : Int64) : (HeapM Mem) Unit := do
   let v := ((← get).total) + n
   modify fun mem => { mem with total := v }
-  let v_1 := ((← get).steps) + 1
+  let v_1 := ((← get).steps) + (1 : Int64)
   modify fun mem_1 => { mem_1 with steps := v_1 }
   pure ()
 
@@ -149,9 +149,9 @@ def Record (name : GoString) : (HeapM Mem) Unit := do
   let cur_3 := (← get).st
   let v_7 ← (do return { cur_3 with seen := (← cur_3.seen.insert name true) })
   modify fun mem_4 => { mem_4 with st := v_7 }
-  let v_8 := (← ((← get).grid).get (name.len % 4)) + 1
+  let v_8 := (← ((← get).grid).get (name.len % (4 : Int64))) + (1 : Int64)
   let cur_4 := (← get).grid
-  let v_9 ← cur_4.set (name.len % 4) v_8
+  let v_9 ← cur_4.set (name.len % (4 : Int64)) v_8
   modify fun mem_5 => { mem_5 with grid := v_9 }
   pure ()
 
@@ -407,7 +407,7 @@ abbrev Home.spec : Prop :=
 
 /-- `func Pure(x int) int` (input.go:142) -/
 def Pure (x : Int64) : GoM Int64 := do
-  return x + 1
+  return x + (1 : Int64)
 
 /-- The contract of `Pure`. -/
 abbrev Pure.spec : Prop :=

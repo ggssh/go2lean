@@ -18,7 +18,7 @@ def registry : (GoMap GoString Int64) :=
 
 /-- `func double(n int) int` (input.go:13) -/
 def double (n : Int64) : GoM Int64 := do
-  return n * 2
+  return n * (2 : Int64)
 
 /-- The contract of `double`. -/
 abbrev double.spec : Prop :=

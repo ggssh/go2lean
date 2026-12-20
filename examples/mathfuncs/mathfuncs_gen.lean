@@ -31,7 +31,7 @@ abbrev Decibels.spec : Prop :=
 def Bits (n : Int64) : GoM Int64 := do
   if n ≤ 0 then
     return 0
-  return (floatToInt (← Std.mathFloor (← Std.mathLog2 (Int64.toFloat n)))) + 1
+  return (floatToInt (← Std.mathFloor (← Std.mathLog2 (Int64.toFloat n)))) + (1 : Int64)
 
 /-- The contract of `Bits`. -/
 abbrev Bits.spec : Prop :=

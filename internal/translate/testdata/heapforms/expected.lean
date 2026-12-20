@@ -126,7 +126,7 @@ def Tag (n : (Option (Ref Node))) (t : Int64) : (HeapM Mem) Int64 := do
   let v := t
   let v_1 := (← ((← Heap.load n).Tags).push v)
   Heap.modify n (fun s0 => pure { s0 with Tags := v_1 })
-  Heap.modify n (fun s0 => (do return { s0 with Tags := (← s0.Tags.set 0 (t + 1)) }))
+  Heap.modify n (fun s0 => (do return { s0 with Tags := (← s0.Tags.set 0 (t + (1 : Int64))) }))
   return ((← Heap.load n).Tags).len
 
 /-- The contract of `Tag`. -/

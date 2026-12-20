@@ -71,7 +71,7 @@ abbrev Counter.Total.spec : Prop :=
 
 /-- `func double(x int) int` (input.go:45) -/
 def double (x : Int64) : GoM Int64 := do
-  return x * 2
+  return x * (2 : Int64)
 
 /-- The contract of `double`. -/
 abbrev double.spec : Prop :=
@@ -80,7 +80,7 @@ abbrev double.spec : Prop :=
 
 /-- `func halves(x int) (int, int)` (input.go:47) -/
 def halves (x : Int64) : GoM (Int64 × Int64) := do
-  return ((x / 2), (x - (x / 2)))
+  return ((x / (2 : Int64)), (x - (x / (2 : Int64))))
 
 /-- The contract of `halves`. -/
 abbrev halves.spec : Prop :=

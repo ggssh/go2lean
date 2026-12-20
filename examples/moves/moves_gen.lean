@@ -35,7 +35,7 @@ abbrev NewStack.spec : Prop :=
 /-- `func (s *Stack) Pop() int` (moves.go:38) -/
 def Stack.Pop (s : (Option Stack)) : GoM (Int64 × (Option Stack)) := do
   let mut s_1 := s
-  let n : Int64 := (((← Ptr.get s_1).items).len) - 1
+  let n : Int64 := (((← Ptr.get s_1).items).len) - (1 : Int64)
   let v : Int64 := (← ((← Ptr.get s_1).items).get n)
   s_1 ← Ptr.modify s_1 (fun s0 => (do return { s0 with items := (← s0.items.set n 0) }))
   let v_1 := (← ((← Ptr.get s_1).items).slice 0 n)
@@ -63,7 +63,7 @@ abbrev Stack.Replace.spec : Prop :=
 def Ends (a : (Slice Int64)) : GoM Int64 := do
   let mut r : Int64 := 0
   let b : (Slice Int64) := a
-  return (← a.get 0) + (← b.get (b.len - 1))
+  return (← a.get 0) + (← b.get (b.len - (1 : Int64)))
 
 /-- The contract of `Ends`. -/
 abbrev Ends.spec : Prop :=

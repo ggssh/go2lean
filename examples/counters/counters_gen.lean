@@ -123,12 +123,12 @@ def Double (n : Int64) : (HeapM Mem) Int64 := do
   let r := (((← get).doubles).find n, ((← get).doubles).has n)
   let v : Int64 := r.1
   let ok : Bool := r.2
-  if ok && (decide (v = (2 * n))) then
+  if ok && (decide (v = ((2 : Int64) * n))) then
     return v
   let cur := (← get).doubles
-  let v_1 ← cur.insert n (2 * n)
+  let v_1 ← cur.insert n ((2 : Int64) * n)
   modify fun mem => { mem with doubles := v_1 }
-  return 2 * n
+  return (2 : Int64) * n
 
 /-- The contract of `Double`. -/
 abbrev Double.spec : Prop :=

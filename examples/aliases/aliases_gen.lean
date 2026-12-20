@@ -58,7 +58,7 @@ def Inc (a : (Slice Int64)) (i : Int64) : GoM (Slice Int64) := do
   let e_i : Int64 := i_1
   let _ := (← a_1.get e_i)
   i_1 := 0
-  let v := (← a_1.get e_i) + 1
+  let v := (← a_1.get e_i) + (1 : Int64)
   a_1 ← a_1.set e_i v
   return a_1
 

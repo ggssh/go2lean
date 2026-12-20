@@ -12,7 +12,7 @@ def Median (a : (Slice Int64)) : GoM (Int64 × (Slice Int64)) := do
   let mut a_1 := a
   let r ← Std.sortInts a_1
   a_1 := r
-  return ((← a_1.get (a_1.len / 2)), a_1)
+  return ((← a_1.get (a_1.len / (2 : Int64))), a_1)
 
 /-- The contract of `Median`. -/
 abbrev Median.spec : Prop :=
@@ -34,7 +34,7 @@ go_spec Trusted.trusted
 
 /-- `func UsesTrusted(x int) int` (stats.go:33) -/
 def UsesTrusted (x : Int64) : GoM Int64 := do
-  return (← Trusted x) + 1
+  return (← Trusted x) + (1 : Int64)
 
 /-- The contract of `UsesTrusted`. -/
 abbrev UsesTrusted.spec : Prop :=

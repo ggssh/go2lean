@@ -144,12 +144,12 @@ abbrev ReportErr.spec : Prop :=
 /-- `func Show(x int) int` (iosync.go:127) -/
 def Show (x : Int64) : GoM Int64 := do
   let _ ← Std.fmtPrintln [fmtArg "string" (GoString.ofList [120, 32, 105, 115]), fmtArg "int" x]
-  let _ ← Std.fmtPrintf (GoString.ofList [120, 43, 49, 32, 105, 115, 32, 37, 100, 10]) [fmtArg "int" (x + 1)]
+  let _ ← Std.fmtPrintf (GoString.ofList [120, 43, 49, 32, 105, 115, 32, 37, 100, 10]) [fmtArg "int" (x + (1 : Int64))]
   let _ ← Std.fmtPrint [fmtArg "string" (GoString.ofList [115, 104, 111, 119, 10])]
   let _ ← Std.logPrintf (GoString.ofList [115, 104, 111, 119, 32, 37, 100]) [fmtArg "int" x]
   let _ ← Std.logPrintln [fmtArg "string" (GoString.ofList [115, 104, 111, 119, 110]), fmtArg "int" x]
   let _ ← Std.logPrint [fmtArg "string" (GoString.ofList [100, 111, 110, 101])]
-  return x + 1
+  return x + (1 : Int64)
 
 /-- The contract of `Show`. -/
 abbrev Show.spec : Prop :=
@@ -191,7 +191,7 @@ abbrev ExitOn.spec : Prop :=
 def FatalOn (n : Int64) : GoM Int64 := do
   if n = 7654321 then
     let _ ← Std.logFatalf (GoString.ofList [117, 110, 108, 117, 99, 107, 121, 32, 37, 100]) [fmtArg "int" n]
-  return n + 1
+  return n + (1 : Int64)
 
 /-- The contract of `FatalOn`. -/
 abbrev FatalOn.spec : Prop :=

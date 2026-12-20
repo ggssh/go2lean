@@ -237,4 +237,9 @@ theorem NilShapeIsNil.correct : NilShapeIsNil.spec := by
   go_verify [NilShapeIsNil]
 go_spec NilShapeIsNil.correct
 
+theorem Digit.correct : Digit.spec := by
+  intro c
+  go_verify [Digit]
+go_spec Digit.correct
+
 end examples.lang
