@@ -4,7 +4,7 @@ The headline theorems, written in [#255](https://github.com/kitproj/go2lean/issu
 
 | Theorem | Status |
 |---|---|
-| `Parse` never panics | **Proved**: `Parse.correct` |
+| `Parse` never panics | **Proved**: `Parse.correct` (and `ParseBytes.correct`) |
 | `Parse(u.String()) == u` with no error | Blocked: `UUID.String` calls `encodeHex`, which calls `encoding/hex.Encode`, and go2lean has no model of it yet |
 
 ## What is proved
@@ -29,7 +29,8 @@ The headline theorems, written in [#255](https://github.com/kitproj/go2lean/issu
 `contracts.patch` adds only comments. Besides the two contracts above:
 
 - an invariant on each loop of `Parse` and `Validate` (the length of `s`, and of `uuid`), and the `//lean:decreases` that the `for` loop of `Validate` needs;
-- `//lean:requires len(uuid) == 16` on `Domain`, `Version` and `Variant`;
+- `ParseBytes` has the contract of `Parse` (a nil error means one of the four lengths), an invariant on each loop and the `//lean:decreases 32 - i` of its `for` loop; its proof is `uuid_vcs` again. `UUID.UnmarshalText` and `NullUUID.UnmarshalText` follow from it, with `//lean:requires uuid != nil` and `nu != nil`;
+- `//lean:requires len(uuid) == 16` on `Domain`, `Version`, `Variant`, `ID`, `Time` and `ClockSequence`;
 - `//lean:may_panic` on `Must` and `MustParse`.
 
 `proofs.lean` has the proofs of `Parse` and `Validate` by hand: `go_verify` does not know the size of the array literals (`[16]int{0, 2, …}` and `UUID{}`), or that each offset of the literal is at most 34. Each of those is a lemma there, proved by `rfl` or `decide`. The two proofs take about a minute each.
@@ -37,5 +38,4 @@ The headline theorems, written in [#255](https://github.com/kitproj/go2lean/issu
 ## What is left
 
 - **The round trip.** It needs the model of `encoding/hex.Encode` (queued in another PR), then `UUID.String` and a contract on `Parse` that gives the bytes.
-- **`ParseBytes`.** It does not translate: `fmt.Errorf("invalid urn prefix: %q", b[:9])` has an argument of type `[]byte`, which the `fmt` model does not take. With that, its contract is the one of `Parse` (its loop needs a `//lean:decreases`).
-- **The rest of the package** (`go2lean needs -all`): 14 of its 71 functions translate. The others need models of `encoding/binary` (`BigEndian.PutUint16` and the others), `encoding/hex.Encode`, `io.ReadFull`, `crypto/rand.Reader`, `crypto/md5`, `crypto/sha1`, `encoding/json`, `database/sql/driver`, `net.Interfaces` and `os.Getuid`; or they use a package variable that a function changes together with a mutex (#134), a `[6]byte` comparison, `f(g())` with a multi-value `g`, a method with a pointer receiver on a value, or recursion (`Scan`).
+- **The rest of the package** (`go2lean needs -all`): 20 of its 71 functions translate. The others need models of `encoding/hex.Encode`, `io.ReadFull` (#380, #381), `crypto/rand.Reader`, `crypto/md5`, `crypto/sha1`, `encoding/json`, `database/sql/driver`, `net.Interfaces` and `os.Getuid`; or they use a package variable that a function changes together with a mutex (#134), a `[6]byte` comparison, `f(g())` with a multi-value `g`, a method with a pointer receiver on a value, or recursion (`Scan`).

@@ -135,4 +135,14 @@ theorem Validate.correct : Validate.spec := by
   uuid_vcs i_1
 go_spec Validate.correct
 
+-- A large function: many paths, so more time than the default.
+set_option maxHeartbeats 1000000 in
+/-- `ParseBytes` does not panic on any byte slice, and a nil error means one
+of the four lengths. -/
+theorem ParseBytes.correct : ParseBytes.spec := by
+  intro b
+  vcgen [ParseBytes]
+  uuid_vcs i_1
+go_spec ParseBytes.correct
+
 end uuid

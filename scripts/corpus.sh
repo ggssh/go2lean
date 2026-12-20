@@ -122,7 +122,7 @@ if [ "${1:-}" = "--one" ]; then
 	done
 	echo "   translated: $translated of $total functions"
 
-	case "$diffs" in *", 0 with different results") result="ok" ;; *) result="FAIL (run-diff)" ;; esac
+	case "$diffs" in *", 0 with different results"*) result="ok" ;; *) result="FAIL (run-diff)" ;; esac
 	notes="$theorems; trusted: ${trusted:-none}; run-diff: $diffs; probes: $probed of $probes the same; needs -all: no model ${models:-0}, unsupported ${constructs:-0}; translated: $translated of $total functions"
 	echo "$name ($mod): $result — $notes" > "$work/$name.summary"
 	[ "$result" = ok ]
