@@ -231,6 +231,9 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 	f.checkNetInterfaceWrites()
 	f.checkReslice()
 	f.checkFlags()
+	if !f.trusted {
+		f.t.checkFmtHooks(f.fd.Body)
+	}
 	f.checkParamWrites(fd.Body, allPs)
 	f.t.stateCopies(f.fd.Body)
 	f.checkBig(f.fd.Body)

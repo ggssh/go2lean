@@ -472,6 +472,8 @@ type translator struct {
 	// flagSiteList and flagUseMap are the facts of flagcheck.go, once computed.
 	flagSiteList *[]flagSite
 	flagUseMap   map[types.Object][]flagUse
+	// fmtTypes are the named types of the program that fmt can print (fmtformat.go).
+	fmtTypes *[]*types.Named
 	// genText is the Lean text of the declarations, for needs (needs.go).
 	genText string
 	// capTaint is the set of the functions of the package that reach a
@@ -1685,6 +1687,13 @@ func (t *translator) run() (*Result, error) {
 	ns := names.Namespace
 	t.scope = t.newScope()
 	t.checkImportedFlagInits()
+	for _, file := range t.files {
+		for _, d := range file.Decls {
+			if g, ok := d.(*ast.GenDecl); ok && g.Tok == token.VAR {
+				t.checkFmtHooks(g)
+			}
+		}
+	}
 	t.checkNetValues()
 	t.checkCsv()
 	t.checkJson()
