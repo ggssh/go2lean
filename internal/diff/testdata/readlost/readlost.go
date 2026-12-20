@@ -8,9 +8,7 @@
 package readlost
 
 import (
-	"io"
 	"os"
-	"strings"
 )
 
 // FillFile and Caller are the example of the issue.
@@ -26,15 +24,15 @@ func Caller(f *os.File) byte {
 	return buf[0]
 }
 
-// FillReader reads an io.Reader into buf.
-func FillReader(r io.Reader, buf []byte) int {
+// FillReader reads a file as an io.Reader into buf.
+func FillReader(r *os.File, buf []byte) int {
 	n, _ := r.Read(buf)
 	return n
 }
 
 //lean:ensures result == 0
-func CallerReader(s string) byte {
+func CallerReader(f *os.File) byte {
 	buf := make([]byte, 1)
-	FillReader(strings.NewReader(s), buf)
+	FillReader(f, buf)
 	return buf[0]
 }

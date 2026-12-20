@@ -7,19 +7,20 @@ set_option linter.unusedVariables false
 
 namespace examples.readers
 
-/-- `func Total(r io.Reader) (int, error)` (readers.go:16) -/
-def Total (r : Go2Lean.Reader) : GoIO (Int64 × (Option Go2Lean.Err)) := do
-  let r_1 ← Std.ioReadAll r
-  let data : (Slice UInt8) := r_1.1
-  let err : (Option Go2Lean.Err) := r_1.2
-  return (data.len, err)
+/-- `func Total(r io.Reader) (int, error)` (readers.go:19), trusted: go2lean did not translate its body. -/
+opaque Total (r : Go2Lean.Reader) : GoIO (Int64 × (Option Go2Lean.Err)) :=
+  placeholder "Total" fun _ => default
 
 /-- The contract of `Total`. -/
 abbrev Total.spec : Prop :=
   ∀ (r : Go2Lean.Reader),
-    ⦃ fun _ => True ⦄ Total r ⦃ fun _ _ => True ⦄
+    ⦃ fun _ => True ⦄ Total r ⦃ fun _ _ => True; fun _ => True ⦄
 
-/-- `func ReadAllString(s string) (string, error)` (readers.go:24) -/
+/-- The contract of `Total` is trusted (//lean:trusted). -/
+axiom Total.trusted : Total.spec
+go_spec Total.trusted
+
+/-- `func ReadAllString(s string) (string, error)` (readers.go:27) -/
 def ReadAllString (s : GoString) : GoM (GoString × (Option Go2Lean.Err)) := do
   let r ← Std.strReaderReadAllFresh (← Std.stringsNewReader s)
   let data : (Slice UInt8) := r.1
@@ -31,7 +32,7 @@ abbrev ReadAllString.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ ReadAllString s ⦃ fun (result0, result1) => (result1 = none) → ((result0.size : Int) = (s.size : Int)) ⦄
 
-/-- `func Drain(b *bytes.Buffer) int` (readers.go:34) -/
+/-- `func Drain(b *bytes.Buffer) int` (readers.go:37) -/
 def Drain (b : (Option Go2Lean.Buffer)) : GoM (Int64 × (Option Go2Lean.Buffer)) := do
   let mut b_1 := b
   let mut n : Int64 := 0
@@ -55,7 +56,7 @@ abbrev Drain.spec : Prop :=
   ∀ (b : (Option Go2Lean.Buffer)),
     ⦃ (b ≠ none) ∧ (((b.getD default).data.size : Int) < 1000) ⦄ Drain b ⦃ fun (result, b') => (result.toInt ≥ 0) ∧ (result.toInt < 1000) ⦄
 
-/-- `func Pop(b *bytes.Buffer) (byte, bool)` (readers.go:52) -/
+/-- `func Pop(b *bytes.Buffer) (byte, bool)` (readers.go:55) -/
 def Pop (b : (Option Go2Lean.Buffer)) : GoM (UInt8 × Bool × (Option Go2Lean.Buffer)) := do
   let mut b_1 := b
   let r ← Std.bufferReadByteP b_1
@@ -71,7 +72,7 @@ abbrev Pop.spec : Prop :=
   ∀ (b : (Option Go2Lean.Buffer)),
     ⦃ b ≠ none ⦄ Pop b ⦃ fun (result0, result1, b') => (¬ (result1 = true)) → (((b'.getD default).data.size : Int) = 0) ⦄
 
-/-- `func FirstLine(s string) (string, string)` (readers.go:64) -/
+/-- `func FirstLine(s string) (string, string)` (readers.go:67) -/
 def FirstLine (s : GoString) : GoM (GoString × GoString) := do
   let mut b : (Option Go2Lean.Buffer) := (← Std.bytesNewBufferString s)
   let r ← Std.bufferReadStringP b 10
@@ -87,7 +88,7 @@ abbrev FirstLine.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ FirstLine s ⦃ fun (result0, result1) => ((result0.size : Int) + (result1.size : Int)) ≤ (s.size : Int) ⦄
 
-/-- `func Take(s string, n int) (string, string)` (readers.go:77) -/
+/-- `func Take(s string, n int) (string, string)` (readers.go:80) -/
 def Take (s : GoString) (n : Int64) : GoM (GoString × GoString) := do
   let mut b : (Option Go2Lean.Buffer) := (← Std.bytesNewBufferString s)
   let r ← Std.bufferNextP b n
@@ -100,7 +101,7 @@ abbrev Take.spec : Prop :=
   ∀ (s : GoString) (n : Int64),
     ⦃ n.toInt ≥ 0 ⦄ Take s n ⦃ fun (result0, result1) => ((result0.size : Int) ≤ n.toInt) ∧ (((result0.size : Int) + (result1.size : Int)) = (s.size : Int)) ⦄
 
-/-- `func Cut(b *bytes.Buffer, n int)` (readers.go:87) -/
+/-- `func Cut(b *bytes.Buffer, n int)` (readers.go:90) -/
 def Cut (b : (Option Go2Lean.Buffer)) (n : Int64) : GoM (Option Go2Lean.Buffer) := do
   let mut b_1 := b
   let r ← Std.bufferTruncateP b_1 n
@@ -112,7 +113,7 @@ abbrev Cut.spec : Prop :=
   ∀ (b : (Option Go2Lean.Buffer)) (n : Int64),
     ⦃ ((b ≠ none) ∧ (n.toInt ≥ 0)) ∧ (n.toInt ≤ ((b.getD default).data.size : Int)) ⦄ Cut b n ⦃ fun b' => ((b'.getD default).data.size : Int) = n.toInt ⦄
 
-/-- `func FirstRune(s string) (rune, int)` (readers.go:94) -/
+/-- `func FirstRune(s string) (rune, int)` (readers.go:97) -/
 def FirstRune (s : GoString) : GoM (Int32 × Int64) := do
   let mut r : (Option Go2Lean.StrReader) := (← Std.stringsNewReader s)
   let r_1 ← Std.strReaderReadRuneP r
@@ -129,7 +130,7 @@ abbrev FirstRune.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ FirstRune s ⦃ fun (result0, result1) => (result1.toInt ≥ 0) ∧ (result1.toInt ≤ 4) ⦄
 
-/-- `func CountRunes(s string) int` (readers.go:107) -/
+/-- `func CountRunes(s string) int` (readers.go:110) -/
 def CountRunes (s : GoString) : GoM Int64 := do
   let mut r : (Option Go2Lean.StrReader) := (← Std.stringsNewReader s)
   let mut n : Int64 := 0
@@ -153,7 +154,7 @@ abbrev CountRunes.spec : Prop :=
   ∀ (s : GoString),
     ⦃ (s.size : Int) < 1000 ⦄ CountRunes s ⦃ fun result => (result.toInt ≥ 0) ∧ (result.toInt ≤ (s.size : Int)) ⦄
 
-/-- `func Fill(r *strings.Reader, p []byte) int` (readers.go:127) -/
+/-- `func Fill(r *strings.Reader, p []byte) int` (readers.go:130) -/
 def Fill (r : (Option Go2Lean.StrReader)) (p : (Slice UInt8)) : GoM (Int64 × (Option Go2Lean.StrReader) × (Slice UInt8)) := do
   let mut r_1 := r
   let mut p_1 := p
@@ -168,7 +169,7 @@ abbrev Fill.spec : Prop :=
   ∀ (r : (Option Go2Lean.StrReader)) (p : (Slice UInt8)),
     ⦃ r ≠ none ⦄ Fill r p ⦃ fun (result, r', p') => (result.toInt ≥ 0) ∧ (result.toInt ≤ (p'.size : Int)) ⦄
 
-/-- `func Remaining(r *strings.Reader) (int, int)` (readers.go:136) -/
+/-- `func Remaining(r *strings.Reader) (int, int)` (readers.go:139) -/
 def Remaining (r : (Option Go2Lean.StrReader)) : GoM (Int64 × Int64) := do
   return ((Std.strReaderLen (← Ptr.get r)), (Std.strReaderSize (← Ptr.get r)))
 
@@ -177,7 +178,7 @@ abbrev Remaining.spec : Prop :=
   ∀ (r : (Option Go2Lean.StrReader)),
     ⦃ r ≠ none ⦄ Remaining r ⦃ fun (result0, result1) => result0.toInt ≥ 0 ⦄
 
-/-- `func Owned(s string) int` (readers.go:143) -/
+/-- `func Owned(s string) int` (readers.go:146) -/
 def Owned (s : GoString) : GoM Int64 := do
   let b : (Option Go2Lean.Buffer) := (← Std.bytesNewBuffer (GoString.toSlice s))
   return Std.bufferLen (← Ptr.get b)
@@ -187,7 +188,7 @@ abbrev Owned.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ Owned s ⦃ fun result => result.toInt = (s.size : Int) ⦄
 
-/-- `func Slurp(b *bytes.Buffer) ([]byte, error)` (readers.go:152) -/
+/-- `func Slurp(b *bytes.Buffer) ([]byte, error)` (readers.go:155) -/
 def Slurp (b : (Option Go2Lean.Buffer)) : GoM ((Slice UInt8) × (Option Go2Lean.Err) × (Option Go2Lean.Buffer)) := do
   let mut b_1 := b
   let r ← Std.bufferReadAllP b_1
@@ -199,7 +200,7 @@ abbrev Slurp.spec : Prop :=
   ∀ (b : (Option Go2Lean.Buffer)),
     ⦃ b ≠ none ⦄ Slurp b ⦃ fun _ => True ⦄
 
-/-- `func Send(w io.Writer, b *bytes.Buffer) (int64, error)` (readers.go:160) -/
+/-- `func Send(w io.Writer, b *bytes.Buffer) (int64, error)` (readers.go:163) -/
 def Send (w : Go2Lean.Writer) (b : (Option Go2Lean.Buffer)) : GoIO (Int64 × (Option Go2Lean.Err) × (Option Go2Lean.Buffer)) := do
   let mut b_1 := b
   let r ← Std.bufferWriteToP b_1 w
@@ -211,7 +212,7 @@ abbrev Send.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (b : (Option Go2Lean.Buffer)),
     ⦃ fun _ => b ≠ none ⦄ Send w b ⦃ fun _ _ => True ⦄
 
-/-- `func SendTo(w io.Writer, b *bytes.Buffer) (int64, error)` (readers.go:168) -/
+/-- `func SendTo(w io.Writer, b *bytes.Buffer) (int64, error)` (readers.go:171) -/
 def SendTo (w : Go2Lean.Writer) (b : (Option Go2Lean.Buffer)) : GoIO (Int64 × (Option Go2Lean.Err) × (Option Go2Lean.Buffer)) := do
   let mut b_1 := b
   let r ← Std.bufferWriteToP b_1 w
@@ -223,7 +224,7 @@ abbrev SendTo.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (b : (Option Go2Lean.Buffer)),
     ⦃ fun _ => b ≠ none ⦄ SendTo w b ⦃ fun _ _ => True ⦄
 
-/-- `func Peek(s string) (string, bool)` (readers.go:175) -/
+/-- `func Peek(s string) (string, bool)` (readers.go:178) -/
 def Peek (s : GoString) : GoM (GoString × Bool) := do
   let mut b : (Option Go2Lean.Buffer) := (← Std.bytesNewBufferString s)
   let r ← Std.bufferReadByteP b
@@ -243,7 +244,7 @@ abbrev Peek.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ Peek s ⦃ fun (result0, result1) => (result1 = true) ↔ ((s.size : Int) > 0) ⦄
 
-/-- `func Replay(s string, ops string) (string, int)` (readers.go:193) -/
+/-- `func Replay(s string, ops string) (string, int)` (readers.go:196) -/
 def Replay (s : GoString) (ops : GoString) : GoM (GoString × Int64) := do
   let mut b : (Option Go2Lean.Buffer) := (← Std.bytesNewBufferString s)
   let mut errs : Int64 := 0
@@ -295,7 +296,7 @@ abbrev Replay.spec : Prop :=
   ∀ (s : GoString) (ops : GoString),
     ⦃ ((s.size : Int) < 1000) ∧ ((ops.size : Int) < 1000) ⦄ Replay s ops ⦃ fun (result0, result1) => (result1.toInt ≥ 0) ∧ (result1.toInt ≤ (ops.size : Int)) ⦄
 
-/-- `func Flush(w io.Writer, s string) (int64, int, error)` (readers.go:230) -/
+/-- `func Flush(w io.Writer, s string) (int64, int, error)` (readers.go:233) -/
 def Flush (w : Go2Lean.Writer) (s : GoString) : GoIO (Int64 × Int64 × (Option Go2Lean.Err)) := do
   let mut b : Go2Lean.Buffer := {}
   let r ← Std.bufferWriteString b s
@@ -311,7 +312,7 @@ abbrev Flush.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (s : GoString),
     ⦃ fun _ => True ⦄ Flush w s ⦃ fun (result0, result1, result2) _ => ((result0.toInt ≥ 0) ∧ ((result0.toInt + result1.toInt) = (s.size : Int))) ∧ ((result2 ≠ none) ∨ (result1.toInt = 0)) ⦄
 
-/-- `func ReplayReader(s string, ops string) (string, int, string)` (readers.go:246) -/
+/-- `func ReplayReader(s string, ops string) (string, int, string)` (readers.go:249) -/
 def ReplayReader (s : GoString) (ops : GoString) : GoM (GoString × Int64 × GoString) := do
   let mut r : (Option Go2Lean.StrReader) := (← Std.stringsNewReader s)
   let mut errs : Int64 := 0
@@ -379,7 +380,7 @@ abbrev ReplayReader.spec : Prop :=
   ∀ (s : GoString) (ops : GoString),
     ⦃ (ops.size : Int) < 1000 ⦄ ReplayReader s ops ⦃ fun (result0, result1, result2) => (result1.toInt ≥ 0) ∧ (result1.toInt ≤ (ops.size : Int)) ⦄
 
-/-- `func ReplayBytes(s string, ops string) (string, int, string)` (readers.go:289) -/
+/-- `func ReplayBytes(s string, ops string) (string, int, string)` (readers.go:292) -/
 def ReplayBytes (s : GoString) (ops : GoString) : GoM (GoString × Int64 × GoString) := do
   let mut r : (Option Go2Lean.StrReader) := (← Std.bytesNewReader (GoString.toSlice s))
   let mut errs : Int64 := 0
@@ -447,7 +448,7 @@ abbrev ReplayBytes.spec : Prop :=
   ∀ (s : GoString) (ops : GoString),
     ⦃ (ops.size : Int) < 1000 ⦄ ReplayBytes s ops ⦃ fun (result0, result1, result2) => (result1.toInt ≥ 0) ∧ (result1.toInt ≤ (ops.size : Int)) ⦄
 
-/-- `func Window(w io.Writer, s string, off int64, n uint8, t string) (int, error, int64, int)` (readers.go:333) -/
+/-- `func Window(w io.Writer, s string, off int64, n uint8, t string) (int, error, int64, int)` (readers.go:336) -/
 def Window (w : Go2Lean.Writer) (s : GoString) (off : Int64) (n : UInt8) (t : GoString) : GoIO (Int64 × (Option Go2Lean.Err) × Int64 × Int64) := do
   let mut r : (Option Go2Lean.StrReader) := (← Std.stringsNewReader s)
   let mut p : (Slice UInt8) := (← (Slice.make (conv n : Int64) : GoM (Slice UInt8)))
@@ -468,7 +469,7 @@ abbrev Window.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (s : GoString) (off : Int64) (n : UInt8) (t : GoString),
     ⦃ fun _ => True ⦄ Window w s off n t ⦃ fun (result0, result1, result2, result3) _ => (((result0.toInt ≥ 0) ∧ (result0.toInt ≤ (n.toNat : Int))) ∧ (result2.toInt ≥ 0)) ∧ (result2.toInt ≤ (s.size : Int)) ⦄
 
-/-- `func ReadAtBytes(w io.Writer, s string, off int64, n uint8) ([]byte, error, int64)` (readers.go:346) -/
+/-- `func ReadAtBytes(w io.Writer, s string, off int64, n uint8) ([]byte, error, int64)` (readers.go:349) -/
 def ReadAtBytes (w : Go2Lean.Writer) (s : GoString) (off : Int64) (n : UInt8) : GoIO ((Slice UInt8) × (Option Go2Lean.Err) × Int64) := do
   let mut r : (Option Go2Lean.StrReader) := (← Std.bytesNewReader (default : (Slice UInt8)))
   let r_1 ← Std.strReaderResetP r (GoString.toSlice s)
@@ -489,7 +490,7 @@ abbrev ReadAtBytes.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (s : GoString) (off : Int64) (n : UInt8),
     ⦃ fun _ => True ⦄ ReadAtBytes w s off n ⦃ fun (result0, result1, result2) _ => (result2.toInt ≥ 0) ∧ (result2.toInt ≤ (s.size : Int)) ⦄
 
-/-- `func At(s string, off int64, n uint8, asBytes bool) (string, int, string)` (readers.go:360) -/
+/-- `func At(s string, off int64, n uint8, asBytes bool) (string, int, string)` (readers.go:363) -/
 def At (s : GoString) (off : Int64) (n : UInt8) (asBytes : Bool) : GoM (GoString × Int64 × GoString) := do
   let mut p : (Slice UInt8) := (← (Slice.make (conv n : Int64) : GoM (Slice UInt8)))
   let mut k : Int64 := 0

@@ -202,25 +202,4 @@ abbrev Bytes2.spec : Prop :=
   ∀ (b : (Slice UInt8)),
     ⦃ True ⦄ Bytes2 b ⦃ fun _ => True ⦄
 
-/-- `func Total(r io.Reader) (int, error)` (input.go:87) -/
-def Total (r : Go2Lean.Reader) : GoIO (Int64 × (Option Go2Lean.Err)) := do
-  let r_1 ← Std.ioReadAll r
-  let data : (Slice UInt8) := r_1.1
-  let err : (Option Go2Lean.Err) := r_1.2
-  return (data.len, err)
-
-/-- The contract of `Total`. -/
-abbrev Total.spec : Prop :=
-  ∀ (r : Go2Lean.Reader),
-    ⦃ fun _ => True ⦄ Total r ⦃ fun _ _ => True ⦄
-
-/-- `func Wrapped(s string) (int, error)` (input.go:92) -/
-def Wrapped (s : GoString) : GoIO (Int64 × (Option Go2Lean.Err)) := do
-  return (← Total (Go2Lean.readerOf (← Std.stringsNewReader s)))
-
-/-- The contract of `Wrapped`. -/
-abbrev Wrapped.spec : Prop :=
-  ∀ (s : GoString),
-    ⦃ fun _ => True ⦄ Wrapped s ⦃ fun _ _ => True ⦄
-
 end readermodels

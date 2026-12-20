@@ -15,32 +15,32 @@ structure Holder where
 /-- The zero value of `Holder`: its fields have the zero values of Go, which `default` of a fixed array does not give (issue #388). -/
 instance : Inhabited Holder := ⟨{}⟩
 
-/-- `func Full(r io.Reader, buf []byte) (int, error)` (input.go:8) -/
-def Full (r : Go2Lean.Reader) (buf : (Slice UInt8)) : GoIO (Int64 × (Option Go2Lean.Err) × (Slice UInt8)) := do
+/-- `func Full(r *os.File, buf []byte) (int, error)` (input.go:9) -/
+def Full (r : Go2Lean.File) (buf : (Slice UInt8)) : GoIO (Int64 × (Option Go2Lean.Err) × (Slice UInt8)) := do
   let mut buf_1 := buf
-  let r_1 ← Std.readerReadFull r buf_1
+  let r_1 ← Std.readerReadFull (Go2Lean.File.reader r) buf_1
   buf_1 := r_1.2.2
   return (r_1.1, r_1.2.1, buf_1)
 
 /-- The contract of `Full`. -/
 abbrev Full.spec : Prop :=
-  ∀ (r : Go2Lean.Reader) (buf : (Slice UInt8)),
+  ∀ (r : Go2Lean.File) (buf : (Slice UInt8)),
     ⦃ fun _ => True ⦄ Full r buf ⦃ fun _ _ => True ⦄
 
-/-- `func Part(r io.Reader, buf []byte) int` (input.go:12) -/
-def Part (r : Go2Lean.Reader) (buf : (Slice UInt8)) : GoIO (Int64 × (Slice UInt8)) := do
+/-- `func Part(r *os.File, buf []byte) int` (input.go:13) -/
+def Part (r : Go2Lean.File) (buf : (Slice UInt8)) : GoIO (Int64 × (Slice UInt8)) := do
   let mut buf_1 := buf
-  let r_1 ← Std.readerReadFull r (← buf_1.extract 2 buf_1.len)
+  let r_1 ← Std.readerReadFull (Go2Lean.File.reader r) (← buf_1.extract 2 buf_1.len)
   buf_1 := (← buf_1.splice 2 buf_1.len r_1.2.2)
   let n : Int64 := r_1.1
   return (n, buf_1)
 
 /-- The contract of `Part`. -/
 abbrev Part.spec : Prop :=
-  ∀ (r : Go2Lean.Reader) (buf : (Slice UInt8)),
+  ∀ (r : Go2Lean.File) (buf : (Slice UInt8)),
     ⦃ fun _ => True ⦄ Part r buf ⦃ fun _ _ => True ⦄
 
-/-- `func Fresh(s string) (byte, error)` (input.go:17) -/
+/-- `func Fresh(s string) (byte, error)` (input.go:18) -/
 def Fresh (s : GoString) : GoIO (UInt8 × (Option Go2Lean.Err)) := do
   let mut p : (Slice UInt8) := (← (Slice.make 2 : GoM (Slice UInt8)))
   let r ← Std.readerReadFull (Go2Lean.readerOf (← Std.stringsNewReader s)) p
@@ -53,10 +53,10 @@ abbrev Fresh.spec : Prop :=
   ∀ (s : GoString),
     ⦃ fun _ => True ⦄ Fresh s ⦃ fun _ _ => True ⦄
 
-/-- `func Named(r io.Reader) ([4]byte, int, error)` (input.go:25) -/
-def Named (r : Go2Lean.Reader) : GoIO ((Slice UInt8) × Int64 × (Option Go2Lean.Err)) := do
+/-- `func Named(r *os.File) ([4]byte, int, error)` (input.go:26) -/
+def Named (r : Go2Lean.File) : GoIO ((Slice UInt8) × Int64 × (Option Go2Lean.Err)) := do
   let mut a : (Slice UInt8) := Slice.ofList (List.replicate 4 0)
-  let r_1 ← Std.readerReadFull r (← a.extract 0 a.len)
+  let r_1 ← Std.readerReadFull (Go2Lean.File.reader r) (← a.extract 0 a.len)
   a := (← a.splice 0 a.len r_1.2.2)
   let n : Int64 := r_1.1
   let err : (Option Go2Lean.Err) := r_1.2.1
@@ -64,39 +64,39 @@ def Named (r : Go2Lean.Reader) : GoIO ((Slice UInt8) × Int64 × (Option Go2Lean
 
 /-- The contract of `Named`. -/
 abbrev Named.spec : Prop :=
-  ∀ (r : Go2Lean.Reader),
+  ∀ (r : Go2Lean.File),
     ⦃ fun _ => True ⦄ Named r ⦃ fun _ _ => True ⦄
 
-/-- `func NamedPart(r io.Reader) ([4]byte, error)` (input.go:31) -/
-def NamedPart (r : Go2Lean.Reader) : GoIO ((Slice UInt8) × (Option Go2Lean.Err)) := do
+/-- `func NamedPart(r *os.File) ([4]byte, error)` (input.go:32) -/
+def NamedPart (r : Go2Lean.File) : GoIO ((Slice UInt8) × (Option Go2Lean.Err)) := do
   let mut a : (Slice UInt8) := Slice.ofList (List.replicate 4 0)
-  let r_1 ← Std.readerReadFull r (← a.extract 1 3)
+  let r_1 ← Std.readerReadFull (Go2Lean.File.reader r) (← a.extract 1 3)
   a := (← a.splice 1 3 r_1.2.2)
   let err : (Option Go2Lean.Err) := r_1.2.1
   return (a, err)
 
 /-- The contract of `NamedPart`. -/
 abbrev NamedPart.spec : Prop :=
-  ∀ (r : Go2Lean.Reader),
+  ∀ (r : Go2Lean.File),
     ⦃ fun _ => True ⦄ NamedPart r ⦃ fun _ _ => True ⦄
 
-/-- `func ReadInto(r io.Reader) ([4]byte, int)` (input.go:37) -/
-def ReadInto (r : Go2Lean.Reader) : GoIO ((Slice UInt8) × Int64) := do
+/-- `func ReadInto(r *os.File) ([4]byte, int)` (input.go:38) -/
+def ReadInto (r : Go2Lean.File) : GoIO ((Slice UInt8) × Int64) := do
   let mut a : (Slice UInt8) := Slice.ofList (List.replicate 4 0)
-  let r_1 ← Std.readerRead r (← a.extract 0 a.len)
+  let r_1 ← Std.readerRead (Go2Lean.File.reader r) (← a.extract 0 a.len)
   a := (← a.splice 0 a.len r_1.2.2)
   let n : Int64 := r_1.1
   return (a, n)
 
 /-- The contract of `ReadInto`. -/
 abbrev ReadInto.spec : Prop :=
-  ∀ (r : Go2Lean.Reader),
+  ∀ (r : Go2Lean.File),
     ⦃ fun _ => True ⦄ ReadInto r ⦃ fun _ _ => True ⦄
 
-/-- `func Field(r io.Reader) (Holder, error)` (input.go:45) -/
-def Field (r : Go2Lean.Reader) : GoIO (Holder × (Option Go2Lean.Err)) := do
+/-- `func Field(r *os.File) (Holder, error)` (input.go:46) -/
+def Field (r : Go2Lean.File) : GoIO (Holder × (Option Go2Lean.Err)) := do
   let mut h : Holder := {}
-  let r_1 ← Std.readerReadFull r (← h.id.extract 0 h.id.len)
+  let r_1 ← Std.readerReadFull (Go2Lean.File.reader r) (← h.id.extract 0 h.id.len)
   let v := (← h.id.splice 0 h.id.len r_1.2.2)
   h := { h with id := v }
   let err : (Option Go2Lean.Err) := r_1.2.1
@@ -104,7 +104,7 @@ def Field (r : Go2Lean.Reader) : GoIO (Holder × (Option Go2Lean.Err)) := do
 
 /-- The contract of `Field`. -/
 abbrev Field.spec : Prop :=
-  ∀ (r : Go2Lean.Reader),
+  ∀ (r : Go2Lean.File),
     ⦃ fun _ => True ⦄ Field r ⦃ fun _ _ => True ⦄
 
 end readfull

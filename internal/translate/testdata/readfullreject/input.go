@@ -5,10 +5,11 @@ package readfullreject
 import (
 	"bytes"
 	"io"
+	"os"
 )
 
 // Two slices of one array: a write through one is seen through the other.
-func Two(r io.Reader) byte {
+func Two(r *os.File) byte {
 	var a [4]byte
 	s := a[:2]
 	t := a[1:]
@@ -17,7 +18,7 @@ func Two(r io.Reader) byte {
 }
 
 // The slice outlives the call.
-func Later(r io.Reader) byte {
+func Later(r *os.File) byte {
 	var a [4]byte
 	t := a[:]
 	io.ReadFull(r, a[:])
@@ -25,17 +26,17 @@ func Later(r io.Reader) byte {
 }
 
 // A pointer to an array: another name can reach it.
-func Ptr(r io.Reader, a *[4]byte) {
+func Ptr(r *os.File, a *[4]byte) {
 	io.ReadFull(r, a[:])
 }
 
 // An array in a slice of arrays.
-func Elem(r io.Reader, xs [][4]byte) {
+func Elem(r *os.File, xs [][4]byte) {
 	io.ReadFull(r, xs[0][:])
 }
 
 // An array parameter: the model writes a copy.
-func Param(r io.Reader, a [4]byte) byte {
+func Param(r *os.File, a [4]byte) byte {
 	io.ReadFull(r, a[:])
 	return a[0]
 }
@@ -59,7 +60,7 @@ func Own() error {
 }
 
 // The slice of an array that is the result.
-func Result(r io.Reader) []byte {
+func Result(r *os.File) []byte {
 	var a [4]byte
 	io.ReadFull(r, a[:])
 	return a[:]

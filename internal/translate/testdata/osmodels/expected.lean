@@ -92,16 +92,16 @@ abbrev Save.spec : Prop :=
   ∀ (name : GoString) (data : (Slice UInt8)),
     ⦃ fun _ => True ⦄ Save name data ⦃ fun _ _ => True ⦄
 
-/-- `func Everything(r io.Reader) (int, error)` (input.go:56) -/
-def Everything (r : Go2Lean.Reader) : GoIO (Int64 × (Option Go2Lean.Err)) := do
-  let r_1 ← Std.ioReadAll r
+/-- `func Everything(r *os.File) (int, error)` (input.go:56) -/
+def Everything (r : Go2Lean.File) : GoIO (Int64 × (Option Go2Lean.Err)) := do
+  let r_1 ← Std.ioReadAll (Go2Lean.File.reader r)
   let b : (Slice UInt8) := r_1.1
   let err : (Option Go2Lean.Err) := r_1.2
   return (b.len, err)
 
 /-- The contract of `Everything`. -/
 abbrev Everything.spec : Prop :=
-  ∀ (r : Go2Lean.Reader),
+  ∀ (r : Go2Lean.File),
     ⦃ fun _ => True ⦄ Everything r ⦃ fun _ _ => True ⦄
 
 /-- `func Size(name string) (int64, bool, string)` (input.go:61) -/

@@ -7,7 +7,7 @@ set_option linter.unusedVariables false
 
 namespace randreader
 
-/-- `func New() ([16]byte, error)` (input.go:9) -/
+/-- `func New() ([16]byte, error)` (input.go:10) -/
 def New : GoIO ((Slice UInt8) × (Option Go2Lean.Err)) := do
   let mut u : (Slice UInt8) := Slice.ofList (List.replicate 16 0)
   let r ← Std.readerReadFull (default : Go2Lean.Reader) (← u.extract 0 u.len)
@@ -19,7 +19,7 @@ def New : GoIO ((Slice UInt8) × (Option Go2Lean.Err)) := do
 abbrev New.spec : Prop :=
   ⦃ fun _ => True ⦄ New ⦃ fun _ _ => True ⦄
 
-/-- `func Read(p []byte) (int, error)` (input.go:15) -/
+/-- `func Read(p []byte) (int, error)` (input.go:16) -/
 def Read (p : (Slice UInt8)) : GoIO (Int64 × (Option Go2Lean.Err) × (Slice UInt8)) := do
   let mut p_1 := p
   let r ← Std.readerRead (default : Go2Lean.Reader) p_1
@@ -31,22 +31,26 @@ abbrev Read.spec : Prop :=
   ∀ (p : (Slice UInt8)),
     ⦃ fun _ => True ⦄ Read p ⦃ fun _ _ => True ⦄
 
-/-- `func FromReader(r io.Reader) ([4]byte, error)` (input.go:19) -/
-def FromReader (r : Go2Lean.Reader) : GoIO ((Slice UInt8) × (Option Go2Lean.Err)) := do
+/-- `func FromFile(f *os.File) ([4]byte, error)` (input.go:20) -/
+def FromFile (f : Go2Lean.File) : GoIO ((Slice UInt8) × (Option Go2Lean.Err)) := do
   let mut u : (Slice UInt8) := Slice.ofList (List.replicate 4 0)
-  let r_1 ← Std.readerReadFull r (← u.extract 0 u.len)
-  u := (← u.splice 0 u.len r_1.2.2)
-  let err : (Option Go2Lean.Err) := r_1.2.1
+  let r ← Std.readerReadFull (Go2Lean.File.reader f) (← u.extract 0 u.len)
+  u := (← u.splice 0 u.len r.2.2)
+  let err : (Option Go2Lean.Err) := r.2.1
   return (u, err)
 
-/-- The contract of `FromReader`. -/
-abbrev FromReader.spec : Prop :=
-  ∀ (r : Go2Lean.Reader),
-    ⦃ fun _ => True ⦄ FromReader r ⦃ fun _ _ => True ⦄
+/-- The contract of `FromFile`. -/
+abbrev FromFile.spec : Prop :=
+  ∀ (f : Go2Lean.File),
+    ⦃ fun _ => True ⦄ FromFile f ⦃ fun _ _ => True ⦄
 
-/-- `func Pick() ([4]byte, error)` (input.go:25) -/
+/-- `func Pick() ([4]byte, error)` (input.go:26) -/
 def Pick : GoIO ((Slice UInt8) × (Option Go2Lean.Err)) := do
-  return (← FromReader (default : Go2Lean.Reader))
+  let mut u : (Slice UInt8) := Slice.ofList (List.replicate 4 0)
+  let r ← Std.readerReadFull (default : Go2Lean.Reader) (← u.extract 0 u.len)
+  u := (← u.splice 0 u.len r.2.2)
+  let err : (Option Go2Lean.Err) := r.2.1
+  return (u, err)
 
 /-- The contract of `Pick`. -/
 abbrev Pick.spec : Prop :=

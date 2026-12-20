@@ -10,11 +10,6 @@ open Go2Lean Std.WP
 
 namespace examples.readers
 
-theorem Total.correct : Total.spec := by
-  intro r
-  go_verify [Total]
-go_spec Total.correct
-
 theorem ReadAllString.correct : ReadAllString.spec := by
   intro s
   go_verify [ReadAllString]

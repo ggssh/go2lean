@@ -32,7 +32,7 @@ func SameSince(t time.Time) bool {
 // SameRead reads r two times into new buffers.
 //
 //lean:ensures result
-func SameRead(r io.Reader) bool {
+func SameRead(r *os.File) bool {
 	p := make([]byte, 8)
 	n1, _ := r.Read(p)
 	q := make([]byte, 8)

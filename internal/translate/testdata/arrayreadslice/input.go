@@ -3,6 +3,7 @@ package arrayreadslice
 import (
 	"encoding/hex"
 	"io"
+	"os"
 )
 
 type UUID [16]byte
@@ -19,7 +20,7 @@ func (uuid UUID) String() string {
 	return string(buf[:])
 }
 
-func Len(r io.Reader) (int, error) {
+func Len(r *os.File) (int, error) {
 	var a [4]byte
 	n, err := io.ReadFull(r, a[:2])
 	return n + len(a[2:]), err

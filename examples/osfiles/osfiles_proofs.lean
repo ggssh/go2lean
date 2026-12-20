@@ -35,11 +35,6 @@ theorem Opens.correct : Opens.spec := by
   go_verify [Opens]
 go_spec Opens.correct
 
-theorem ReadLen.correct : ReadLen.spec := by
-  intro r
-  go_verify [ReadLen]
-go_spec ReadLen.correct
-
 theorem Fill.correct : Fill.spec := by
   intro f buf
   go_verify [Fill]
@@ -119,11 +114,6 @@ theorem Retry.correct : Retry.spec := by
   intro name
   go_verify [Retry]
 go_spec Retry.correct
-
-theorem ReadN.correct : ReadN.spec := by
-  intro r buf n
-  go_verify [ReadN]
-go_spec ReadN.correct
 
 theorem FreshFlags.correct : FreshFlags.spec := by
   intro name i

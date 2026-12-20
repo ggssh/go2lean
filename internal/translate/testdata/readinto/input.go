@@ -4,7 +4,6 @@ package readinto
 
 import (
 	"bytes"
-	"io"
 	"os"
 	"strings"
 	"unicode/utf8"
@@ -22,15 +21,15 @@ func CallFile(f *os.File) byte {
 	return buf[0]
 }
 
-// A read of an io.Reader into a part of the parameter.
-func FillPart(r io.Reader, buf []byte) int {
+// A read of an *os.File into a part of the parameter.
+func FillPart(r *os.File, buf []byte) int {
 	n, _ := r.Read(buf[1:])
 	return n
 }
 
-func CallPart(s string) byte {
+func CallPart(f *os.File) byte {
 	buf := make([]byte, 2)
-	FillPart(strings.NewReader(s), buf)
+	FillPart(f, buf)
 	return buf[1]
 }
 
@@ -48,7 +47,7 @@ func FillBuffer(b *bytes.Buffer, buf []byte) int {
 // A read into a field behind a pointer.
 type Box struct{ buf []byte }
 
-func FillBox(r io.Reader, b *Box) int {
+func FillBox(r *os.File, b *Box) int {
 	n, _ := r.Read(b.buf)
 	return n
 }

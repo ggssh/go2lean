@@ -170,21 +170,20 @@ abbrev Opens.spec : Prop :=
   ∀ (name : GoString),
     ⦃ fun _ => True ⦄ Opens name ⦃ fun _ _ => True ⦄
 
-/-- `func ReadLen(r io.Reader) int` (osfiles.go:92) -/
-def ReadLen (r : Go2Lean.Reader) : GoIO Int64 := do
-  let r_1 ← Std.ioReadAll r
-  let data : (Slice UInt8) := r_1.1
-  let err : (Option Go2Lean.Err) := r_1.2
-  if err.isSome then
-    return -1
-  return data.len
+/-- `func ReadLen(r io.Reader) int` (osfiles.go:95), trusted: go2lean did not translate its body. -/
+opaque ReadLen (r : Go2Lean.Reader) : GoIO Int64 :=
+  placeholder "ReadLen" fun _ => default
 
 /-- The contract of `ReadLen`. -/
 abbrev ReadLen.spec : Prop :=
   ∀ (r : Go2Lean.Reader),
-    ⦃ fun _ => True ⦄ ReadLen r ⦃ fun result _ => result.toInt ≥ (-1) ⦄
+    ⦃ fun _ => True ⦄ ReadLen r ⦃ fun result _ => result.toInt ≥ (-1); fun _ => True ⦄
 
-/-- `func Fill(f *os.File, buf []byte) int` (osfiles.go:105) -/
+/-- The contract of `ReadLen` is trusted (//lean:trusted). -/
+axiom ReadLen.trusted : ReadLen.spec
+go_spec ReadLen.trusted
+
+/-- `func Fill(f *os.File, buf []byte) int` (osfiles.go:108) -/
 def Fill (f : Go2Lean.File) (buf : (Slice UInt8)) : GoIO (Int64 × (Slice UInt8)) := do
   let mut buf_1 := buf
   let r ← Std.readerRead (Go2Lean.File.reader f) buf_1
@@ -200,7 +199,7 @@ abbrev Fill.spec : Prop :=
   ∀ (f : Go2Lean.File) (buf : (Slice UInt8)),
     ⦃ fun _ => True ⦄ Fill f buf ⦃ fun (result, buf') _ => ((0 ≤ result.toInt) ∧ (result.toInt ≤ (buf'.size : Int))) ∧ ((buf'.size : Int) = (buf.size : Int)) ⦄
 
-/-- `func Retry(name string) int` (osfiles.go:118) -/
+/-- `func Retry(name string) int` (osfiles.go:121) -/
 def Retry (name : GoString) : GoIO Int64 := do
   let mut ret : Option Int64 := none
   let mut i : Int64 := 0
@@ -225,33 +224,20 @@ abbrev Retry.spec : Prop :=
   ∀ (name : GoString),
     ⦃ fun _ => True ⦄ Retry name ⦃ fun result _ => (0 ≤ result.toInt) ∧ (result.toInt ≤ 3) ⦄
 
-/-- `func ReadN(r io.Reader, buf []byte, n int) int` (osfiles.go:134) -/
-def ReadN (r : Go2Lean.Reader) (buf : (Slice UInt8)) (n : Int64) : GoIO (Int64 × (Slice UInt8)) := do
-  let mut buf_1 := buf
-  let mut total : Int64 := 0
-  let mut i : Int64 := 0
-  while i < n
-    invariant done _w =>
-      ((((0 ≤ i.toInt) ∧ (i.toInt ≤ n.toInt)) ∧ (0 ≤ total.toInt)) ∧ (total.toInt ≤ (i.toInt * 1000))) ∧
-        ((buf_1.size : Int) ≤ 1000)
-    decreasing (n.toInt - i.toInt).toNat
-  do
-    let r_1 ← Std.readerRead r buf_1
-    buf_1 := r_1.2.2
-    let k : Int64 := r_1.1
-    let err : (Option Go2Lean.Err) := r_1.2.1
-    if err.isSome then
-      break
-    total := total + k
-    i := i + 1
-  return (total, buf_1)
+/-- `func ReadN(r io.Reader, buf []byte, n int) int` (osfiles.go:142), trusted: go2lean did not translate its body. -/
+opaque ReadN (r : Go2Lean.Reader) (buf : (Slice UInt8)) (n : Int64) : GoIO (Int64 × (Slice UInt8)) :=
+  placeholder "ReadN" fun _ => default
 
 /-- The contract of `ReadN`. -/
 abbrev ReadN.spec : Prop :=
   ∀ (r : Go2Lean.Reader) (buf : (Slice UInt8)) (n : Int64),
-    ⦃ fun _ => ((0 ≤ n.toInt) ∧ (n.toInt ≤ 1000)) ∧ ((buf.size : Int) ≤ 1000) ⦄ ReadN r buf n ⦃ fun (result, buf') _ => (0 ≤ result.toInt) ∧ (result.toInt ≤ 1000000) ⦄
+    ⦃ fun _ => ((0 ≤ n.toInt) ∧ (n.toInt ≤ 1000)) ∧ ((buf.size : Int) ≤ 1000) ⦄ ReadN r buf n ⦃ fun (result, buf') _ => (0 ≤ result.toInt) ∧ (result.toInt ≤ 1000000); fun _ => True ⦄
 
-/-- `func Copy(w io.Writer, dst string, src string) error` (osfiles.go:153) -/
+/-- The contract of `ReadN` is trusted (//lean:trusted). -/
+axiom ReadN.trusted : ReadN.spec
+go_spec ReadN.trusted
+
+/-- `func Copy(w io.Writer, dst string, src string) error` (osfiles.go:158) -/
 def Copy (w : Go2Lean.Writer) (dst : GoString) (src : GoString) : GoIO (Option Go2Lean.Err) := do
   let r ← Std.osOpen src
   let «in» : Go2Lean.File := r.1
@@ -279,7 +265,7 @@ abbrev Copy.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (dst : GoString) (src : GoString),
     ⦃ fun _ => True ⦄ Copy w dst src ⦃ fun _ _ => True; fun _ => True ⦄
 
-/-- `func Save(w io.Writer, dir string, name string, data []byte) error` (osfiles.go:174) -/
+/-- `func Save(w io.Writer, dir string, name string, data []byte) error` (osfiles.go:179) -/
 def Save (w : Go2Lean.Writer) (dir : GoString) (name : GoString) (data : (Slice UInt8)) : GoIO (Option Go2Lean.Err) := do
   let err : (Option Go2Lean.Err) := (← Std.osMkdirAll dir)
   if err.isSome then
@@ -292,7 +278,7 @@ abbrev Save.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (dir : GoString) (name : GoString) (data : (Slice UInt8)),
     ⦃ fun _ => ((dir.size : Int) < 1000000) ∧ ((name.size : Int) < 1000000) ⦄ Save w dir name data ⦃ fun _ _ => True; fun _ => True ⦄
 
-/-- `func Tidy(w io.Writer, name string) (string, error)` (osfiles.go:186) -/
+/-- `func Tidy(w io.Writer, name string) (string, error)` (osfiles.go:191) -/
 def Tidy (w : Go2Lean.Writer) (name : GoString) : GoIO (GoString × (Option Go2Lean.Err)) := do
   let err : (Option Go2Lean.Err) := (← Std.osRemove name)
   if err.isSome then
@@ -305,7 +291,7 @@ abbrev Tidy.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (name : GoString),
     ⦃ fun _ => True ⦄ Tidy w name ⦃ fun _ _ => True; fun _ => True ⦄
 
-/-- `func EnvOr(key string, def string) string` (osfiles.go:198) -/
+/-- `func EnvOr(key string, def string) string` (osfiles.go:203) -/
 def EnvOr (key : GoString) («def» : GoString) : GoM GoString := do
   let r ← Std.osLookupEnv key
   let v : GoString := r.1
@@ -319,7 +305,7 @@ abbrev EnvOr.spec : Prop :=
   ∀ (key : GoString) («def» : GoString),
     ⦃ True ⦄ EnvOr key «def» ⦃ fun result => ((result.size : Int) > 0) ∨ ((«def».size : Int) = 0) ⦄
 
-/-- `func Export(w io.Writer, key string, value string) error` (osfiles.go:211) -/
+/-- `func Export(w io.Writer, key string, value string) error` (osfiles.go:216) -/
 def Export (w : Go2Lean.Writer) (key : GoString) (value : GoString) : GoIO (Option Go2Lean.Err) := do
   let _ ← Std.fmtFprintlnResult w [fmtArg "string" (GoString.ofList [101, 120, 112, 111, 114, 116]), fmtArg "string" key]
   let err : (Option Go2Lean.Err) := (← Std.osSetenv key value)
@@ -332,7 +318,7 @@ abbrev Export.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (key : GoString) (value : GoString),
     ⦃ fun _ => (key.size : Int) < 1000000 ⦄ Export w key value ⦃ fun _ _ => True; fun _ => True ⦄
 
-/-- `func Args(w io.Writer) int` (osfiles.go:224) -/
+/-- `func Args(w io.Writer) int` (osfiles.go:229) -/
 def Args (w : Go2Lean.Writer) : GoIO Int64 := do
   let _ ← Std.fmtFprintlnResult w [fmtOpaque Go2Lean.osArgs]
   return (← Std.osEnviron).len
@@ -342,7 +328,7 @@ abbrev Args.spec : Prop :=
   ∀ (w : Go2Lean.Writer),
     ⦃ fun _ => True ⦄ Args w ⦃ fun result _ => result.toInt ≥ 0; fun _ => True ⦄
 
-/-- `func FirstArg(def string) string` (osfiles.go:232) -/
+/-- `func FirstArg(def string) string` (osfiles.go:237) -/
 def FirstArg («def» : GoString) : GoM GoString := do
   if (← Std.flagNArg) > 0 then
     return (← Std.flagArg 0)
@@ -353,7 +339,7 @@ abbrev FirstArg.spec : Prop :=
   ∀ («def» : GoString),
     ⦃ True ⦄ FirstArg «def» ⦃ fun _ => True ⦄
 
-/-- `func Configure(w io.Writer) (string, int)` (osfiles.go:244) -/
+/-- `func Configure(w io.Writer) (string, int)` (osfiles.go:249) -/
 def Configure (w : Go2Lean.Writer) : GoIO (GoString × Int64) := do
   let mut name : GoString := default
   let mut count : Int64 := 0
@@ -378,7 +364,7 @@ abbrev Configure.spec : Prop :=
   ∀ (w : Go2Lean.Writer),
     ⦃ fun _ => True ⦄ Configure w ⦃ fun _ _ => True; fun _ => True ⦄
 
-/-- `func NewLogger(w io.Writer, prefix string) *log.Logger` (osfiles.go:265) -/
+/-- `func NewLogger(w io.Writer, prefix string) *log.Logger` (osfiles.go:270) -/
 def NewLogger (w : Go2Lean.Writer) («prefix» : GoString) : GoM Go2Lean.Logger := do
   let _ ← Std.logSetFlags 0
   let _ ← Std.logSetPrefix (GoString.ofList [111, 115, 102, 105, 108, 101, 115, 58, 32])
@@ -392,7 +378,7 @@ abbrev NewLogger.spec : Prop :=
   ∀ (w : Go2Lean.Writer) («prefix» : GoString),
     ⦃ («prefix».size : Int) < 1000000 ⦄ NewLogger w «prefix» ⦃ fun _ => True ⦄
 
-/-- `func Warn(l *log.Logger, msg string)` (osfiles.go:277) -/
+/-- `func Warn(l *log.Logger, msg string)` (osfiles.go:282) -/
 def Warn (l : Go2Lean.Logger) (msg : GoString) : GoM Unit := do
   let _ ← Std.loggerPrintf l (GoString.ofList [119, 97, 114, 110, 105, 110, 103, 58, 32, 37, 115]) [fmtArg "string" msg]
   let _ ← Std.loggerPrintln l [fmtArg "string" (GoString.ofList [119, 97, 114, 110, 105, 110, 103]), fmtArg "string" msg]
@@ -405,7 +391,7 @@ abbrev Warn.spec : Prop :=
   ∀ (l : Go2Lean.Logger) (msg : GoString),
     ⦃ True ⦄ Warn l msg ⦃ fun _ => True ⦄
 
-/-- `func Positive(l *log.Logger, n int) int` (osfiles.go:289) -/
+/-- `func Positive(l *log.Logger, n int) int` (osfiles.go:294) -/
 def Positive (l : Go2Lean.Logger) (n : Int64) : GoM Int64 := do
   if n ≤ 0 then
     let _ ← Std.loggerPanicf l (GoString.ofList [110, 111, 116, 32, 112, 111, 115, 105, 116, 105, 118, 101, 58, 32, 37, 100]) [fmtArg "int" n]
@@ -416,7 +402,7 @@ abbrev Positive.spec : Prop :=
   ∀ (l : Go2Lean.Logger) (n : Int64),
     ⦃ True ⦄ Positive l n ⦃ fun result => (result.toInt = n.toInt) ∧ (n.toInt > 0); fun _ => True ⦄
 
-/-- `func Nonzero(l *log.Logger, n int) int` (osfiles.go:301) -/
+/-- `func Nonzero(l *log.Logger, n int) int` (osfiles.go:306) -/
 def Nonzero (l : Go2Lean.Logger) (n : Int64) : GoM Int64 := do
   if n = 0 then
     let _ ← Std.loggerFatalf l (GoString.ofList [122, 101, 114, 111]) []
@@ -429,7 +415,7 @@ abbrev Nonzero.spec : Prop :=
   ∀ (l : Go2Lean.Logger) (n : Int64),
     ⦃ True ⦄ Nonzero l n ⦃ fun result => (result.toInt = n.toInt) ∧ (n.toInt > 0); fun _ => True ⦄
 
-/-- `func (c *Cache) Warm()` (osfiles.go:322) -/
+/-- `func (c *Cache) Warm()` (osfiles.go:327) -/
 def Cache.Warm (c : (Option Cache)) : GoM (Option Cache) := do
   let mut c_1 := c
   let r ← Std.onceDo ((← Ptr.get c_1).once) (fun (_ : Unit) => do
@@ -443,7 +429,7 @@ abbrev Cache.Warm.spec : Prop :=
   ∀ (c : (Option Cache)),
     ⦃ c ≠ none ⦄ Cache.Warm c ⦃ fun c' => (c' ≠ none) ∧ (((c'.getD default).n.toInt) = ((c.getD default).n.toInt)) ⦄
 
-/-- `func (c *Cache) WarmTwice()` (osfiles.go:330) -/
+/-- `func (c *Cache) WarmTwice()` (osfiles.go:335) -/
 def Cache.WarmTwice (c : (Option Cache)) : GoM (Option Cache) := do
   let mut c_1 := c
   let r ← Cache.Warm c_1

@@ -8,12 +8,15 @@
 // says what a read did not reach is true and must be provable.
 package readfulltail
 
-import "io"
+import (
+	"io"
+	"os"
+)
 
 // Full: a full read can leave any byte in the array. False in Go.
 //
 //lean:ensures result == 0
-func Full(r io.Reader) byte {
+func Full(r *os.File) byte {
 	var uuid [16]byte
 	io.ReadFull(r, uuid[:])
 	return uuid[15]
@@ -23,7 +26,7 @@ func Full(r io.Reader) byte {
 // scratch. False in Go.
 //
 //lean:ensures result == 0
-func Short(r io.Reader) byte {
+func Short(r *os.File) byte {
 	var uuid [16]byte
 	n, err := io.ReadFull(r, uuid[:])
 	if n == 0 && err != nil {
@@ -36,7 +39,7 @@ func Short(r io.Reader) byte {
 // array had. False in Go.
 //
 //lean:ensures result == 0
-func Tail(r io.Reader) byte {
+func Tail(r *os.File) byte {
 	var uuid [16]byte
 	n, _ := io.ReadFull(r, uuid[:])
 	if n < 16 {
@@ -48,7 +51,7 @@ func Tail(r io.Reader) byte {
 // Read: r.Read of a named array is the same.
 //
 //lean:ensures result == 0
-func Read(r io.Reader) byte {
+func Read(r *os.File) byte {
 	var a [4]byte
 	r.Read(a[:])
 	return a[3]
@@ -58,7 +61,7 @@ func Read(r io.Reader) byte {
 type Holder struct{ id [16]byte }
 
 //lean:ensures result == 0
-func Field(r io.Reader) byte {
+func Field(r *os.File) byte {
 	var h Holder
 	io.ReadFull(r, h.id[:])
 	return h.id[2]
@@ -68,7 +71,7 @@ func Field(r io.Reader) byte {
 // the other bytes stay zero. True in Go.
 //
 //lean:ensures result == 0
-func Outside(r io.Reader) byte {
+func Outside(r *os.File) byte {
 	var a [4]byte
 	io.ReadFull(r, a[1:3])
 	return a[0] + a[3]
