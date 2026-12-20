@@ -805,6 +805,11 @@ func (f *funcCtx) callTerm(c *ast.CallExpr) string {
 	}
 	t.checkCallTypeArgs(c)
 	s := t.funcLeanName(fn)
+	if it, m := t.ifaceCall(c); it != nil && m == fn {
+		// A method that the interface embeds (issue #342): the dispatcher
+		// is on the interface of x, not on the one that declares the method.
+		s = leanName(it.Name()) + "." + t.methodName(it.Type().(*types.Named), m.Name())
+	}
 	if suffix := t.callInstance(c, fn); suffix != "" {
 		// An instance of a function with union constraints: no type arguments.
 		return f.instanceCall(s+"_"+suffix, c, fn)

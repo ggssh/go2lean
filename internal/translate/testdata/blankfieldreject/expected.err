@@ -1,0 +1,2 @@
+input.go:3:6: unsupported: a blank field (_ int) in struct blankFieldRecord: Go does not compare it with ==, and a positional literal sets it, so the model has no faithful field for it (name the field, or remove it)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

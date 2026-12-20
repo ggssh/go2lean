@@ -43,7 +43,11 @@ func (t *translator) interfaceDecl(s *ast.TypeSpec) string {
 		fmt.Fprintf(&b, "  | %s (v : %s)\n", leanName(im.Name()), leanName(im.Name()))
 	}
 	b.WriteString("  deriving Inhabited\n")
-	fmt.Fprintf(&b, "\n@[simp, go_simp] def %s.isNil : %s → Bool\n  | .nil => true\n  | _ => false\n", name, name)
+	fmt.Fprintf(&b, "\n@[simp, go_simp] def %s.isNil : %s → Bool\n  | .nil => true\n", name, name)
+	if len(impls) > 0 {
+		// With no implementation `| _` is redundant (issue #339).
+		b.WriteString("  | _ => false\n")
+	}
 	return b.String()
 }
 
@@ -194,6 +198,16 @@ func (t *translator) convert(v string, from, to types.Type) string {
 	}
 	if b, ok := from.(*types.Basic); ok && b.Kind() == types.UntypedNil {
 		return leanName(it.Name()) + ".nil"
+	}
+	if fi := t.ifaceOf(from); fi != nil {
+		// An interface value as another interface (issue #342): the
+		// implementations of from implement to, as it has fewer methods.
+		arms := "| .nil => " + leanName(it.Name()) + ".nil"
+		for _, im := range t.implsOf(fi) {
+			n := leanName(im.Name())
+			arms += " | ." + n + " v => " + leanName(it.Name()) + "." + n + " v"
+		}
+		return "(match " + v + " with " + arms + ")"
 	}
 	if named, ok := from.(*types.Named); ok {
 		return "(" + leanName(it.Name()) + "." + leanName(named.Obj().Name()) + " " + atom(v) + ")"

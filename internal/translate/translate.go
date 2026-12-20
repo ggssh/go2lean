@@ -2074,6 +2074,12 @@ func (t *translator) structDecl(s *ast.TypeSpec) string {
 				embeddedFix(f, s.Name.Name, t.qualifier))
 			continue
 		}
+		if f.Name() == "_" {
+			// A blank field takes part in a positional literal and a copy,
+			// but not in ==, and no code can read it (issue #341).
+			t.unsupported(s, "a blank field (_ "+types.TypeString(f.Type(), t.qualifier)+") in struct "+s.Name.Name+": Go does not compare it with ==, and a positional literal sets it, so the model has no faithful field for it (name the field, or remove it)")
+			continue
+		}
 		ty := t.leanType(f.Type(), s)
 		fmt.Fprintf(&b, "  %s : %s := %s\n", leanName(f.Name()), ty, t.zero(f.Type(), s))
 	}
