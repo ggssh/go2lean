@@ -185,7 +185,7 @@ opaque formatFloatText : Float → UInt8 → Int64 → Int64 → GoString := fun
 /-- The value that `strconv.ParseFloat(s, bitSize)` gives. -/
 opaque parseFloatValue : GoString → Int64 → Float := fun _ _ => placeholder "parseFloatValue" fun _ => 0.0
 
-/-- The error that `strconv.ParseFloat(s, bitSize)` gives. -/
+/-- The error of `strconv.ParseFloat` outside the decimal case handled below. -/
 opaque parseFloatError : GoString → Int64 → Option Err := fun _ _ => placeholder "parseFloatError" fun _ => none
 
 /-- The value of `math.Pow(x, y)`. Go computes `Pow`, `Exp` and `Log` in its own code
@@ -1173,15 +1173,48 @@ theorem strconvFormatFloat_wrapped (f : Float) (fmt : UInt8) (prec bitSize : Int
       omega
   · vcgen
 
-/-- Go `strconv.ParseFloat(s, bitSize)`. Status: havoc.
+/-- One to twenty decimal digits form a complete float literal with value
+below 10^20. At 64 bits rounding may lose precision but cannot overflow.
+Keep the error opaque for other spellings and widths.
+[Go 1.24.11, src/strconv/atof.go:617–710](https://github.com/golang/go/blob/go1.24.11/src/strconv/atof.go#L617-L710) -/
+def parseFloatResultError (s : GoString) (bitSize : Int64) : Option Err :=
+  if bitSize = 64 ∧ s.size ≤ 20 ∧ Strconv.isNumeral 10 s.data.toList then none
+  else parseFloatError s bitSize
+
+theorem parseFloatResultError_decimal (s : GoString) (hmin : 1 ≤ s.size) (hmax : s.size ≤ 20)
+    (hd : ∀ c ∈ s.data.toList, 48 ≤ c.toNat ∧ c.toNat ≤ 57) :
+    parseFloatResultError s 64 = none := by
+  have hn : s.data.toList ≠ [] := by
+    intro h
+    have := congrArg List.length h
+    simp only [Array.length_toList, List.length_nil, GoString.size] at this hmin
+    omega
+  unfold parseFloatResultError
+  apply ite_eq_left
+  refine ⟨rfl, hmax, ?_⟩
+  simp only [Strconv.isNumeral, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq]
+  refine ⟨by rw [List.isEmpty_eq_false_iff.mpr hn]; rfl, ?_⟩
+  intro c hc
+  have h := hd c hc
+  rw [Strconv.digitVal, ite_eq_left h]
+  omega
+
+/-- Go `strconv.ParseFloat(s, bitSize)`. Status: havoc for the float value
+and for errors outside the bounded unsigned decimal case.
 [Go 1.24.11, src/strconv/atof.go:695–701](https://github.com/golang/go/blob/go1.24.11/src/strconv/atof.go#L695-L701) -/
 def strconvParseFloat (s : GoString) (bitSize : Int64) : GoM (Float × Option Err) :=
-  pure (parseFloatValue s bitSize, parseFloatError s bitSize)
+  pure (parseFloatValue s bitSize, parseFloatResultError s bitSize)
 
 @[spec] theorem strconvParseFloat_spec (s : GoString) (bitSize : Int64) :
     ⦃ True ⦄ strconvParseFloat s bitSize
-    ⦃ fun (v, e) => v = parseFloatValue s bitSize ∧ e = parseFloatError s bitSize ⦄ := by
+    ⦃ fun (v, e) => v = parseFloatValue s bitSize ∧ e = parseFloatResultError s bitSize ⦄ := by
   vcgen [strconvParseFloat]
+
+theorem strconvParseFloat_decimal (s : GoString) (hmin : 1 ≤ s.size) (hmax : s.size ≤ 20)
+    (hd : ∀ c ∈ s.data.toList, 48 ≤ c.toNat ∧ c.toNat ≤ 57) :
+    strconvParseFloat s 64 = .ok (parseFloatValue s 64, none) := by
+  rw [strconvParseFloat, parseFloatResultError_decimal s hmin hmax hd]
+  rfl
 
 end Std
 

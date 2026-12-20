@@ -525,7 +525,7 @@ strconv.IsGraphic	translated	assumption	Gen/Unicode.lean:IsGraphic	Unicode 17 ta
 strconv.IsPrint	translated	assumption	Gen/Unicode.lean:IsPrint	Unicode 17 tables differ from Go 1.24.11 at U+088F
 strconv.Itoa	modelled	exact	Strings.lean:strconvItoa	Signed decimal 64-bit int
 strconv.ParseBool	modelled	assumption	StringsMore.lean:strconvParseBool	Go boolean spellings, NumError text uses Unicode 17 quoting within size bounds
-strconv.ParseFloat	havoc	havoc	Float.lean:strconvParseFloat	Opaque result
+strconv.ParseFloat	havoc	havoc	Float.lean:strconvParseFloat	Opaque float, nil error for 1–20 unsigned ASCII decimal digits at bit size 64, other errors opaque
 strconv.ParseInt	modelled	assumption	Strings.lean:strconvParseInt	Signed parsing with 64-bit native int, NumError text uses Unicode 17 quoting within size bounds
 strconv.ParseUint	modelled	assumption	Strings.lean:strconvParseUint	Unsigned parsing with 64-bit native int, NumError text uses Unicode 17 quoting within size bounds
 strconv.Quote	modelled	assumption	Quote.lean:strconvQuote	Produces string literal with invalid bytes escaped, Unicode 17 printable tables differ from Go 1.24

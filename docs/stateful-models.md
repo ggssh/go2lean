@@ -66,6 +66,32 @@ is below `2^63`.
 The package function `url.JoinPath` has different malformed-escape behavior
 across Go versions. The method model does not establish support for that call.
 
+## JSON text methods
+
+[JsonText.lean](../lean/Go2Lean/JsonText.lean) composes the string codec with
+a translated text method. For UUID the value passed to the JSON library
+must select the text method, with no higher-priority JSON method. A
+non-nil receiver is read-only for marshal. Unmarshal writes back the
+exclusively owned scalar, array or struct even when its callback returns
+an error. JSON null skips that callback and leaves such a value unchanged.
+The callback cannot modify or retain the input bytes. Proofs can observe
+whether the error is nil. Dispatch is tracked in #449 and #475.
+
+## Whole units in go-humanize
+
+[DecimalUnits.lean](../lean/Go2Lean/DecimalUnits.lean) proves that the first
+floating-point parse of a formatted uint64 succeeds, and that reading the
+same digits as a uint64 recovers the exact integer. A rounded float never
+enters the integer multiplication. [WholeUnits.lean](../lean/Go2Lean/WholeUnits.lean)
+proves the high and low words of the generated `bits.Mul64`.
+
+[BigInt.lean](../lean/Go2Lean/BigInt.lean) models the integer operations
+used in the package's separate large-number helpers (#615). Read the
+operands before replacing the owned destination. The remainder destination
+of `DivMod` must be separate. Division by zero panics and `Int64` requires
+a representable value. These lemmas cover arithmetic steps. A proof of
+the full `ParseBytes` function also needs its translated loop and unit table.
+
 ## Owned standard hashes
 
 [HashState.lean](../lean/Go2Lean/HashState.lean) describes the API used by

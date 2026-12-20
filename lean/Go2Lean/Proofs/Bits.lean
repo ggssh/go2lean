@@ -5,6 +5,7 @@ go2lean made this file. `go2lean gen` adds a proof for each new
 function; it does not change the proofs that are here.
 -/
 import Go2Lean.Gen.Bits
+import Go2Lean.WholeUnits
 
 open Go2Lean Std.WP
 
