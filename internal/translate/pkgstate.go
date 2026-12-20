@@ -124,7 +124,7 @@ func (t *translator) findStateVars(decls []*ast.GenDecl, funcs []*ast.FuncDecl) 
 // as a sync.Mutex, an atomic or a strings.Builder, which keep the rules of
 // vars.go and sys.go.
 func (t *translator) stateEligible(ty types.Type) bool {
-	if isError(ty) || isIOReader(ty) {
+	if isError(ty) {
 		return true
 	}
 	for {
@@ -157,8 +157,8 @@ func stateTypeWhy(ty types.Type, inContainer bool) string {
 	if heapNamed(ty) != nil {
 		return "a value of a //lean:heap type (use a pointer)"
 	}
-	if isError(ty) || isIOReader(ty) {
-		return "" // an io.Reader: checkReaderState limits its uses
+	if isError(ty) {
+		return ""
 	}
 	switch u := ty.Underlying().(type) {
 	case *types.Basic:
@@ -396,94 +396,6 @@ func (t *translator) checkStateUses(fd *ast.FuncDecl) {
 	})
 	t.checkStateMemory(body)
 	t.checkStateOrder(body)
-	t.checkReaderState(body)
-}
-
-// isIOReader tells if ty is io.Reader.
-func isIOReader(ty types.Type) bool {
-	path, name, ptr := sysNamed(ty)
-	return path == "io" && name == "Reader" && !ptr
-}
-
-// checkReaderState limits the uses of a package-level io.Reader variable that
-// a function changes (issue #489, as `rander` of google/uuid). The model of an
-// io.Reader is an opaque source with no identity (Go2Lean.Reader): each read
-// takes a new tick of the world. So the variable can be the reader of
-// io.ReadFull or io.ReadAll, an argument of a function of the package, and the target of an assignment from a source that
-// the model has (crypto/rand.Reader, os.Stdin, or an io.Reader variable or
-// parameter). Each other use is an error: a comparison (the model has no
-// identity of readers, and no nil reader), a method call (a custom reader can
-// have effects that the model does not see), an argument of another function,
-// and a store in another place.
-func (t *translator) checkReaderState(body ast.Node) {
-	var stack []ast.Node
-	ast.Inspect(body, func(n ast.Node) bool {
-		if n == nil {
-			stack = stack[:len(stack)-1]
-			return true
-		}
-		stack = append(stack, n)
-		id, ok := n.(*ast.Ident)
-		if !ok {
-			return true
-		}
-		o := t.stateIdent(id)
-		if o == nil || !isIOReader(o.Type()) {
-			return true
-		}
-		var parent ast.Node
-		for i := len(stack) - 2; i >= 0; i-- {
-			if _, ok := stack[i].(*ast.ParenExpr); !ok {
-				parent = stack[i]
-				break
-			}
-		}
-		ok = false
-		switch p := parent.(type) {
-		case *ast.CallExpr:
-			if len(p.Args) > 0 && ast.Unparen(p.Args[0]) == ast.Expr(id) &&
-				(isPkgFunc(t.info, p, "io", "ReadFull") || isPkgFunc(t.info, p, "io", "ReadAll")) {
-				ok = true
-			}
-			// An argument of a function of the package: the reader is a copy
-			// of the interface value, as in Go, and the callee has the rules
-			// of a function with an io.Reader parameter.
-			if callee := t.calledFunc(p); callee != nil && callee.Pkg() == t.pkg {
-				params := callee.Type().(*types.Signature).Params()
-				for i, a := range p.Args {
-					if ast.Unparen(a) == ast.Expr(id) && i < params.Len() && isIOReader(params.At(i).Type()) {
-						ok = true
-					}
-				}
-			}
-		case *ast.AssignStmt:
-			ok = p.Tok == token.ASSIGN && len(p.Lhs) == 1 && len(p.Rhs) == 1 && ast.Unparen(p.Lhs[0]) == ast.Expr(id) && t.readerSource(p.Rhs[0])
-		}
-		if !ok {
-			t.unsupportedIn(id, fmt.Sprintf("the package-level io.Reader variable %s, which a function changes, used other than as the reader of io.ReadFull or io.ReadAll, an io.Reader argument of a function of the package, or as the target of an assignment from crypto/rand.Reader or an io.Reader parameter or variable (a comparison, a method call, an argument of another function and a copy have no model: the reader has no identity)", id.Name), issuePkgState)
-		}
-		return true
-	})
-}
-
-// readerSource tells if e is a value that the model has for an io.Reader and
-// that can be assigned to a package-level reader: crypto/rand.Reader,
-// os.Stdin, or an io.Reader variable (a parameter, a local or a package-level
-// reader).
-func (t *translator) readerSource(e ast.Expr) bool {
-	switch x := ast.Unparen(e).(type) {
-	case *ast.SelectorExpr:
-		if _, isSel := t.info.Selections[x]; isSel {
-			return false
-		}
-		if v, ok := t.info.Uses[x.Sel].(*types.Var); ok && v.Pkg() != nil {
-			return v.Pkg().Path() == "crypto/rand" && v.Name() == "Reader"
-		}
-	case *ast.Ident:
-		v, ok := t.info.Uses[x].(*types.Var)
-		return ok && isIOReader(v.Type())
-	}
-	return false
 }
 
 // checkStateMemory rejects a slice or a map of a variable that changes, used

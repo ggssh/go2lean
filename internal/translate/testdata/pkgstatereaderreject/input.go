@@ -1,6 +1,8 @@
-// Package pkgstatereaderreject has the uses of an io.Reader variable that
-// changes that go2lean rejects (issue #489): the model of a reader has no
-// identity and no nil, and a method of a custom reader can have effects.
+// Package pkgstatereaderreject has an io.Reader variable that changes, as
+// `rander` of google/uuid (issue #489). go2lean rejects it: the model of a
+// reader has no identity and no nil, a method of a custom reader can have
+// effects, and a function that reads it can panic, which a proof in HeapM
+// cannot state yet (Heap.triple_at has no exceptional postcondition).
 package pkgstatereaderreject
 
 import (
