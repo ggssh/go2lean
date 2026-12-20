@@ -166,6 +166,9 @@ type Result struct {
 	// others (see depModel).
 	kept map[string]bool
 	why  map[string]string
+	// capTaint gives the functions that can reach a slice expression with
+	// an upper bound that can be more than the length (reslice.go).
+	capTaint map[string]bool
 }
 
 // A Dep is another package of the program that a package calls.
@@ -439,11 +442,17 @@ func moduleGoVersion(dir string) string {
 }
 
 type translator struct {
-	fset  *token.FileSet
-	files []*ast.File
-	pkg   *types.Package
-	info  *types.Info
-	opts  Options
+	// capTaint is the set of the functions of the package that reach a
+	// reslice (reslice.go), once it is computed.
+	capTaint map[types.Object]bool
+	// capByName gives the methods of the package by name.
+	capByName      map[string][]types.Object
+	capTypeMethods map[types.Object][]types.Object
+	fset           *token.FileSet
+	files          []*ast.File
+	pkg            *types.Package
+	info           *types.Info
+	opts           Options
 	// always are the //lean:always conditions of the systems (system.go).
 	always []Always
 	// The function literals of the systems, the functions of the package,
@@ -1907,6 +1916,7 @@ func (t *translator) run() (*Result, error) {
 	res.State = len(t.stateFields()) > 0
 	res.MemName = t.memName()
 	res.kept, res.why = t.keptNames(res, namedOK), t.whyNames()
+	res.capTaint = t.capTaintNames()
 	res.Gen = strings.Replace(b.String(), "@@DEPS@@\n", imports, 1)
 	res.Gen = strings.Replace(res.Gen, "@@ANY@@", t.anyDecl(res.Structs, namedOK), 1)
 	if t.usesAny {

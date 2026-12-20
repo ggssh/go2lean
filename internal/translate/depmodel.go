@@ -27,6 +27,8 @@ type depModel struct {
 	kept map[string]bool
 	// why gives the reason that a declaration is left out, by name.
 	why map[string]string
+	// capTaint gives the functions that can reach a reslice (reslice.go).
+	capTaint map[string]bool
 }
 
 // keptNames gives the types and the functions of a translation, by name.
@@ -97,7 +99,7 @@ func (t *translator) depModelOf(obj types.Object) *depModel {
 		m.err = err
 		return m
 	}
-	m.kept, m.why = res.kept, res.why
+	m.kept, m.why, m.capTaint = res.kept, res.why, res.capTaint
 	return m
 }
 

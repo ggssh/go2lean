@@ -1,0 +1,2 @@
+app.go:9:13: unsupported: Wrap (or a function that it uses) slices a slice up to a bound that Go allows up to cap(s); the model has no capacity, so the call panics in the model where Go returns, and //lean:may_panic would let a contract prove a false postcondition (issue #407)
+    Do not use it in a function with //lean:may_panic, or change it to use len(s) as the upper bound

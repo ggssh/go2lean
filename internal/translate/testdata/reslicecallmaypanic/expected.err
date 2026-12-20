@@ -1,0 +1,12 @@
+input.go:21:9: unsupported: Take (or a function that it uses) slices a slice up to a bound that Go allows up to cap(s); the model has no capacity, so the call panics in the model where Go returns, and //lean:may_panic would let a contract prove a false postcondition (issue #407)
+    Do not use it in a function with //lean:may_panic, or change it to use len(s) as the upper bound
+input.go:29:34: unsupported: Mid (or a function that it uses) slices a slice up to a bound that Go allows up to cap(s); the model has no capacity, so the call panics in the model where Go returns, and //lean:may_panic would let a contract prove a false postcondition (issue #407)
+    Do not use it in a function with //lean:may_panic, or change it to use len(s) as the upper bound
+input.go:40:39: unsupported: Cut (or a function that it uses) slices a slice up to a bound that Go allows up to cap(s); the model has no capacity, so the call panics in the model where Go returns, and //lean:may_panic would let a contract prove a false postcondition (issue #407)
+    Do not use it in a function with //lean:may_panic, or change it to use len(s) as the upper bound
+input.go:45:35: unsupported: cutter (or a function that it uses) slices a slice up to a bound that Go allows up to cap(s); the model has no capacity, so the call panics in the model where Go returns, and //lean:may_panic would let a contract prove a false postcondition (issue #407)
+    Do not use it in a function with //lean:may_panic, or change it to use len(s) as the upper bound
+input.go:56:26: unsupported: Less (or a function that it uses) slices a slice up to a bound that Go allows up to cap(s); the model has no capacity, so the call panics in the model where Go returns, and //lean:may_panic would let a contract prove a false postcondition (issue #407)
+    Do not use it in a function with //lean:may_panic, or change it to use len(s) as the upper bound
+input.go:83:30: unsupported: SortAll (or a function that it uses) slices a slice up to a bound that Go allows up to cap(s); the model has no capacity, so the call panics in the model where Go returns, and //lean:may_panic would let a contract prove a false postcondition (issue #407)
+    Do not use it in a function with //lean:may_panic, or change it to use len(s) as the upper bound
