@@ -130,6 +130,11 @@ func TestRefute(t *testing.T) {
 		{"order of a map", []string{"./opaques.Keys", `map[string]int{"a": 1}`}, 1, []string{
 			"Cannot decide: the model reaches GoMap.order,",
 		}, undecided},
+		// The first key of a range over a map depends on the order, which Go
+		// picks at random: the compiled model's answer is not a refutation.
+		{"first key of a map", []string{"./opaques.First", `map[int]int{1: 10, 2: 20, 3: 30}`}, 1, []string{
+			"Cannot decide: the model reaches GoMap.order,",
+		}, undecided},
 		// The branch with the opaque model does not run: decide proves it.
 		{"opaque model not reached", []string{"./opaques.Short", `"ab"`}, 0, []string{
 			"Lean: 2\n", "Lean proved Short.refuted : ¬ Short.spec, by decide.",

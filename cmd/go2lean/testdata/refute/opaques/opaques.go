@@ -68,6 +68,22 @@ func Keys(m map[string]int) int {
 	return n
 }
 
+// First is the first key that a range loop gives. Go picks the order at
+// random and the model does not know it (GoMap.order): the compiled stand-in
+// gives one key, so refute must not decide the contract with it (the
+// corpus program maps/range-first-key of OathTech/golean).
+//
+//lean:ensures result != 1
+func First(m map[int]int) int {
+	first := -1
+	for k := range m {
+		if first < 0 {
+			first = k
+		}
+	}
+	return first
+}
+
 // Short is the length of s, and calls time.ParseDuration only for a long
 // s: for a short one the kernel decides without it.
 //

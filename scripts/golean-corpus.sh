@@ -12,7 +12,7 @@
 #   2. runs go2lean run-diff: it translates the package, runs each function in
 #      Go and in the Lean model on the same inputs, and compares the results
 #      (values, panics, and the output of print and fmt where modelled);
-#   3. sorts the program into one of four counts:
+#   3. sorts the program into one of five counts:
 #        agree          every function gives the same result in Go and Lean
 #        agree-unknown  no call differs, but some results are of a model that
 #                       is opaque (a placeholder: a text that fmt.Errorf or
@@ -20,6 +20,13 @@
 #                       NaN): run-diff does not compare them ("with a result
 #                       that the model does not know"). Not a pass of the
 #                       model, and not a difference either (issue #424)
+#        nondeterministic  like differ, but each function that differs is one
+#                       that the corpus declares nondeterministic (lane
+#                       membership, feature nondet): Go admits several results
+#                       and run-diff compares one sample with the one result of
+#                       the model. Not a soundness signal by itself: a proof
+#                       about such a function holds for each order (the range
+#                       order of a map is opaque in the proofs)
 #        differ         at least one function gives different results: a
 #                       candidate unsound translation, to check by hand
 #        not translated gen or run-diff refuses the program; the reason is the
@@ -69,7 +76,18 @@ if [ "${1:-}" = "--one" ]; then
 		# placeholder) and were not compared: not "agree" (issue #424).
 		printf '%s\tagree-unknown\t%s\n' "$name" "${first#*: }"
 	elif echo "$first" | grep -q '^\.: [0-9]* calls, [0-9]* with different results\(, [0-9]* with a result that the model does not know\)\?$'; then
-		printf '%s\tdiffer\t%s\n' "$name" "${first#*: }"
+		# A program whose differing functions are all declared nondeterministic by
+		# the corpus (lane "membership", feature "nondet" in cases.tsv: Go admits
+		# several results, as for the first key of a range over a map) is
+		# classified nondeterministic, not differ: one Lean result of the admitted
+		# set is not a disagreement. Any other differing function stays differ.
+		differing=$(sed -n 's/^  \([A-Za-z0-9_]*\)(.*/\1/p' "$log" | sort -u)
+		declared=$(awk -F'\t' 'FNR > 1 && $1 !~ /^#/ && $7 == "membership" && $6 ~ /(^|,)nondet(,|$)/ { print $2 }' "$src/Corpus/coverage/exec/$name/cases.tsv" | sort -u)
+		if [ -n "$differing" ] && [ -z "$(comm -23 <(echo "$differing") <(echo "$declared"))" ]; then
+			printf '%s\tnondeterministic\t%s\n' "$name" "${first#*: }"
+		else
+			printf '%s\tdiffer\t%s\n' "$name" "${first#*: }"
+		fi
 	elif [ "$status" -eq 124 ]; then
 		printf '%s\tnot translated\ttimeout\n' "$name"
 	else
@@ -119,6 +137,9 @@ awk -F'\t' '$2 == "not translated" { print $3 }' "$out/results.tsv" | sed -E 's/
 echo
 echo "== programs that agree on every result they can decide, with results that the model does not know (agree-unknown)"
 awk -F'\t' '$2 == "agree-unknown" { print "  " $1 ": " $3 }' "$out/results.tsv"
+echo
+echo "== programs that are nondeterministic in Go (declared by the corpus)"
+awk -F'\t' '$2 == "nondeterministic" { print "  " $1 ": " $3 }' "$out/results.tsv"
 echo
 echo "== programs that differ"
 awk -F'\t' '$2 == "differ" { print "  " $1 ": " $3 }' "$out/results.tsv"
