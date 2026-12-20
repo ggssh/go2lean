@@ -233,6 +233,7 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 	f.checkFlags()
 	f.checkParamWrites(fd.Body, allPs)
 	f.t.stateCopies(f.fd.Body)
+	f.checkBig(f.fd.Body)
 	f.checkAppendRet()
 	f.checkMutexUse(fd.Body)
 
@@ -1467,7 +1468,11 @@ func (t *translator) inoutArgs(call *ast.CallExpr) []ast.Expr {
 		args = append([]ast.Expr{sel.X}, args...)
 	}
 	var out []ast.Expr
-	for _, i := range t.inoutOf(callee) {
+	inout := t.inoutOf(callee)
+	if bi, ok := t.bigInout(call); ok {
+		inout = bi // a big.Int method: not the receiver if it is new
+	}
+	for _, i := range inout {
 		if i < len(args) && i != packedParam(call, callee) {
 			out = append(out, t.inoutArg(args[i]))
 		}

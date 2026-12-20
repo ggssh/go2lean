@@ -475,9 +475,16 @@ func (f *funcCtx) checkOverlap(call *ast.CallExpr) {
 	for _, a := range call.Args {
 		args = append(args, t.inoutArg(a))
 	}
+	_, isBig := t.bigMethodOf(call)
 	for j, b := range args {
 		for _, a := range args[:j] {
 			wa, wb := written[ast.Unparen(a)], written[ast.Unparen(b)]
+			if isBig && !(wa && wb) {
+				// The model of a big.Int method takes snapshots of the
+				// operands before it writes: z.Mul(z, y) is as in Go (see
+				// bigint.go). Only two written arguments must not overlap.
+				continue
+			}
 			if !wa && !wb || !mayShare(t.typeOf(a)) || !mayShare(t.typeOf(b)) || !f.overlap(a, b) {
 				continue
 			}

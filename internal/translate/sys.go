@@ -89,6 +89,10 @@ func sysType(ty types.Type) (string, bool) {
 		if !ptr {
 			return "Go2Lean.Scanner", true
 		}
+	case "math/big.Int":
+		if !ptr {
+			return "Go2Lean.BigInt", true
+		}
 	case "net/url.URL":
 		if !ptr {
 			return "Go2Lean.URL", true
@@ -349,8 +353,13 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 	sig := fn.Type().(*types.Signature)
 	path := fn.Pkg().Path()
 	name := fn.Name()
+	if s, ok := f.bigCall(c); ok {
+		return s, sysValue, true
+	}
 	if sig.Recv() == nil {
 		switch path + "." + name {
+		case "math/big.NewInt":
+			return f.bigNewInt(c), sysValue, true
 		case "fmt.Fprintf", "fmt.Fprint", "fmt.Fprintln":
 			// The count and the error are the outcome of a fresh call, and the
 			// writer or a formatting method can panic or exit, even if the

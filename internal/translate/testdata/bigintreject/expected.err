@@ -1,0 +1,32 @@
+input.go:7:7: unsupported: the result of Mul on a big.Int that is not new: Go returns the receiver itself, so the result would be a second name for the pointer (use it as a statement, or call the method on a new big.Int: new(big.Int).Mul(…))
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:14:9: unsupported: the result of Mul on a big.Int that is not new: Go returns the receiver itself, so the result would be a second name for the pointer (use it as a statement, or call the method on a new big.Int: new(big.Int).Mul(…))
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:19:2: unsupported: Mul on a big.Int value (the method takes its address, and a copy of a big.Int shares its digits with the original: use a *big.Int, such as new(big.Int))
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:20:9: unsupported: Int64 on a big.Int value (the method takes its address, and a copy of a big.Int shares its digits with the original: use a *big.Int, such as new(big.Int))
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:26:2: unsupported: DivMod with the remainder x that is also the receiver or an operand (Go does not specify the result when they share memory: the model requires a separate remainder)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:26:17: unsupported: the same slice or pointer two times in one call
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:34:2: unsupported: DivMod with the remainder y that is also the receiver or an operand (Go does not specify the result when they share memory: the model requires a separate remainder)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:48:9: unsupported: comparison of two pointers (the model has no pointer identity)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:67:2: math/big.Int.Add has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=math%2Fbig.Int.Add, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+math%2Fbig.Int.Add
+input.go:72:9: math/big.Int.String has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=math%2Fbig.Int.String, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+math%2Fbig.Int.String
+input.go:77:2: unsupported: defer of a call that writes a slice or pointer argument
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:77:8: unsupported: the result of Mul on a big.Int that is not new: Go returns the receiver itself, so the result would be a second name for the pointer (use it as a statement, or call the method on a new big.Int: new(big.Int).Mul(…))
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:83:16: unsupported: a function literal that changes the variable x of the code around it: Go shares the variable, and the model gives the literal a copy (return the new value, or write the loop in the function)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:101:11: unsupported: the same slice or pointer two times in one call
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:118:10: unsupported: the same slice or pointer two times in one call
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

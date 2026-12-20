@@ -20,11 +20,13 @@ The tool uses `go list -deps -export` and the selected toolchain's
 
 ## Reference measurement
 
-With the pinned toolchain, 734 of 11,123 declarations have mappings.
-The table counts 77 translations, 552 hand models and 105 entries with
-unknown results. In the survey below, 3,629 of 6,133 direct call sites
-target a mapped declaration (59.17%). Of those same 6,133 calls, 1,340
-target entries marked exact after excluding known restrictions (21.84%).
+With the pinned toolchain, 775 of 11,123 declarations have mappings.
+The table counts 77 translations, 593 hand models and 105 entries with
+unknown results. In the survey below, 3,768 of 6,133 direct call sites
+target a mapped declaration (61.43%). Of those same 6,133 calls, 1,421
+target entries marked exact after excluding known restrictions (23.16%).
+Measured on the head of #630 (main after #628, #629, #609 and #635, and the dispatch of
+`math/big.Int` and `unicode/utf16.DecodeRune`) with the script below.
 These counts measure declarations and static uses, not runtime test
 coverage. The UUID module is also in the survey, so its separate corpus
 count must not be added to the survey.
@@ -64,7 +66,7 @@ table. Percentages are truncated to two decimal places.
   restrictions. Use `go2lean needs -all` to check actual translation.
 
 For example, google/uuid v1.6.0 has 86 direct call sites in this scope.
-79 refer to mapped declarations, including two calls of `Write` through
+80 refer to mapped declarations, including two calls of `Write` through
 `hash.Hash` that the translator rejects. This does not establish that all
 77 other sites translate.
 
