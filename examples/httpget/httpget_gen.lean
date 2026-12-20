@@ -14,7 +14,7 @@ structure HTTPGetAction where
   Path : GoString := default
   deriving Repr, DecidableEq, Inhabited
 
-/-- `func (a HTTPGetAction) GetProto() string` (http_get_action.go:27) -/
+/-- `func (a HTTPGetAction) GetProto() string` (http_get_action.go:28) -/
 def HTTPGetAction.GetProto (a : HTTPGetAction) : GoM GoString := do
   if a.Scheme = (default : GoString) then
     return GoString.ofList [104, 116, 116, 112]
@@ -23,9 +23,9 @@ def HTTPGetAction.GetProto (a : HTTPGetAction) : GoM GoString := do
 /-- The contract of `GetProto`. -/
 abbrev HTTPGetAction.GetProto.spec : Prop :=
   ∀ (a : HTTPGetAction),
-    ⦃ True ⦄ HTTPGetAction.GetProto a ⦃ fun result => ((a.Scheme = (default : GoString)) → (result = (GoString.ofList [104, 116, 116, 112]))) ∧ ((a.Scheme ≠ (default : GoString)) → (result = (Strings.toLower a.Scheme))) ∧ ((a.Scheme = (GoString.ofList [72, 84, 84, 80, 83])) → (result = (GoString.ofList [104, 116, 116, 112, 115]))) ⦄
+    ⦃ (a.Scheme.size : Int) ≤ 1152921504606846976 ⦄ HTTPGetAction.GetProto a ⦃ fun result => ((a.Scheme = (default : GoString)) → (result = (GoString.ofList [104, 116, 116, 112]))) ∧ ((a.Scheme ≠ (default : GoString)) → (result = (Strings.toLower a.Scheme))) ∧ ((a.Scheme = (GoString.ofList [72, 84, 84, 80, 83])) → (result = (GoString.ofList [104, 116, 116, 112, 115]))) ⦄
 
-/-- `func (a HTTPGetAction) GetPort() uint16` (http_get_action.go:51) -/
+/-- `func (a HTTPGetAction) GetPort() uint16` (http_get_action.go:54) -/
 def HTTPGetAction.GetPort (a : HTTPGetAction) : GoM UInt16 := do
   if a.Port > 0 then
     return a.Port
@@ -36,15 +36,15 @@ def HTTPGetAction.GetPort (a : HTTPGetAction) : GoM UInt16 := do
 /-- The contract of `GetPort`. -/
 abbrev HTTPGetAction.GetPort.spec : Prop :=
   ∀ (a : HTTPGetAction),
-    ⦃ True ⦄ HTTPGetAction.GetPort a ⦃ fun result => ((result.toNat : Int) > 0) ∧ (((a.Port.toNat : Int) > 0) → ((result.toNat : Int) = (a.Port.toNat : Int))) ∧ ((((a.Port.toNat : Int) = 0) ∧ ((Strings.toLower a.Scheme) = (GoString.ofList [104, 116, 116, 112, 115]))) → ((result.toNat : Int) = 443)) ∧ ((((a.Port.toNat : Int) = 0) ∧ ((Strings.toLower a.Scheme) ≠ (GoString.ofList [104, 116, 116, 112, 115]))) → ((result.toNat : Int) = 80)) ⦄
+    ⦃ (a.Scheme.size : Int) ≤ 1152921504606846976 ⦄ HTTPGetAction.GetPort a ⦃ fun result => ((result.toNat : Int) > 0) ∧ (((a.Port.toNat : Int) > 0) → ((result.toNat : Int) = (a.Port.toNat : Int))) ∧ ((((a.Port.toNat : Int) = 0) ∧ ((Strings.toLower a.Scheme) = (GoString.ofList [104, 116, 116, 112, 115]))) → ((result.toNat : Int) = 443)) ∧ ((((a.Port.toNat : Int) = 0) ∧ ((Strings.toLower a.Scheme) ≠ (GoString.ofList [104, 116, 116, 112, 115]))) → ((result.toNat : Int) = 80)) ⦄
 
-/-- `func (a HTTPGetAction) GetURL() string` (http_get_action.go:41) -/
+/-- `func (a HTTPGetAction) GetURL() string` (http_get_action.go:43) -/
 def HTTPGetAction.GetURL (a : HTTPGetAction) : GoM GoString := do
   return (← Std.fmtSprintf (GoString.ofList [37, 115, 58, 47, 47, 108, 111, 99, 97, 108, 104, 111, 115, 116, 58, 37, 118, 37, 115]) [fmtArg "string" (← HTTPGetAction.GetProto a), fmtArg "uint16" (← HTTPGetAction.GetPort a), fmtArg "string" a.Path])
 
 /-- The contract of `GetURL`. -/
 abbrev HTTPGetAction.GetURL.spec : Prop :=
   ∀ (a : HTTPGetAction),
-    ⦃ (((Strings.toLower a.Scheme).size : Int) < 1000000000000) ∧ ((a.Path.size : Int) < 1000000000000) ⦄ HTTPGetAction.GetURL a ⦃ fun result => (a.Scheme = (default : GoString)) → ((result.size : Int) ≤ ((a.Path.size : Int) + 44)) ⦄
+    ⦃ ((a.Scheme.size : Int) ≤ 1152921504606846976) ∧ ((((Strings.toLower a.Scheme).size : Int) < 1000000000000) ∧ ((a.Path.size : Int) < 1000000000000)) ⦄ HTTPGetAction.GetURL a ⦃ fun result => (a.Scheme = (default : GoString)) → ((result.size : Int) ≤ ((a.Path.size : Int) + 44)) ⦄
 
 end examples.httpget

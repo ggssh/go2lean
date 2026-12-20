@@ -79,4 +79,37 @@ theorem shouldEscapeByte.correct : shouldEscapeByte.spec := by
     revert c; apply allBytes; decide +kernel
 go_spec shouldEscapeByte.correct
 
+set_option maxHeartbeats 10000000 in
+/-- The source switch emits exactly the bytes of the model, including
+the query space exception and both uppercase hex digits. -/
+theorem escapeByte_eq (c : UInt8) (mode : encoding) (h : mode = 32 ∨ mode = 2) :
+    ((escapeByte c mode).toOption.map (fun s => s.data.toList)) =
+      some (escape [c] (if mode = 32 then .queryComponent else .pathSegment)) := by
+  rcases h with rfl | rfl <;> revert c <;> apply allBytes <;> decide +kernel
+
+theorem escapeByte.correct : escapeByte.spec := by
+  intro c mode
+  refine Std.triple_of fun h => ?_
+  have hm : mode = 32 ∨ mode = 2 := by
+    rcases h with h | h
+    · left; exact UInt8.toNat_inj.mp (by simp only [UInt8.reduceToNat]; omega)
+    · right; exact UInt8.toNat_inj.mp (by simp only [UInt8.reduceToNat]; omega)
+  have he := escapeByte_eq c mode hm
+  cases hr : escapeByte c mode with
+  | error e => simp [hr, Except.toOption] at he
+  | ok s =>
+    simp [hr, Except.toOption] at he
+    refine ⟨s, rfl, ?_⟩
+    have hl := congrArg List.length he
+    simp only [GoString.size, Array.length_toList, escape, List.flatMap_cons,
+      List.flatMap_nil, List.append_nil] at hl ⊢
+    rw [hl]
+    repeat' first | split | simp
+go_spec escapeByte.correct
+
+theorem escapeString.correct : escapeString.spec := by
+  intro s mode
+  go_verify [escapeString]
+go_spec escapeString.correct
+
 end Go2Lean.Url

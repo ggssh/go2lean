@@ -60,6 +60,7 @@ theorem ToUpper.correct : ToUpper.spec := by
   intro s
   vcgen [ToUpper]
   all_goals first
+    | (simp only [Go2Lean.natCast_eq_cast] at *; omega)
     | (rename_i r h; exact h.1)
     | (rename_i r h hs; subst hs; rw [h.1]; decide)
 go_spec ToUpper.correct
@@ -88,8 +89,8 @@ theorem TrimSlashes.correct : TrimSlashes.spec := by
   intro s
   vcgen [TrimSlashes]
   all_goals rename_i r h
-  · simp [h.2.2.2 (by decide) (by decide)]
-  · have := h.2.1
+  · simp [h.2.2.2.2 (by decide) (by decide)]
+  · have := h.2.2.1
     simp only [Go2Lean.natCast_eq_cast] at *
     omega
 go_spec TrimSlashes.correct

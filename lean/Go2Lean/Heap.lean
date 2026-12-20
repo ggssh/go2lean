@@ -340,6 +340,65 @@ theorem dlist_iff (s : Store α) (next prev : α → Option (Ref α)) (p b : Opt
     rw [dlist, reach_eq_of_dseg s next prev ns p b h1 h2 h3]
     exact ⟨h1, h2, h3⟩
 
+/-! ## Frames for allocation (#90, #134)
+
+A package variable may be rebound to a new node while other variables
+still point into the old store. A caller needs a fact about all the old
+addresses, including ones reachable through other package variables. -/
+
+/-- Going from `s` to `t` adds cells and preserves every allocated cell of `s`.
+No claim is made about the old contents of unallocated addresses. -/
+structure Extends (s t : Store α) : Prop where
+  next_le : s.next ≤ t.next
+  read_eq : ∀ q, s.valid q → t.read q = s.read q
+
+namespace Extends
+
+variable {s t u : Store α}
+
+theorem refl (s : Store α) : Extends s s := ⟨Nat.le_refl _, fun _ _ => rfl⟩
+
+theorem valid (h : Extends s t) {q : Ref α} (hq : s.valid q) : t.valid q :=
+  Nat.lt_of_lt_of_le hq h.next_le
+
+theorem trans (h : Extends s t) (h' : Extends t u) : Extends s u :=
+  ⟨Nat.le_trans h.next_le h'.next_le, fun q hq =>
+    (h'.read_eq q (h.valid hq)).trans (h.read_eq q hq)⟩
+
+/-- A write to a newly allocated node preserves the old frame. -/
+theorem write_new (h : Extends s t) (r : Ref α) (v : α) (hr : s.next ≤ r.addr) :
+    Extends s (t.write r v) := by
+  refine ⟨h.next_le, fun q hq => ?_⟩
+  have hne : q ≠ r := by
+    intro e
+    subst q
+    exact Nat.not_lt_of_ge hr hq
+  exact (t.read_write_ne r q v hne).trans (h.read_eq q hq)
+
+/-- A valid list of nodes keeps its links after any number of allocations. -/
+theorem dseg (h : Extends s t) (next prev : α → Option (Ref α))
+    (ns : List (Ref α)) (p b e : Option (Ref α)) (hv : s.allValid ns) :
+    t.dseg next prev p b ns e ↔ s.dseg next prev p b ns e := by
+  induction ns generalizing p b with
+  | nil => rfl
+  | cons q qs ih =>
+    have hq := h.read_eq q (hv q (by simp))
+    have ht : s.allValid qs := fun r hr => hv r (List.mem_cons_of_mem _ hr)
+    simp only [dseg_cons, hq, ih _ _ ht]
+
+/-- The validity and acyclicity hypotheses in `dlist` matter because
+`reach` bounds its walk by the size of the store. -/
+theorem reach_eq (h : Extends s t) (next prev : α → Option (Ref α))
+    (p b : Option (Ref α)) (hl : s.dlist next prev p b) :
+    t.reach next p = s.reach next p :=
+  t.reach_eq_of_dseg next prev _ p b ((h.dseg next prev _ p b none hl.2.2).mpr hl.1)
+    hl.2.1 (fun q hq => h.valid (hl.2.2 q hq))
+
+end Extends
+
+@[simp, go_simp] theorem extends_alloc (s : Store α) (v : α) : Extends s (s.alloc v).2 :=
+  ⟨Nat.le_succ _, s.read_alloc_valid v⟩
+
 end Store
 
 /-- The store of the marked type `α` in the heap `σ`. The translator makes

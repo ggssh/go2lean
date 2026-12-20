@@ -207,6 +207,7 @@ func Repeat(s []byte, n uint8) []byte {
 
 // ToLower is bytes.ToLower, as a string.
 //
+//lean:requires len(s) <= 1152921504606846976
 //lean:ensures len(s) == 0 ==> len(result) == 0
 func ToLower(s []byte) string {
 	return string(bytes.ToLower(s))
@@ -214,6 +215,7 @@ func ToLower(s []byte) string {
 
 // ToUpper is bytes.ToUpper, as a string.
 //
+//lean:requires len(s) <= 1152921504606846976
 //lean:ensures len(s) == 0 ==> len(result) == 0
 func ToUpper(s []byte) string {
 	return string(bytes.ToUpper(s))
@@ -267,7 +269,9 @@ func ReplaceBytes(s, old, new []byte, n int8) (string, string) {
 }
 
 // Valid is bytes.ToValidUTF8, as a string.
+// Bound the worst case of one replacement for each input byte.
 //
+//lean:requires len(s) < 2147483648 && len(r) < 2147483648
 //lean:ensures len(r) == 0 ==> len(result) <= len(s)
 func Valid(s, r []byte) string {
 	return string(bytes.ToValidUTF8(s, r))

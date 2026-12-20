@@ -88,6 +88,7 @@ func Fields(s string) []string {
 
 // ToUpper is strings.ToUpper.
 //
+//lean:requires len(s) <= 1152921504606846976
 //lean:ensures s == "" ==> result == ""
 //lean:ensures s == "https" ==> result == "HTTPS"
 //lean:ensures result == strings.ToUpper(s)
@@ -268,8 +269,9 @@ func Slug(s string) string {
 }
 
 // ToValidUTF8 is strings.ToValidUTF8.
+// Bound the worst case of one replacement for each input byte.
 //
-//lean:requires len(s) < 1000000000000
+//lean:requires len(s) < 2147483648 && len(repl) < 2147483648
 //lean:ensures len(repl) == 0 ==> len(result) <= len(s)
 func ToValidUTF8(s, repl string) string {
 	return strings.ToValidUTF8(s, repl)

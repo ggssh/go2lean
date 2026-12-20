@@ -143,6 +143,7 @@ func Join2(a, b, sep string) string {
 
 // ToLower is strings.ToLower.
 //
+//lean:requires len(s) <= 1152921504606846976
 //lean:ensures s == "" ==> result == ""
 //lean:ensures s == "HTTPS" ==> result == "https"
 //lean:ensures result == strings.ToLower(s)

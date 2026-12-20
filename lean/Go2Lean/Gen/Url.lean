@@ -45,4 +45,38 @@ abbrev shouldEscapeByte.spec : Prop :=
   ∀ (c : UInt8) (mode : encoding),
     ⦃ ((mode.toNat : Int) = 32) ∨ ((mode.toNat : Int) = 2) ⦄ shouldEscapeByte c mode ⦃ fun result => (result = true) ↔ (¬ (((((((((97 ≤ (c.toNat : Int)) ∧ ((c.toNat : Int) ≤ 122)) ∨ ((65 ≤ (c.toNat : Int)) ∧ ((c.toNat : Int) ≤ 90))) ∨ ((48 ≤ (c.toNat : Int)) ∧ ((c.toNat : Int) ≤ 57))) ∨ ((c.toNat : Int) = 45)) ∨ ((c.toNat : Int) = 95)) ∨ ((c.toNat : Int) = 46)) ∨ ((c.toNat : Int) = 126)) ∨ (((mode.toNat : Int) = 2) ∧ (((((((c.toNat : Int) = 36) ∨ ((c.toNat : Int) = 38)) ∨ ((c.toNat : Int) = 43)) ∨ ((c.toNat : Int) = 58)) ∨ ((c.toNat : Int) = 61)) ∨ ((c.toNat : Int) = 64))))) ⦄
 
+/-- `func escapeByte(c byte, mode encoding) string` (url.go:41) -/
+def escapeByte (c : UInt8) (mode : encoding) : GoM GoString := do
+  if (c = 32) ∧ (mode = 32) then
+    return GoString.ofList [43]
+  else if (← shouldEscapeByte c mode) then
+    return GoString.ofSlice (Slice.ofList [37, (← (GoString.ofList [48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 65, 66, 67, 68, 69, 70]).get (conv (c >>> 4) : Int64)), (← (GoString.ofList [48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 65, 66, 67, 68, 69, 70]).get (conv (c &&& (15 : UInt8)) : Int64))] : (Slice UInt8))
+  else
+    return GoString.ofSlice (Slice.ofList [c] : (Slice UInt8))
+
+/-- The contract of `escapeByte`. -/
+abbrev escapeByte.spec : Prop :=
+  ∀ (c : UInt8) (mode : encoding),
+    ⦃ ((mode.toNat : Int) = 32) ∨ ((mode.toNat : Int) = 2) ⦄ escapeByte c mode ⦃ fun result => ((result.size : Int) = 1) ∨ ((result.size : Int) = 3) ⦄
+
+/-- `func escapeString(s string, mode encoding) string` (url.go:58) -/
+def escapeString (s : GoString) (mode : encoding) : GoM GoString := do
+  let mut out : GoString := (default : GoString)
+  let mut i : Int64 := 0
+  while i < s.len
+    invariant done =>
+      ((0 ≤ i.toInt) ∧ (i.toInt ≤ (s.size : Int))) ∧
+        ((i.toInt ≤ (out.size : Int)) ∧ ((out.size : Int) ≤ (3 * i.toInt))) ∧
+        (done → ¬ (i < s.len))
+    decreasing ((s.size : Int) - i.toInt).toNat
+  do
+    out := (← GoString.concat out (← escapeByte (← s.get i) mode))
+    i := i + 1
+  return out
+
+/-- The contract of `escapeString`. -/
+abbrev escapeString.spec : Prop :=
+  ∀ (s : GoString) (mode : encoding),
+    ⦃ (((mode.toNat : Int) = 32) ∨ ((mode.toNat : Int) = 2)) ∧ ((s.size : Int) ≤ 3074457345618258602) ⦄ escapeString s mode ⦃ fun result => ((s.size : Int) ≤ (result.size : Int)) ∧ ((result.size : Int) ≤ (3 * (s.size : Int))) ⦄
+
 end Go2Lean.Url

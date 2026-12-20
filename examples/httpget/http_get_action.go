@@ -21,6 +21,7 @@ type HTTPGetAction struct {
 
 // GetProto gives the scheme in lower case, or "http" if there is none.
 //
+//lean:requires len(a.Scheme) <= 1152921504606846976
 //lean:ensures a.Scheme == "" ==> result == "http"
 //lean:ensures a.Scheme != "" ==> result == strings.ToLower(a.Scheme)
 //lean:ensures a.Scheme == "HTTPS" ==> result == "https"
@@ -36,6 +37,7 @@ func (a HTTPGetAction) GetProto() string {
 // contract asks for short strings. The bound counts the 19 bytes of the
 // format and 21 bytes for the port.
 //
+//lean:requires len(a.Scheme) <= 1152921504606846976
 //lean:requires len(strings.ToLower(a.Scheme)) < 1000000000000 && len(a.Path) < 1000000000000
 //lean:ensures a.Scheme == "" ==> len(result) <= len(a.Path) + 44
 func (a HTTPGetAction) GetURL() string {
@@ -44,6 +46,7 @@ func (a HTTPGetAction) GetURL() string {
 
 // GetPort gives the port, or the default port of the scheme.
 //
+//lean:requires len(a.Scheme) <= 1152921504606846976
 //lean:ensures result > 0
 //lean:ensures a.Port > 0 ==> result == a.Port
 //lean:ensures a.Port == 0 && strings.ToLower(a.Scheme) == "https" ==> result == 443

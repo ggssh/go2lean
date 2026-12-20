@@ -611,10 +611,6 @@ def bytesNewBufferString (s : GoString) : GoM (Option Buffer) := pure (some { da
   vcgen [bytesNewBufferString]
   exact ⟨_, rfl, rfl⟩
 
-theorem toInt_ofNat_lt (n : Nat) (h : n < 2 ^ 63) : (Int64.ofNat n).toInt = n := by
-  simp only [Int64.toInt_ofNat', Int64.size]
-  exact Int.bmod_eq_of_le (by omega) (by omega)
-
 /-! ## Reading from a bytes.Buffer
 
 A `Buffer` holds the unread bytes, so a read removes bytes from the front, and `Len`,

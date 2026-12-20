@@ -30,3 +30,38 @@ func unhexByte(c byte) byte {
 func shouldEscapeByte(c byte, mode encoding) bool {
 	return table[c]&mode == 0
 }
+
+const upperhex = "0123456789ABCDEF"
+
+// escapeByte is the output switch of Go 1.27.4 net/url/url.go:232-248,
+// returning its one or three bytes instead of writing into the output buffer.
+//
+//lean:requires mode == encodeQueryComponent || mode == encodePathSegment
+//lean:ensures len(result) == 1 || len(result) == 3
+func escapeByte(c byte, mode encoding) string {
+	switch {
+	case c == ' ' && mode == encodeQueryComponent:
+		return "+"
+	case shouldEscapeByte(c, mode):
+		return string([]byte{'%', upperhex[c>>4], upperhex[c&15]})
+	default:
+		return string([]byte{c})
+	}
+}
+
+// escapeString uses the output pass of Go's escape, without its allocation
+// fast paths. The upper bound leaves room for a percent triplet per byte.
+//
+//lean:requires mode == encodeQueryComponent || mode == encodePathSegment
+//lean:requires len(s) <= 3074457345618258602
+//lean:ensures len(s) <= len(result) && len(result) <= 3 * len(s)
+func escapeString(s string, mode encoding) string {
+	out := ""
+	//lean:invariant 0 <= i && i <= len(s)
+	//lean:invariant i <= len(out) && len(out) <= 3 * i
+	//lean:decreases len(s) - i
+	for i := 0; i < len(s); i++ {
+		out += escapeByte(s[i], mode)
+	}
+	return out
+}

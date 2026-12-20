@@ -41,7 +41,13 @@ copy, with the rules of a slice expression `a[i:j]` (see `docs/subset.md`).
 The other functions give a new slice in Go too.
 
 Go gives a nil slice for some empty results (`bytes.TrimSpace` of white
-space); the model has no nil slice that is different from an empty slice.
+space). The model represents nil and empty slices identically.
+
+The differential test in `examples/textbytes` covers each operation.
+`internal/diff/bytes_model_test.go` also compares complete nested slices,
+malformed UTF-8, Unicode case conversion and the panic messages of Repeat.
+The source links refer to Go 1.24.11. Case tables come from the repository's
+Unicode 17.0.0 data, so mappings added after Go 1.24 can differ.
 -/
 import Go2Lean.StringsMore
 import Go2Lean.Sub
@@ -79,7 +85,8 @@ theorem at!_mapSlice {α β : Type} [Inhabited α] [Inhabited β] (f : α → β
 
 /-! ### Equal and Compare -/
 
-/-- Go `bytes.Equal(a, b)`: the same bytes. -/
+/-- Go `bytes.Equal(a, b)`: the same bytes. Status: exact.
+[Go 1.24.11, src/bytes/bytes.go:20–23](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L20-L23) -/
 def equal (a b : Slice UInt8) : Bool := decide (a.data = b.data)
 
 theorem equal_iff (a b : Slice UInt8) : equal a b = true ↔ a.data.toList = b.data.toList := by
@@ -173,7 +180,8 @@ theorem cmpList_neg_iff (a b : List UInt8) : cmpList a b = -1 ↔ List.Lex (· <
         · rw [if_neg h1, if_neg h2, ih ys]
           simp [uint8_eq_of_not_lt h1 h2]
 
-/-- Go `bytes.Compare(a, b)`: -1, 0 or 1, in the order of the bytes. -/
+/-- Go `bytes.Compare(a, b)`: -1, 0 or 1, in the order of the bytes. Status: exact.
+[Go 1.24.11, src/bytes/bytes.go:28–30](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L28-L30) -/
 def compare (a b : Slice UInt8) : Int64 := Int64.ofInt (cmpList a.data.toList b.data.toList)
 
 theorem toInt_compare (a b : Slice UInt8) : (compare a b).toInt = cmpList a.data.toList b.data.toList := by
@@ -190,7 +198,8 @@ def hasPrefix (s pre : Slice UInt8) : Bool := Strings.hasPrefix (str s) (str pre
 [Go 1.24.11, src/bytes/bytes.go:599–601](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L599-L601) -/
 def hasSuffix (s suf : Slice UInt8) : Bool := Strings.hasSuffix (str s) (str suf)
 
-/-- Go `bytes.Contains(s, sub)`. -/
+/-- Go `bytes.Contains(s, sub)`. Status: exact.
+[Go 1.24.11, src/bytes/bytes.go:77–79](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L77-L79) -/
 def contains (s sub : Slice UInt8) : Bool := Strings.contains (str s) (str sub)
 
 /-- Go `bytes.Index(s, sep)`. Status: exact.
@@ -217,10 +226,12 @@ def indexByte (s : Slice UInt8) (c : UInt8) : Int64 := Strings.indexByteGo (str 
     Strings.IsFirstIndex s.data.toList [c] (indexByte s c).toInt :=
   Strings.indexByteGo_isFirstIndex (str s) c
 
-/-- Go `bytes.Count(s, sep)`. -/
+/-- Go `bytes.Count(s, sep)`. Status: exact.
+[Go 1.24.11, src/bytes/bytes.go:57–74](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L57-L74) -/
 def count (s sep : Slice UInt8) : Int64 := Strings.countGo (str s) (str sep)
 
-/-- Go `bytes.TrimSpace(s)`. -/
+/-- Go `bytes.TrimSpace(s)`. Status: exact for the returned bytes under the slice sharing rules.
+[Go 1.24.11, src/bytes/bytes.go:1115–1151](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L1115-L1151) -/
 def trimSpace (s : Slice UInt8) : Slice UInt8 := GoString.toSlice (Strings.trimSpace (str s))
 
 /-- Go `bytes.TrimPrefix(s, prefix)`. Status: exact for the returned bytes under the slice sharing rules.
@@ -231,23 +242,28 @@ def trimPrefix (s pre : Slice UInt8) : Slice UInt8 := GoString.toSlice (Strings.
 [Go 1.24.11, src/bytes/bytes.go:889–894](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L889-L894) -/
 def trimSuffix (s suf : Slice UInt8) : Slice UInt8 := GoString.toSlice (Strings.trimSuffix (str s) (str suf))
 
-/-- Go `bytes.Trim(s, cutset)`. The cutset is a string in Go. -/
+/-- Go `bytes.Trim(s, cutset)`. The cutset is a string in Go. Status: exact for the returned bytes under the slice sharing rules.
+[Go 1.24.11, src/bytes/bytes.go:988–1003](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L988-L1003) -/
 def trim (s : Slice UInt8) (cutset : GoString) : Slice UInt8 := GoString.toSlice (Strings.trim (str s) cutset)
 
-/-- Go `bytes.TrimLeft(s, cutset)`. -/
+/-- Go `bytes.TrimLeft(s, cutset)`. Status: exact for the returned bytes under the slice sharing rules.
+[Go 1.24.11, src/bytes/bytes.go:1007–1022](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L1007-L1022) -/
 def trimLeft (s : Slice UInt8) (cutset : GoString) : Slice UInt8 :=
   GoString.toSlice (Strings.trimLeft (str s) cutset)
 
-/-- Go `bytes.TrimRight(s, cutset)`. -/
+/-- Go `bytes.TrimRight(s, cutset)`. Status: exact for the returned bytes under the slice sharing rules.
+[Go 1.24.11, src/bytes/bytes.go:1069–1080](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L1069-L1080) -/
 def trimRight (s : Slice UInt8) (cutset : GoString) : Slice UInt8 :=
   GoString.toSlice (Strings.trimRight (str s) cutset)
 
 /-- Go `bytes.Split(s, sep)` as a slice, for contracts. It is the result of
-the call when the call does not panic. -/
+the call when the call does not panic. Status: exact for the returned bytes under the slice sharing rules.
+[Go 1.24.11, src/bytes/bytes.go:439](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L439) -/
 def splitSlice (s sep : Slice UInt8) : Slice (Slice UInt8) :=
   mapSlice GoString.toSlice (Strings.splitSlice (str s) (str sep))
 
-/-- Go `bytes.Fields(s)`. -/
+/-- Go `bytes.Fields(s)`. Status: exact for the returned bytes under the slice sharing rules.
+[Go 1.24.11, src/bytes/bytes.go:455–503](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L455-L503) -/
 def fieldsSlice (s : Slice UInt8) : Slice (Slice UInt8) := mapSlice GoString.toSlice (Strings.fieldsSlice (str s))
 
 /-- The elements of a `[][]byte`, as strings. -/
@@ -256,17 +272,21 @@ def strs (elems : Slice (Slice UInt8)) : List GoString := elems.data.toList.map 
 /-- The sum of the lengths of the elements. -/
 def sizes (elems : Slice (Slice UInt8)) : Nat := Strings.sizes (strs elems)
 
-/-- Go `bytes.Join(s, sep)`, for contracts: the result when it does not panic. -/
+/-- Go `bytes.Join(s, sep)`, for contracts: the result when it does not panic. Status: exact.
+[Go 1.24.11, src/bytes/bytes.go:561–591](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L561-L591) -/
 def join (elems : Slice (Slice UInt8)) (sep : Slice UInt8) : Slice UInt8 :=
   GoString.toSlice (Strings.join (strs elems) (str sep))
 
-/-- Go `bytes.ToLower(s)`. -/
+/-- Go `bytes.ToLower(s)`. Status: exact for Unicode 17.0.0 when the result fits.
+[Go 1.24.11, src/bytes/bytes.go:724–750](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L724-L750) -/
 def toLower (s : Slice UInt8) : Slice UInt8 := GoString.toSlice (Strings.toLower (str s))
 
-/-- Go `bytes.ToUpper(s)`. -/
+/-- Go `bytes.ToUpper(s)`. Status: exact for Unicode 17.0.0 when the result fits.
+[Go 1.24.11, src/bytes/bytes.go:693–720](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L693-L720) -/
 def toUpper (s : Slice UInt8) : Slice UInt8 := GoString.toSlice (Strings.toUpper (str s))
 
-/-- Go `bytes.EqualFold(s, t)`. -/
+/-- Go `bytes.EqualFold(s, t)`. Status: exact for Unicode 17.0.0.
+[Go 1.24.11, src/bytes/bytes.go:1221–1302](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L1221-L1302) -/
 def equalFold (s t : Slice UInt8) : Bool := Strings.equalFold (str s) (str t)
 
 @[simp, go_simp] theorem sizes_ofList (l : List (Slice UInt8)) (h : l.length < 2 ^ 63) :
@@ -275,6 +295,136 @@ def equalFold (s t : Slice UInt8) : Bool := Strings.equalFold (str s) (str t)
 
 theorem length_strs (elems : Slice (Slice UInt8)) : (strs elems).length = elems.size := by
   simp [strs]
+
+/-- Count has a special case for an empty separator. The conversion to
+Go int also covers the boundary where the rune count plus one wraps. -/
+theorem count_eq (s sep : Slice UInt8) :
+    count s sep = Int64.ofNat (if sep.data.size = 0 then (str s).runes.length + 1
+      else (Strings.splitBytes (str s) (str sep)).length - 1) := by
+  simp only [count, Strings.countGo, Strings.count, Strings.split, List.length_map]
+  rfl
+
+theorem trimSpace_data (s : Slice UInt8) :
+    (trimSpace s).data.toList = Strings.trimSpaceBytes s.data.toList :=
+  Strings.trimSpace_data (str s)
+
+theorem trimLeft_data (s : Slice UInt8) (cutset : GoString) :
+    (trimLeft s cutset).data.toList =
+      if s.size = 0 ∨ cutset.size = 0 then s.data.toList
+      else s.data.toList.drop (Strings.trimLeftIdx s.data (Strings.runeSet cutset) 0) :=
+  Strings.trimLeft_data (str s) cutset
+
+theorem trimRight_data (s : Slice UInt8) (cutset : GoString) :
+    (trimRight s cutset).data.toList =
+      if s.size = 0 ∨ cutset.size = 0 then s.data.toList
+      else s.data.toList.take (Strings.trimRightEnd s.data (Strings.runeSet cutset)) :=
+  Strings.trimRight_data (str s) cutset
+
+theorem trim_eq (s : Slice UInt8) (cutset : GoString) :
+    trim s cutset = trimLeft (trimRight s cutset) cutset :=
+  congrArg GoString.toSlice (Strings.trim_eq (str s) cutset)
+
+/-- Every field, including all bytes of malformed UTF-8. -/
+theorem fields_data (s : Slice UInt8) :
+    (fieldsSlice s).data.toList.map (·.data.toList) = Strings.fieldsBytes (str s) := by
+  have h := Strings.fieldsAux_spec s.data.toList [] (by simp)
+  simp only [fieldsSlice, mapSlice, Array.toList_map, Strings.fieldsSlice_eq, Strings.fields, List.map_map]
+  conv => rhs; rw [← List.map_id (Strings.fieldsBytes (str s))]
+  apply List.map_congr_left
+  intro x hx
+  have hl := (h.2 x hx).2.1
+  simp only [List.length_nil, Nat.zero_add, Array.length_toList] at hl
+  exact GoString.ofBytes_data (Nat.lt_of_le_of_lt hl s.size_lt)
+
+/-- Split returns all parts in order, including the empty parts around
+a leading or trailing separator. -/
+theorem splitSlice_data (s sep : Slice UInt8) (h : (Strings.split (str s) (str sep)).length < 2 ^ 63) :
+    (splitSlice s sep).data.toList = (Strings.split (str s) (str sep)).map GoString.toSlice := by
+  simp only [splitSlice, mapSlice, Array.toList_map, Strings.splitSlice, dite_eq_left h]
+
+theorem split_intercalate (s sep : Slice UInt8) (h : s.size + 1 < 2 ^ 63) (hne : sep.size ≠ 0) :
+    sep.data.toList.intercalate ((splitSlice s sep).data.toList.map (·.data.toList)) = s.data.toList := by
+  rw [splitSlice_data s sep (Nat.lt_of_le_of_lt (Strings.length_split _ _) h), List.map_map]
+  have hj := Strings.splitN_join (str s) (str sep) (-1) (by decide) hne
+  rw [Strings.splitN_neg _ _ _ (by decide)] at hj
+  exact hj
+
+theorem join_data (elems : Slice (Slice UInt8)) (sep : Slice UInt8)
+    (h : sep.size * (elems.size - 1) + sizes elems < 2 ^ 63) :
+    (join elems sep).data.toList = sep.data.toList.intercalate (elems.data.toList.map (·.data.toList)) := by
+  have hl : (Strings.joinBytes (strs elems) (str sep)).length < 2 ^ 63 := by
+    rw [Strings.length_joinBytes, length_strs, size_str]
+    exact h
+  change (GoString.ofBytes (Strings.joinBytes (strs elems) (str sep))).data.toList = _
+  rw [GoString.ofBytes_data hl]
+  simp only [Strings.joinBytes, strs, List.map_map]
+  rfl
+
+/-- The byte slice version of Map starts with capacity len(s). Its
+append operations must fit in a Go slice.
+[Go 1.24.11, src/bytes/bytes.go:607–625](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L607-L625) -/
+def caseFits (table : Array Nat) (s : Slice UInt8) : Bool :=
+  Strings.isAscii s.data.toList || decide ((Strings.caseBytes table (str s)).length < 2 ^ 63)
+
+theorem caseFits_of_size (table : Array Nat) (s : Slice UInt8) (h : 4 * s.size + 4 < 2 ^ 63) :
+    caseFits table s = true := by
+  have hb := Strings.caseBytes_bound table (str s)
+  rw [size_str] at hb
+  simp [caseFits, show (Strings.caseBytes table (str s)).length < 2 ^ 63 by omega]
+
+theorem toLower_data (s : Slice UInt8) (h : caseFits CaseData.lower s = true) :
+    (toLower s).data.toList =
+      if Strings.isAscii s.data.toList then s.data.toList.map Strings.lowerByte
+      else Strings.caseBytes CaseData.lower (str s) := by
+  split
+  · exact (Strings.toLower_ascii (str s) ‹_›).1
+  · rename_i ha
+    have hn : ¬ Strings.isAscii (str s).data.toList = true := ha
+    simp only [caseFits, Bool.or_eq_true, decide_eq_true_eq] at h
+    change (Strings.toLower (str s)).data.toList = _
+    rw [Strings.toLower, ite_eq_right hn]
+    exact GoString.ofBytes_data (h.resolve_left ha)
+
+theorem toUpper_data (s : Slice UInt8) (h : caseFits CaseData.upper s = true) :
+    (toUpper s).data.toList =
+      if Strings.isAscii s.data.toList then s.data.toList.map Strings.upperByte
+      else Strings.caseBytes CaseData.upper (str s) := by
+  split
+  · exact (Strings.toUpper_ascii (str s) ‹_›).1
+  · rename_i ha
+    have hn : ¬ Strings.isAscii (str s).data.toList = true := ha
+    simp only [caseFits, Bool.or_eq_true, decide_eq_true_eq] at h
+    change (Strings.toUpper (str s)).data.toList = _
+    rw [Strings.toUpper, ite_eq_right hn]
+    exact GoString.ofBytes_data (h.resolve_left ha)
+
+theorem equalFold_ascii (s t : Slice UInt8) (hs : Strings.isAscii s.data.toList = true)
+    (ht : Strings.isAscii t.data.toList = true) :
+    equalFold s t = true ↔ s.data.toList.map Strings.lowerByte = t.data.toList.map Strings.lowerByte :=
+  Strings.equalFold_ascii (str s) (str t) hs ht
+
+theorem equalFold_unicode (s t : Slice UInt8)
+    (h : ¬ (Strings.isAscii s.data.toList = true ∧ Strings.isAscii t.data.toList = true)) :
+    equalFold s t = true ↔ (str s).runes.map (fun p => Strings.foldRune p.2) =
+      (str t).runes.map (fun p => Strings.foldRune p.2) := by
+  have hn : ¬ (Strings.isAscii (str s).data.toList = true ∧ Strings.isAscii (str t).data.toList = true) := h
+  simp only [equalFold, Strings.equalFold, Bool.and_eq_true, ite_eq_right hn, beq_iff_eq]
+
+/-- Go returns immediately for an empty slice, even at the largest count.
+Do not materialize a list containing that many empty lists. -/
+def repeatData (s : Slice UInt8) (n : Nat) : List UInt8 :=
+  if s.data.size = 0 then [] else Strings.repeatBytes (str s) n
+
+theorem repeatData_eq (s : Slice UInt8) (n : Nat) :
+    repeatData s n = Strings.repeatBytes (str s) n := by
+  unfold repeatData
+  split
+  · rename_i h
+    symm
+    apply List.length_eq_zero_iff.mp
+    rw [Strings.length_repeatBytes, size_str]
+    simp [Slice.size, h]
+  · rfl
 
 end Bytes
 
@@ -580,7 +730,7 @@ def bytesSplit (s sep : Slice UInt8) : GoM (Slice (Slice UInt8)) :=
   have hl := Strings.length_split (str s) (str sep)
   have h1 := Strings.one_le_length_split (str s) (str sep)
   vcgen [bytesSplit, stringsSplit]
-  case vc1 _ h => simp only [Bytes.splitSlice, Strings.splitSlice, dif_pos h]
+  case vc1 _ h => simp only [Bytes.splitSlice, Strings.splitSlice, dite_eq_left h]
   case vc2 _ _ hs => rw [Bytes.data_size_mapSlice]; exact h1 hs
   case vc3 => rw [Bytes.data_size_mapSlice]; exact hl
   case vc4 h0 h => exact absurd (Nat.lt_of_le_of_lt hl h0) h
@@ -621,45 +771,52 @@ def bytesFields (s : Slice UInt8) : GoM (Slice (Slice UInt8)) :=
 /-- Go `bytes.Join(s, sep)`: `strings.Join` on the bytes. It panics when the
 length of the result is more than the largest `int`, as Go does. -/
 def bytesJoin (elems : Slice (Slice UInt8)) (sep : Slice UInt8) : GoM (Slice UInt8) :=
-  GoString.toSlice <$> stringsJoin (Bytes.mapSlice str elems) (str sep)
+  if Strings.joinPanics (Bytes.strs elems) (str sep) then throw (.panic "bytes: Join output length overflow")
+  else pure (Bytes.join elems sep)
 
 @[spec] theorem bytesJoin_spec (elems : Slice (Slice UInt8)) (sep : Slice UInt8) :
     ⦃ (sep.size + 1) * elems.size + Bytes.sizes elems < 2 ^ 63 ⦄ bytesJoin elems sep
     ⦃ fun r => r = Bytes.join elems sep ∧
         r.size = sep.size * (elems.size - 1) + Bytes.sizes elems ⦄ := by
-  have hl : (Bytes.mapSlice GoString.ofSlice elems).data.toList = Bytes.strs elems := by
-    simp [Bytes.mapSlice, Bytes.strs]
   have ok := Strings.join_ok (Bytes.strs elems) (str sep)
   simp only [Bytes.length_strs, Bytes.size_str] at ok
-  vcgen [bytesJoin, stringsJoin]
-  case vc1 h hp => rw [hl] at hp; simp [(ok h).1] at hp
-  case vc2 => rw [hl]; rfl
-  case vc3 h _ => rw [hl]; exact (ok h).2.2
+  vcgen [bytesJoin]
+  case vc1 h hp => simp [(ok h).1] at hp
+  case vc2 h _ => exact (ok h).2.2
 
 /-- Go `bytes.Repeat(b, count)`: `strings.Repeat` on the bytes. It panics
 for a negative count and when the length of the result is more than the
-largest `int`, as Go does. -/
+largest `int`, as Go does. Status: exact.
+[Go 1.24.11, src/bytes/bytes.go:643–689](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L643-L689) -/
 def bytesRepeat (s : Slice UInt8) (count : GoInt) : GoM (Slice UInt8) :=
-  GoString.toSlice <$> stringsRepeat (str s) count
+  if count.toInt < 0 then throw (.panic "bytes: negative Repeat count")
+  else if h : s.size * count.toInt.toNat < 2 ^ 63 then
+    pure (Slice.ofList (Bytes.repeatData s count.toInt.toNat)
+      (by simpa only [Bytes.repeatData_eq, Strings.length_repeatBytes, Bytes.size_str] using h))
+  else throw (.panic "bytes: Repeat output length overflow")
 
 @[spec] theorem bytesRepeat_spec (s : Slice UInt8) (count : GoInt) :
     ⦃ 0 ≤ count.toInt ∧ (s.size * count.toInt.toNat < 2 ^ 63 ∨ (s.size < 2 ^ 31 ∧ count.toInt < 2 ^ 31)) ⦄
     bytesRepeat s count
     ⦃ fun r => r.data.toList = Strings.repeatBytes (str s) count.toInt.toNat ∧
         r.size = s.size * count.toInt.toNat ∧ (r.size : Int) = s.size * count.toInt ⦄ := by
+  have hl := Strings.length_repeatBytes (str s) count.toInt.toNat
+  rw [Bytes.size_str] at hl
+  have hfit : s.size < 2 ^ 31 → count.toInt < 2 ^ 31 → s.size * count.toInt.toNat < 2 ^ 63 := by
+    intro hs hc
+    have : s.size * count.toInt.toNat ≤ 2 ^ 31 * 2 ^ 31 := Nat.mul_le_mul (by omega) (by omega)
+    omega
   vcgen [bytesRepeat]
-  case vc1 h => exact h.1
-  case vc2 h => exact h.2
-  case vc3 _ r hr => exact hr.1
-  case vc4 _ r hr => exact hr.2.1
-  case vc5 _ r hr => exact hr.2.2
+  all_goals try simp only [Slice.ofList, Bytes.repeatData_eq, List.toList_toArray, List.size_toArray, hl, Int.natCast_mul]
+  all_goals first | omega | rw [Int.toNat_of_nonneg (by omega)]
 
 /-- Go `bytes.ToLower(s)`: `strings.ToLower` on the bytes. -/
 def bytesToLower (s : Slice UInt8) : GoM (Slice UInt8) :=
-  GoString.toSlice <$> stringsToLower (str s)
+  if Bytes.caseFits CaseData.lower s then pure (Bytes.toLower s)
+  else throw (.panic "growslice: len out of range")
 
 @[spec] theorem bytesToLower_spec (s : Slice UInt8) :
-    ⦃ True ⦄ bytesToLower s
+    ⦃ 4 * s.size + 4 < 2 ^ 63 ⦄ bytesToLower s
     ⦃ fun r => r = Bytes.toLower s ∧
         (Strings.isAscii s.data.toList = true →
           r.data.toList = s.data.toList.map Strings.lowerByte ∧ r.size = s.size) ∧
@@ -673,8 +830,9 @@ def bytesToLower (s : Slice UInt8) : GoM (Slice UInt8) :=
     have := (h ha).2
     simp only [Bytes.size_str] at this
     omega
-  vcgen [bytesToLower, stringsToLower]
+  vcgen [bytesToLower]
   all_goals first
+    | exact absurd (Bytes.caseFits_of_size CaseData.lower s ‹_›) ‹_›
     | exact (h ‹_›).1
     | exact (h ‹_›).2
     | exact h0 ‹_›
@@ -682,10 +840,11 @@ def bytesToLower (s : Slice UInt8) : GoM (Slice UInt8) :=
 
 /-- Go `bytes.ToUpper(s)`: `strings.ToUpper` on the bytes. -/
 def bytesToUpper (s : Slice UInt8) : GoM (Slice UInt8) :=
-  GoString.toSlice <$> stringsToUpper (str s)
+  if Bytes.caseFits CaseData.upper s then pure (Bytes.toUpper s)
+  else throw (.panic "growslice: len out of range")
 
 @[spec] theorem bytesToUpper_spec (s : Slice UInt8) :
-    ⦃ True ⦄ bytesToUpper s
+    ⦃ 4 * s.size + 4 < 2 ^ 63 ⦄ bytesToUpper s
     ⦃ fun r => r = Bytes.toUpper s ∧
         (Strings.isAscii s.data.toList = true →
           r.data.toList = s.data.toList.map Strings.upperByte ∧ r.size = s.size) ∧
@@ -699,8 +858,9 @@ def bytesToUpper (s : Slice UInt8) : GoM (Slice UInt8) :=
     have := (h ha).2
     simp only [Bytes.size_str] at this
     omega
-  vcgen [bytesToUpper, stringsToUpper]
+  vcgen [bytesToUpper]
   all_goals first
+    | exact absurd (Bytes.caseFits_of_size CaseData.upper s ‹_›) ‹_›
     | exact (h ‹_›).1
     | exact (h ‹_›).2
     | exact h0 ‹_›

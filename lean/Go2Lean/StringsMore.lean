@@ -29,14 +29,10 @@ of `strings` and `strconv`, and the conversions between strings and runes.
 Base 0 of `strconv.ParseUint` and `strconv.ParseInt` is in
 `Strconv.parseUintCore` (`lean/Go2Lean/Strings.lean`), with its spec here.
 
-Text that the model does not know: `strings.ToUpper` of a string that is not
-ASCII gives `toUpperText s`. (`strconv.Quote` is exact: `lean/Go2Lean/Quote.lean`.)
-`strings.EqualFold` of two strings that are not both ASCII compares the runes
-with `foldRune`, an `opaque` function: the model knows only that Go compares
-the runes one by one, and that two runes are equal under case folding if and
-only if they have the same `foldRune`.
+Unicode 17 case conversion and simple folding use Go2Lean.CaseData.
 -/
 import Go2Lean.Strings
+import Go2Lean.Slices
 
 open Std.WP
 
@@ -185,7 +181,8 @@ def splitNBytes (s sep : GoString) (n : Int) : List (List UInt8) :=
   else if sep.data.size = 0 then explodeN s.data 0 (cutsOf s n)
   else splitNAux sep.data.toList s.data.toList 0 [] (cutsOf s n)
 
-/-- Go `strings.SplitN(s, sep, n)`. -/
+/-- Go `strings.SplitN(s, sep, n)`. Status: exact.
+[Go 1.24.11, src/strings/strings.go:291–333](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L291-L333) -/
 def splitN (s sep : GoString) (n : Int) : List GoString := (splitNBytes s sep n).map GoString.ofBytes
 
 theorem length_splitN (s sep : GoString) (n : Int) : (splitN s sep n).length ≤ s.size + 1 := by
@@ -289,10 +286,12 @@ def replaceBytes (s old new : GoString) (n : Int) : List UInt8 :=
   else new.data.toList.intercalate (splitNAux old.data.toList s.data.toList 0 [] (replaceCuts s n))
 
 /-- Go `strings.Replace(s, old, new, n)`, for specs: the result when it does
-not panic. -/
+not panic. Status: exact.
+[Go 1.24.11, src/strings/strings.go:1141–1173](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L1141-L1173) -/
 def replace (s old new : GoString) (n : Int) : GoString := GoString.ofBytes (replaceBytes s old new n)
 
-/-- Go `strings.ReplaceAll(s, old, new)`. -/
+/-- Go `strings.ReplaceAll(s, old, new)`. Status: exact.
+[Go 1.24.11, src/strings/strings.go:1180–1182](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L1180-L1182) -/
 def replaceAll (s old new : GoString) : GoString := replace s old new (-1)
 
 theorem length_intercalate_le (sep : List UInt8) (L : List (List UInt8)) (S : Nat)
@@ -438,7 +437,8 @@ of runes plus one. -/
 def count (s sub : GoString) : Nat :=
   if sub.data.size = 0 then s.runes.length + 1 else (split s sub).length - 1
 
-/-- Go `strings.Count(s, substr)` as an `int`. -/
+/-- Go `strings.Count(s, substr)` as an `int`. Status: exact.
+[Go 1.24.11, src/strings/strings.go:42–59](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L42-L59) -/
 def countGo (s sub : GoString) : Int64 := Int64.ofNat (count s sub)
 
 theorem count_le (s sub : GoString) : count s sub ≤ s.size + 1 := by
@@ -465,7 +465,8 @@ theorem toInt_countGo (s sub : GoString) (h : s.size + 1 < 2 ^ 63) : (countGo s 
 def lastIndex (s sub : GoString) : Option Nat :=
   (List.range (s.size + 1)).reverse.find? (fun i => sub.data.toList.isPrefixOf (s.data.toList.drop i))
 
-/-- Go `strings.LastIndex(s, sub)`. -/
+/-- Go `strings.LastIndex(s, sub)`. Status: exact.
+[Go 1.24.11, src/strings/strings.go:82–116](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L82-L116) -/
 def lastIndexGo (s sub : GoString) : Int64 :=
   match lastIndex s sub with
   | some k => Int64.ofNat k
@@ -573,7 +574,8 @@ theorem indexByteGo_spec (s : GoString) (c : UInt8) :
 
 /-! ### Repeat -/
 
-/-- Go `strings.Repeat(s, count)`, as bytes: `count` copies of `s`. -/
+/-- Go `strings.Repeat(s, count)`, as bytes: `count` copies of `s`. Status: exact.
+[Go 1.24.11, src/strings/strings.go:612–680](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L612-L680) -/
 def repeatBytes (s : GoString) (count : Nat) : List UInt8 := (List.replicate count s.data.toList).flatten
 
 theorem length_repeatBytes (s : GoString) (count : Nat) : (repeatBytes s count).length = s.size * count := by
@@ -677,7 +679,8 @@ decreasing_by
 /-- Go `strings.Fields(s)`, as lists of bytes. -/
 def fieldsBytes (s : GoString) : List (List UInt8) := fieldsAux s.data.toList []
 
-/-- Go `strings.Fields(s)`. -/
+/-- Go `strings.Fields(s)`. Status: exact.
+[Go 1.24.11, src/strings/strings.go:382–429](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L382-L429) -/
 def fields (s : GoString) : List GoString := (fieldsBytes s).map GoString.ofBytes
 
 /-- `strings.Fields(s)` as a slice, for contracts. -/
@@ -715,12 +718,10 @@ theorem fieldsSlice_eq (s : GoString) : (fieldsSlice s).data.toList = fields s :
 /-- The ASCII upper case of a byte: 'a' to 'z' become 'A' to 'Z'. -/
 def upperByte (c : UInt8) : UInt8 := if 97 ≤ c.toNat ∧ c.toNat ≤ 122 then c - 32 else c
 
-/-- The text of `strings.ToUpper(s)` for a string `s` that is not ASCII.
-The model does not know it. -/
-opaque toUpperText : GoString → GoString := fun _ => placeholder "toUpperText" fun _ => unknownText
+def toUpperText (s : GoString) := GoString.ofBytes (caseBytes CaseData.upper s)
 
-/-- Go `strings.ToUpper(s)`. It is exact for ASCII strings; for another
-string the model does not know the text (`toUpperText`). -/
+/-- [Go strings.ToUpper](https://github.com/golang/go/blob/go1.27.4/src/strings/strings.go#L668).
+Unicode 17.0.0, generated from std/unicode.ToUpper. -/
 def toUpper (s : GoString) : GoString :=
   if isAscii s.data.toList then GoString.ofBytes (s.data.toList.map upperByte) else toUpperText s
 
@@ -742,25 +743,11 @@ theorem toUpper_ascii (s : GoString) (h : isAscii s.data.toList = true) :
 
 /-! ### EqualFold -/
 
-/-- A guess of the simple case folding of Go, for the compiled model only:
-ASCII and Latin-1 letters, U+212A (Kelvin sign) and U+017F (long s). Proofs
-cannot see it: `foldRune` is `opaque`. -/
-def foldRuneGuess (r : Int32) : Int32 :=
-  if 65 ≤ r.toInt ∧ r.toInt ≤ 90 then r + 32
-  else if r.toInt = 0x212A then 107
-  else if r.toInt = 0x17F then 115
-  else if 0xC0 ≤ r.toInt ∧ r.toInt ≤ 0xDE ∧ r.toInt ≠ 0xD7 then r + 32
-  else r
+/-- Least rune in the Unicode 17 simple fold orbit. -/
+def foldRune := caseRune CaseData.fold
 
-/-- A rune that stands for the case folding orbit of `r` (`unicode.SimpleFold`
-goes round it): two runes are equal under simple case folding if and only if
-they have the same `foldRune`. The model does not know it. -/
-opaque foldRune : Int32 → Int32 := fun r => placeholder "foldRune" fun _ => foldRuneGuess r
-
-/-- Go `strings.EqualFold(s, t)`. Go compares the runes one by one (a byte
-that is not valid UTF-8 is U+FFFD), with simple case folding. The model is
-exact for two ASCII strings; for other strings it compares the runes with
-`foldRune`, which it does not know. -/
+/-- [Go strings.EqualFold](https://github.com/golang/go/blob/go1.27.4/src/strings/strings.go#L1185).
+Compare the orbits of successive decoded runes, including U+FFFD. -/
 def equalFold (s t : GoString) : Bool :=
   if isAscii s.data.toList && isAscii t.data.toList then
     s.data.toList.map lowerByte == t.data.toList.map lowerByte
@@ -815,20 +802,51 @@ def trimRightEnd (b : Array UInt8) (set : List Int32) : Nat :=
   | none => 0
 
 /-- Go `strings.TrimLeft(s, cutset)`: `s` without the runes in `cutset` at the
-start. -/
+start. Status: exact.
+[Go 1.24.11, src/strings/strings.go:995–1006](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L995-L1006) -/
 def trimLeft (s cutset : GoString) : GoString :=
   if s.size = 0 ∨ cutset.size = 0 then s
   else GoString.ofBytes (s.data.toList.drop (trimLeftIdx s.data (runeSet cutset) 0))
 
 /-- Go `strings.TrimRight(s, cutset)`: `s` without the runes in `cutset` at
-the end. -/
+the end. Status: exact.
+[Go 1.24.11, src/strings/strings.go:1043–1054](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L1043-L1054) -/
 def trimRight (s cutset : GoString) : GoString :=
   if s.size = 0 ∨ cutset.size = 0 then s
   else GoString.ofBytes (s.data.toList.take (trimRightEnd s.data (runeSet cutset)))
 
-/-- Go `strings.Trim(s, cutset)`: `TrimLeft` of `TrimRight`, as in Go. -/
+/-- Go `strings.Trim(s, cutset)`: `TrimLeft` of `TrimRight`, as in Go. Status: exact.
+[Go 1.24.11, src/strings/strings.go:978–989](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L978-L989) -/
 def trim (s cutset : GoString) : GoString :=
   if s.size = 0 ∨ cutset.size = 0 then s else trimLeft (trimRight s cutset) cutset
+
+/-- Exact byte boundaries of the three trim operations. The indices refer
+to decoded runes, including one replacement rune per malformed byte. -/
+theorem trimLeft_data (s cutset : GoString) :
+    (trimLeft s cutset).data.toList =
+      if s.size = 0 ∨ cutset.size = 0 then s.data.toList
+      else s.data.toList.drop (trimLeftIdx s.data (runeSet cutset) 0) := by
+  unfold trimLeft
+  split
+  · rfl
+  · exact GoString.ofBytes_data (by have := s.size_lt; simp; omega)
+
+theorem trimRight_data (s cutset : GoString) :
+    (trimRight s cutset).data.toList =
+      if s.size = 0 ∨ cutset.size = 0 then s.data.toList
+      else s.data.toList.take (trimRightEnd s.data (runeSet cutset)) := by
+  unfold trimRight
+  split
+  · rfl
+  · exact GoString.ofBytes_data (by have := s.size_lt; simp; omega)
+
+theorem trim_eq (s cutset : GoString) :
+    trim s cutset = trimLeft (trimRight s cutset) cutset := by
+  unfold trim
+  split
+  · rename_i h
+    simp only [trimRight, trimLeft, if_pos h]
+  · rfl
 
 /-- `strings.TrimLeft(s, cutset)` is the end of `s`. -/
 theorem trimLeft_suffix (s cutset : GoString) :
@@ -1307,31 +1325,6 @@ end Strconv
 
 namespace GoString
 
-/-- The UTF-8 encoding of the rune `r`, as Go's `utf8.EncodeRune`: a value
-that is not a valid rune (negative, more than U+10FFFF, or a surrogate half)
-gives U+FFFD. -/
-def encodeRune (r : Int32) : List UInt8 :=
-  if r.toInt < 0 ∨ 0x10FFFF < r.toInt ∨ (0xD800 ≤ r.toInt ∧ r.toInt ≤ 0xDFFF) then [0xEF, 0xBF, 0xBD]
-  else if r.toInt.toNat < 0x80 then [UInt8.ofNat r.toInt.toNat]
-  else if r.toInt.toNat < 0x800 then
-    [UInt8.ofNat (0xC0 + r.toInt.toNat / 64), UInt8.ofNat (0x80 + r.toInt.toNat % 64)]
-  else if r.toInt.toNat < 0x10000 then
-    [UInt8.ofNat (0xE0 + r.toInt.toNat / 4096), UInt8.ofNat (0x80 + r.toInt.toNat / 64 % 64),
-     UInt8.ofNat (0x80 + r.toInt.toNat % 64)]
-  else
-    [UInt8.ofNat (0xF0 + r.toInt.toNat / 262144), UInt8.ofNat (0x80 + r.toInt.toNat / 4096 % 64),
-     UInt8.ofNat (0x80 + r.toInt.toNat / 64 % 64), UInt8.ofNat (0x80 + r.toInt.toNat % 64)]
-
-theorem length_encodeRune (r : Int32) : 1 ≤ (encodeRune r).length ∧ (encodeRune r).length ≤ 4 := by
-  simp only [encodeRune]
-  split
-  · simp
-  · split
-    · simp
-    · split
-      · simp
-      · split <;> simp
-
 /-- Go `string(r)` for a rune `r`. -/
 def ofRune (r : Int32) : GoString :=
   ⟨(encodeRune r).toArray, by have := (length_encodeRune r).2; simp; omega⟩
@@ -1419,7 +1412,8 @@ decreasing_by
     | omega
     | have : 1 ≤ max (GoString.decodeAt b i).2 1 := Nat.le_max_right _ _; omega
 
-/-- Go `strings.ToValidUTF8(s, replacement)`. -/
+/-- Go `strings.ToValidUTF8(s, replacement)`. Status: exact.
+[Go 1.24.11, src/strings/strings.go:786–832](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L786-L832) -/
 def toValidUTF8 (s repl : GoString) : GoString :=
   GoString.ofBytes (toValidUTF8Bytes s.data repl.data.toList 0 false)
 
@@ -1715,12 +1709,15 @@ def stringsSplitN (s sep : GoString) (n : GoInt) : GoM (Slice GoString) :=
 @[spec] theorem stringsSplitN_spec (s sep : GoString) (n : GoInt) :
     ⦃ s.size + 1 < 2 ^ 63 ⦄ stringsSplitN s sep n
     ⦃ fun r => r = Strings.splitNSlice s sep n.toInt ∧ r.data.toList = Strings.splitN s sep n.toInt ∧
+        (n.toInt ≠ 0 → sep.size ≠ 0 → Strings.joinBytes r.data.toList sep = s.data.toList) ∧
+        (n.toInt < 0 → r.data.toList = Strings.split s sep) ∧
         r.size ≤ s.size + 1 ∧ (n.toInt = 0 → r.size = 0) ∧
         (0 < n.toInt → sep.size ≠ 0 → 1 ≤ r.size ∧ (r.size : Int) ≤ n.toInt) ⦄ := by
   have hl := Strings.length_splitN s sep n.toInt
-  have ⟨h0, hpos, _, _⟩ := Strings.splitN_spec s sep n.toInt
+  have ⟨h0, hpos, hj, hn⟩ := Strings.splitN_spec s sep n.toInt
   vcgen [stringsSplitN]
   all_goals first
+    | (simp only [List.toList_toArray]; first | exact hj ‹_› ‹_› | exact hn ‹_›)
     | (simp only [Strings.splitNSlice]; rw [dif_pos ‹_›])
     | (simp only [List.size_toArray]; first | omega | simp_all | exact (hpos ‹_› ‹_›).1 | exact (hpos ‹_› ‹_›).2)
     | strings_spec_close
@@ -1754,12 +1751,14 @@ theorem replace_facts (s old new : GoString) (n : Int) (h : (Strings.replaceByte
 @[spec] theorem stringsReplace_spec (s old new : GoString) (n : GoInt) :
     ⦃ (s.size + 1) * (new.size + 1) < 2 ^ 63 ∨ (s.size < 2 ^ 31 ∧ new.size < 2 ^ 31) ∨
         (new.size ≤ old.size ∧ old.size ≠ 0) ⦄ stringsReplace s old new n
-    ⦃ fun r => r = Strings.replace s old new n.toInt ∧ (n.toInt = 0 → r = s) ∧ (old = new → r = s) ∧
+    ⦃ fun r => r = Strings.replace s old new n.toInt ∧ (n.toInt = 0 → r = s) ∧
+        r.data.toList = Strings.replaceBytes s old new n.toInt ∧ (old = new → r = s) ∧
         (new.size ≤ old.size → old.size ≠ 0 → r.size ≤ s.size) ⦄ := by
   have hl := Strings.length_replaceBytes_lt s old new n.toInt
   have hf := replace_facts s old new n.toInt
   vcgen [stringsReplace]
   all_goals first
+    | exact List.toList_toArray
     | exact (hf ‹_›).1
     | exact (hf ‹_›).2.1 ‹_›
     | exact (hf ‹_›).2.2.1 ‹_›
@@ -1775,12 +1774,14 @@ def stringsReplaceAll (s old new : GoString) : GoM GoString :=
 @[spec] theorem stringsReplaceAll_spec (s old new : GoString) :
     ⦃ (s.size + 1) * (new.size + 1) < 2 ^ 63 ∨ (s.size < 2 ^ 31 ∧ new.size < 2 ^ 31) ∨
         (new.size ≤ old.size ∧ old.size ≠ 0) ⦄ stringsReplaceAll s old new
-    ⦃ fun r => r = Strings.replaceAll s old new ∧ (old = new → r = s) ∧
+    ⦃ fun r => r = Strings.replaceAll s old new ∧
+        r.data.toList = Strings.replaceBytes s old new (-1) ∧ (old = new → r = s) ∧
         (new.size ≤ old.size → old.size ≠ 0 → r.size ≤ s.size) ⦄ := by
   have hl := Strings.length_replaceBytes_lt s old new (-1)
   have hf := replace_facts s old new (-1)
   vcgen [stringsReplaceAll]
   all_goals first
+    | exact List.toList_toArray
     | exact (hf ‹_›).1
     | exact (hf ‹_›).2.2.1 ‹_›
     | exact (hf ‹_›).2.2.2 ‹_› ‹_›
@@ -1792,6 +1793,7 @@ def stringsCount (s sub : GoString) : GoM GoInt := pure (Strings.countGo s sub)
 @[spec] theorem stringsCount_spec (s sub : GoString) :
     ⦃ True ⦄ stringsCount s sub
     ⦃ fun r => r = Strings.countGo s sub ∧
+        r = Int64.ofNat (if sub.size = 0 then s.runes.length + 1 else (Strings.split s sub).length - 1) ∧
         (sub.size ≠ 0 → 0 ≤ r.toInt ∧ r.toInt ≤ s.size) ∧
         (s.size + 1 < 2 ^ 63 → 0 ≤ r.toInt ∧ r.toInt ≤ s.size + 1) ⦄ := by
   have hA : sub.size ≠ 0 → 0 ≤ (Strings.countGo s sub).toInt ∧ (Strings.countGo s sub).toInt ≤ s.size := by
@@ -1807,6 +1809,7 @@ def stringsCount (s sub : GoString) : GoM GoInt := pure (Strings.countGo s sub)
     omega
   vcgen [stringsCount]
   all_goals first
+    | rfl
     | exact (hA ‹_›).1
     | exact (hA ‹_›).2
     | exact (hB ‹_›).1
@@ -1874,35 +1877,75 @@ def stringsRepeat (s : GoString) (count : GoInt) : GoM GoString :=
     | (exfalso; have := hfit (by omega) (by omega); omega)
     | strings_spec_close
 
-/-- Go `strings.ToValidUTF8(s, replacement)`. -/
-def stringsToValidUTF8 (s repl : GoString) : GoM GoString := pure (Strings.toValidUTF8 s repl)
+/-- Go calls Builder.Grow on the first malformed byte. A valid encoding
+of U+FFFD has width three and does not trigger the allocation. -/
+def needsUTF8Repair (s : GoString) : Bool :=
+  (GoString.runesFrom s.data 0).any fun p =>
+    p.2 == 0xFFFD && (GoString.decodeAt s.data p.1).2 == 1
+
+/-- Go `strings.ToValidUTF8(s, replacement)`. The initial reservation and
+the final output length can overflow independently (issue #435). -/
+def stringsToValidUTF8 (s repl : GoString) : GoM GoString :=
+  if s.size + repl.size ≥ 2 ^ 63 ∧ needsUTF8Repair s = true then
+    throw (.panic "strings.Builder.Grow: negative count")
+  else if (Strings.toValidUTF8Bytes s.data repl.data.toList 0 false).length ≥ 2 ^ 63 then
+    throw (.panic "strings: ToValidUTF8 output too long")
+  else pure (Strings.toValidUTF8 s repl)
+
+theorem stringsToValidUTF8_grow_overflow (s repl : GoString)
+    (h : s.size + repl.size ≥ 2 ^ 63) (hbad : needsUTF8Repair s = true) :
+    stringsToValidUTF8 s repl = throw (.panic "strings.Builder.Grow: negative count") := by
+  rw [stringsToValidUTF8, if_pos ⟨h, hbad⟩]
+
+theorem stringsToValidUTF8_output_overflow (s repl : GoString)
+    (h : s.size + repl.size < 2 ^ 63)
+    (hout : (Strings.toValidUTF8Bytes s.data repl.data.toList 0 false).length ≥ 2 ^ 63) :
+    stringsToValidUTF8 s repl = throw (.panic "strings: ToValidUTF8 output too long") := by
+  rw [stringsToValidUTF8, if_neg (fun h' => (Nat.not_le.mpr h) h'.1), if_pos hout]
+
+/-- Sufficient bounds for both strings and bytes. A single input byte
+can contribute at most one copy of the replacement plus one byte. -/
+theorem repair_size (s repl : GoString)
+    (h : s.size * (repl.size + 1) < 2 ^ 63 ∨ (s.size < 2 ^ 31 ∧ repl.size < 2 ^ 31)) :
+    s.size + repl.size < 2 ^ 63 ∧
+      (Strings.toValidUTF8Bytes s.data repl.data.toList 0 false).length < 2 ^ 63 := by
+  have hm : s.size * (repl.size + 1) < 2 ^ 63 := by
+    rcases h with h | ⟨h1,h2⟩
+    · exact h
+    · have : s.size * (repl.size + 1) ≤ 2 ^ 31 * 2 ^ 31 := Nat.mul_le_mul (by omega) (by omega)
+      omega
+  constructor
+  · by_cases hs : s.size = 0
+    · rw [hs, Nat.zero_add]; exact repl.size_lt
+    have := Nat.mul_le_mul_right repl.size (show 1 ≤ s.size by omega)
+    rw [Nat.mul_add, Nat.mul_one] at hm
+    omega
+  · apply Nat.lt_of_le_of_lt _ hm
+    simpa only [Nat.sub_zero, Array.length_toList, GoString.size] using
+      Strings.toValidUTF8Bytes_length s.data repl.data.toList 0 false
 
 @[spec] theorem stringsToValidUTF8_spec (s repl : GoString) :
-    ⦃ True ⦄ stringsToValidUTF8 s repl
-    ⦃ fun r => r = Strings.toValidUTF8 s repl ∧ (repl.size = 0 → r.size ≤ s.size) ∧
+    ⦃ s.size * (repl.size + 1) < 2 ^ 63 ∨ (s.size < 2 ^ 31 ∧ repl.size < 2 ^ 31) ⦄
+    stringsToValidUTF8 s repl
+    ⦃ fun r => r = Strings.toValidUTF8 s repl ∧
+        r.data.toList = Strings.toValidUTF8Bytes s.data repl.data.toList 0 false ∧
+        (repl.size = 0 → r.size ≤ s.size) ∧
         ((∀ j, ∀ hj : j < s.data.size, s.data[j] < 128) → r = s) ⦄ := by
-  have hlen := Strings.toValidUTF8Bytes_length s.data repl.data.toList 0 false
-  have hs := s.size_lt
-  vcgen [stringsToValidUTF8]
-  · rename_i h0
-    have hr : repl.data.toList.length = 0 := by simpa using h0
-    rw [hr, Nat.sub_zero, Nat.zero_add, Nat.mul_one] at hlen
-    have hfit : (Strings.toValidUTF8Bytes s.data repl.data.toList 0 false).length < 2 ^ 63 := by omega
-    have h2 := congrArg List.length (GoString.ofBytes_data hfit)
-    simp only [Array.length_toList] at h2
-    show (GoString.ofBytes (Strings.toValidUTF8Bytes s.data repl.data.toList 0 false)).data.size ≤ s.data.size
-    omega
-  · rename_i ha
-    have hc := Strings.toValidUTF8Bytes_ascii s.data repl.data.toList 0 false (fun j _ hj => ha j hj)
-    have hfit : (Strings.toValidUTF8Bytes s.data repl.data.toList 0 false).length < 2 ^ 63 := by rw [hc]; simpa using hs
-    have hd : (GoString.ofBytes (Strings.toValidUTF8Bytes s.data repl.data.toList 0 false)).data.toList = s.data.toList := by
-      rw [GoString.ofBytes_data hfit, hc, List.drop_zero]
-    have hdata : (GoString.ofBytes (Strings.toValidUTF8Bytes s.data repl.data.toList 0 false)).data = s.data := Array.ext' hd
-    show GoString.ofBytes (Strings.toValidUTF8Bytes s.data repl.data.toList 0 false) = s
-    generalize GoString.ofBytes (Strings.toValidUTF8Bytes s.data repl.data.toList 0 false) = r at hdata ⊢
-    cases r
-    cases s
-    simp_all
+  apply triple_of
+  intro hp
+  obtain ⟨hcap, hout⟩ := repair_size s repl hp
+  refine ⟨Strings.toValidUTF8 s repl, ?_, rfl, GoString.ofBytes_data hout, ?_, ?_⟩
+  · rw [stringsToValidUTF8, if_neg (fun h => (Nat.not_le.mpr hcap) h.1), if_neg (Nat.not_le.mpr hout)]
+  · intro h0
+    have hl := Strings.toValidUTF8Bytes_length s.data repl.data.toList 0 false
+    have hr : repl.data.toList.length = 0 := by simpa only [Array.length_toList] using h0
+    rw [hr, Nat.sub_zero, Nat.zero_add, Nat.mul_one] at hl
+    rw [GoString.size, ← Array.length_toList, Strings.toValidUTF8, GoString.ofBytes_data hout]
+    exact hl
+  · intro ha
+    apply GoString.ext'
+    rw [Strings.toValidUTF8, GoString.ofBytes_data hout,
+      Strings.toValidUTF8Bytes_ascii s.data repl.data.toList 0 false (fun j _ hj => ha j hj), List.drop_zero]
 
 /-- Go `strings.Fields(s)`. -/
 def stringsFields (s : GoString) : GoM (Slice GoString) := pure (Strings.fieldsSlice s)
@@ -1910,6 +1953,7 @@ def stringsFields (s : GoString) : GoM (Slice GoString) := pure (Strings.fieldsS
 @[spec] theorem stringsFields_spec (s : GoString) :
     ⦃ True ⦄ stringsFields s
     ⦃ fun r => r = Strings.fieldsSlice s ∧ r.data.toList = Strings.fields s ∧ r.size ≤ s.size ∧
+        (∀ f ∈ r.data.toList, Strings.NoSpace f.data.toList) ∧
         ∀ i : Int, 0 ≤ i ∧ i < r.size → 0 < (r.at! i.toNat).size ⦄ := by
   have he := Strings.fieldsSlice_eq s
   have ⟨hl, hf⟩ := Strings.fields_spec s
@@ -1928,17 +1972,23 @@ def stringsFields (s : GoString) : GoM (Slice GoString) := pure (Strings.fieldsS
     omega
   have hs : (Strings.fieldsSlice s).size ≤ s.size := by
     simp only [Slice.size, ← Array.length_toList, he]; exact hl
+  have hn : ∀ f ∈ (Strings.fieldsSlice s).data.toList, Strings.NoSpace f.data.toList := by
+    rw [he]; exact fun f h => (hf f h).2
   vcgen [stringsFields]
   all_goals first
+    | exact hn
+    | exact hn _ ‹_›
     | exact hs
     | exact hi _ ‹_›
     | strings_spec_close
 
 /-- Go `strings.ToUpper(s)`. -/
-def stringsToUpper (s : GoString) : GoM GoString := pure (Strings.toUpper s)
+def stringsToUpper (s : GoString) : GoM GoString :=
+  if Strings.caseFits CaseData.upper s then pure (Strings.toUpper s)
+  else throw (.panic "strings: case mapping too long")
 
 @[spec] theorem stringsToUpper_spec (s : GoString) :
-    ⦃ True ⦄ stringsToUpper s
+    ⦃ 4*s.size + 4 < 2^63 ⦄ stringsToUpper s
     ⦃ fun r => r = Strings.toUpper s ∧ (s.size = 0 → r.size = 0) ∧
         (Strings.isAscii s.data.toList = true → r.size = s.size) ⦄ := by
   have h0 : s.size = 0 → (Strings.toUpper s).size = 0 := by
@@ -1949,6 +1999,7 @@ def stringsToUpper (s : GoString) : GoM GoString := pure (Strings.toUpper s)
     have := (Strings.toUpper_ascii s ha).2
     omega
   vcgen [stringsToUpper]
+  all_goals try exact absurd (Strings.caseFits_of_size CaseData.upper s ‹_›) ‹_›
   all_goals first
     | exact h0 ‹_›
     | exact (Strings.toUpper_ascii s ‹_›).2
@@ -1969,9 +2020,11 @@ def stringsTrim (s cutset : GoString) : GoM GoString := pure (Strings.trim s cut
 
 @[spec] theorem stringsTrim_spec (s cutset : GoString) :
     ⦃ True ⦄ stringsTrim s cutset
-    ⦃ fun r => r = Strings.trim s cutset ∧ r.size ≤ s.size ∧ (cutset.size = 0 → r = s) ⦄ := by
+    ⦃ fun r => r = Strings.trim s cutset ∧ r = Strings.trimLeft (Strings.trimRight s cutset) cutset ∧
+        r.size ≤ s.size ∧ (cutset.size = 0 → r = s) ⦄ := by
   vcgen [stringsTrim]
   all_goals first
+    | exact Strings.trim_eq s cutset
     | exact Strings.trim_size s cutset
     | simp [Strings.trim, ‹cutset.data.size = 0›]
 
@@ -1980,11 +2033,15 @@ def stringsTrimLeft (s cutset : GoString) : GoM GoString := pure (Strings.trimLe
 
 @[spec] theorem stringsTrimLeft_spec (s cutset : GoString) :
     ⦃ True ⦄ stringsTrimLeft s cutset
-    ⦃ fun r => r = Strings.trimLeft s cutset ∧ r.size ≤ s.size ∧ (cutset.size = 0 → r = s) ∧
+    ⦃ fun r => r = Strings.trimLeft s cutset ∧
+        r.data.toList = (if s.size = 0 ∨ cutset.size = 0 then s.data.toList
+          else s.data.toList.drop (Strings.trimLeftIdx s.data (Strings.runeSet cutset) 0)) ∧
+        r.size ≤ s.size ∧ (cutset.size = 0 → r = s) ∧
         (cutset.size = 1 → (∀ b ∈ cutset.data.toList, b.toNat < 128) →
           Strings.hasPrefix r cutset = false) ⦄ := by
   vcgen [stringsTrimLeft]
   all_goals first
+    | exact Strings.trimLeft_data s cutset
     | exact Strings.trimLeft_size s cutset
     | simp [Strings.trimLeft, ‹cutset.data.size = 0›]
     | exact Strings.trimLeft_not_hasPrefix s cutset ‹_› ‹_›
@@ -1994,9 +2051,13 @@ def stringsTrimRight (s cutset : GoString) : GoM GoString := pure (Strings.trimR
 
 @[spec] theorem stringsTrimRight_spec (s cutset : GoString) :
     ⦃ True ⦄ stringsTrimRight s cutset
-    ⦃ fun r => r = Strings.trimRight s cutset ∧ r.size ≤ s.size ∧ (cutset.size = 0 → r = s) ⦄ := by
+    ⦃ fun r => r = Strings.trimRight s cutset ∧
+        r.data.toList = (if s.size = 0 ∨ cutset.size = 0 then s.data.toList
+          else s.data.toList.take (Strings.trimRightEnd s.data (Strings.runeSet cutset))) ∧
+        r.size ≤ s.size ∧ (cutset.size = 0 → r = s) ⦄ := by
   vcgen [stringsTrimRight]
   all_goals first
+    | exact Strings.trimRight_data s cutset
     | exact Strings.trimRight_size s cutset
     | simp [Strings.trimRight, ‹cutset.data.size = 0›]
 

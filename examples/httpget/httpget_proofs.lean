@@ -13,6 +13,7 @@ namespace examples.httpget
 theorem HTTPGetAction.GetProto.correct : HTTPGetAction.GetProto.spec := by
   intro a
   vcgen [HTTPGetAction.GetProto]
+  all_goals try (go_norm; omega)
   all_goals (try subst_vars)
   all_goals first
     | contradiction
@@ -60,7 +61,8 @@ theorem HTTPGetAction.GetURL.correct : HTTPGetAction.GetURL.spec := by
     and_true, true_and] at *
   all_goals (try obtain ⟨hp, -⟩ := ‹_ ∧ _›)
   all_goals (try subst_vars)
-  all_goals (simp only [GoString.ofList, List.size_toArray, List.length_cons, List.length_nil] at *; omega)
+  all_goals (try simp only [GoString.ofList, List.size_toArray, List.length_cons, List.length_nil] at *)
+  all_goals omega
 go_spec HTTPGetAction.GetURL.correct
 
 end examples.httpget

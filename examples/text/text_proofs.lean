@@ -178,6 +178,7 @@ go_spec Join2.correct
 theorem ToLower.correct : ToLower.spec := by
   intro s
   vcgen [ToLower]
+  all_goals try (go_norm; omega)
   all_goals subst_vars
   · exact Strings.toLower_empty
   · decide

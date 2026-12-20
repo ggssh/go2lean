@@ -29,7 +29,6 @@ each model with Go.
 | `fmt.Sprint(args...)` | `Std.fmtSprint` |
 
 Some text is only partly known. `fmt.Errorf` gives `errorfText format args`,
-`strings.ToLower` of a string that is not ASCII gives `toLowerText s`, and
 `strconv` puts `quoteText s` in place of `strconv.Quote(s)`. These are
 `opaque`: a proof cannot know their bytes, only that the same arguments give
 the same text. The compiled model gives a marker that the differential test
@@ -43,6 +42,7 @@ The translator gives the arguments of a `fmt` function as `fmtArg` and
 list of arguments have the same arguments in Go, and give the same text.
 -/
 import Go2Lean.Str
+import Go2Lean.CaseData
 import Go2Lean.Show
 
 open Std.WP
@@ -50,6 +50,32 @@ open Std.WP
 namespace Go2Lean
 
 namespace GoString
+
+/-- The UTF-8 encoding of the rune `r`, as Go's `utf8.EncodeRune`: a value
+that is not a valid rune (negative, more than U+10FFFF, or a surrogate half)
+gives U+FFFD. -/
+def encodeRune (r : Int32) : List UInt8 :=
+  if r.toInt < 0 ∨ 0x10FFFF < r.toInt ∨ (0xD800 ≤ r.toInt ∧ r.toInt ≤ 0xDFFF) then [0xEF, 0xBF, 0xBD]
+  else if r.toInt.toNat < 0x80 then [UInt8.ofNat r.toInt.toNat]
+  else if r.toInt.toNat < 0x800 then
+    [UInt8.ofNat (0xC0 + r.toInt.toNat / 64), UInt8.ofNat (0x80 + r.toInt.toNat % 64)]
+  else if r.toInt.toNat < 0x10000 then
+    [UInt8.ofNat (0xE0 + r.toInt.toNat / 4096), UInt8.ofNat (0x80 + r.toInt.toNat / 64 % 64),
+     UInt8.ofNat (0x80 + r.toInt.toNat % 64)]
+  else
+    [UInt8.ofNat (0xF0 + r.toInt.toNat / 262144), UInt8.ofNat (0x80 + r.toInt.toNat / 4096 % 64),
+     UInt8.ofNat (0x80 + r.toInt.toNat / 64 % 64), UInt8.ofNat (0x80 + r.toInt.toNat % 64)]
+
+theorem length_encodeRune (r : Int32) : 1 ≤ (encodeRune r).length ∧ (encodeRune r).length ≤ 4 := by
+  simp only [encodeRune]
+  split
+  · simp
+  · split
+    · simp
+    · split
+      · simp
+      · split <;> simp
+
 
 /-- A string from its bytes. A list of 2^63 bytes or more cannot be a Go
 string; it gives "" (no model makes one). -/
@@ -236,7 +262,8 @@ def splitBytes (s sep : GoString) : List (List UInt8) :=
   if sep.data.size = 0 then explodeFrom s.data 0
   else splitAux sep.data.toList s.data.toList 0 []
 
-/-- Go `strings.Split(s, sep)`. -/
+/-- Go `strings.Split(s, sep)`. Status: exact.
+[Go 1.24.11, src/strings/strings.go:291–319](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L291-L319) -/
 def split (s sep : GoString) : List GoString := (splitBytes s sep).map GoString.ofBytes
 
 theorem length_split (s sep : GoString) : (split s sep).length ≤ s.size + 1 := by
@@ -334,7 +361,8 @@ def indexGo (s sub : GoString) : Int64 :=
   | some k => Int64.ofNat k
   | none => -1
 
-/-- Go `strings.Cut(s, sep)`: the bytes before and after the first `sep`. -/
+/-- Go `strings.Cut(s, sep)`: the bytes before and after the first `sep`. Status: exact.
+[Go 1.24.11, src/internal/stringslite/strings.go:108–113](https://github.com/golang/go/blob/go1.24.11/src/internal/stringslite/strings.go#L108-L113) -/
 def cut (s sep : GoString) : GoString × GoString × Bool :=
   match index s sep with
   | some k => (GoString.ofBytes (s.data.toList.take k),
@@ -420,7 +448,35 @@ theorem cut_spec (s sep : GoString) :
     omega
   · simp
 
-/-- Go `strings.Contains(s, sub)`: `strings.Index(s, sub) >= 0`. -/
+/-- A successful cut splits the input at the first separator. A failed
+cut certifies absence and returns the original input and an empty suffix. -/
+structure IsCut (s sep : GoString) (r : GoString × GoString × Bool) : Prop where
+  hit : r.2.2 = true → s.data.toList = r.1.data.toList ++ sep.data.toList ++ r.2.1.data.toList ∧
+    ∀ i, i < r.1.size → ¬ sep.data.toList <+: s.data.toList.drop i
+  miss : r.2.2 = false → r.1 = s ∧ r.2.1 = default ∧
+    ∀ i, i ≤ s.size → ¬ sep.data.toList <+: s.data.toList.drop i
+
+@[go_simp] theorem cut_first (s sep : GoString) : IsCut s sep (cut s sep) := by
+  unfold cut
+  split
+  · rename_i k hk
+    have hs := s.size_lt
+    have hle := index_le s sep k hk
+    obtain ⟨_, _, ⟨t, ht⟩, hfirst⟩ := indexFrom_some _ _ 0 k hk
+    simp only [Nat.sub_zero] at ht hfirst
+    refine ⟨fun _ => ?_, by simp⟩
+    simp only [GoString.size]
+    rw [← Array.length_toList (xs := (GoString.ofBytes _).data),
+      GoString.ofBytes_data (by simp; omega), GoString.ofBytes_data (by simp; omega)]
+    constructor
+    · rw [← List.drop_drop, ← ht, ← Array.length_toList (xs := sep.data), List.drop_left, List.append_assoc, ht, List.take_append_drop]
+    · simpa [List.length_take, Array.length_toList, Nat.min_eq_left (show k ≤ s.data.size by
+        simp only [GoString.size] at hle; omega)] using fun i => hfirst i (Nat.zero_le i)
+  · rename_i hk
+    exact ⟨by simp, fun _ => ⟨rfl, rfl, fun i _ => indexFrom_none _ _ 0 hk i (Nat.zero_le i)⟩⟩
+
+/-- Go `strings.Contains(s, sub)`: `strings.Index(s, sub) >= 0`. Status: exact.
+[Go 1.24.11, src/strings/strings.go:62–64](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L62-L64) -/
 def contains (s sub : GoString) : Bool := (index s sub).isSome
 
 theorem contains_iff (s sub : GoString) :
@@ -667,7 +723,8 @@ theorem trimSpaceBytes_spec (l : List UInt8) :
     exact absurd this (by simp)
 
 
-/-- Go `strings.TrimSpace(s)`. -/
+/-- Go `strings.TrimSpace(s)`. Status: exact.
+[Go 1.24.11, src/strings/strings.go:1089–1121](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L1089-L1121) -/
 def trimSpace (s : GoString) : GoString := GoString.ofBytes (trimSpaceBytes s.data.toList)
 
 theorem trimSpace_data (s : GoString) : (trimSpace s).data.toList = trimSpaceBytes s.data.toList := by
@@ -679,7 +736,7 @@ theorem trimSpace_data (s : GoString) : (trimSpace s).data.toList = trimSpaceByt
 
 /-- `strings.TrimSpace`: the result is `s` with white space runes removed
 at the start and at the end, and it does not start or end with one. -/
-theorem trimSpace_spec (s : GoString) :
+@[go_simp] theorem trimSpace_spec (s : GoString) :
     (∃ a b, IsSpaces a ∧ IsSpaces b ∧ s.data.toList = a ++ (trimSpace s).data.toList ++ b) ∧
     startsWithSpace (trimSpace s).data.toList = false ∧
     endsWithSpace (trimSpace s).data.toList = false := by
@@ -743,31 +800,149 @@ theorem length_joinBytes (elems : List GoString) (sep : GoString) :
     List.map_map]
   rfl
 
-/-- `strings.Join(elems, sep)` panics: the length of the result is more
-than the largest `int`, as Go checks it. -/
+/-- Go's overflow checks. The separator check also rejects equality with
+the truncated quotient, even if the final byte count would fit. -/
 def joinPanics (elems : List GoString) (sep : GoString) : Bool :=
   2 ≤ elems.length &&
     ((0 < sep.size && (2 ^ 63 - 1) / (elems.length - 1) ≤ sep.size) ||
       decide (2 ^ 63 - 1 < sep.size * (elems.length - 1) + sizes elems))
 
 /-- Go `strings.Join(elems, sep)`, for contracts: the result when it does
-not panic. -/
+not panic. Status: exact.
+[Go 1.24.11, src/strings/strings.go:483–513](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L483-L513) -/
 def join (elems : List GoString) (sep : GoString) : GoString := GoString.ofBytes (joinBytes elems sep)
+
+/-- For a nonempty separator, split at the first match, then resume after
+the entire separator. Testing against the full remaining input rules out
+earlier matches that overlap the delimiter. -/
+inductive SplitAtFirst (sep : List UInt8) : List UInt8 → List (List UInt8) → Prop where
+  | last (s) (miss : ∀ i, i < s.length → ¬ sep <+: s.drop i) : SplitAtFirst sep s [s]
+  | step (a b parts) (first : ∀ i, i < a.length → ¬ sep <+: (a ++ sep ++ b).drop i)
+      (rest : SplitAtFirst sep b parts) : SplitAtFirst sep (a ++ sep ++ b) (a :: parts)
+
+private theorem splitAux_first (sep l : List UInt8) (hs : sep ≠ []) (k : Nat) (cur : List UInt8)
+    (h : ∀ i, i < cur.length → ¬ sep <+: (cur.reverse ++ l.drop k).drop i) :
+    SplitAtFirst sep (cur.reverse ++ l.drop k) (splitAux sep l k cur) := by
+  induction l generalizing k cur with
+  | nil =>
+    simp only [List.drop_nil, List.append_nil, splitAux] at *
+    exact .last _ (by simpa using h)
+  | cons c rest ih =>
+    cases k with
+    | succ k => exact ih k cur h
+    | zero =>
+      simp only [List.drop_zero, splitAux] at *
+      split
+      · rename_i hp
+        obtain ⟨s0, ss, rfl⟩ := List.exists_cons_of_ne_nil hs
+        obtain ⟨t, ht⟩ := List.isPrefixOf_iff_prefix.mp hp
+        simp only [List.cons_append, List.cons.injEq] at ht
+        obtain ⟨rfl, rfl⟩ := ht
+        rw [← List.cons_append, ← List.append_assoc]
+        refine .step _ _ _ ?_ ?_
+        · simpa using h
+        · simpa using ih ((s0 :: ss).length - 1) [] (by simp)
+      · rename_i hp
+        have hnext : ∀ i, i < (c :: cur).length → ¬ sep <+: ((c :: cur).reverse ++ rest.drop 0).drop i := by
+          simp only [List.reverse_cons, List.append_assoc, List.singleton_append, List.drop_zero, List.length_cons]
+          intro i hi
+          by_cases hi' : i < cur.length
+          · exact h i hi'
+          · have : i = cur.reverse.length := by simp; omega
+            rw [this, List.drop_left]
+            exact fun hpre => hp (List.isPrefixOf_iff_prefix.mpr hpre)
+        simpa using ih 0 (c :: cur) hnext
+
+theorem SplitAtFirst.reassemble {sep s parts} (h : SplitAtFirst sep s parts) :
+    sep.intercalate parts = s := by
+  induction h with
+  | last => simp
+  | step a b parts _ rest ih =>
+    cases parts with
+    | nil => cases rest
+    | cons => rw [List.intercalate_cons_cons, ih, List.append_assoc]
+
+private theorem explodeFrom_flatten (b : Array UInt8) (i : Nat) :
+    (explodeFrom b i).flatten = b.toList.drop i := by
+  rw [explodeFrom]
+  split
+  · rw [List.flatten_cons, explodeFrom_flatten, Array.toList_extract]
+    simpa [List.extract] using List.take_append_drop (max (GoString.decodeAt b i).2 1) (b.toList.drop i)
+  · simp [List.drop_eq_nil_of_le (by simp; omega : b.toList.length ≤ i)]
+termination_by b.size - i
+decreasing_by have : 1 ≤ max (GoString.decodeAt b i).2 1 := Nat.le_max_right _ _; omega
+
+/-- Split on rune boundaries for an empty separator, or on successive
+leftmost non-overlapping matches. Joining the parts recovers every byte. -/
+structure IsSplit (s sep : GoString) (parts : List GoString) : Prop where
+  runes : sep.size = 0 → parts.map (·.data.toList) = explodeFrom s.data 0
+  cuts : sep.size ≠ 0 → SplitAtFirst sep.data.toList s.data.toList (parts.map (·.data.toList))
+  reassemble : joinBytes parts sep = s.data.toList
+
+@[go_simp] theorem split_spec (s sep : GoString) : IsSplit s sep (split s sep) := by
+  have hcuts : sep.size ≠ 0 → SplitAtFirst sep.data.toList s.data.toList (splitBytes s sep) := by
+    intro hn
+    have hs : sep.data.toList ≠ [] := fun he => hn (by simpa [GoString.size] using congrArg List.length he)
+    rw [splitBytes, ite_eq_right (show sep.data.size ≠ 0 from hn)]
+    simpa using splitAux_first sep.data.toList s.data.toList hs 0 [] (by simp)
+  have hj : sep.data.toList.intercalate (splitBytes s sep) = s.data.toList := by
+    by_cases hn : sep.size = 0
+    · have he : sep.data.toList = [] := List.eq_nil_of_length_eq_zero (by simpa [GoString.size] using hn)
+      have empty (l : List (List UInt8)) : [].intercalate l = l.flatten := by
+        induction l with
+        | nil => rfl
+        | cons x xs ih =>
+          cases xs with
+          | nil => simp
+          | cons => rw [List.intercalate_cons_cons, ih]; simp
+      simp [splitBytes, show sep.data.size = 0 from hn, he, empty, explodeFrom_flatten]
+    · exact (hcuts hn).reassemble
+  have hd : (split s sep).map (·.data.toList) = splitBytes s sep := by
+    rw [split, List.map_map]
+    conv => rhs; rw [← List.map_id (splitBytes s sep)]
+    apply List.map_congr_left
+    intro x hx
+    refine GoString.ofBytes_data ?_
+    have hsize := s.size_lt
+    obtain ⟨a, b, he⟩ := List.mem_iff_append.mp hx
+    have hl := congrArg List.length hj
+    rw [length_intercalate, Array.length_toList, he] at hl
+    simp only [List.map_append, List.map_cons, List.sum_append, List.sum_cons, Array.length_toList] at hl
+    omega
+  refine ⟨?_, by rw [hd]; exact hcuts, by rw [joinBytes, hd]; exact hj⟩
+  intro h
+  rw [hd, splitBytes, ite_eq_left (show sep.data.size = 0 from h)]
+
+@[go_simp] theorem splitSlice_spec (s sep : GoString) (h : (split s sep).length < 2 ^ 63) :
+    IsSplit s sep (splitSlice s sep).data.toList := by
+  simpa [splitSlice, h] using split_spec s sep
+
+/-- The byte and length guarantees for every join that passes Go's
+overflow checks, including the empty and singleton fast paths. -/
+theorem join_exact (elems : List GoString) (sep : GoString) (h : joinPanics elems sep = false) :
+    (join elems sep).data.toList = sep.data.toList.intercalate (elems.map (·.data.toList)) ∧
+    (join elems sep).size = sep.size * (elems.length - 1) + sizes elems := by
+  have hl := length_joinBytes elems sep
+  have hb : (joinBytes elems sep).length < 2 ^ 63 := by
+    by_cases hlen : 2 ≤ elems.length
+    · simp only [joinPanics, hlen, decide_true, Bool.true_and, Bool.or_eq_false_iff,
+        decide_eq_false_iff_not] at h
+      omega
+    · cases elems with
+      | nil => simp [joinBytes]
+      | cons a t =>
+        cases t with
+        | nil => simpa [joinBytes] using a.size_lt
+        | cons => simp at hlen
+  have hd : (join elems sep).data.toList = joinBytes elems sep := GoString.ofBytes_data hb
+  exact ⟨hd, by rw [← hl, ← hd, Array.length_toList]⟩
 
 theorem join_ok (elems : List GoString) (sep : GoString)
     (h : (sep.size + 1) * elems.length + sizes elems < 2 ^ 63) :
     joinPanics elems sep = false ∧ (join elems sep).data.toList = joinBytes elems sep ∧
       (join elems sep).size = sep.size * (elems.length - 1) + sizes elems := by
-  have hlen := length_joinBytes elems sep
-  have hd : (join elems sep).data.toList = joinBytes elems sep := by
-    apply GoString.ofBytes_data
-    have m1 : sep.size * (elems.length - 1) ≤ (sep.size + 1) * elems.length :=
-      Nat.mul_le_mul (Nat.le_succ _) (Nat.sub_le _ _)
-    omega
-  have hl := congrArg List.length hd
-  simp only [Array.length_toList] at hl
-  refine ⟨?_, hd, ?_⟩
-  · simp only [joinPanics, Bool.and_eq_false_iff, decide_eq_false_iff_not, Bool.or_eq_false_iff]
+  have ok : joinPanics elems sep = false := by
+    simp only [joinPanics, Bool.and_eq_false_iff, decide_eq_false_iff_not, Bool.or_eq_false_iff]
     simp only [GoString.size] at *
     generalize sep.data.size = S at *
     generalize elems.length = K at *
@@ -779,8 +954,7 @@ theorem join_ok (elems : List GoString) (sep : GoString)
       have : S + 1 ≤ (2 ^ 63 - 1) / (K - 1) := (Nat.le_div_iff_mul_le (by omega)).2 (by omega)
       omega
     · left; exact hk
-  · simp only [GoString.size] at *
-    omega
+  exact ⟨ok, join_exact elems sep ok⟩
 
 /-! ### ToLower -/
 
@@ -790,14 +964,55 @@ def isAscii (l : List UInt8) : Bool := l.all (fun c => c.toNat < 128)
 /-- The ASCII lower case of a byte: 'A' to 'Z' become 'a' to 'z'. -/
 def lowerByte (c : UInt8) : UInt8 := if 65 ≤ c.toNat ∧ c.toNat ≤ 90 then c + 32 else c
 
-/-- The text of `strings.ToLower(s)` for a string `s` that is not ASCII.
-The model does not know it. -/
-opaque toLowerText : GoString → GoString := fun _ => placeholder "toLowerText" fun _ => unknownText
+/-- Each entry packs a rune and its image in two 21-bit fields.
+The generator enumerates the Unicode scalar values in order, omitting
+identity mappings. Search the half-open interval [lo, hi). -/
+def caseLookup (table : Array Nat) (key lo hi : Nat) : Nat :=
+  if lo < hi then
+    let mid := (lo + hi) / 2
+    let entry := table[mid]!
+    if key < entry / 2097152 then caseLookup table key lo mid
+    else if entry / 2097152 < key then caseLookup table key (mid + 1) hi
+    else entry % 2097152
+  else key
+termination_by hi - lo
+decreasing_by all_goals omega
 
-/-- Go `strings.ToLower(s)`. It is exact for ASCII strings. For a string
-with a byte of 0x80 or more, Go maps each rune with `unicode.ToLower` and
-puts U+FFFD in place of each byte that is not valid UTF-8; the model does
-not know this text (`toLowerText`). -/
+def caseRune (table : Array Nat) (r : Int32) : Int32 :=
+  Int32.ofInt (caseLookup table r.toInt.toNat 0 table.size)
+
+/-- [Go strings.Map](https://github.com/golang/go/blob/go1.27.4/src/strings/strings.go#L513).
+Malformed bytes decode individually as U+FFFD, then the mapped runes are
+encoded again. Case conversion uses one output rune per input rune. -/
+def caseBytes (table : Array Nat) (s : GoString) : List UInt8 :=
+  s.runes.flatMap fun p => GoString.encodeRune (caseRune table p.2)
+
+theorem caseBytes_bound (table : Array Nat) (s : GoString) :
+    (caseBytes table s).length ≤ 4 * s.size := by
+  have aux (l : List (GoInt × Int32)) :
+      (l.flatMap fun p => GoString.encodeRune (caseRune table p.2)).length ≤ 4 * l.length := by
+    induction l with
+    | nil => simp
+    | cons p ps ih =>
+      simp only [List.flatMap_cons, List.length_append, List.length_cons]
+      have := (GoString.length_encodeRune (caseRune table p.2)).2
+      omega
+  exact Nat.le_trans (aux s.runes) (Nat.mul_le_mul_left _ s.size_runeSlice_le')
+
+/-- strings.Map grows by len(s)+utf8.UTFMax on the first change. -/
+def caseFits (table : Array Nat) (s : GoString) : Bool :=
+  isAscii s.data.toList || caseBytes table s == s.data.toList ||
+    (decide (s.size + 4 < 2^63) && decide ((caseBytes table s).length < 2^63))
+
+theorem caseFits_of_size (table : Array Nat) (s : GoString) (h : 4*s.size + 4 < 2^63) :
+    caseFits table s = true := by
+  have := caseBytes_bound table s
+  simp [caseFits, show s.size + 4 < 2^63 by omega, show (caseBytes table s).length < 2^63 by omega]
+
+def toLowerText (s : GoString) := GoString.ofBytes (caseBytes CaseData.lower s)
+
+/-- [Go strings.ToLower](https://github.com/golang/go/blob/go1.27.4/src/strings/strings.go#L708).
+Unicode 17.0.0, generated from std/unicode.ToLower. -/
 def toLower (s : GoString) : GoString :=
   if isAscii s.data.toList then GoString.ofBytes (s.data.toList.map lowerByte) else toLowerText s
 
@@ -2388,8 +2603,7 @@ def stringsTrimSpace (s : GoString) : GoM GoString := pure (Strings.trimSpace s)
     ⦃ True ⦄ stringsTrimSpace s ⦃ fun r => r = Strings.trimSpace s ⦄ := by
   vcgen [stringsTrimSpace]
 
-/-- Go `strings.Join(elems, sep)`. It panics when the length of the result
-is more than the largest `int`, as Go does. -/
+/-- Go `strings.Join(elems, sep)`, with the overflow checks of `joinPanics`. -/
 def stringsJoin (elems : Slice GoString) (sep : GoString) : GoM GoString :=
   if Strings.joinPanics elems.data.toList sep then throw (.panic "strings: Join output length overflow")
   else pure (Strings.join elems.data.toList sep)
@@ -2407,11 +2621,14 @@ def stringsJoin (elems : Slice GoString) (sep : GoString) : GoM GoString :=
 
 
 /-- Go `strings.ToLower(s)`. -/
-def stringsToLower (s : GoString) : GoM GoString := pure (Strings.toLower s)
+def stringsToLower (s : GoString) : GoM GoString :=
+  if Strings.caseFits CaseData.lower s then pure (Strings.toLower s)
+  else throw (.panic "strings: case mapping too long")
 
 @[spec] theorem stringsToLower_spec (s : GoString) :
-    ⦃ True ⦄ stringsToLower s ⦃ fun r => r = Strings.toLower s ⦄ := by
+    ⦃ 4*s.size + 4 < 2^63 ⦄ stringsToLower s ⦃ fun r => r = Strings.toLower s ⦄ := by
   vcgen [stringsToLower]
+  all_goals try exact absurd (Strings.caseFits_of_size CaseData.lower s ‹_›) ‹_›
 
 /-- Go `strconv.ParseInt(s, base, bitSize)`. -/
 def strconvParseInt (s : GoString) (base bitSize : GoInt) : GoM (Int64 × Option Err) :=

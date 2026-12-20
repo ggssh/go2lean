@@ -1,9 +1,10 @@
 package url
 
 import (
-	"fmt"
+	"math/rand"
 	"net/url"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/kitproj/go2lean/internal/translate"
@@ -31,9 +32,22 @@ func TestSameAsStd(t *testing.T) {
 	}
 }
 
-// TestEscapeDecisions compares every byte, including invalid UTF-8, with
-// the public APIs. A query space is escaped as "+" rather than "%20".
-func TestEscapeDecisions(t *testing.T) {
+// TestEscapeString compares the translated algorithm with the public APIs
+// on every byte and on strings crossing Go’s 64-byte scratch buffer boundary.
+func TestEscapeString(t *testing.T) {
+	inputs := []string{"", "a+b c/%", "é界", "\xff\x80\x00", strings.Repeat(" ", 65),
+		strings.Repeat("/", 21), strings.Repeat("/", 21) + "a", strings.Repeat("/", 22)}
+	for i := range 256 {
+		inputs = append(inputs, string([]byte{byte(i)}))
+	}
+	rng := rand.New(rand.NewSource(188))
+	for n := range 128 {
+		b := make([]byte, n)
+		for i := range b {
+			b[i] = byte(rng.Intn(256))
+		}
+		inputs = append(inputs, string(b))
+	}
 	for _, tc := range []struct {
 		name   string
 		mode   encoding
@@ -42,17 +56,8 @@ func TestEscapeDecisions(t *testing.T) {
 		{"QueryEscape", encodeQueryComponent, url.QueryEscape},
 		{"PathEscape", encodePathSegment, url.PathEscape},
 	} {
-		for i := range 256 {
-			c := byte(i)
-			s := string([]byte{c})
-			got := s
-			if shouldEscapeByte(c, tc.mode) {
-				if tc.mode == encodeQueryComponent && c == ' ' {
-					got = "+"
-				} else {
-					got = fmt.Sprintf("%%%02X", c)
-				}
-			}
+		for _, s := range inputs {
+			got := escapeString(s, tc.mode)
 			if want := tc.escape(s); got != want {
 				t.Errorf("%s(%q): got %q, want %q", tc.name, s, got, want)
 			}

@@ -18,6 +18,7 @@ To use go2lean, add contracts (`//lean:requires`, `//lean:ensures`, `//lean:inva
 - [Contracts](https://github.com/kitproj/go2lean/blob/main/docs/contracts.md): the `//lean:` comments and the expression language.
 - [Supported Go](https://github.com/kitproj/go2lean/blob/main/docs/subset.md): what translates, and the rules for shared memory.
 - [Trust](https://github.com/kitproj/go2lean/blob/main/docs/trust.md): what a proof means, and what you must trust.
+- [Go2Lean library](https://github.com/kitproj/go2lean/blob/main/docs/library.md) — pin the Lake dependency and prove facts about Go values directly in Lean.
 
 ## Optional
 

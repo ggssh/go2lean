@@ -19,11 +19,17 @@ contract reads the value as `GoM.valueD (f c) false`).
 | `strings.FieldsFunc(s, f)` | `Std.stringsFieldsFunc` |
 
 `strings.IndexFunc` and `strings.TrimLeftFunc` read the runes from the start,
-and stop at the first rune where the test is true. `strings.LastIndexFunc` and
-`strings.TrimRightFunc` read from the end with `utf8.DecodeLastRuneInString`
-(`Strings.decodeLastAt`): for a string that is not valid UTF-8, the runes that
-they see can be different from the runes of `range s` (`Strings.lastRunes`).
+and stop at the first match and the first non-match, respectively.
+`strings.LastIndexFunc` and `strings.TrimRightFunc` read from the end with
+`utf8.DecodeLastRuneInString` (`Strings.decodeLastAt`).
 `strings.Map` and `strings.FieldsFunc` call the function on each rune.
+
+The registered `_exact_spec` theorems give the trim and field results as
+pure functions of the bytes and predicate. The original `_spec` theorems
+remain available to the `bytes` models. All seven specs require a total
+callback. The size bound for `Map` reserves four output bytes per input
+byte. See `internal/diff/strcallbacks_test.go` for malformed UTF-8,
+adjacent separators, dropped runes and invalid mapping results.
 -/
 import Go2Lean.Funcs
 import Go2Lean.StringsMore
@@ -38,11 +44,13 @@ namespace Strings
 
 /-! ## The runes, from the end of a string -/
 
-/-- Go `utf8.RuneStart(b)`: the byte is not a continuation byte. -/
+/-- Go `utf8.RuneStart(b)`: the byte is not a continuation byte.
+[Go 1.24.11, src/unicode/utf8/utf8.go:437](https://github.com/golang/go/blob/go1.24.11/src/unicode/utf8/utf8.go#L437) -/
 def runeStart (b : UInt8) : Bool := b.toNat / 64 != 2
 
 /-- Go `utf8.DecodeLastRuneInString(s[0:e])` for a string `s` of the bytes
-`b`, and `1 ≤ e ≤ b.size`: the last rune, and its width. -/
+`b`, and `1 ≤ e ≤ b.size`: the last rune, and its width.
+[Go 1.24.11, src/unicode/utf8/utf8.go:293–323](https://github.com/golang/go/blob/go1.24.11/src/unicode/utf8/utf8.go#L293-L323) -/
 def decodeLastAt (b : Array UInt8) (e : Nat) : Int32 × Nat :=
   let c := (b.getD (e - 1) 0).toNat
   if c < 0x80 then (Int32.ofNat c, 1)
@@ -270,13 +278,15 @@ namespace Std
 open Strings
 
 /-- Go `strings.IndexFunc(s, f)`: the byte index of the first rune where `f`
-is true, or -1. -/
+is true, or -1. Status: exact under the spec precondition.
+[Go 1.24.11, src/strings/strings.go:912–932](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L912-L932) -/
 def stringsIndexFunc (s : GoString) (f : Int32 → GoM Bool) : GoM GoInt := do
   let r ← findRuneM f true (GoString.runesFrom s.data 0)
   pure (idxOpt r)
 
 /-- Go `strings.LastIndexFunc(s, f)`: the byte index of the last rune where
-`f` is true, or -1. -/
+`f` is true, or -1. Status: exact under the spec precondition.
+[Go 1.24.11, src/strings/strings.go:918–946](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L918-L946) -/
 def stringsLastIndexFunc (s : GoString) (f : Int32 → GoM Bool) : GoM GoInt := do
   let r ← findRuneM f true (lastRunesFrom s.data s.data.size)
   pure (idxOpt r)
@@ -335,21 +345,51 @@ theorem findRuneM_ok_false (f : Int32 → GoM Bool) (l : List (Nat × Int32)) (h
   congr 2
 
 /-- Go `strings.TrimLeftFunc(s, f)`: remove the runes where `f` is true from
-the start. -/
+the start. Status: exact under the spec precondition.
+[Go 1.24.11, src/strings/strings.go:883–889](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L883-L889) -/
 def stringsTrimLeftFunc (s : GoString) (f : Int32 → GoM Bool) : GoM GoString := do
   let r ← findRuneM f false (GoString.runesFrom s.data 0)
   pure (trimLeftOf s r)
 
 /-- Go `strings.TrimRightFunc(s, f)`: remove the runes where `f` is true from
-the end. -/
+the end. Status: exact under the spec precondition.
+[Go 1.24.11, src/strings/strings.go:893–902](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L893-L902) -/
 def stringsTrimRightFunc (s : GoString) (f : Int32 → GoM Bool) : GoM GoString := do
   let r ← findRuneM f false (lastRunesFrom s.data s.data.size)
   pure (trimRightOf s r)
 
-/-- Go `strings.TrimFunc(s, f)`: `TrimRightFunc(TrimLeftFunc(s, f), f)`. -/
+/-- Go `strings.TrimFunc(s, f)`: `TrimRightFunc(TrimLeftFunc(s, f), f)`. Status: exact under the spec precondition.
+[Go 1.24.11, src/strings/strings.go:906–908](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L906-L908) -/
 def stringsTrimFunc (s : GoString) (f : Int32 → GoM Bool) : GoM GoString := do
   let t ← stringsTrimLeftFunc s f
   stringsTrimRightFunc t f
+
+/-- Keep the suffix beginning at the first rune rejected by the predicate. -/
+def trimLeftResult (s : GoString) (p : Int32 → Bool) : GoString :=
+  trimLeftOf s (findRune (fun c => !p c) (GoString.runesFrom s.data 0))
+
+/-- Keep the prefix through the final rejected rune, including its whole encoding. -/
+def trimRightResult (s : GoString) (p : Int32 → Bool) : GoString :=
+  trimRightOf s (findRune (fun c => !p c) (lastRunesFrom s.data s.data.size))
+
+theorem stringsTrimLeftFunc_eq (s : GoString) (f : Int32 → GoM Bool) (h : ∀ c, (f c).Returns) :
+    stringsTrimLeftFunc s f = .ok (trimLeftResult s (fun c => GoM.valueD (f c) false)) := by
+  unfold stringsTrimLeftFunc
+  rw [findRuneM_ok_false f _ h]
+  rfl
+
+theorem stringsTrimRightFunc_eq (s : GoString) (f : Int32 → GoM Bool) (h : ∀ c, (f c).Returns) :
+    stringsTrimRightFunc s f = .ok (trimRightResult s (fun c => GoM.valueD (f c) false)) := by
+  unfold stringsTrimRightFunc
+  rw [findRuneM_ok_false f _ h]
+  rfl
+
+theorem stringsTrimFunc_eq (s : GoString) (f : Int32 → GoM Bool) (h : ∀ c, (f c).Returns) :
+    stringsTrimFunc s f = .ok (trimRightResult (trimLeftResult s (fun c => GoM.valueD (f c) false))
+      (fun c => GoM.valueD (f c) false)) := by
+  unfold stringsTrimFunc
+  rw [stringsTrimLeftFunc_eq s f h]
+  exact stringsTrimRightFunc_eq _ f h
 
 theorem stringsTrimLeftFunc_aux (s : GoString) (f : Int32 → GoM Bool) :
     ⦃ ∀ c, (f c).Returns ⦄ stringsTrimLeftFunc s f
@@ -440,7 +480,7 @@ theorem stringsTrimRightFunc_aux (s : GoString) (f : Int32 → GoM Bool) :
         refine ⟨(Int64.ofNat i, c), hc, ?_, by simpa using hpc⟩
         simp only [hr]; omega
 
-@[spec] theorem stringsTrimLeftFunc_spec (s : GoString) (f : Int32 → GoM Bool) :
+theorem stringsTrimLeftFunc_spec (s : GoString) (f : Int32 → GoM Bool) :
     ⦃ ∀ c, (f c).Returns ⦄ stringsTrimLeftFunc s f
     ⦃ fun r => r.size ≤ s.size ∧ ∃ k, k ≤ s.size ∧ r.data.toList = s.data.toList.drop k ∧
         (∀ e ∈ s.runes, e.1.toInt < k → GoM.valueD (f e.2) false = true) ∧
@@ -453,7 +493,18 @@ theorem stringsTrimRightFunc_aux (s : GoString) (f : Int32 → GoM Bool) :
   simp only [GoString.size, List.length_drop, Array.length_toList] at this ⊢
   omega
 
-@[spec] theorem stringsTrimRightFunc_spec (s : GoString) (f : Int32 → GoM Bool) :
+@[spec] theorem stringsTrimLeftFunc_exact_spec (s : GoString) (f : Int32 → GoM Bool) :
+    ⦃ ∀ c, (f c).Returns ⦄ stringsTrimLeftFunc s f
+    ⦃ fun r => r = trimLeftResult s (fun c => GoM.valueD (f c) false) ∧
+        r.size ≤ s.size ∧ ∃ k, k ≤ s.size ∧ r.data.toList = s.data.toList.drop k ∧
+        (∀ e ∈ s.runes, e.1.toInt < k → GoM.valueD (f e.2) false = true) ∧
+        (k < s.size → ∃ c, (Int64.ofNat k, c) ∈ s.runes ∧ GoM.valueD (f c) false = false) ⦄ := by
+  apply triple_of
+  intro h
+  obtain ⟨r, hr, post⟩ := GoM.ok_of_triple (stringsTrimLeftFunc_spec s f) h
+  exact ⟨r, hr, Except.ok.inj (hr.symm.trans (stringsTrimLeftFunc_eq s f h)), post⟩
+
+theorem stringsTrimRightFunc_spec (s : GoString) (f : Int32 → GoM Bool) :
     ⦃ ∀ c, (f c).Returns ⦄ stringsTrimRightFunc s f
     ⦃ fun r => r.size ≤ s.size ∧ ∃ k, k ≤ s.size ∧ r.data.toList = s.data.toList.take k ∧
         (∀ e ∈ Strings.lastRunes s, k ≤ e.1.toInt → GoM.valueD (f e.2) false = true) ∧
@@ -467,7 +518,19 @@ theorem stringsTrimRightFunc_aux (s : GoString) (f : Int32 → GoM Bool) :
   simp only [GoString.size, List.length_take, Array.length_toList] at this ⊢
   omega
 
-@[spec] theorem stringsTrimFunc_spec (s : GoString) (f : Int32 → GoM Bool) :
+@[spec] theorem stringsTrimRightFunc_exact_spec (s : GoString) (f : Int32 → GoM Bool) :
+    ⦃ ∀ c, (f c).Returns ⦄ stringsTrimRightFunc s f
+    ⦃ fun r => r = trimRightResult s (fun c => GoM.valueD (f c) false) ∧
+        r.size ≤ s.size ∧ ∃ k, k ≤ s.size ∧ r.data.toList = s.data.toList.take k ∧
+        (∀ e ∈ Strings.lastRunes s, k ≤ e.1.toInt → GoM.valueD (f e.2) false = true) ∧
+        (0 < k → ∃ e ∈ Strings.lastRunes s, e.1.toInt < k ∧ GoM.valueD (f e.2) false = false) ∧
+        (k = 0 → ∀ e ∈ Strings.lastRunes s, GoM.valueD (f e.2) false = true) ⦄ := by
+  apply triple_of
+  intro h
+  obtain ⟨r, hr, post⟩ := GoM.ok_of_triple (stringsTrimRightFunc_spec s f) h
+  exact ⟨r, hr, Except.ok.inj (hr.symm.trans (stringsTrimRightFunc_eq s f h)), post⟩
+
+theorem stringsTrimFunc_spec (s : GoString) (f : Int32 → GoM Bool) :
     ⦃ ∀ c, (f c).Returns ⦄ stringsTrimFunc s f
     ⦃ fun r => r.size ≤ s.size ∧ ∃ a b, s.data.toList = a ++ r.data.toList ++ b ⦄ := by
   apply triple_of
@@ -482,6 +545,15 @@ theorem stringsTrimRightFunc_aux (s : GoString) (f : Int32 → GoM Bool) :
     simp only [GoString.size] at hk1 hk2 ⊢
     omega
   · rw [hd2, hd1, List.append_assoc, List.take_append_drop, List.take_append_drop]
+
+@[spec] theorem stringsTrimFunc_exact_spec (s : GoString) (f : Int32 → GoM Bool) :
+    ⦃ ∀ c, (f c).Returns ⦄ stringsTrimFunc s f
+    ⦃ fun r => r = trimRightResult (trimLeftResult s (fun c => GoM.valueD (f c) false)) (fun c => GoM.valueD (f c) false) ∧
+        r.size ≤ s.size ∧ ∃ a b, s.data.toList = a ++ r.data.toList ++ b ⦄ := by
+  apply triple_of
+  intro h
+  obtain ⟨r, hr, post⟩ := GoM.ok_of_triple (stringsTrimFunc_spec s f) h
+  exact ⟨r, hr, Except.ok.inj (hr.symm.trans (stringsTrimFunc_eq s f h)), post⟩
 
 /-! ## Map -/
 
@@ -521,7 +593,8 @@ theorem length_mapBytes (g : Int32 → Int32) (l : List Int32) : (mapBytes g l).
 
 /-- Go `strings.Map(mapping, s)`: the runes of `s` changed by `mapping`; a
 negative value drops the rune. A real program runs out of memory before the
-length gets to 2^63; the model panics there. -/
+length gets to 2^63; the model panics there. Status: exact under the spec precondition.
+[Go 1.24.11, src/strings/strings.go:528–585](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L528-L585) -/
 def stringsMap (f : Int32 → GoM Int32) (s : GoString) : GoM GoString := do
   let l ← mapRunesM f (s.runes.map (·.2))
   if h : l.length < 2 ^ 63 then pure ⟨l.toArray, by simpa using h⟩
@@ -651,12 +724,23 @@ def fieldsOfSpans (s : GoString) (sp : List (Nat × Nat)) : Slice GoString :=
   else default
 
 /-- Go `strings.FieldsFunc(s, f)`: the parts of `s` between the runes where `f`
-is true, with no empty part. -/
+is true, with no empty part. Status: exact under the spec precondition.
+[Go 1.24.11, src/strings/strings.go:437–479](https://github.com/golang/go/blob/go1.24.11/src/strings/strings.go#L437-L479) -/
 def stringsFieldsFunc (s : GoString) (f : Int32 → GoM Bool) : GoM (Slice GoString) := do
   let sp ← fieldSpansM f s.data.size none (GoString.runesFrom s.data 0)
   pure (fieldsOfSpans s sp)
 
-@[spec] theorem stringsFieldsFunc_spec (s : GoString) (f : Int32 → GoM Bool) :
+/-- The fields in order, with the original bytes even for malformed UTF-8. -/
+def fieldsResult (s : GoString) (p : Int32 → Bool) : Slice GoString :=
+  fieldsOfSpans s (fieldSpans p s.data.size none (GoString.runesFrom s.data 0))
+
+theorem stringsFieldsFunc_eq (s : GoString) (f : Int32 → GoM Bool) (h : ∀ c, (f c).Returns) :
+    stringsFieldsFunc s f = .ok (fieldsResult s (fun c => GoM.valueD (f c) false)) := by
+  unfold stringsFieldsFunc
+  rw [fieldSpansM_ok f _ h]
+  rfl
+
+theorem stringsFieldsFunc_spec (s : GoString) (f : Int32 → GoM Bool) :
     ⦃ ∀ c, (f c).Returns ⦄ stringsFieldsFunc s f
     ⦃ fun r => r.size ≤ s.size ∧
         ∀ i : Int, 0 ≤ i ∧ i < r.size →
@@ -694,6 +778,17 @@ def stringsFieldsFunc (s : GoString) (f : Int32 → GoM Bool) : GoM (Slice GoStr
       · simp only [Slice.size, List.size_toArray, List.length_map]; omega
       · rename_i hn; exact absurd hlt hn
     · exact (mem_iff_at (fieldsOfSpans s S) _).2 ⟨i, ⟨h0, hi⟩, rfl⟩
+
+@[spec] theorem stringsFieldsFunc_exact_spec (s : GoString) (f : Int32 → GoM Bool) :
+    ⦃ ∀ c, (f c).Returns ⦄ stringsFieldsFunc s f
+    ⦃ fun r => r = fieldsResult s (fun c => GoM.valueD (f c) false) ∧
+        r.size ≤ s.size ∧
+        ∀ i : Int, 0 ≤ i ∧ i < r.size →
+          0 < (r.at! i.toNat).size ∧ (r.at! i.toNat).data.toList <:+: s.data.toList ⦄ := by
+  apply triple_of
+  intro h
+  obtain ⟨r, hr, post⟩ := GoM.ok_of_triple (stringsFieldsFunc_spec s f) h
+  exact ⟨r, hr, Except.ok.inj (hr.symm.trans (stringsFieldsFunc_eq s f h)), post⟩
 
 end Std
 

@@ -168,16 +168,16 @@ abbrev Join2.spec : Prop :=
   ∀ (a : GoString) (b : GoString) (sep : GoString),
     ⦃ (((a.size : Int) < 1000000000000) ∧ ((b.size : Int) < 1000000000000)) ∧ ((sep.size : Int) < 1000000000000) ⦄ Join2 a b sep ⦃ fun result => (result.size : Int) = (((a.size : Int) + (sep.size : Int)) + (b.size : Int)) ⦄
 
-/-- `func ToLower(s string) string` (text.go:149) -/
+/-- `func ToLower(s string) string` (text.go:150) -/
 def ToLower (s : GoString) : GoM GoString := do
   return (← Std.stringsToLower s)
 
 /-- The contract of `ToLower`. -/
 abbrev ToLower.spec : Prop :=
   ∀ (s : GoString),
-    ⦃ True ⦄ ToLower s ⦃ fun result => ((s = (default : GoString)) → (result = (default : GoString))) ∧ ((s = (GoString.ofList [72, 84, 84, 80, 83])) → (result = (GoString.ofList [104, 116, 116, 112, 115]))) ∧ (result = (Strings.toLower s)) ⦄
+    ⦃ (s.size : Int) ≤ 1152921504606846976 ⦄ ToLower s ⦃ fun result => ((s = (default : GoString)) → (result = (default : GoString))) ∧ ((s = (GoString.ofList [72, 84, 84, 80, 83])) → (result = (GoString.ofList [104, 116, 116, 112, 115]))) ∧ (result = (Strings.toLower s)) ⦄
 
-/-- `func ParseInt8(s string) (int64, error)` (text.go:159) -/
+/-- `func ParseInt8(s string) (int64, error)` (text.go:160) -/
 def ParseInt8 (s : GoString) : GoM (Int64 × (Option Go2Lean.Err)) := do
   return (← Std.strconvParseInt s 10 8)
 
@@ -186,7 +186,7 @@ abbrev ParseInt8.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ ParseInt8 s ⦃ fun (result0, result1) => ((result1 = none) ↔ ((((0 ≤ (Strconv.decimal s)) ∧ ((Strconv.decimal s) ≤ 127)) ∨ ((((Strings.hasPrefix s (GoString.ofList [43])) = true) ∧ (0 ≤ (Strconv.decimal (Strings.trimPrefix s (GoString.ofList [43]))))) ∧ ((Strconv.decimal (Strings.trimPrefix s (GoString.ofList [43]))) ≤ 127))) ∨ ((((Strings.hasPrefix s (GoString.ofList [45])) = true) ∧ (0 ≤ (Strconv.decimal (Strings.trimPrefix s (GoString.ofList [45]))))) ∧ ((Strconv.decimal (Strings.trimPrefix s (GoString.ofList [45]))) ≤ 128)))) ∧ (((result1 = none) ∧ ((Strings.hasPrefix s (GoString.ofList [45])) = true)) → (result0.toInt = (-(Strconv.decimal (Strings.trimPrefix s (GoString.ofList [45])))))) ∧ (((result1 = none) ∧ (¬ ((Strings.hasPrefix s (GoString.ofList [45])) = true))) → (result0.toInt = (Strconv.decimal (Strings.trimPrefix s (GoString.ofList [43]))))) ∧ (((-128) ≤ result0.toInt) ∧ (result0.toInt ≤ 127)) ⦄
 
-/-- `func ParseInt1(s string) (int64, error)` (text.go:168) -/
+/-- `func ParseInt1(s string) (int64, error)` (text.go:169) -/
 def ParseInt1 (s : GoString) : GoM (Int64 × (Option Go2Lean.Err)) := do
   return (← Std.strconvParseInt s 10 1)
 
@@ -195,7 +195,7 @@ abbrev ParseInt1.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ ParseInt1 s ⦃ fun (result0, result1) => (result1 ≠ none) ∨ (result1 = none) ⦄
 
-/-- `func ParseHex(s string) (int64, error)` (text.go:175) -/
+/-- `func ParseHex(s string) (int64, error)` (text.go:176) -/
 def ParseHex (s : GoString) : GoM (Int64 × (Option Go2Lean.Err)) := do
   return (← Std.strconvParseInt s 16 0)
 
@@ -204,7 +204,7 @@ abbrev ParseHex.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ ParseHex s ⦃ fun (result0, result1) => (result1 ≠ none) ∨ (result1 = none) ⦄
 
-/-- `func Atoi(s string) (int, error)` (text.go:184) -/
+/-- `func Atoi(s string) (int, error)` (text.go:185) -/
 def Atoi (s : GoString) : GoM (Int64 × (Option Go2Lean.Err)) := do
   return (← Std.strconvAtoi s)
 
@@ -213,7 +213,7 @@ abbrev Atoi.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ Atoi s ⦃ fun (result0, result1) => (((0 ≤ (Strconv.decimal s)) ∧ ((Strconv.decimal s) ≤ 9223372036854775807)) → ((result1 = none) ∧ (result0.toInt = (Strconv.decimal s)))) ∧ (((result1 = none) ∧ ((Strings.hasPrefix s (GoString.ofList [45])) = true)) → (result0.toInt = (-(Strconv.decimal (Strings.trimPrefix s (GoString.ofList [45])))))) ∧ (((result1 = none) ∧ (¬ ((Strings.hasPrefix s (GoString.ofList [45])) = true))) → (result0.toInt = (Strconv.decimal (Strings.trimPrefix s (GoString.ofList [43]))))) ⦄
 
-/-- `func Itoa(n int) string` (text.go:192) -/
+/-- `func Itoa(n int) string` (text.go:193) -/
 def Itoa (n : Int64) : GoM GoString := do
   return (← Std.strconvItoa n)
 
@@ -222,7 +222,7 @@ abbrev Itoa.spec : Prop :=
   ∀ (n : Int64),
     ⦃ True ⦄ Itoa n ⦃ fun result => ((n.toInt ≥ 0) → ((Strconv.decimal result) = n.toInt)) ∧ ((n.toInt < 0) → (((Strings.hasPrefix result (GoString.ofList [45])) = true) ∧ ((Strconv.decimal (Strings.trimPrefix result (GoString.ofList [45]))) = (-n.toInt)))) ⦄
 
-/-- `func RoundTrip(n int) (int, error)` (text.go:199) -/
+/-- `func RoundTrip(n int) (int, error)` (text.go:200) -/
 def RoundTrip (n : Int64) : GoM (Int64 × (Option Go2Lean.Err)) := do
   return (← Std.strconvAtoi (← Std.strconvItoa n))
 
@@ -231,7 +231,7 @@ abbrev RoundTrip.spec : Prop :=
   ∀ (n : Int64),
     ⦃ True ⦄ RoundTrip n ⦃ fun (result0, result1) => (result0.toInt = n.toInt) ∧ (result1 = none) ⦄
 
-/-- `func Sprintf(s string, n int, b bool) string` (text.go:209) -/
+/-- `func Sprintf(s string, n int, b bool) string` (text.go:210) -/
 def Sprintf (s : GoString) (n : Int64) (b : Bool) : GoM GoString := do
   return (← Std.fmtSprintf (GoString.ofList [37, 115, 61, 37, 100, 32, 40, 37, 118, 41]) [fmtArg "string" s, fmtArg "int" n, fmtArg "bool" b])
 
@@ -240,7 +240,7 @@ abbrev Sprintf.spec : Prop :=
   ∀ (s : GoString) (n : Int64) (b : Bool),
     ⦃ (s.size : Int) < 1000000000000 ⦄ Sprintf s n b ⦃ fun result => (result.size : Int) ≤ ((s.size : Int) + 36) ⦄
 
-/-- `func Sprint(n int, s string, u uint8) string` (text.go:218) -/
+/-- `func Sprint(n int, s string, u uint8) string` (text.go:219) -/
 def Sprint (n : Int64) (s : GoString) (u : UInt8) : GoM GoString := do
   return (← Std.fmtSprint [fmtArg "int" n, fmtArg "string" s, fmtArg "uint8" u])
 
@@ -249,7 +249,7 @@ abbrev Sprint.spec : Prop :=
   ∀ (n : Int64) (s : GoString) (u : UInt8),
     ⦃ (s.size : Int) < 1000000000000 ⦄ Sprint n s u ⦃ fun result => (result.size : Int) ≤ ((s.size : Int) + 45) ⦄
 
-/-- `func Format(a int8, b int16, c int32, d int64, e uint8, f uint16, g uint32, h uint64, t bool, s string) string` (text.go:227) -/
+/-- `func Format(a int8, b int16, c int32, d int64, e uint8, f uint16, g uint32, h uint64, t bool, s string) string` (text.go:228) -/
 def Format (a : Int8) (b : Int16) (c : Int32) (d : Int64) (e : UInt8) (f : UInt16) (g : UInt32) (h : UInt64) (t : Bool) (s : GoString) : GoM GoString := do
   return (← Std.fmtSprintf (GoString.ofList [37, 100, 32, 37, 118, 124, 37, 100, 44, 37, 118, 59, 37, 100, 32, 37, 100, 37, 118, 32, 37, 118, 32, 37, 116, 37, 37, 37, 115, 32, 37, 118]) [fmtArg "int8" a, fmtArg "int16" b, fmtArg "int32" c, fmtArg "int64" d, fmtArg "uint8" e, fmtArg "uint16" f, fmtArg "uint32" g, fmtArg "uint64" h, fmtArg "bool" t, fmtArg "string" s, fmtArg "string" s])
 
@@ -258,7 +258,7 @@ abbrev Format.spec : Prop :=
   ∀ (a : Int8) (b : Int16) (c : Int32) (d : Int64) (e : UInt8) (f : UInt16) (g : UInt32) (h : UInt64) (t : Bool) (s : GoString),
     ⦃ (s.size : Int) < 1000000000000 ⦄ Format a b c d e f g h t s ⦃ fun result => (result.size : Int) ≤ ((2 * (s.size : Int)) + 230) ⦄
 
-/-- `func FormatOther(n int, s string) string` (text.go:235) -/
+/-- `func FormatOther(n int, s string) string` (text.go:236) -/
 def FormatOther (n : Int64) (s : GoString) : GoM GoString := do
   return (← Std.fmtSprintf (GoString.ofList [37, 113, 32, 37, 120, 32, 37, 53, 100]) [fmtArg "string" s, fmtArg "int" n, fmtArg "int" n])
 
@@ -267,7 +267,7 @@ abbrev FormatOther.spec : Prop :=
   ∀ (n : Int64) (s : GoString),
     ⦃ True ⦄ FormatOther n s ⦃ fun result => (result.size : Int) ≥ 0 ⦄
 
-/-- `func SprintAll(a int8, e uint64, t bool, s string) string` (text.go:244) -/
+/-- `func SprintAll(a int8, e uint64, t bool, s string) string` (text.go:245) -/
 def SprintAll (a : Int8) (e : UInt64) (t : Bool) (s : GoString) : GoM GoString := do
   return (← Std.fmtSprint [fmtArg "int8" a, fmtArg "uint64" e, fmtArg "bool" t, fmtArg "string" s, fmtArg "int8" a, fmtArg "string" s, fmtArg "string" s, fmtArg "bool" t])
 
@@ -276,7 +276,7 @@ abbrev SprintAll.spec : Prop :=
   ∀ (a : Int8) (e : UInt64) (t : Bool) (s : GoString),
     ⦃ (s.size : Int) < 1000000000000 ⦄ SprintAll a e t s ⦃ fun result => (result.size : Int) ≤ ((3 * (s.size : Int)) + 120) ⦄
 
-/-- `func Wrap(s string) error` (text.go:251) -/
+/-- `func Wrap(s string) error` (text.go:252) -/
 def Wrap (s : GoString) : GoM (Option Go2Lean.Err) := do
   let r ← Std.strconvAtoi s
   let err : (Option Go2Lean.Err) := r.2

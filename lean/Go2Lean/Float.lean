@@ -927,6 +927,9 @@ def mathSignbit (x : Float) : GoM Bool := pure ((bits64At 0 x >>> 63) != 0)
 def mathSignbitIO (x : Float) : GoIO Bool := do
   return (bits64At (← World.fresh) x >>> 63) != 0
 
+theorem mathSignbitIO_run (x : Float) (w : World) :
+    (mathSignbitIO x).run w = .ok ((bits64At w.tick x >>> 63) != 0, { tick := w.tick + 1 }) := rfl
+
 @[spec] theorem mathSignbitIO_spec (x : Float) :
     ⦃ fun _ => True ⦄ mathSignbitIO x ⦃ fun r _ => x.isNaN = false → r = floatSignbit x ⦄ := by
   vcgen [mathSignbitIO, World.fresh]
@@ -945,6 +948,9 @@ def mathCopysign (x s : Float) : GoM Float := pure (copySignAt 0 x s)
 
 def mathCopysignIO (x s : Float) : GoIO Float := do
   return copySignAt (← World.fresh) x s
+
+theorem mathCopysignIO_run (x s : Float) (w : World) :
+    (mathCopysignIO x s).run w = .ok (copySignAt w.tick x s, { tick := w.tick + 1 }) := rfl
 
 @[spec] theorem mathCopysignIO_spec (x s : Float) :
     ⦃ fun _ => True ⦄ mathCopysignIO x s ⦃ fun r _ => s.isNaN = false → r = floatCopysign x s ⦄ := by

@@ -360,7 +360,7 @@ def bytesSplitN (s sep : Slice UInt8) (n : GoInt) : GoM (Slice (Slice UInt8)) :=
         r.size ≤ s.size + 1 ∧ (n.toInt = 0 → r.size = 0) ∧
         (0 < n.toInt → sep.size ≠ 0 → 1 ≤ r.size ∧ (r.size : Int) ≤ n.toInt) ⦄ := by
   apply triple_of; intro hp
-  obtain ⟨t, ht, he, -, hl, h0, h1⟩ := GoM.ok_of_triple (stringsSplitN_spec (Bytes.str s) (Bytes.str sep) n) hp
+  obtain ⟨t, ht, he, -, -, -, hl, h0, h1⟩ := GoM.ok_of_triple (stringsSplitN_spec (Bytes.str s) (Bytes.str sep) n) hp
   refine ⟨_, by rw [bytesSplitN, ht]; rfl, ?_⟩
   simp only [Bytes.size_mapSlice]
   exact ⟨by rw [he], hl, h0, h1⟩
@@ -376,7 +376,7 @@ def bytesReplace (s old new : Slice UInt8) (n : GoInt) : GoM (Slice UInt8) :=
         (n.toInt = 0 → r = s) ∧ (Bytes.str old = Bytes.str new → r = s) ∧
         (new.size ≤ old.size → old.size ≠ 0 → r.size ≤ s.size) ⦄ := by
   apply triple_of; intro hp
-  obtain ⟨t, ht, he, h0, h1, h2⟩ := GoM.ok_of_triple (stringsReplace_spec (Bytes.str s) (Bytes.str old) (Bytes.str new) n) hp
+  obtain ⟨t, ht, he, h0, -, h1, h2⟩ := GoM.ok_of_triple (stringsReplace_spec (Bytes.str s) (Bytes.str old) (Bytes.str new) n) hp
   refine ⟨_, by rw [bytesReplace, ht]; rfl, ?_⟩
   exact ⟨by rw [he], fun h => by rw [h0 h]; rfl, fun h => by rw [h1 h]; rfl, h2⟩
 
@@ -390,22 +390,34 @@ def bytesReplaceAll (s old new : Slice UInt8) : GoM (Slice UInt8) :=
     ⦃ fun r => r = GoString.toSlice (Strings.replaceAll (Bytes.str s) (Bytes.str old) (Bytes.str new)) ∧
         (Bytes.str old = Bytes.str new → r = s) ∧ (new.size ≤ old.size → old.size ≠ 0 → r.size ≤ s.size) ⦄ := by
   apply triple_of; intro hp
-  obtain ⟨t, ht, he, h1, h2⟩ := GoM.ok_of_triple (stringsReplaceAll_spec (Bytes.str s) (Bytes.str old) (Bytes.str new)) hp
+  obtain ⟨t, ht, he, -, h1, h2⟩ := GoM.ok_of_triple (stringsReplaceAll_spec (Bytes.str s) (Bytes.str old) (Bytes.str new)) hp
   refine ⟨_, by rw [bytesReplaceAll, ht]; rfl, ?_⟩
   exact ⟨by rw [he], fun h => by rw [h1 h]; rfl, h2⟩
 
-/-- Go `bytes.ToValidUTF8(s, replacement)`: `strings` on the bytes. -/
+/-- Go `bytes.ToValidUTF8(s, replacement)`. Unlike strings, bytes reserves
+capacity even if the input needs no repair. Status: exact.
+[Go 1.24.11, src/bytes/bytes.go:775–800](https://github.com/golang/go/blob/go1.24.11/src/bytes/bytes.go#L775-L800) -/
 def bytesToValidUTF8 (s repl : Slice UInt8) : GoM (Slice UInt8) :=
-  GoString.toSlice <$> stringsToValidUTF8 (Bytes.str s) (Bytes.str repl)
+  if s.size + repl.size ≥ 2 ^ 63 then throw (.panic "makeslice: cap out of range")
+  else GoString.toSlice <$> stringsToValidUTF8 (Bytes.str s) (Bytes.str repl)
+
+theorem bytesToValidUTF8_capacity_overflow (s repl : Slice UInt8)
+    (h : s.size + repl.size ≥ 2 ^ 63) :
+    bytesToValidUTF8 s repl = throw (.panic "makeslice: cap out of range") := by
+  rw [bytesToValidUTF8, if_pos h]
 
 @[spec] theorem bytesToValidUTF8_spec (s repl : Slice UInt8) :
-    ⦃ True ⦄ bytesToValidUTF8 s repl
-    ⦃ fun r => r = GoString.toSlice (Strings.toValidUTF8 (Bytes.str s) (Bytes.str repl)) ∧ (repl.size = 0 → r.size ≤ s.size) ∧
+    ⦃ s.size * (repl.size + 1) < 2 ^ 63 ∨ (s.size < 2 ^ 31 ∧ repl.size < 2 ^ 31) ⦄
+    bytesToValidUTF8 s repl
+    ⦃ fun r => r = GoString.toSlice (Strings.toValidUTF8 (Bytes.str s) (Bytes.str repl)) ∧
+        r.data.toList = Strings.toValidUTF8Bytes s.data repl.data.toList 0 false ∧
+        (repl.size = 0 → r.size ≤ s.size) ∧
         ((∀ j, ∀ hj : j < s.data.size, s.data[j] < 128) → r = s) ⦄ := by
-  apply triple_of; intro _
-  obtain ⟨t, ht, he, h1, h2⟩ := GoM.ok_of_triple (stringsToValidUTF8_spec (Bytes.str s) (Bytes.str repl)) trivial
-  refine ⟨_, by rw [bytesToValidUTF8, ht]; rfl, ?_⟩
-  exact ⟨by rw [he], h1, fun h => by rw [h2 h]; rfl⟩
+  apply triple_of; intro hp
+  have hc : s.size + repl.size < 2 ^ 63 := (repair_size (Bytes.str s) (Bytes.str repl) hp).1
+  obtain ⟨t, ht, he, hd, h1, h2⟩ := GoM.ok_of_triple (stringsToValidUTF8_spec (Bytes.str s) (Bytes.str repl)) hp
+  refine ⟨_, by rw [bytesToValidUTF8, if_neg (Nat.not_le.mpr hc), ht]; rfl, ?_⟩
+  exact ⟨by rw [he], hd, h1, fun h => by rw [h2 h]; rfl⟩
 
 /-- Go `bytes.TrimFunc(s, f)`: `strings` on the bytes. -/
 def bytesTrimFunc (s : Slice UInt8) (f : Int32 → GoM Bool) : GoM (Slice UInt8) :=
@@ -574,7 +586,7 @@ def stringsSplitAfter (s sep : GoString) : GoM (Slice GoString) := afterParts se
         r.size ≤ s.size + 1 ∧ (n.toInt = 0 → r.size = 0) ∧
         (0 < n.toInt → sep.size ≠ 0 → 1 ≤ r.size ∧ (r.size : Int) ≤ n.toInt) ⦄ := by
   apply triple_of; intro hp
-  obtain ⟨t, ht, he, -, hl, h0, h1⟩ := GoM.ok_of_triple (stringsSplitN_spec s sep n) hp
+  obtain ⟨t, ht, he, -, -, -, hl, h0, h1⟩ := GoM.ok_of_triple (stringsSplitN_spec s sep n) hp
   refine ⟨_, by rw [stringsSplitAfterN, ht]; rfl, ?_⟩
   simp only [size_afterParts]
   exact ⟨by rw [he], hl, h0, h1⟩
