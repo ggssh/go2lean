@@ -29,6 +29,9 @@ type depModel struct {
 	why map[string]string
 	// capTaint gives the functions that can reach a reslice (reslice.go).
 	capTaint map[string]bool
+	// heap gives the functions that run in the state of their package
+	// (HeapM Mem: package-level variables that change, or a marked type).
+	heap map[string]bool
 }
 
 // keptNames gives the types and the functions of a translation, by name.
@@ -100,6 +103,12 @@ func (t *translator) depModelOf(obj types.Object) *depModel {
 		return m
 	}
 	m.kept, m.why, m.capTaint = res.kept, res.why, res.capTaint
+	m.heap = map[string]bool{}
+	for fn, h := range dt.heapFuncs {
+		if h {
+			m.heap[funcKey(fn)] = true
+		}
+	}
 	return m
 }
 
@@ -171,4 +180,40 @@ func (t *translator) depLeftOut(at ast.Node, obj types.Object) bool {
 	}
 	t.record(e)
 	return true
+}
+
+// depStateUse records the error for a call of a function of another package
+// that runs in the state of that package (package-level variables that it
+// changes, or the heap of a marked type). The model of the caller has its own
+// state, Mem, and does not carry the state of the other package, so the
+// generated Lean would not build, and a state that is shared by two packages
+// would have no model (issue #134).
+func (t *translator) depStateUse(fn *types.Func) {
+	at := ast.Node(t.cur)
+	if at == nil {
+		at = t.files[0]
+	}
+	found := false
+	ast.Inspect(at, func(n ast.Node) bool {
+		if found {
+			return false
+		}
+		if id, ok := n.(*ast.Ident); ok {
+			if u, ok := t.info.Uses[id].(*types.Func); ok && u.Origin() == fn.Origin() {
+				at, found = id, true
+				return false
+			}
+		}
+		return true
+	})
+	e := &Error{Pos: t.fset.Position(at.Pos()), Kind: Unsupported, Name: "a function of another package that changes the package-level variables of that package",
+		Msg: fmt.Sprintf("unsupported: %s.%s reads or changes package-level variables that a function of package %s changes, or the heap of its marked types (the state of another package is not part of this package's state; Heap.liftPackage will carry it, issue #598)",
+			fn.Pkg().Name(), funcKey(fn.Origin()), fn.Pkg().Path()),
+		Issue: issuePkgState}
+	for _, o := range t.errs {
+		if o.Pos == e.Pos && o.Msg == e.Msg {
+			return
+		}
+	}
+	t.record(e)
 }

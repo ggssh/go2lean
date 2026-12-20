@@ -32,3 +32,17 @@ func TestBufferGrowAcrossPackages(t *testing.T) {
 	}
 	golden.Check(t, dir, gen, err)
 }
+
+// TestPackageStateAcrossPackages translates testdata/pkgstatedep/app, which
+// calls functions of package lib that read and change a package-level
+// variable of lib (issue #134). The state of lib is not a part of the state
+// of app, so each call is an error.
+func TestPackageStateAcrossPackages(t *testing.T) {
+	dir := filepath.Join("testdata", "pkgstatedep", "app")
+	var gen string
+	res, err := Dir(dir, Options{})
+	if err == nil {
+		gen = res.Gen
+	}
+	golden.Check(t, dir, gen, err)
+}

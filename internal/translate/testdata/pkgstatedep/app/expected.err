@@ -1,0 +1,2 @@
+app.go:17:13: unsupported: lib.Inc reads or changes package-level variables that a function of package example.com/pkgstatedep/lib changes, or the heap of its marked types (the state of another package is not part of this package's state; Heap.liftPackage will carry it, issue #598)
+app.go:24:13: unsupported: lib.Count reads or changes package-level variables that a function of package example.com/pkgstatedep/lib changes, or the heap of its marked types (the state of another package is not part of this package's state; Heap.liftPackage will carry it, issue #598)
