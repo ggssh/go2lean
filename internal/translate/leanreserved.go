@@ -27,7 +27,7 @@ var LeanReservedNames = []string{
 	"Bool", "DecidableEq",
 	"False", "Float", "Float32", "Inhabited", "Int", "Int16", "Int32",
 	"Int64", "Int8", "Nat", "Option",
-	"Repr", "String", "Thunk", "True", "UInt16", "UInt32", "UInt64",
+	"Repr", "Thunk", "True", "UInt16", "UInt32", "UInt64",
 	"UInt8", "Unit",
 	// Types of the library.
 	"Err", "ErrType", "GoIO", "GoM", "GoMap", "GoOrdered", "GoString", "HasStore",
@@ -49,7 +49,7 @@ var LeanReservedNames = []string{
 // `Strings.hasPrefix` when there is none, so they are not reserved. The matrix
 // test tries them as Go names, and TestLeanReservedNames accepts them.
 var LeanNamespaceNames = []string{
-	"Bufio", "Bytes", "Conc", "Fs", "GoFunc", "Io", "Path", "Strconv", "Strings",
+	"Bufio", "String", "Bytes", "Conc", "Fs", "GoFunc", "Io", "Path", "Strconv", "Strings",
 	"Std", "Go2Lean", "Lean", "Init", "Heap", "Exists",
 	"Array", "Char", "Decidable", "Eq", "Except", "Fin", "Id", "List", "Nonempty",
 	"Or", "And", "Not", "Prod", "Subtype", "Sum",

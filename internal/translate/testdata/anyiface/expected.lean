@@ -95,22 +95,22 @@ abbrev Rect.Area.spec : Prop :=
     ⦃ True ⦄ Rect.Area r ⦃ fun _ => True ⦄
 
 /-- `func (r Rect) String() string` (input.go:21) -/
-def Rect.String' (r : Rect) : GoM GoString := do
+def Rect.String (r : Rect) : GoM GoString := do
   return GoString.ofList [114, 101, 99, 116]
 
 /-- The contract of `String`. -/
-abbrev Rect.String'.spec : Prop :=
+abbrev Rect.String.spec : Prop :=
   ∀ (r : Rect),
-    ⦃ True ⦄ Rect.String' r ⦃ fun _ => True ⦄
+    ⦃ True ⦄ Rect.String r ⦃ fun _ => True ⦄
 
 /-- `func (n Name) String() string` (input.go:28) -/
-def Name.String' (n : Name) : GoM GoString := do
+def Name.String (n : Name) : GoM GoString := do
   return n
 
 /-- The contract of `String`. -/
-abbrev Name.String'.spec : Prop :=
+abbrev Name.String.spec : Prop :=
   ∀ (n : Name),
-    ⦃ True ⦄ Name.String' n ⦃ fun _ => True ⦄
+    ⦃ True ⦄ Name.String n ⦃ fun _ => True ⦄
 
 /-- The dispatch of `Shape.Area` to the implementations. -/
 @[spec] def Shape.Area (x : Shape) : GoM Int64 :=
