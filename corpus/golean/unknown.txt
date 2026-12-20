@@ -1,0 +1,15 @@
+# Programs of OathTech/golean at d2f88c7a with no different result, and some results that the model does not know (status agree-unknown of scripts/golean-corpus.sh --update). They are not in pass.txt: part of what they print is not compared. Each must stay agree or agree-unknown.
+builtins/float-bits/canonical-nan-refused
+builtins/float-bits/float32
+builtins/float-bits/nan-arith-payload-refused
+builtins/float-bits/nan-semantics
+builtins/float-bits/neg-canonical-refused
+fmt/siblings-1211-fprint-method-routes
+fmt/sweep-s21-alone-errorf
+fmt/sweep-s21-alone-fprint
+fmt/sweep-s21-alone-fprintf
+fmt/sweep-s21-alone-sprint
+fmt/sweep-s21-alone-sprintf
+strconv/sweep-s11-width
+strings/sweep-s27-bytes
+strings/sweep-s27-strings

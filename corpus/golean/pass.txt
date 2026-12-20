@@ -8,6 +8,8 @@ arrays/array-zero
 arrays/arrays
 arrays/defined-array-receiver
 arrays/keyed-literal-sparse
+arrays/materialization-budget-admitted
+arrays/materialization-budget-make
 arrays/nested-arrays
 arrays/nested-copy-value
 arrays/nil-pointer-len-cap
@@ -19,7 +21,6 @@ bools/zero-value
 builtins/append-defined-byte-slice-string
 builtins/float-bits/frombits-arith
 builtins/float-bits/literals-and-zero
-builtins/float-bits/neg-canonical-refused
 builtins/float-bits/widening
 builtins/len-cap-array-pointer
 builtins/make-map-hint
@@ -95,12 +96,6 @@ floats/to-int-out-of-range
 floats/to-int-truncation
 floats/to-uint-truncation
 floats/typed-constant-adaptation
-fmt/siblings-1211-fprint-method-routes
-fmt/sweep-s21-alone-errorf
-fmt/sweep-s21-alone-fprint
-fmt/sweep-s21-alone-fprintf
-fmt/sweep-s21-alone-sprint
-fmt/sweep-s21-alone-sprintf
 functions/bare-call-discard-result
 functions/closure-param-shadows-capture
 functions/function-reassign
@@ -129,6 +124,7 @@ imported-goose/semantics/first-class-function
 imported-goose/semantics/int-conversions
 imported-goose/semantics/interfaces
 imported-goose/semantics/lock
+imported-goose/semantics/maps
 imported-goose/semantics/multiple-assign
 imported-goose/semantics/multiple-return
 imported-goose/semantics/operations
@@ -164,9 +160,16 @@ init/global-shared-mutation
 init/global-zero-before-init
 init/init-sees-var-values
 init/multiple-init-order
+init/package-init-order
 interfaces/assert-error-satisfaction
 interfaces/assert-imported-interface
 interfaces/call-assign-boxing
+interfaces/embedded-interface
+interfaces/embedded-interface-duplicate-method
+interfaces/method-set-signature-mismatch
+interfaces/method-set-variadic-mismatch
+interfaces/type-assert-interface
+interfaces/type-assert-interface-panic
 interfaces/type-assertions
 interfaces/type-switch-default-binding
 interfaces/type-switch-dynamic
@@ -232,10 +235,14 @@ maps/nil-read-value-types
 maps/nil-value-comma-ok
 maps/overwrite
 maps/struct-key
+maps/tuple-assign-key-eval
+maps/tuple-rhs-before-target-write
+maps/tuple-swap-values
 methods/defined-int-receiver
 methods/interface-dispatch
 methods/method-value-copy
 methods/multi-return-method
+methods/nil-value-receiver-method-value
 methods/pointer-auto-address
 methods/pointer-receiver-slice-element
 methods/same-name-method-closures
@@ -248,6 +255,8 @@ multi-assign/repeated-variable-write
 multi-assign/rhs-before-writes
 multi-assign/siblings-1211-unseq-blank-const
 multi-assign/siblings-1211-unseq-blank-int-const-control
+multi-assign/target-eval-before-call
+multi-assign/tuple-assign-order
 native-smoke/arith
 native-smoke/maprange
 native-smoke/method
@@ -270,6 +279,7 @@ noodler/frontier/switch-init-tuple
 noodler/frontier/type-switch-guard-call
 noodler/frontier2/array-of-funcs-indexed-call
 noodler/frontier2/nil-func-field-call
+noodler/frontier2/nil-interface-from-map-call
 noodler/strconv-formatint
 panic-recover/panic-bool-abort
 panic-recover/panic-int-abort
@@ -300,6 +310,7 @@ range/range-string-index-only
 range/range-struct-copy
 range/sweep-s10-zero-len-array
 returns/early-return-named
+returns/multi-result-assign-order
 returns/multi-result-assignment
 returns/multi-result-blank-forward
 returns/multi-result-forward
@@ -356,7 +367,6 @@ spec-examples-stmt/if-simple
 spec-examples-stmt/method-value-two-forms
 spec-examples-stmt/representability
 spec-examples-stmt/string-concat
-strconv/sweep-s11-width
 strings/byte-slice-to-string-copy
 strings/defined-slice-string-conversion
 strings/literal-edge
@@ -386,11 +396,9 @@ strings/string-slice
 strings/string-slice-bounds
 strings/string-slice-low-high-panic
 strings/string-to-rune-copy
-strings/sweep-s27-bytes
 strings/sweep-s27-literals
 strings/sweep-s27-source-bom
 strings/sweep-s27-source-crlf
-strings/sweep-s27-strings
 structs/comparable
 structs/copy-value
 structs/field-incdec

@@ -14,7 +14,9 @@
 #   3. runs go2lean run-diff: it translates the package, runs each function
 #      (the helpers and the tests) in Go and in the Lean model on the same
 #      inputs, and compares the results;
-#   4. sorts the file into agree, differ (a candidate unsound translation, to
+#   4. sorts the file into agree, agree-unknown (no call differs, but some
+#      results are of an opaque model and were not compared: issue #424),
+#      differ (a candidate unsound translation, to
 #      check by hand) or not translated (the first line of the message).
 # The result of each file is a line "file<TAB>status<TAB>detail" in
 # $GOOSE_OUT/results.tsv. With --update, the files that agree are listed in
@@ -68,7 +70,11 @@ if [ "${1:-}" = "--one" ]; then
 		printf '%s\tnot translated\t%s: %s\n' "$name" "$gostatus" "$(grep -m1 -E 'gives false|FAIL|error|\.go:' "$log.go" | cut -c1-150)"
 	elif [ "$status" -eq 0 ] && echo "$first" | grep -q ', 0 with different results$'; then
 		printf '%s\tagree\t%s\n' "$name" "${first#*: }"
-	elif echo "$first" | grep -q '^\.: [0-9]* calls, [0-9]* with different results$'; then
+	elif [ "$status" -eq 0 ] && echo "$first" | grep -q ', 0 with different results, [0-9]* with a result that the model does not know$'; then
+		# No call differs, but some results are of a model that is opaque (a
+		# placeholder) and were not compared: not "agree" (issue #424).
+		printf '%s\tagree-unknown\t%s\n' "$name" "${first#*: }"
+	elif echo "$first" | grep -q '^\.: [0-9]* calls, [0-9]* with different results\(, [0-9]* with a result that the model does not know\)\?$'; then
 		printf '%s\tdiffer\t%s\n' "$name" "${first#*: }"
 	elif [ "$status" -eq 124 ]; then
 		printf '%s\tnot translated\ttimeout\n' "$name"
