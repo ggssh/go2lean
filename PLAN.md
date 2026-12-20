@@ -186,7 +186,14 @@ Order of work:
 | C. Heap | pointers, pointer receivers, slice aliasing, `new`, `make`, closures, `defer` |
 | D. Abstraction | interfaces, generics, embedded structs, packages and imports, standard library models (`sort`, `strings`, `math/bits`, `errors`) |
 | E. Concurrency | goroutines, channels, `select`, `sync.Mutex`, `sync.WaitGroup`, `context` |
-| Not planned | `unsafe`, cgo, reflection, assembly, data races as defined behaviour |
+| Limited reflection | read-only type metadata for known builtins and unnamed composites (#618, #620) |
+| Not planned | `unsafe`, cgo, general reflection, assembly, data races as defined behaviour |
+
+Decided: keep the standard library GA target at 80% of the same survey (#255).
+The limited reflection scope allows type and kind queries only when the
+translator can preserve evaluation of the operand and identify its dynamic
+type. Reject uses that require general reflection. See
+[the supported observations](docs/reflect.md).
 
 Stage C is the difficult one. Slices share memory, thus a write through one slice changes a different slice.
 Plan: stages A and B use value semantics and the tool rejects code where aliasing is visible.
