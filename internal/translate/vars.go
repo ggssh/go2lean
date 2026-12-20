@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"sort"
 	"strings"
 )
 
@@ -125,7 +126,43 @@ func (t *translator) pkgVars(decls []*ast.GenDecl, funcs []*ast.FuncDecl, inits 
 			out = append(out, vs)
 		}
 	}
+	t.sortByInitOrder(out)
 	return out
+}
+
+// sortByInitOrder puts the variables in the order that Go initialises them
+// (issue #344): a variable after the ones that its value uses, and the others
+// in the order of the source. The model is a list of definitions, and Lean
+// reads a name only after its definition.
+func (t *translator) sortByInitOrder(specs []*ast.ValueSpec) {
+	rank := map[types.Object]int{}
+	for i, init := range t.info.InitOrder {
+		for _, v := range init.Lhs {
+			rank[v] = i
+		}
+	}
+	key := func(vs *ast.ValueSpec) int {
+		k := -1
+		for _, n := range vs.Names {
+			if r, ok := rank[t.info.Defs[n]]; ok && (k < 0 || r < k) {
+				k = r
+			}
+		}
+		return k
+	}
+	// A variable with no value keeps its place: only the others move.
+	var slots []int
+	var moved []*ast.ValueSpec
+	for i, vs := range specs {
+		if key(vs) >= 0 {
+			slots = append(slots, i)
+			moved = append(moved, vs)
+		}
+	}
+	sort.SliceStable(moved, func(i, j int) bool { return key(moved[i]) < key(moved[j]) })
+	for k, i := range slots {
+		specs[i] = moved[k]
+	}
 }
 
 // writtenVars gives the variables that are the root of a place that body

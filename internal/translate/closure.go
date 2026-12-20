@@ -458,6 +458,14 @@ func (f *funcCtx) methodValue(e *ast.SelectorExpr, sel *types.Selection) string 
 		x = f.deref(x)
 	}
 	call := t.funcLeanName(fn) + " " + atom(x)
+	if sig.Params().Len() == 0 && strings.Contains(x, "←") {
+		// x runs an action (a read through a pointer, which panics if the
+		// pointer is nil: Go panics when the method value is made, issue
+		// #345). Lean lifts the action to the statement only outside a
+		// binder, so the function takes the value as an argument.
+		r := f.tmp("recv")
+		return "((fun " + r + " => (fun (_ : Unit) => " + t.funcLeanName(fn) + " " + r + ")) " + atom(x) + ")"
+	}
 	if sig.Params().Len() == 0 {
 		return "(fun (_ : Unit) => " + call + ")"
 	}

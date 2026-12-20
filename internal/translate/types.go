@@ -128,6 +128,9 @@ func (t *translator) leanType(ty types.Type, at ast.Node) string {
 		if isFloat(ty.Key()) {
 			return t.unsupported(at, "a map with float keys (NaN is not equal to itself, so the model of a map cannot look a key up)")
 		}
+		if keyHasInterface(ty.Key(), map[types.Type]bool{}) {
+			return t.unsupported(at, "a map with an interface key (any, error or another interface), or a key that holds one (issue #340): Go compares the dynamic types and values, and panics for a key that cannot be hashed, and the model of a map needs an equality of the keys that the sum types of go2lean do not have")
+		}
 		switch ty.Elem().Underlying().(type) {
 		case *types.Slice, *types.Map, *types.Pointer:
 			if isHeapPtr(ty.Elem()) {
@@ -451,4 +454,29 @@ func (t *translator) noFuncIn(elem types.Type, at ast.Node, what string) {
 	if _, ok := elem.Underlying().(*types.Signature); ok {
 		t.unsupported(at, "a function value in "+what+" (function values are permitted as parameters, results, variables, fields of structs, and elements of slices, arrays and maps)")
 	}
+}
+
+// keyHasInterface tells if a map key type is an interface, or an array or a
+// struct that holds one.
+func keyHasInterface(ty types.Type, seen map[types.Type]bool) bool {
+	if seen[ty] {
+		return false
+	}
+	seen[ty] = true
+	if _, ok := ty.(*types.TypeParam); ok {
+		return false
+	}
+	switch u := ty.Underlying().(type) {
+	case *types.Interface:
+		return true
+	case *types.Array:
+		return keyHasInterface(u.Elem(), seen)
+	case *types.Struct:
+		for i := 0; i < u.NumFields(); i++ {
+			if keyHasInterface(u.Field(i).Type(), seen) {
+				return true
+			}
+		}
+	}
+	return false
 }
