@@ -48,3 +48,17 @@ func TestRequireTargetGo(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+// TestDynamicRegexpWarns: a package with regexp.Compile of a pattern that is
+// not a constant gets the warning of run-diff, and -require-target-go refuses
+// it, on a Go with another Unicode version (#561).
+func TestDynamicRegexpWarns(t *testing.T) {
+	tc := translate.FindToolchain(".")
+	if tc.Matches() {
+		t.Skipf("this go is %s: the target", tc.Describe())
+	}
+	_, err := Run("../translate/testdata/dynregexp", Options{RequireTargetGo: true})
+	if err == nil || !strings.Contains(err.Error(), "Std.regexpCompile") {
+		t.Fatalf("got %v", err)
+	}
+}

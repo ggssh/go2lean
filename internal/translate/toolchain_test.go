@@ -83,3 +83,19 @@ func TestInventoryUnicodeModelsListed(t *testing.T) {
 		t.Error("no Unicode model in the inventory: did its format change?")
 	}
 }
+
+// TestDynamicRegexpIsUnicodeSensitive: regexp.Compile of a pattern that is
+// not a constant is parsed by the model, with the Unicode 17 tables (\p{C}
+// on U+0378 differs between Go 1.24 and 1.27), so it gets the note (#561).
+func TestDynamicRegexpIsUnicodeSensitive(t *testing.T) {
+	res, err := Dir("testdata/dynregexp", Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(res.Unicode, " ") != "Std.regexpCompile" {
+		t.Fatalf("Unicode = %v", res.Unicode)
+	}
+	if !strings.Contains(res.Gen, "-- Unicode: this model assumes the Unicode "+TargetUnicode) {
+		t.Fatalf("no note in the generated file:\n%s", res.Gen[:300])
+	}
+}

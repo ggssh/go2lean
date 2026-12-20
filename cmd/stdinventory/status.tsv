@@ -421,9 +421,9 @@ path/filepath.IsAbs	modelled	exact	Path.lean:pathIsAbs	Unix only, leading slash 
 path/filepath.Join	modelled	exact	Path.lean:filepathJoin	Unix only, own dispatch apart from path.Join, panics on strings.Join length overflow
 path/filepath.Split	modelled	exact	Path.lean:pathSplit	Unix only, splits after last slash, retaining directory separator
 path/filepath.ToSlash	modelled	exact	Path.lean:filepathSlash	Unix only, native separator is already slash
-regexp.Compile	modelled	assumption	Regexp.lean:regexpCompile	Supported syntax up to 1000 bytes, compile errors omit pattern fragment
-regexp.MatchString	modelled	assumption	Regexp.lean:regexpMatchStringPat	Supported syntax up to 1000 bytes, bounded matcher and abbreviated compile errors
-regexp.MustCompile	modelled	assumption	Regexp.lean:regexpMustCompile	Supported syntax up to 1000 bytes, additional patterns may be rejected
+regexp.Compile	modelled	assumption	Regexp.lean:regexpCompile	Supported syntax up to 1000 bytes, compile errors omit pattern fragment, Unicode 17 tables for classes and names (Go 1.24 differs)
+regexp.MatchString	modelled	assumption	Regexp.lean:regexpMatchStringPat	Supported syntax up to 1000 bytes, bounded matcher and abbreviated compile errors, Unicode 17 tables for classes and names (Go 1.24 differs)
+regexp.MustCompile	modelled	assumption	Regexp.lean:regexpMustCompile	Supported syntax up to 1000 bytes, additional patterns may be rejected, Unicode 17 tables for classes and names (Go 1.24 differs)
 regexp.QuoteMeta	modelled	exact	Regexp.lean:regexpQuoteMeta	Backslash escapes Go regexp metacharacters within string size limit
 regexp.Regexp	modelled	assumption	Regexp.lean:Regexp	Supported syntax up to 1000 bytes, additional patterns may be rejected
 regexp.Regexp.Find	not yet	unreviewed	RegexpBytes.lean:regexpFind	Library helper only, dispatch pending (#545)

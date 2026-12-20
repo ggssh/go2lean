@@ -32,6 +32,10 @@ var unicodeUseRE = regexp.MustCompile(
 		`|\bStd\.(?:strings|bytes)(?:ToLower|ToUpper|ToTitle|Title|EqualFold)\b` +
 		`|\bStd\.strconv\w*(?:Quote|IsPrint|IsGraphic)\w*` +
 		`|\bStd\.regexp(?:Replace|Expand)\w*` + // names in templates are Unicode letters
+		// The parser: a pattern with \p{C} or a category name is accepted and
+		// matched by the tables of the Go that runs it, for a constant or a
+		// nonconstant pattern (#561).
+		`|\bStd\.regexp(?:Compile|MustCompile|MatchStringPat)\b` +
 		// The error texts quote the input with strconv.Quote, which asks
 		// IsPrint (#481 of Codex: strconv, fmt.Errorf %q, net/url errors).
 		`|\bStd\.strconv(?:ParseInt|ParseUint|ParseFloat|ParseBool|Atoi|Unquote\w*)\b` +
