@@ -26,7 +26,7 @@ input.go:41:31: unsupported: make of net.IPMask
     The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
 input.go:45:2: unsupported: copy into a net.IP or net.IPMask (a write to a slice that the result of To4 can share)
     The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
-input.go:45:2: unsupported: this call of a function value (go2lean translates a call of a variable, of a function literal and of the result of a call)
+input.go:45:2: unsupported: copy to a value of the type net.IP of the standard library (its model is read-only)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:48:33: unsupported: the address of a net.IP, net.IPMask or net.IPNet
     The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)

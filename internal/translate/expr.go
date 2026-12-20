@@ -806,6 +806,9 @@ func (f *funcCtx) callTerm(c *ast.CallExpr) string {
 		}
 		return s
 	}
+	if isBuiltinCall(t.info, c, "copy") && len(c.Args) == 2 {
+		return f.copyTerm(c)
+	}
 	fn := t.calledFunc(c)
 	if fn == nil {
 		if it, m := t.ifaceCall(c); it != nil {
@@ -1440,4 +1443,27 @@ func netInterfaceField(name string) string {
 		return "mtu"
 	}
 	return strings.ToLower(name[:1]) + name[1:]
+}
+
+// copyTerm translates copy(dst, src): Slice.copyInto gives the count and the new
+// dst, which callWithWriteBack takes back. src can be a string. The translator
+// permits it where no other slice shares the memory of dst: the checks of
+// writes to a slice (checkAliasing, checkBorrows) apply to dst, and a slice
+// expression in src is an error in a function that writes a slice.
+func (f *funcCtx) copyTerm(c *ast.CallExpr) string {
+	t := f.t
+	dst := t.typeOf(c.Args[0])
+	if n, ok := types.Unalias(dst).(*types.Named); ok && n.Obj().Pkg() != nil && isStdPath(n.Obj().Pkg().Path()) {
+		// net.IP and the other slices of the standard library have a model that
+		// the program only reads.
+		return t.unsupported(c, "copy to a value of the type "+types.TypeString(dst, t.qualifier)+" of the standard library (its model is read-only)")
+	}
+	if _, ok := dst.Underlying().(*types.Slice); !ok {
+		return t.unsupported(c, "copy to a value that is not a slice")
+	}
+	src := f.value(c.Args[1])
+	if isString(t.typeOf(c.Args[1])) {
+		src = "(GoString.toSlice " + atom(src) + ")"
+	}
+	return "Go2Lean.Slice.copyInto " + atom(f.value(c.Args[0])) + " " + atom(src)
 }

@@ -18,7 +18,7 @@ Work from the top of this list, in your areas (AGENTS.md). Skip an item that has
    - The rest of step 2: `context`, `time.After`, `sync.RWMutex`.
    - Step 6: liveness with fairness, and the three open questions of section 7 of the plan.
    - A port of one of Alex's real TLA+ specs, as the review that the plan asks for after step 3.
-   - The small parts of step 4 that are left: `range` over a map, `copy`, `append(a, b...)`, `cap`, value receivers, and variables of the package as cells (#134).
+   - The small parts of step 4 that are left: `range` over a map, `append(a, b...)`, `cap`, value receivers, and variables of the package as cells (#134).
 
 When a step is done, or the order changes, update this list in the same PR.
 

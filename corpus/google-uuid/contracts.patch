@@ -68,7 +68,7 @@ index c351129..991b87a 100644
  	return int(binary.BigEndian.Uint16(uuid[8:10])) & 0x3fff
  }
 diff --git a/uuid.go b/uuid.go
-index 5232b48..b4f4659 100644
+index 5232b48..531ba0b 100644
 --- a/uuid.go
 +++ b/uuid.go
 @@ -65,6 +65,8 @@ func IsInvalidLengthError(err error) bool {
@@ -176,7 +176,17 @@ index 5232b48..b4f4659 100644
  func (uuid UUID) String() string {
  	var buf [36]byte
  	encodeHex(buf[:], uuid)
-@@ -256,6 +277,9 @@ func (uuid UUID) URN() string {
+@@ -249,6 +270,9 @@ func (uuid UUID) String() string {
+ 
+ // URN returns the RFC 2141 URN form of uuid,
+ // urn:uuid:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx,  or "" if uuid is invalid.
++//
++//lean:requires len(uuid) == 16
++//lean:ensures len(result) == 45
+ func (uuid UUID) URN() string {
+ 	var buf [36 + 9]byte
+ 	copy(buf[:], "urn:uuid:")
+@@ -256,6 +280,9 @@ func (uuid UUID) URN() string {
  	return string(buf[:])
  }
  
@@ -186,7 +196,7 @@ index 5232b48..b4f4659 100644
  func encodeHex(dst []byte, uuid UUID) {
  	hex.Encode(dst, uuid[:4])
  	dst[8] = '-'
-@@ -269,6 +293,8 @@ func encodeHex(dst []byte, uuid UUID) {
+@@ -269,6 +296,8 @@ func encodeHex(dst []byte, uuid UUID) {
  }
  
  // Variant returns the variant encoded in uuid.
@@ -195,7 +205,7 @@ index 5232b48..b4f4659 100644
  func (uuid UUID) Variant() Variant {
  	switch {
  	case (uuid[8] & 0xc0) == 0x80:
-@@ -283,6 +309,8 @@ func (uuid UUID) Variant() Variant {
+@@ -283,6 +312,8 @@ func (uuid UUID) Variant() Variant {
  }
  
  // Version returns the version of uuid.
@@ -204,7 +214,7 @@ index 5232b48..b4f4659 100644
  func (uuid UUID) Version() Version {
  	return Version(uuid[6] >> 4)
  }
-@@ -356,8 +384,11 @@ func DisableRandPool() {
+@@ -356,8 +387,11 @@ func DisableRandPool() {
  type UUIDs []UUID
  
  // Strings returns a string slice containing the string form of each UUID in uuids.
@@ -217,10 +227,15 @@ index 5232b48..b4f4659 100644
  		uuidStrs[i] = uuid.String()
  	}
 diff --git a/version4.go b/version4.go
+index 7697802..025fb9d 100644
 --- a/version4.go
 +++ b/version4.go
-@@ -46,2 +46,4 @@
+@@ -44,6 +44,8 @@ func NewRandom() (UUID, error) {
+ }
+ 
  // NewRandomFromReader returns a UUID based on bytes read from a given io.Reader.
 +//
 +//lean:may_panic
  func NewRandomFromReader(r io.Reader) (UUID, error) {
+ 	var uuid UUID
+ 	_, err := io.ReadFull(r, uuid[:])

@@ -171,6 +171,33 @@ theorem splice_extract [Inhabited α] (a : Slice α) (lo hi : GoInt)
     simp only [size, Array.size_extract, true_and] at *
     omega
 
+/-- Go `copy(dst, src)`: the number of elements copied, `min (len dst) (len src)`,
+and the new `dst`: its first elements are the first elements of `src`. `src` is a
+value, so an overlap of the two slices (`copy(a[1:], a)`) gives what Go's
+memmove gives; the translator permits `copy` only where no other slice shares
+the memory of `dst`. -/
+def copyInto [Inhabited α] (dst src : Slice α) : GoM (Int64 × Slice α) :=
+  pure (Int64.ofNat (min dst.size src.size),
+    ⟨dst.data.mapIdx fun k x => if k < min dst.size src.size then src.at! k else x, by
+      have := dst.size_lt
+      simp only [Array.size_mapIdx]; exact this⟩)
+
+@[spec] theorem copyInto_spec [Inhabited α] (dst src : Slice α) :
+    ⦃ True ⦄ dst.copyInto src
+    ⦃ fun r => r.2.size = dst.size ∧ r.1.toInt = ((min dst.size src.size : Nat) : Int) ∧
+        ∀ k : Nat, k < dst.size →
+          r.2.at! k = if k < src.size then src.at! k else dst.at! k ⦄ := by
+  vcgen [copyInto]
+  case vc1 => simp
+  case vc2 =>
+    have h1 := dst.size_lt
+    have h2 : min dst.data.size src.data.size < 2 ^ 63 := by omega
+    simp
+    apply Int.bmod_eq_of_le <;> simp [Int64.size] <;> omega
+  case vc3 k hk =>
+    simp [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, Array.getElem?_mapIdx, Array.getElem?_eq_getElem hk]
+    split <;> split <;> simp_all <;> omega
+
 end Slice
 
 namespace GoString

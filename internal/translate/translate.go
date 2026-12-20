@@ -1440,6 +1440,13 @@ func (t *translator) findInOut(funcs []*ast.FuncDecl) {
 								written[t.info.Uses[root]] = true
 							}
 						}
+						if isBuiltinCall(t.info, n, "copy") {
+							// copy(dst, src) writes dst: the variable, a part of it
+							// (dst[i:]) or a field.
+							if id, _ := t.placeRoot(n.Args[0]); id != nil {
+								written[t.info.Uses[id]] = true
+							}
+						}
 					}
 					if place, _ := t.acquireHavoc(n); place != nil {
 						// s.mu.Lock() and s.ready.Load() make *s unknown: they

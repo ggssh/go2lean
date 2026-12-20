@@ -650,6 +650,9 @@ func (f *funcCtx) findMutable() {
 			if id, ok := ast.Unparen(s.Fun).(*ast.Ident); ok && id.Name == "delete" && len(s.Args) > 0 {
 				mark(s.Args[0])
 			}
+			if isBuiltinCall(f.t.info, s, "copy") && len(s.Args) == 2 {
+				mark(s.Args[0]) // copy(dst, src) gives the new dst
+			}
 			// errors.As(err, &v) writes v.
 			if isPkgFunc(f.t.info, s, "errors", "As") && len(s.Args) == 2 {
 				if u, ok := ast.Unparen(s.Args[1]).(*ast.UnaryExpr); ok && u.Op == token.AND {
@@ -1458,6 +1461,11 @@ func (t *translator) inoutArgs(call *ast.CallExpr) []ast.Expr {
 			return []ast.Expr{op.recv, op.also}
 		}
 		return []ast.Expr{op.recv}
+	}
+	if isBuiltinCall(t.info, call, "copy") && len(call.Args) == 2 {
+		// copy(dst, src) writes dst (its first argument): the model gives the
+		// new dst after the count (Slice.copyInto).
+		return []ast.Expr{call.Args[0]}
 	}
 	callee := t.calledFunc(call)
 	if callee == nil {
@@ -2864,6 +2872,9 @@ func isNewPtr(info *types.Info, e ast.Expr) bool {
 
 // resultCount gives the number of results of the function that a call calls.
 func (t *translator) resultCount(call *ast.CallExpr) int {
+	if isBuiltinCall(t.info, call, "copy") {
+		return 1
+	}
 	if callee := t.calledFunc(call); callee != nil {
 		return callee.Type().(*types.Signature).Results().Len()
 	}
