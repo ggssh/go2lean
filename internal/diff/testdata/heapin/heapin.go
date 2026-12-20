@@ -31,17 +31,75 @@ type Counter struct {
 	Hist []int
 }
 
-// Reg holds a slice of pointers, which the test cannot make: its functions
-// are skipped, with the reason.
+// Reg holds an owned slice of pointers to nodes. The test makes its nodes:
+// nil elements, a node twice in the slice (identity), and a node that is also
+// the tail of another.
 //
 //lean:heap
 type Reg struct {
 	Items []*Node
 }
 
+// Fixed holds two pointers in an array, which the test cannot make: its
+// functions are skipped, with the reason.
+//
+//lean:heap
+type Fixed struct {
+	Pair [2]*Node
+}
+
+// Peek tells if the first pointer of the array is nil.
+func Peek(f *Fixed) bool {
+	return f.Pair[0] == nil
+}
+
 // Count is the number of items of a register.
 func Count(r *Reg) int {
 	return len(r.Items)
+}
+
+// First gives the first item of a register, or nil.
+func First(r *Reg) *Node {
+	if len(r.Items) == 0 {
+		return nil
+	}
+	return r.Items[0]
+}
+
+// Twice tells if the first two items are one node. The contract is false when
+// they are: the identity of the nodes is kept in the slice.
+//
+//lean:requires r != nil
+//lean:ensures !result
+func Twice(r *Reg) bool {
+	return len(r.Items) >= 2 && r.Items[0] == r.Items[1]
+}
+
+// Total adds the values of the items that are not nil. A node that the slice
+// holds twice is added twice.
+func Total(r *Reg) int {
+	s := 0
+	for _, n := range r.Items {
+		if n != nil {
+			s += n.Val
+		}
+	}
+	return s
+}
+
+// SetItems sets the value of each item. A node that the slice holds twice, or
+// that is the tail of another item, is written through each name.
+func SetItems(r *Reg, v int) {
+	for _, n := range r.Items {
+		if n != nil {
+			n.Val = v
+		}
+	}
+}
+
+// Add puts a node after the items of a register.
+func Add(r *Reg, n *Node) {
+	r.Items = append(r.Items, n)
 }
 
 // Bump adds one to the counter and keeps the old value in its history. The

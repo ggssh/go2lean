@@ -28,15 +28,15 @@ func TestHeapInputs(t *testing.T) {
 	for _, m := range rep.Mismatches {
 		t.Errorf("%s: Go %s, Lean %s", m.Call, m.Go, m.Lean)
 	}
-	// Only the function with a slice of pointers in its type is skipped, and
-	// the report says why.
-	if len(rep.Skipped) != 1 || rep.Skipped[0] != "Count" {
-		t.Errorf("skipped %v, want [Count]", rep.Skipped)
+	// Only the function with an array of pointers in its type is skipped, and
+	// the report says why. The register with a slice of pointers (Reg) runs.
+	if len(rep.Skipped) != 1 || rep.Skipped[0] != "Peek" {
+		t.Errorf("skipped %v, want [Peek]", rep.Skipped)
 	}
 	var out bytes.Buffer
 	rep.Print(&out, "heapin")
-	if !strings.Contains(out.String(), "skipped Count: the test cannot make a heap for its pointers: the field Items of Reg is []*Node") {
-		t.Errorf("the report does not say why Count is skipped:\n%s", &out)
+	if !strings.Contains(out.String(), "skipped Peek: the test cannot make a heap for its pointers: the field Pair of Fixed is [2]*Node") {
+		t.Errorf("the report does not say why Peek is skipped:\n%s", &out)
 	}
 	t.Logf("%d calls, skipped %v", rep.Calls, rep.Skipped)
 }
@@ -80,10 +80,10 @@ func TestHeapInputsShape(t *testing.T) {
 	testPkgMu.Lock()
 	calls, skipped, reasons := makeCalls(res, Options{Cases: 60, Seed: 1}, "")
 	testPkgMu.Unlock()
-	if len(skipped) != 1 || skipped[0] != "Count" || !strings.Contains(reasons["Count"], "Items") {
+	if len(skipped) != 1 || skipped[0] != "Peek" || !strings.Contains(reasons["Peek"], "Pair") {
 		t.Errorf("skipped %v %v", skipped, reasons)
 	}
-	var nilArgs, aliases, shared int
+	var nilArgs, aliases, shared, sliceCells, nilElems, dupElems int
 	for _, c := range calls {
 		if c.scn == nil {
 			continue
@@ -91,14 +91,30 @@ func TestHeapInputsShape(t *testing.T) {
 		points := map[int]int{} // the number of pointers to each cell
 		for i, cell := range c.scn.cells {
 			for _, f := range cell.fields {
-				if !f.ptr {
+				refs := []int{f.ref}
+				switch {
+				case f.slice:
+					refs = f.elems
+					sliceCells++
+					elemsSeen := map[int]bool{}
+					for _, e := range f.elems {
+						if e < 0 {
+							nilElems++
+						} else if elemsSeen[e] {
+							dupElems++
+						}
+						elemsSeen[e] = true
+					}
+				case !f.ptr:
 					continue
 				}
-				if f.ref >= i {
-					t.Fatalf("%s: cell %d points to cell %d, which is not before it", callString(c.fn, c.args), i, f.ref)
-				}
-				if f.ref >= 0 {
-					points[f.ref]++
+				for _, ref := range refs {
+					if ref >= i {
+						t.Fatalf("%s: cell %d points to cell %d, which is not before it", callString(c.fn, c.args), i, ref)
+					}
+					if ref >= 0 {
+						points[ref]++
+					}
 				}
 			}
 		}
@@ -126,6 +142,10 @@ func TestHeapInputsShape(t *testing.T) {
 		}
 	}
 	t.Logf("%d calls: %d nil arguments, %d aliased arguments, %d heaps with a node that two pointers share", len(calls), nilArgs, aliases, shared)
+	t.Logf("%d slices of pointers: %d nil elements, %d nodes held twice by one slice", sliceCells, nilElems, dupElems)
+	if sliceCells == 0 || nilElems == 0 || dupElems == 0 {
+		t.Errorf("the heaps lack a slice case: %d slices, %d nil elements, %d repeated nodes", sliceCells, nilElems, dupElems)
+	}
 	if nilArgs == 0 || aliases == 0 || shared == 0 {
 		t.Errorf("the heaps lack a case: %d nil arguments, %d aliased arguments, %d shared nodes", nilArgs, aliases, shared)
 	}
@@ -147,7 +167,7 @@ func TestHeapInputWhy(t *testing.T) {
 			why[s.Name()] = heapInputWhy(n)
 		}
 	}
-	for name, want := range map[string]string{"Node": "", "Tree": "", "Counter": "", "Reg": "the field Items of Reg is []*Node"} {
+	for name, want := range map[string]string{"Node": "", "Tree": "", "Counter": "", "Reg": "", "Fixed": "the field Pair of Fixed is [2]*Node"} {
 		got := why[name]
 		if want == "" && got != "" || want != "" && !strings.Contains(got, want) {
 			t.Errorf("heapInputWhy(%s) = %q, want %q", name, got, want)
@@ -228,5 +248,53 @@ func TestHeapLiteral(t *testing.T) {
 	// Without a heap, a pointer to a marked type is an error, not a panic.
 	if _, err := literal(res.Package, "&Node{}", ptr("Cons", 0)); err == nil || !strings.Contains(err.Error(), "needs the heap") {
 		t.Errorf("a pointer without a heap: %v", err)
+	}
+}
+
+// TestHeapSliceLiteral reads a register whose slice of pointers holds a node
+// twice, a nil, and a new node (issue #559): the slice keeps the identity of
+// the nodes, and the cells they point to are made before the register.
+func TestHeapSliceLiteral(t *testing.T) {
+	t.Parallel()
+	res, err := translate.Dir(filepath.Join("testdata", "heapin"), translate.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	testPkgMu.Lock()
+	defer testPkgMu.Unlock()
+	testPkg = res.Package
+	var count types.Type
+	for _, f := range res.Funcs {
+		if f.Name == "Count" {
+			count = allParams(f.Obj.Type().(*types.Signature))[0].Type()
+		}
+	}
+	lc := &litConv{scn: &heapScenario{lit: true}}
+	if err := lc.declare(res.Package, "n=&Node{Val: 4}"); err != nil {
+		t.Fatal(err)
+	}
+	v, err := lc.read(res.Package, "&Reg{Items: []*Node{n, nil, n, &Node{Val: 6}}}", count)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lc.scn.cells) != 3 || v.cell != 2 {
+		t.Fatalf("%d cells, register %d; want 3 cells, register 2", len(lc.scn.cells), v.cell)
+	}
+	f := lc.scn.cells[2].fields[0]
+	if !f.slice || len(f.elems) != 4 || f.elems[0] != 0 || f.elems[1] != -1 || f.elems[2] != 0 || f.elems[3] != 1 {
+		t.Errorf("Items = %+v, want [0 -1 0 1]", f)
+	}
+	args := []value{v}
+	lc.scn.showArgs(args)
+	if want := `Reg#0{[Node#1{4 "" nil} nil Node#1 Node#2{6 "" nil}]}`; args[0].show != want {
+		t.Errorf("show = %q, want %q", args[0].show, want)
+	}
+	mem := lc.scn.leanMem("m", "Mem")
+	if want := "Items := (Slice.ofList [(some (⟨0⟩ : Ref Node)), (none : Option (Ref Node)), (some (⟨0⟩ : Ref Node)), (some (⟨1⟩ : Ref Node))] : (Slice (Option (Ref Node))))"; !strings.Contains(mem, want) {
+		t.Errorf("the state does not hold the slice of pointers:\n%s", mem)
+	}
+	// An element of the wrong node type is an error.
+	if _, err := lc.read(res.Package, "&Reg{Items: []*Node{&Counter{}}}", count); err == nil {
+		t.Error("a Counter in the items of a register is accepted")
 	}
 }

@@ -323,8 +323,19 @@ func TestRefuteHeap(t *testing.T) {
 		{"cell twice", []string{"-cell", "a=&Node{}", "-cell", "a=&Node{}", "./heapin.Len", "a"}, 1, []string{"-cell a is declared twice"}, nil},
 		{"cell of a type of the wrong kind", []string{"-cell", "a=&Node{}", "./heapin.Bump", "a"}, 1, []string{"a points to a Node, not a Counter"}, nil},
 		{"cell not a pointer literal", []string{"-cell", "a=nil", "./heapin.Len", "a"}, 1, []string{"-cell a: nil is not &T{...} with T a //lean:heap type"}, nil},
-		{"type that the test cannot make", []string{"./heapin.Count", "&Reg{}"}, 1, []string{
-			"go2lean refute cannot make a node for parameter r of Count: the field Items of Reg is []*Node",
+		{"type that the test cannot make", []string{"./heapin.Peek", "&Fixed{}"}, 1, []string{
+			"go2lean refute cannot make a node for parameter f of Peek: the field Pair of Fixed is [2]*Node",
+		}, nil},
+		// A register whose slice of pointers holds one node twice: the slice
+		// keeps the identity, so Twice is true and its contract is false.
+		{"slice with a node twice", []string{"-cell", "n=&Node{Val: 4}", "./heapin.Twice", "&Reg{Items: []*Node{n, n}}"}, 0, []string{
+			"Lean proved Twice.refuted : ¬ Twice.spec",
+		}, nil},
+		{"slice with two nodes", []string{"./heapin.Twice", "&Reg{Items: []*Node{&Node{Val: 4}, &Node{Val: 4}}}"}, 1, []string{
+			"The contract of Twice holds for this input",
+		}, nil},
+		{"slice with nil items", []string{"./heapin.Twice", "&Reg{Items: []*Node{nil, nil}}"}, 0, []string{
+			"Lean proved Twice.refuted : ¬ Twice.spec",
 		}, nil},
 	} {
 		out, code := go2lean(append([]string{"refute"}, tc.args...)...)

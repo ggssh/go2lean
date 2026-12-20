@@ -201,6 +201,9 @@ func fieldOf(v value) heapField {
 	if v.ptr {
 		return heapField{ptr: true, ref: v.cell}
 	}
+	if v.ptrSlice {
+		return heapField{slice: true, elems: v.cells, val: v}
+	}
 	return heapField{val: v}
 }
 
@@ -373,7 +376,17 @@ func (c *litConv) composite(x *ast.CompositeLit, t types.Type) (value, error) {
 			}
 			es = append(es, z)
 		}
-		return sliceValue(t, es), nil
+		v := sliceValue(t, es)
+		if _, isSlice := u.(*types.Slice); isSlice && heapSliceElem(t) != nil {
+			v.ptrSlice = true
+			for _, e := range es {
+				v.cells = append(v.cells, e.cell)
+			}
+			if v.cells == nil {
+				v.cells = []int{}
+			}
+		}
+		return v, nil
 	case *types.Map:
 		var ks, vs []value
 		for _, el := range x.Elts {

@@ -447,6 +447,10 @@ type value struct {
 	// heapinputs.go).
 	ptr  bool
 	cell int
+	// ptrSlice: the value is a slice of pointers to nodes of marked types;
+	// cells are the node of each element (-1 for nil).
+	ptrSlice bool
+	cells    []int
 }
 
 type gen struct {
@@ -853,6 +857,9 @@ func qualifier(p *types.Package) string {
 func leanType(t types.Type) string {
 	if k := stateKind(t); k != "" {
 		return leanStateType(k)
+	}
+	if n := translate.HeapPtrElem(t); n != nil {
+		return "(Option (Ref " + typeName(n) + "))" // the element of a slice of pointers (heapinputs.go)
 	}
 	switch u := t.Underlying().(type) {
 	case *types.Basic:

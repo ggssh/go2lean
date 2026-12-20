@@ -28,8 +28,13 @@ import (
 //   - Every pointer is nil or the address of a node of the graph, which
 //     the store has: a pointer to an address that is not in use is not a
 //     state of any Go program.
-//   - A type whose fields the test cannot make or print (a slice or a map of
-//     pointers, a float, a named type with its own String method) is not
+//   - A field that is a slice of pointers to marked types ([]*Node, an owned
+//     slice: no other node or argument shares its memory) is made from
+//     earlier nodes, nil, and shared nodes, so a node can be in the slice
+//     of one node and also be the Next of another; the same rule holds for
+//     its elements, so there is no cycle.
+//   - A type whose fields the test cannot make or print (a map of
+//     pointers, an array of pointers, a float, a named type with its own String method) is not
 //     made: the function is skipped, with the reason (heapInputWhy).
 //
 // After the call both sides print the result and then the nodes that the
@@ -45,11 +50,37 @@ type heapCell struct {
 }
 
 // A heapField is a field of a node: a scalar, or a pointer to a node of the
-// graph (ref is its index) or nil (ref is -1).
+// graph (ref is its index) or nil (ref is -1), or a slice of such pointers
+// (slice is set, val is the slice, and elems are the node of each element, or
+// -1 for nil).
 type heapField struct {
-	val value
-	ptr bool
-	ref int
+	val   value
+	ptr   bool
+	ref   int
+	slice bool
+	elems []int
+}
+
+// heapSliceElem gives the marked type if t is a slice of pointers to it
+// ([]*Node), and nil otherwise.
+func heapSliceElem(t types.Type) *types.Named {
+	if sl, ok := types.Unalias(t).Underlying().(*types.Slice); ok {
+		return translate.HeapPtrElem(sl.Elem())
+	}
+	return nil
+}
+
+// ptrSlice makes the slice of type t whose elements are the nodes idx (-1 for
+// nil).
+func (s *heapScenario) ptrSlice(t types.Type, idx []int) value {
+	n := heapSliceElem(t)
+	var es []value
+	for _, i := range idx {
+		es = append(es, s.ptr(n, i))
+	}
+	v := sliceValue(t, es)
+	v.ptrSlice, v.cells = true, idx
+	return v
 }
 
 // A heapScenario is the initial heap of one call: its nodes, in the order of
@@ -126,6 +157,8 @@ func (s *heapScenario) goSetup() string {
 				fs = append(fs, name+": nil")
 			case f.ptr:
 				fs = append(fs, fmt.Sprintf("%s: c%d", name, f.ref))
+			case f.slice:
+				fs = append(fs, name+": "+s.ptrSlice(st.Field(j).Type(), f.elems).goLit)
 			default:
 				fs = append(fs, name+": "+f.val.goLit)
 			}
@@ -143,6 +176,8 @@ func (s *heapScenario) leanCell(c heapCell) string {
 		name := translate.LeanFieldName(st.Field(j).Name())
 		if f.ptr {
 			fs = append(fs, name+" := "+s.ref(fieldPtrType(st.Field(j).Type()), f.ref))
+		} else if f.slice {
+			fs = append(fs, name+" := "+s.ptrSlice(st.Field(j).Type(), f.elems).leanLit)
 		} else {
 			fs = append(fs, name+" := "+f.val.leanLit)
 		}
@@ -207,6 +242,12 @@ func (s *heapScenario) show(ids map[int]int, i int) string {
 	for _, f := range c.fields {
 		if f.ptr {
 			fs = append(fs, s.show(ids, f.ref))
+		} else if f.slice {
+			var es []string
+			for _, e := range f.elems {
+				es = append(es, s.show(ids, e))
+			}
+			fs = append(fs, "["+strings.Join(es, " ")+"]")
 		} else {
 			fs = append(fs, f.val.show)
 		}
@@ -248,8 +289,14 @@ func heapInputWhy1(n *types.Named, visiting map[*types.TypeName]bool) string {
 			}
 			continue
 		}
+		if u := heapSliceElem(f.Type()); u != nil {
+			if why := heapInputWhy1(u, visiting); why != "" {
+				return why
+			}
+			continue
+		}
 		if !heapScalar(f.Type()) {
-			return fmt.Sprintf("the field %s of %s is %s, which the test cannot make or print in a node (it makes integers, booleans, strings, and slices, arrays and maps of them, and pointers to //lean:heap types)", f.Name(), n.Obj().Name(), types.TypeString(f.Type(), qualifier))
+			return fmt.Sprintf("the field %s of %s is %s, which the test cannot make or print in a node (it makes integers, booleans, strings, and slices, arrays and maps of them, pointers to //lean:heap types, and slices of those pointers)", f.Name(), n.Obj().Name(), types.TypeString(f.Type(), qualifier))
 		}
 	}
 	return ""
@@ -363,6 +410,8 @@ func (ids *go2leanIDs) at(p interface{}) (int, bool) {
 			f := st.Field(i)
 			if u := translate.HeapPtrElem(f.Type()); u != nil {
 				fmt.Fprintf(&b, "\tfs = append(fs, ids.show%s(p.%s))\n", u.Obj().Name(), f.Name())
+			} else if u := heapSliceElem(f.Type()); u != nil {
+				fmt.Fprintf(&b, "\t{\n\t\tes := []string{}\n\t\tfor _, e := range p.%s {\n\t\t\tes = append(es, ids.show%s(e))\n\t\t}\n\t\tfs = append(fs, \"[\"+strings.Join(es, \" \")+\"]\")\n\t}\n", f.Name(), u.Obj().Name())
 			} else {
 				fmt.Fprintf(&b, "\tfs = append(fs, fmt.Sprint(p.%s))\n", f.Name())
 			}
@@ -397,6 +446,9 @@ func leanHeapHelpers(res *translate.Result) string {
 			fl := translate.LeanFieldName(f.Name())
 			if u := translate.HeapPtrElem(f.Type()); u != nil {
 				fmt.Fprintf(&b, "      let (f%d, seen) := diffShow_%s m seen x.%s\n", i, u.Obj().Name(), fl)
+			} else if u := heapSliceElem(f.Type()); u != nil {
+				fmt.Fprintf(&b, "      let (f%dl, seen) := x.%s.data.toList.foldl (fun (acc : List String × %s) e => let r := diffShow_%s m acc.2 e; (acc.1 ++ [r.1], r.2)) ([], seen)\n", i, fl, seenT, u.Obj().Name())
+				fmt.Fprintf(&b, "      let f%d := \"[\" ++ \" \".intercalate f%dl ++ \"]\"\n", i, i)
 			} else {
 				fmt.Fprintf(&b, "      let (f%d, seen) := (goShow x.%s, seen)\n", i, fl)
 			}
@@ -595,6 +647,29 @@ func (g *gen) newCell(n *types.Named, depth int) int {
 				ref = g.newCell(u, depth+1)
 			}
 			fields[i] = heapField{ptr: true, ref: ref}
+			continue
+		}
+		if u := heapSliceElem(ft); u != nil {
+			// An owned slice: each element is nil, a node that exists (shared),
+			// or a new node, all made before this node.
+			n := g.rng.Intn(4)
+			if g.edge == 0 {
+				n = 0
+			}
+			elems := []int{}
+			for k := 0; k < n; k++ {
+				ref := -1
+				ex := s.existing(u)
+				switch r := g.rng.Intn(10); {
+				case r < 2:
+				case r < 6 && len(ex) > 0:
+					ref = ex[g.rng.Intn(len(ex))]
+				case len(s.cells) < maxHeapCells-1 && depth < 3:
+					ref = g.newCell(u, depth+1)
+				}
+				elems = append(elems, ref)
+			}
+			fields[i] = heapField{slice: true, elems: elems, val: s.ptrSlice(ft, elems)}
 			continue
 		}
 		fields[i] = heapField{val: g.value(ft)}

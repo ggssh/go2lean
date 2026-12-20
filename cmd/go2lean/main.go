@@ -74,7 +74,7 @@ the same nodes with &T{...}. After the call both sides print the result and
 the nodes that the pointer arguments and results reach, numbered in the order
 of a walk (T#0{1 T#1{2 nil}}, T#0 again for a node seen twice), so a write
 that the model loses or an alias that it breaks is a difference. A function
-whose pointer type has a field that the test cannot make (a slice or a map of
+whose pointer type has a field that the test cannot make (a map or an array of
 pointers, a float) is skipped, with the reason.
 
 refute takes a function F (or a method T.M) of the package in dir, as
