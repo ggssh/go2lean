@@ -59,7 +59,9 @@ func (t *translator) inputCall(c *ast.CallExpr) bool {
 			"os.Open", "os.Create", "os.OpenFile", "os.ReadFile", "os.WriteFile", "os.Stat",
 			"os.Remove", "os.Mkdir", "os.MkdirAll", "os.Getwd", "path/filepath.Abs", "os.Getuid", "os.Getgid", "net.Interfaces":
 			return true
-		case "fmt.Fprintf", "fmt.Fprint", "fmt.Fprintln", "io.WriteString", "io.Copy", "log.Flags", "log.Prefix", "flag.NFlag":
+		case "fmt.Fprintf", "fmt.Fprint", "fmt.Fprintln", "io.WriteString", "io.Copy", "log.Flags", "log.Prefix", "log.Writer", "flag.NFlag",
+			"log.Print", "log.Println", "log.Printf", "log.Fatal", "log.Fatalln", "log.Fatalf",
+			"log.Panic", "log.Panicln", "log.Panicf":
 			// A call on an opaque writer (a buffer or a builder is a value:
 			// stateOpOf above). It can panic, and its count and error are new
 			// for each call (WriterResults.lean, issue #462).
@@ -83,7 +85,9 @@ func (t *translator) inputCall(c *ast.CallExpr) bool {
 	path, name, _ := sysNamed(sig.Recv().Type())
 	switch path + "." + name + "." + fn.Name() {
 	case "os.File.Close", "os.File.Sync",
-		"log.Logger.Flags", "log.Logger.Prefix",
+		"log.Logger.Flags", "log.Logger.Prefix", "log.Logger.Writer",
+		"log.Logger.Print", "log.Logger.Println", "log.Logger.Printf", "log.Logger.Fatal", "log.Logger.Fatalln",
+		"log.Logger.Fatalf", "log.Logger.Panic", "log.Logger.Panicln", "log.Logger.Panicf",
 		"io.Writer.Write", "os.File.Write", "os.File.WriteString", "io.StringWriter.WriteString":
 		return true
 	}

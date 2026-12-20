@@ -276,6 +276,7 @@ func NewLogger(w io.Writer, prefix string) *log.Logger {
 // Warn writes a warning with l and with the default logger.
 //
 //lean:ensures true
+//lean:may_panic
 func Warn(l *log.Logger, msg string) {
 	l.Printf("warning: %s", msg)
 	l.Println("warning", msg)

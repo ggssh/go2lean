@@ -126,6 +126,7 @@ func ReportErr(xs []int) int {
 //
 //lean:requires x < 1000000000
 //lean:ensures result == x + 1
+//lean:may_panic
 func Show(x int) int {
 	fmt.Println("x is", x)
 	fmt.Printf("x+1 is %d\n", x+1)

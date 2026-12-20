@@ -176,10 +176,10 @@ io.ErrNoProgress	modelled	exact	Errors.lean:errNoProgress	Package sentinel ident
 io.ErrShortBuffer	modelled	exact	Errors.lean:errShortBuffer	Package sentinel identity for the supported error tree
 io.ErrShortWrite	modelled	exact	Errors.lean:errShortWrite	Package sentinel identity for the supported error tree
 io.ErrUnexpectedEOF	modelled	exact	Errors.lean:errUnexpectedEOF	Package sentinel identity for the supported error tree
-io.ReadAll	havoc	havoc	Os.lean:ioReadAll	External input
-io.ReadFull	havoc	havoc	Os.lean:readerReadFull	External input
+io.ReadAll	havoc	havoc	Os.lean:ioReadAllResult	External input
+io.ReadFull	havoc	havoc	Os.lean:readerReadFullResult	External input
 io.Reader	havoc	havoc	Sys.lean:Reader	Opaque source, each read supplies a fresh input
-io.Reader.Read	havoc	havoc	Os.lean:readerRead	External input
+io.Reader.Read	havoc	havoc	Os.lean:readerReadResult	External input
 io.StringWriter.WriteString	modelled	assumption	WriterResults.lean:writerWriteStringResult	Fresh outcome per call; can panic (//lean:may_panic)
 io.WriteString	modelled	assumption	WriterResults.lean:writerWriteStringResult	Fresh outcome per call; can panic (//lean:may_panic)
 io.Writer	modelled	assumption	Sys.lean:Writer	Sink identity and observable output omitted
@@ -194,38 +194,38 @@ io/fs.FileInfo.IsDir	havoc	havoc	Os.lean:fileInfoIsDir	External input
 io/fs.FileInfo.Name	havoc	havoc	Os.lean:fileInfoName	External input
 io/fs.FileInfo.Size	havoc	havoc	Os.lean:fileInfoSize	External input
 log.Default	modelled	assumption	Os.lean:logDefault	Non-nil logger handle without identity or mutable output settings
-log.Fatal	modelled	assumption	Sys.lean:logFatal	External output effects ignored
-log.Fatalf	modelled	assumption	Sys.lean:logFatalf	External output effects ignored
-log.Fatalln	modelled	assumption	Sys.lean:logFatalln	External output effects ignored
+log.Fatal	modelled	assumption	LogInputs.lean:logFatalResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
+log.Fatalf	modelled	assumption	LogInputs.lean:logFatalfResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
+log.Fatalln	modelled	assumption	LogInputs.lean:logFatallnResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
 log.Flags	modelled	assumption	LogInputs.lean:logFlags	An input: a fresh value for each call (another goroutine can change it); the logger handle is non-nil, as for the other methods
 log.Logger	modelled	assumption	Os.lean:Logger	Non-nil logger handle without identity or mutable output settings
-log.Logger.Fatal	modelled	assumption	Os.lean:loggerFatal	External output effects ignored
-log.Logger.Fatalf	modelled	assumption	Os.lean:loggerFatalf	External output effects ignored
-log.Logger.Fatalln	modelled	assumption	Os.lean:loggerFatalln	External output effects ignored
+log.Logger.Fatal	modelled	assumption	LogInputs.lean:loggerFatalResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
+log.Logger.Fatalf	modelled	assumption	LogInputs.lean:loggerFatalfResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
+log.Logger.Fatalln	modelled	assumption	LogInputs.lean:loggerFatallnResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
 log.Logger.Flags	modelled	assumption	LogInputs.lean:loggerFlags	An input: a fresh value for each call (another goroutine can change it); the logger handle is non-nil, as for the other methods
-log.Logger.Panic	modelled	assumption	Os.lean:loggerPanic	External output effects ignored
-log.Logger.Panicf	modelled	assumption	Os.lean:loggerPanicf	External output effects ignored
-log.Logger.Panicln	modelled	assumption	Os.lean:loggerPanicln	External output effects ignored
+log.Logger.Panic	modelled	assumption	LogInputs.lean:loggerPanicResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
+log.Logger.Panicf	modelled	assumption	LogInputs.lean:loggerPanicfResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
+log.Logger.Panicln	modelled	assumption	LogInputs.lean:loggerPaniclnResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
 log.Logger.Prefix	modelled	assumption	LogInputs.lean:loggerPrefix	An input: a fresh value for each call (another goroutine can change it); the logger handle is non-nil, as for the other methods
-log.Logger.Print	modelled	assumption	Os.lean:loggerPrint	External output effects ignored
-log.Logger.Printf	modelled	assumption	Os.lean:loggerPrintf	External output effects ignored
-log.Logger.Println	modelled	assumption	Os.lean:loggerPrintln	External output effects ignored
+log.Logger.Print	modelled	assumption	LogInputs.lean:loggerPrintResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
+log.Logger.Printf	modelled	assumption	LogInputs.lean:loggerPrintfResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
+log.Logger.Println	modelled	assumption	LogInputs.lean:loggerPrintlnResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
 log.Logger.SetFlags	modelled	assumption	Os.lean:loggerSetFlags	External output effects ignored
 log.Logger.SetOutput	modelled	assumption	Os.lean:loggerSetOutput	External output effects ignored
 log.Logger.SetPrefix	modelled	assumption	Os.lean:loggerSetPrefix	External output effects ignored
-log.Logger.Writer	not yet	unreviewed	LogInputs.lean:loggerWriter	Library helper only, dispatch pending (#462)
+log.Logger.Writer	modelled	assumption	LogInputs.lean:loggerWriter	An input: a fresh opaque writer for each call, in GoIO
 log.New	modelled	assumption	Os.lean:logNew	Non-nil logger handle without identity or mutable output settings
-log.Panic	modelled	assumption	Os.lean:logPanic	External output effects ignored
-log.Panicf	modelled	assumption	Os.lean:logPanicf	External output effects ignored
-log.Panicln	modelled	assumption	Os.lean:logPanicln	External output effects ignored
+log.Panic	modelled	assumption	LogInputs.lean:logPanicResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
+log.Panicf	modelled	assumption	LogInputs.lean:logPanicfResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
+log.Panicln	modelled	assumption	LogInputs.lean:logPaniclnResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
 log.Prefix	modelled	assumption	LogInputs.lean:logPrefix	An input: a fresh value for each call (another goroutine can change it); the logger handle is non-nil, as for the other methods
-log.Print	modelled	assumption	Sys.lean:logPrint	External output effects ignored
-log.Printf	modelled	assumption	Sys.lean:logPrintf	External output effects ignored
-log.Println	modelled	assumption	Sys.lean:logPrintln	External output effects ignored
+log.Print	modelled	assumption	LogInputs.lean:logPrintResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
+log.Printf	modelled	assumption	LogInputs.lean:logPrintfResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
+log.Println	modelled	assumption	LogInputs.lean:logPrintlnResult	Output is a fresh outcome per call in GoIO: the writer can panic in Write (even before Fatal exits or Panic panics); a function needs //lean:may_panic
 log.SetFlags	modelled	assumption	Os.lean:logSetFlags	External output effects ignored
 log.SetOutput	modelled	assumption	Os.lean:logSetOutput	External output effects ignored
 log.SetPrefix	modelled	assumption	Os.lean:logSetPrefix	External output effects ignored
-log.Writer	not yet	unreviewed	LogInputs.lean:logWriter	Library helper only, dispatch pending (#462)
+log.Writer	modelled	assumption	LogInputs.lean:logWriter	An input: a fresh opaque writer for each call, in GoIO
 maps.Clone	modelled	assumption	Slices.lean:mapsClone	Requires value keys and no observable sharing of nested references after shallow copies
 maps.Copy	modelled	assumption	Slices.lean:mapsCopy	Requires value keys and no observable sharing of nested references after shallow copies
 maps.DeleteFunc	modelled	assumption	MapsFunc.lean:mapsDeleteFunc	Requires a total callback independent of the chosen map traversal order

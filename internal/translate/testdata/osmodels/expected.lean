@@ -25,19 +25,19 @@ abbrev Server.setup.spec : Prop :=
     ⦃ True ⦄ Server.setup s ⦃ fun _ => True ⦄
 
 /-- `func (s *Server) Start()` (input.go:20) -/
-def Server.Start (s : (Option Server)) : GoM (Option Server) := do
+def Server.Start (s : (Option Server)) : GoIO (Option Server) := do
   let mut s_1 := s
   let r ← Std.onceDo ((← Ptr.get s_1).once) (fun (_ : Unit) => do
       pure ()
       pure ())
   s_1 ← Ptr.modify s_1 (fun s0 => pure { s0 with once := r })
-  let _ ← Std.logPrintf (GoString.ofList [115, 116, 97, 114, 116, 32, 37, 100]) [fmtArg "int" ((← Ptr.get s_1).n)]
+  let _ ← Std.logPrintfResult (GoString.ofList [115, 116, 97, 114, 116, 32, 37, 100]) [fmtArg "int" ((← Ptr.get s_1).n)]
   return s_1
 
 /-- The contract of `Start`. -/
 abbrev Server.Start.spec : Prop :=
   ∀ (s : (Option Server)),
-    ⦃ True ⦄ Server.Start s ⦃ fun s' => ((s'.getD default).n.toInt) = ((s.getD default).n.toInt) ⦄
+    ⦃ fun _ => True ⦄ Server.Start s ⦃ fun s' _ => ((s'.getD default).n.toInt) = ((s.getD default).n.toInt) ⦄
 
 /-- `func Copy(from string, to string) error` (input.go:26) -/
 def Copy («from» : GoString) (to : GoString) : GoIO (Option Go2Lean.Err) := do
@@ -217,53 +217,53 @@ abbrev Flags.spec : Prop :=
   ⦃ True ⦄ Flags ⦃ fun _ => True ⦄
 
 /-- `func Logging(w io.Writer) *log.Logger` (input.go:127) -/
-def Logging (w : Go2Lean.Writer) : GoM Go2Lean.Logger := do
+def Logging (w : Go2Lean.Writer) : GoIO Go2Lean.Logger := do
   let _ ← Std.logSetFlags 0
   let _ ← Std.logSetPrefix (GoString.ofList [120, 58, 32])
   let _ ← Std.logSetOutput w
   let l : Go2Lean.Logger := (← Std.logNew w (GoString.ofList [112, 58, 32]) 19)
   let _ ← Std.loggerSetFlags l 3
   let _ ← Std.loggerSetPrefix l (GoString.ofList [113, 58, 32])
-  let _ ← Std.loggerPrintln l [fmtArg "string" (GoString.ofList [104, 101, 108, 108, 111])]
-  let _ ← Std.loggerPrint l [fmtArg "string" (GoString.ofList [97]), fmtArg "int" (1 : Int64)]
+  let _ ← Std.loggerPrintlnResult l [fmtArg "string" (GoString.ofList [104, 101, 108, 108, 111])]
+  let _ ← Std.loggerPrintResult l [fmtArg "string" (GoString.ofList [97]), fmtArg "int" (1 : Int64)]
   return l
 
 /-- The contract of `Logging`. -/
 abbrev Logging.spec : Prop :=
   ∀ (w : Go2Lean.Writer),
-    ⦃ True ⦄ Logging w ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Logging w ⦃ fun _ _ => True ⦄
 
 /-- `func Die(l *log.Logger, bad bool)` (input.go:140) -/
-def Die (l : Go2Lean.Logger) (bad : Bool) : GoM Unit := do
+def Die (l : Go2Lean.Logger) (bad : Bool) : GoIO Unit := do
   if bad then
-    let _ ← Std.loggerPanicf l (GoString.ofList [98, 97, 100, 32, 37, 118]) [fmtArg "bool" bad]
-  let _ ← Std.logPanicln [fmtArg "string" (GoString.ofList [120])]
+    let _ ← Std.loggerPanicfResult l (GoString.ofList [98, 97, 100, 32, 37, 118]) [fmtArg "bool" bad]
+  let _ ← Std.logPaniclnResult [fmtArg "string" (GoString.ofList [120])]
   pure ()
 
 /-- The contract of `Die`. -/
 abbrev Die.spec : Prop :=
   ∀ (l : Go2Lean.Logger) (bad : Bool),
-    ⦃ True ⦄ Die l bad ⦃ fun _ => True; fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Die l bad ⦃ fun _ _ => True; fun _ => True ⦄
 
 /-- `func Fatal(l *log.Logger)` (input.go:148) -/
-def Fatal (l : Go2Lean.Logger) : GoM Unit := do
-  let _ ← Std.loggerFatalf l (GoString.ofList [120]) []
+def Fatal (l : Go2Lean.Logger) : GoIO Unit := do
+  let _ ← Std.loggerFatalfResult l (GoString.ofList [120]) []
   pure ()
 
 /-- The contract of `Fatal`. -/
 abbrev Fatal.spec : Prop :=
   ∀ (l : Go2Lean.Logger),
-    ⦃ True ⦄ Fatal l ⦃ fun _ => True; fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Fatal l ⦃ fun _ _ => True; fun _ => True ⦄
 
 /-- `func Defers(l *log.Logger)` (input.go:152) -/
-def Defers (l : Go2Lean.Logger) : GoM Unit := do
-  let d := Std.loggerPrintln l [fmtArg "string" (GoString.ofList [100, 111, 110, 101])]
+def Defers (l : Go2Lean.Logger) : GoIO Unit := do
+  let d := Std.loggerPrintlnResult l [fmtArg "string" (GoString.ofList [100, 111, 110, 101])]
   let _ ← d
   pure ()
 
 /-- The contract of `Defers`. -/
 abbrev Defers.spec : Prop :=
   ∀ (l : Go2Lean.Logger),
-    ⦃ True ⦄ Defers l ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Defers l ⦃ fun _ _ => True ⦄
 
 end osmodels

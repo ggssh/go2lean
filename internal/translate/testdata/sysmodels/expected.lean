@@ -100,9 +100,9 @@ abbrev Say.spec : Prop :=
     ⦃ fun _ => True ⦄ Say w x ⦃ fun r _ => r.toInt = x.toInt ⦄
 
 /-- `func Check(x int)` (input.go:47) -/
-def Check (x : Int64) : GoM Unit := do
+def Check (x : Int64) : GoIO Unit := do
   if x < 0 then
-    let _ ← Std.logFatalf (GoString.ofList [98, 97, 100, 32, 37, 100]) [fmtArg "int" x]
+    let _ ← Std.logFatalfResult (GoString.ofList [98, 97, 100, 32, 37, 100]) [fmtArg "int" x]
   if x = 99 then
     let _ ← Std.osExit 3
   pure ()
@@ -110,7 +110,7 @@ def Check (x : Int64) : GoM Unit := do
 /-- The contract of `Check`. -/
 abbrev Check.spec : Prop :=
   ∀ (x : Int64),
-    ⦃ True ⦄ Check x ⦃ fun _ => x.toInt ≥ 0; fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Check x ⦃ fun _ _ => x.toInt ≥ 0; fun _ => True ⦄
 
 /-- `func Env() string` (input.go:56) -/
 def Env : GoIO GoString := do
@@ -130,7 +130,7 @@ abbrev Env.spec : Prop :=
 def Ignore (w : Go2Lean.Writer) : GoIO Unit := do
   let r ← Std.fmtFprintlnResult w [fmtArg "string" (GoString.ofList [120])]
   let r_1 ← Std.writerWriteResult w (default : (Slice UInt8))
-  let _ ← Std.logFatal [fmtArg "string" (GoString.ofList [120])]
+  let _ ← Std.logFatalResult [fmtArg "string" (GoString.ofList [120])]
   pure ()
 
 /-- The contract of `Ignore`. -/

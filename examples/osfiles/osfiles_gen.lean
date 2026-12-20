@@ -392,44 +392,44 @@ abbrev NewLogger.spec : Prop :=
   ∀ (w : Go2Lean.Writer) («prefix» : GoString),
     ⦃ («prefix».size : Int) < 1000000 ⦄ NewLogger w «prefix» ⦃ fun _ => True ⦄
 
-/-- `func Warn(l *log.Logger, msg string)` (osfiles.go:279) -/
-def Warn (l : Go2Lean.Logger) (msg : GoString) : GoM Unit := do
-  let _ ← Std.loggerPrintf l (GoString.ofList [119, 97, 114, 110, 105, 110, 103, 58, 32, 37, 115]) [fmtArg "string" msg]
-  let _ ← Std.loggerPrintln l [fmtArg "string" (GoString.ofList [119, 97, 114, 110, 105, 110, 103]), fmtArg "string" msg]
-  let _ ← Std.loggerPrint l [fmtArg "string" msg]
-  let _ ← Std.logPrintln [fmtArg "string" (GoString.ofList [119, 97, 114, 110, 105, 110, 103]), fmtArg "string" msg]
+/-- `func Warn(l *log.Logger, msg string)` (osfiles.go:280) -/
+def Warn (l : Go2Lean.Logger) (msg : GoString) : GoIO Unit := do
+  let _ ← Std.loggerPrintfResult l (GoString.ofList [119, 97, 114, 110, 105, 110, 103, 58, 32, 37, 115]) [fmtArg "string" msg]
+  let _ ← Std.loggerPrintlnResult l [fmtArg "string" (GoString.ofList [119, 97, 114, 110, 105, 110, 103]), fmtArg "string" msg]
+  let _ ← Std.loggerPrintResult l [fmtArg "string" msg]
+  let _ ← Std.logPrintlnResult [fmtArg "string" (GoString.ofList [119, 97, 114, 110, 105, 110, 103]), fmtArg "string" msg]
   pure ()
 
 /-- The contract of `Warn`. -/
 abbrev Warn.spec : Prop :=
   ∀ (l : Go2Lean.Logger) (msg : GoString),
-    ⦃ True ⦄ Warn l msg ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Warn l msg ⦃ fun _ _ => True; fun _ => True ⦄
 
-/-- `func Positive(l *log.Logger, n int) int` (osfiles.go:291) -/
-def Positive (l : Go2Lean.Logger) (n : Int64) : GoM Int64 := do
+/-- `func Positive(l *log.Logger, n int) int` (osfiles.go:292) -/
+def Positive (l : Go2Lean.Logger) (n : Int64) : GoIO Int64 := do
   if n ≤ 0 then
-    let _ ← Std.loggerPanicf l (GoString.ofList [110, 111, 116, 32, 112, 111, 115, 105, 116, 105, 118, 101, 58, 32, 37, 100]) [fmtArg "int" n]
+    let _ ← Std.loggerPanicfResult l (GoString.ofList [110, 111, 116, 32, 112, 111, 115, 105, 116, 105, 118, 101, 58, 32, 37, 100]) [fmtArg "int" n]
   return n
 
 /-- The contract of `Positive`. -/
 abbrev Positive.spec : Prop :=
   ∀ (l : Go2Lean.Logger) (n : Int64),
-    ⦃ True ⦄ Positive l n ⦃ fun result => (result.toInt = n.toInt) ∧ (n.toInt > 0); fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Positive l n ⦃ fun result _ => (result.toInt = n.toInt) ∧ (n.toInt > 0); fun _ => True ⦄
 
-/-- `func Nonzero(l *log.Logger, n int) int` (osfiles.go:303) -/
-def Nonzero (l : Go2Lean.Logger) (n : Int64) : GoM Int64 := do
+/-- `func Nonzero(l *log.Logger, n int) int` (osfiles.go:304) -/
+def Nonzero (l : Go2Lean.Logger) (n : Int64) : GoIO Int64 := do
   if n = 0 then
-    let _ ← Std.loggerFatalf l (GoString.ofList [122, 101, 114, 111]) []
+    let _ ← Std.loggerFatalfResult l (GoString.ofList [122, 101, 114, 111]) []
   if n < 0 then
-    let _ ← Std.logPanic [fmtArg "string" (GoString.ofList [110, 101, 103, 97, 116, 105, 118, 101])]
+    let _ ← Std.logPanicResult [fmtArg "string" (GoString.ofList [110, 101, 103, 97, 116, 105, 118, 101])]
   return n
 
 /-- The contract of `Nonzero`. -/
 abbrev Nonzero.spec : Prop :=
   ∀ (l : Go2Lean.Logger) (n : Int64),
-    ⦃ True ⦄ Nonzero l n ⦃ fun result => (result.toInt = n.toInt) ∧ (n.toInt > 0); fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Nonzero l n ⦃ fun result _ => (result.toInt = n.toInt) ∧ (n.toInt > 0); fun _ => True ⦄
 
-/-- `func (c *Cache) Warm()` (osfiles.go:324) -/
+/-- `func (c *Cache) Warm()` (osfiles.go:325) -/
 def Cache.Warm (c : (Option Cache)) : GoM (Option Cache) := do
   let mut c_1 := c
   let r ← Std.onceDo ((← Ptr.get c_1).once) (fun (_ : Unit) => do
@@ -443,7 +443,7 @@ abbrev Cache.Warm.spec : Prop :=
   ∀ (c : (Option Cache)),
     ⦃ c ≠ none ⦄ Cache.Warm c ⦃ fun c' => (c' ≠ none) ∧ (((c'.getD default).n.toInt) = ((c.getD default).n.toInt)) ⦄
 
-/-- `func (c *Cache) WarmTwice()` (osfiles.go:332) -/
+/-- `func (c *Cache) WarmTwice()` (osfiles.go:333) -/
 def Cache.WarmTwice (c : (Option Cache)) : GoM (Option Cache) := do
   let mut c_1 := c
   let r ← Cache.Warm c_1

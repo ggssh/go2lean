@@ -7,7 +7,7 @@ set_option linter.unusedVariables false
 
 namespace writerresults
 
-/-- `func Put(w io.Writer, s string) (int, error)` (input.go:11) -/
+/-- `func Put(w io.Writer, s string) (int, error)` (input.go:12) -/
 def Put (w : Go2Lean.Writer) (s : GoString) : GoIO (Int64 × (Option Go2Lean.Err)) := do
   let r ← Std.writerWriteStringResult w s
   let n : Int64 := r.1
@@ -19,7 +19,7 @@ abbrev Put.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (s : GoString),
     ⦃ fun _ => True ⦄ Put w s ⦃ fun _ _ => True; fun _ => True ⦄
 
-/-- `func Raw(w io.Writer, p []byte) int` (input.go:19) -/
+/-- `func Raw(w io.Writer, p []byte) int` (input.go:20) -/
 def Raw (w : Go2Lean.Writer) (p : (Slice UInt8)) : GoIO Int64 := do
   let r ← Std.writerWriteResult w p
   let n : Int64 := r.1
@@ -33,7 +33,7 @@ abbrev Raw.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (p : (Slice UInt8)),
     ⦃ fun _ => True ⦄ Raw w p ⦃ fun _ _ => True; fun _ => True ⦄
 
-/-- `func Fmt(w io.Writer, x int)` (input.go:30) -/
+/-- `func Fmt(w io.Writer, x int)` (input.go:31) -/
 def Fmt (w : Go2Lean.Writer) (x : Int64) : GoIO Unit := do
   let _ ← Std.fmtFprintfResult w (GoString.ofList [120, 61, 37, 100, 10]) [fmtArg "int" x]
   pure ()
@@ -43,7 +43,7 @@ abbrev Fmt.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (x : Int64),
     ⦃ fun _ => True ⦄ Fmt w x ⦃ fun _ _ => True; fun _ => True ⦄
 
-/-- `func Both(w io.Writer, r io.Reader) (int64, int, error)` (input.go:37) -/
+/-- `func Both(w io.Writer, r io.Reader) (int64, int, error)` (input.go:38) -/
 def Both (w : Go2Lean.Writer) (r : Go2Lean.Reader) : GoIO (Int64 × Int64 × (Option Go2Lean.Err)) := do
   let r_1 ← Std.ioCopyResult w r
   let c : Int64 := r_1.1
@@ -60,7 +60,7 @@ abbrev Both.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (r : Go2Lean.Reader),
     ⦃ fun _ => True ⦄ Both w r ⦃ fun _ _ => True; fun _ => True ⦄
 
-/-- `func Quiet(w io.Writer)` (input.go:48) -/
+/-- `func Quiet(w io.Writer)` (input.go:49) -/
 def Quiet (w : Go2Lean.Writer) : GoIO Unit := do
   let r ← Std.writerWriteStringResult w (GoString.ofList [113])
   pure ()
@@ -70,7 +70,7 @@ abbrev Quiet.spec : Prop :=
   ∀ (w : Go2Lean.Writer),
     ⦃ fun _ => True ⦄ Quiet w ⦃ fun _ _ => True ⦄
 
-/-- `func Emit(w io.Writer, x int)` (input.go:57) -/
+/-- `func Emit(w io.Writer, x int)` (input.go:58) -/
 def Emit (w : Go2Lean.Writer) (x : Int64) : GoIO Unit := do
   let _ ← Std.fmtFprintResult w [fmtArg "string" (GoString.ofList [120])]
   let _ ← Std.fmtFprintlnResult w [fmtArg "string" (GoString.ofList [121]), fmtArg "int" x]
@@ -83,7 +83,7 @@ abbrev Emit.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (x : Int64),
     ⦃ fun _ => True ⦄ Emit w x ⦃ fun _ _ => True; fun _ => True ⦄
 
-/-- `func QuietEmit(w io.Writer)` (input.go:67) -/
+/-- `func QuietEmit(w io.Writer)` (input.go:68) -/
 def QuietEmit (w : Go2Lean.Writer) : GoIO Unit := do
   let _ ← Std.fmtFprintResult w [fmtArg "string" (GoString.ofList [113])]
   pure ()
@@ -93,7 +93,7 @@ abbrev QuietEmit.spec : Prop :=
   ∀ (w : Go2Lean.Writer),
     ⦃ fun _ => True ⦄ QuietEmit w ⦃ fun _ _ => True ⦄
 
-/-- `func Count(w io.Writer) int` (input.go:74) -/
+/-- `func Count(w io.Writer) int` (input.go:75) -/
 def Count (w : Go2Lean.Writer) : GoIO Int64 := do
   let r ← Std.fmtFprintlnResult w [fmtArg "string" (GoString.ofList [122])]
   let n : Int64 := r.1
@@ -103,5 +103,49 @@ def Count (w : Go2Lean.Writer) : GoIO Int64 := do
 abbrev Count.spec : Prop :=
   ∀ (w : Go2Lean.Writer),
     ⦃ fun _ => True ⦄ Count w ⦃ fun _ _ => True; fun _ => True ⦄
+
+/-- `func LogTo(w io.Writer, x int)` (input.go:84) -/
+def LogTo (w : Go2Lean.Writer) (x : Int64) : GoIO Unit := do
+  let l : Go2Lean.Logger := (← Std.logNew w (default : GoString) 0)
+  let _ ← Std.loggerPrintlnResult l [fmtArg "string" (GoString.ofList [120]), fmtArg "int" x]
+  let _ ← Std.loggerPrintfResult l (GoString.ofList [37, 100]) [fmtArg "int" x]
+  pure ()
+
+/-- The contract of `LogTo`. -/
+abbrev LogTo.spec : Prop :=
+  ∀ (w : Go2Lean.Writer) (x : Int64),
+    ⦃ fun _ => True ⦄ LogTo w x ⦃ fun _ _ => True; fun _ => True ⦄
+
+/-- `func QuietLog(w io.Writer)` (input.go:92) -/
+def QuietLog (w : Go2Lean.Writer) : GoIO Unit := do
+  let _ ← Std.logSetOutput w
+  let _ ← Std.logPrintResult [fmtArg "string" (GoString.ofList [113])]
+  pure ()
+
+/-- The contract of `QuietLog`. -/
+abbrev QuietLog.spec : Prop :=
+  ∀ (w : Go2Lean.Writer),
+    ⦃ fun _ => True ⦄ QuietLog w ⦃ fun _ _ => True ⦄
+
+/-- `func Abort(l *log.Logger, x int)` (input.go:100) -/
+def Abort (l : Go2Lean.Logger) (x : Int64) : GoIO Unit := do
+  if x > 0 then
+    let _ ← Std.loggerFatalfResult l (GoString.ofList [98, 97, 100, 32, 37, 100]) [fmtArg "int" x]
+  let _ ← Std.logPaniclnResult [fmtArg "string" (GoString.ofList [110, 101, 103]), fmtArg "int" x]
+  pure ()
+
+/-- The contract of `Abort`. -/
+abbrev Abort.spec : Prop :=
+  ∀ (l : Go2Lean.Logger) (x : Int64),
+    ⦃ fun _ => True ⦄ Abort l x ⦃ fun _ _ => True; fun _ => True ⦄
+
+/-- `func WriterOf(l *log.Logger) (io.Writer, io.Writer)` (input.go:110) -/
+def WriterOf (l : Go2Lean.Logger) : GoIO (Go2Lean.Writer × Go2Lean.Writer) := do
+  return ((← Std.loggerWriter l), (← Std.logWriter))
+
+/-- The contract of `WriterOf`. -/
+abbrev WriterOf.spec : Prop :=
+  ∀ (l : Go2Lean.Logger),
+    ⦃ fun _ => True ⦄ WriterOf l ⦃ fun _ _ => True; fun _ => True ⦄
 
 end writerresults

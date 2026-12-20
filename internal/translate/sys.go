@@ -333,9 +333,14 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 			// results are dropped (issues #462, #583): an input, in GoIO.
 			// With no operands Go still calls Write.
 			return f.outputCall(c, path, name+"Result"), sysValue, true
-		case "fmt.Print", "fmt.Println", "fmt.Printf",
-			"log.Print", "log.Println", "log.Printf", "log.Fatal", "log.Fatalln", "log.Fatalf",
+		case "log.Print", "log.Println", "log.Printf", "log.Fatal", "log.Fatalln", "log.Fatalf",
 			"log.Panic", "log.Panicln", "log.Panicf":
+			// The writer of the log can panic in Write, before Fatal exits or
+			// Panic panics (issues #462, #606): an outcome in GoIO, no result.
+			return f.outputCall(c, path, name+"Result"), sysStmt, true
+		case "log.Writer":
+			return "Std.logWriter", sysValue, true
+		case "fmt.Print", "fmt.Println", "fmt.Printf":
 			return f.outputCall(c, path, name), sysStmt, true
 		case "log.SetFlags", "log.SetPrefix":
 			return "Std.log" + name + " " + atom(f.valueAs(c.Args[0], sig.Params().At(0).Type())), sysStmt, true
@@ -514,6 +519,11 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 			return t.unsupported(c, "a promoted "+name+" method"), sysStmt, true
 		}
 		return f.loggerCall(c, sel, name), sysStmt, true
+	case "log.Logger.Writer":
+		if s := t.info.Selections[sel]; s != nil && len(s.Index()) > 1 {
+			return t.unsupported(c, "a promoted Writer method"), sysValue, true
+		}
+		return "Std.loggerWriter " + atom(f.value(sel.X)), sysValue, true
 	case "log.Logger.Flags", "log.Logger.Prefix":
 		if s := t.info.Selections[sel]; s != nil && len(s.Index()) > 1 {
 			return t.unsupported(c, "a promoted "+name+" method"), sysValue, true
@@ -701,7 +711,7 @@ func (f *funcCtx) envRead(c *ast.CallExpr) {
 
 // loggerCall translates a method of *log.Logger that writes.
 func (f *funcCtx) loggerCall(c *ast.CallExpr, sel *ast.SelectorExpr, name string) string {
-	return f.outputTerm(c, "Std.logger"+name+" "+atom(f.value(sel.X)), name, c.Args)
+	return f.outputTerm(c, "Std.logger"+name+"Result "+atom(f.value(sel.X)), name, c.Args)
 }
 
 // callName gives the name of the function that c calls, such as "fmt.Fprintf".

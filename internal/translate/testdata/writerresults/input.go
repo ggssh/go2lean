@@ -3,6 +3,7 @@ package writerresults
 import (
 	"fmt"
 	"io"
+	"log"
 )
 
 // Put writes a string and gives the count and the error of the write.
@@ -74,4 +75,38 @@ func QuietEmit(w io.Writer) {
 func Count(w io.Writer) int {
 	n, _ := fmt.Fprintln(w, "z")
 	return n
+}
+
+// LogTo logs through a logger on w. The writer can panic in Write, so the
+// output is an outcome in GoIO (#606).
+//
+//lean:may_panic
+func LogTo(w io.Writer, x int) {
+	l := log.New(w, "", 0)
+	l.Println("x", x)
+	l.Printf("%d", x)
+}
+
+// QuietLog has no contract that allows a panic: a proof of normal return
+// must fail for a log writer that panics (regression test of #606).
+func QuietLog(w io.Writer) {
+	log.SetOutput(w)
+	log.Print("q")
+}
+
+// Abort writes and then exits or panics: the writer can panic first.
+//
+//lean:may_panic
+func Abort(l *log.Logger, x int) {
+	if x > 0 {
+		l.Fatalf("bad %d", x)
+	}
+	log.Panicln("neg", x)
+}
+
+// WriterOf gives the writer of a logger and of the package.
+//
+//lean:may_panic
+func WriterOf(l *log.Logger) (io.Writer, io.Writer) {
+	return l.Writer(), log.Writer()
 }
