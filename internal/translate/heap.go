@@ -135,6 +135,14 @@ func (t *translator) checkHeapType(s *ast.TypeSpec) {
 		t.heapNeeds(s, "//lean:heap on a generic type")
 		return
 	}
+	if zeroSized(obj.Type()) {
+		// Go may give two zero-sized variables the same address, and
+		// comparing the pointers is unspecified. The heap gives each node a
+		// distinct address, so a contract could prove a result that Go
+		// does not give (issue #450).
+		t.heapNeeds(s, fmt.Sprintf("the //lean:heap type %s has size zero (no fields, or only fields of size zero, or an array of length zero): Go may give two allocations of it the same address, so a comparison of two pointers to it is unspecified, and the model has distinct addresses; add a field, or do not use a pointer to it (issue #450)", s.Name.Name))
+		return
+	}
 	for i := 0; i < st.NumFields(); i++ {
 		f := st.Field(i)
 		if f.Embedded() {
@@ -158,6 +166,24 @@ func (t *translator) checkHeapType(s *ast.TypeSpec) {
 			return
 		}
 	}
+}
+
+// zeroSized tells if a value of type ty has size zero in Go: a struct with
+// no fields or with only fields of size zero, or an array of length zero or
+// of elements of size zero.
+func zeroSized(ty types.Type) bool {
+	switch u := ty.Underlying().(type) {
+	case *types.Struct:
+		for i := 0; i < u.NumFields(); i++ {
+			if !zeroSized(u.Field(i).Type()) {
+				return false
+			}
+		}
+		return true
+	case *types.Array:
+		return u.Len() == 0 || zeroSized(u.Elem())
+	}
+	return false
 }
 
 // heapFieldWhy says why a value of type ty cannot be in a node of the heap,

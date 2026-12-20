@@ -1,0 +1,2 @@
+input.go:10:9: unsupported: comparison of S, which has a pointer that is not to a //lean:heap type (the value model compares the pointed-to values, not the addresses)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

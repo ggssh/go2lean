@@ -478,6 +478,9 @@ func (f *funcCtx) binary(e *ast.BinaryExpr) val {
 			if _, ok := xt.Underlying().(*types.Struct); !ok || (e.Op != token.EQL && e.Op != token.NEQ) {
 				return val{s: t.unsupported(e, "comparison of "+types.TypeString(xt, t.qualifier))}
 			}
+			if t.keyNeedsPointerIdentity(xt) {
+				return val{s: t.unsupportedShared(e, "comparison of "+types.TypeString(xt, t.qualifier)+", which has a pointer that is not to a //lean:heap type (the value model compares the pointed-to values, not the addresses)", RuleHeap)}
+			}
 			if containsError(xt, map[types.Type]bool{}) {
 				return val{s: t.unsupportedIn(e, "comparison of structs with an error field (each errors.New makes a new error)", issueErrors)}
 			}
