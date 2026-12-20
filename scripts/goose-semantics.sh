@@ -59,7 +59,7 @@ if [ "${1:-}" = "--one" ]; then
 		echo '}'
 	} > "$prog/zz_goose_test.go"
 	gostatus=ok
-	(cd "$prog" && go test ./... > "$log.go" 2>&1) || gostatus="go gives false or fails"
+	(cd "$prog" && go test -timeout 5m ./... > "$log.go" 2>&1) || gostatus="go gives false or fails"
 	rm -f "$prog/zz_goose_test.go"
 	status=0
 	(cd "$prog" && timeout "${GOOSE_TIMEOUT:-300}" "$go2lean" run-diff -lean "$root" . > "$log" 2>&1) || status=$?

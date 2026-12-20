@@ -1,0 +1,82 @@
+name: Nightly corpus
+
+# The soundness suites of the corpora (issue #301, #302, #255): the programs of
+# OathTech/golean, the semantics tests of goose-lang/goose, and the module
+# google/uuid. They are long, so they run every night and on request, and not
+# on a pull request. A program listed in corpus/golean/pass.txt or
+# corpus/goose/pass.txt that no longer agrees in Go and in Lean fails the job,
+# and the message lists it. The pinned commits are in the scripts.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-corpus
+  cancel-in-progress: false
+
+jobs:
+  corpus:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.minutes }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: golean-corpus
+            target: golean-corpus
+            minutes: 120
+            pass: corpus/golean/pass.txt
+          - name: goose-semantics
+            target: goose-semantics
+            minutes: 45
+            pass: corpus/goose/pass.txt
+          - name: google-uuid
+            target: corpus
+            minutes: 45
+            pass: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      # The library in lean/ is what every suite builds on. The cache is the
+      # same as the one of ci.yml, so that a nightly run is not a cold build.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.elan/toolchains
+            lean/.lake
+          key: lean-nightly-${{ hashFiles('lean/lean-toolchain') }}-${{ hashFiles('lean/**/*.lean', 'lean/lakefile.toml') }}
+          restore-keys: lean-nightly-${{ hashFiles('lean/lean-toolchain') }}-
+      - name: Run make ${{ matrix.target }}
+        timeout-minutes: ${{ matrix.minutes }}
+        env:
+          GOLEAN_OUT: ${{ runner.temp }}/golean-out
+          GOOSE_OUT: ${{ runner.temp }}/goose-out
+          CORPUS_WORK: ${{ runner.temp }}/corpus-work
+        run: make ${{ matrix.target }}
+      - name: Fail if a program that agreed no longer does
+        if: ${{ matrix.pass != '' && !cancelled() }}
+        env:
+          RESULTS: ${{ matrix.target == 'golean-corpus' && format('{0}/golean-out/results.tsv', runner.temp) || format('{0}/goose-out/results.tsv', runner.temp) }}
+        run: scripts/corpus-regress.sh "${{ matrix.name }}" "${{ matrix.pass }}" "$RESULTS"
+      - name: Keep the results
+        if: ${{ matrix.pass != '' && !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}-results
+          path: |
+            ${{ runner.temp }}/golean-out/results.tsv
+            ${{ runner.temp }}/goose-out/results.tsv
+          if-no-files-found: ignore
+          retention-days: 14

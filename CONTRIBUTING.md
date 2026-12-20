@@ -20,6 +20,7 @@
 | `scripts/corpus.sh` | The runner of `make corpus` |
 | `scripts/golean-corpus.sh`, `corpus/golean/pass.txt` | The runner of `make golean-corpus` (issue #301): the programs of [OathTech/golean](https://github.com/OathTech/golean) (Apache-2.0, fetched at a pinned commit, not copied), compared with `go run` by `run-diff`, and the list of those that agree. Slow; not a part of `make test` |
 | `scripts/goose-semantics.sh`, `corpus/goose/pass.txt` | The runner of `make goose-semantics` (issue #302): the semantics tests of [goose-lang/goose](https://github.com/goose-lang/goose) (MIT, `testdata/examples/semantics`, fetched at a pinned commit, not copied), checked with `go test` and compared with `go run` by `run-diff`, and the list of the files that agree. Not a part of `make test` |
+| `.github/workflows/nightly-corpus.yml`, `scripts/corpus-regress.sh` | The nightly job (and `workflow_dispatch`, not on a pull request): `make golean-corpus`, `make goose-semantics` and `make corpus`, one job each. It fails if a program in `corpus/golean/pass.txt` or `corpus/goose/pass.txt` no longer agrees, and lists them |
 
 ## Build and check
 
@@ -32,6 +33,12 @@ make test
 This runs `gofmt`, `go vet`, `go test`, `lake build` (of the library in `lean/`, and of the examples at the root) and the axiom check. CI runs the same checks. A Go test checks that the models `examples/*/*_gen.lean` are up to date with the Go examples.
 
 `lake build` alone passes if a proof has `sorry`. The axiom check finds it.
+
+### The nightly corpus job
+
+`.github/workflows/nightly-corpus.yml` runs every night (03:17 UTC) and on request (Actions, "Nightly corpus", Run workflow; or `gh api -X POST repos/kitproj/go2lean/actions/workflows/nightly-corpus.yml/dispatches -f ref=main`). It has three jobs: `golean-corpus` (about 12 minutes of translation, with the cold Lake build on top), `goose-semantics` and `google-uuid` (`make corpus`). They use the same Go and elan setup as `ci.yml`, with the pinned commits of the scripts, and have explicit timeouts. A suite fails if its script fails, and the first two also fail if a program listed in `corpus/golean/pass.txt` or `corpus/goose/pass.txt` is not `agree` any more: `scripts/corpus-regress.sh` prints each one with its status and detail, and the job keeps `results.tsv` as an artifact. To run the same check locally: `GOOSE_OUT=/tmp/g make goose-semantics && scripts/corpus-regress.sh goose corpus/goose/pass.txt /tmp/g/results.tsv`.
+
+A regression is a candidate unsound translation or a lost model: file an issue (step 1 of PLAN.md if the translation is unsound). When a change makes more programs agree, run the runner with `--update` and commit the new `pass.txt` in the same PR. Programs that agree and are not listed are only reported.
 
 To check one example of this repository:
 
