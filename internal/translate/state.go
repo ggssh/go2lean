@@ -28,6 +28,7 @@ type stateOp struct {
 	also   ast.Expr // a second value that the call writes: the p of b.Read(p)
 	ptr    bool     // recv has a pointer type
 	write  bool     // the call writes the buffer
+	bytes  bool     // typ is StrReader and the receiver is a bytes.Reader (its errors and ReadAt differ)
 	args   []ast.Expr
 }
 
@@ -60,6 +61,10 @@ func isSyncMap(ty types.Type) bool {
 
 // syncZero gives the zero value of sync.Map and of the types of sync/atomic.
 func syncZero(ty types.Type) (string, bool) {
+	if path, name, ptr := sysNamed(ty); path == "bytes" && name == "Reader" && !ptr {
+		// The zero bytes.Reader is a reader of no bytes that words its errors as bytes.Reader.
+		return "({ isBytes := true } : Go2Lean.StrReader)", true
+	}
 	if isSyncMap(ty) || isRegexpType(ty) {
 		return "default", true
 	}
@@ -209,6 +214,9 @@ func (t *translator) stateOpOf(c *ast.CallExpr) *stateOp {
 	switch {
 	case stateWriteMethods[typ][name]:
 		op := &stateOp{typ: typ, method: name, recv: sel.X, ptr: ptr, write: true, args: c.Args}
+		if path, n, _ := sysNamed(t.info.Types[sel.X].Type); path == "bytes" && n == "Reader" {
+			op.bytes = true
+		}
 		if name == "Read" && len(c.Args) == 1 && (typ == "Buffer" || typ == "StrReader") {
 			op.also = c.Args[0] // b.Read(p) writes p too
 		}
@@ -559,6 +567,10 @@ func (t *translator) stateWrite(c *ast.CallExpr) *stateOp {
 // stateFunc gives the Lean model of an operation.
 func (op *stateOp) stateFunc() string {
 	s := "Std." + strings.ToLower(op.typ[:1]) + op.typ[1:] + op.method
+	if op.bytes && op.method == "ReadAt" && op.ptr {
+		// A nil *bytes.Reader: the model has to know the type for the text of the error.
+		s = "Std.bytesReaderReadAt"
+	}
 	if op.write && op.ptr {
 		s += "P"
 	}

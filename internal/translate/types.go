@@ -195,6 +195,9 @@ func (t *translator) defaultIsZero(ty types.Type) bool {
 	if t.ifaceOf(ty) != nil || isAny(ty) || isError(ty) {
 		return true
 	}
+	if holdsBytesReader(ty) {
+		return false // its zero value has isBytes := true, which default does not
+	}
 	if _, ok := syncZero(ty); ok {
 		return true
 	}
@@ -221,6 +224,30 @@ func (t *translator) checkTypeArg(ty types.Type, at ast.Node) {
 	}
 }
 
+// isBytesReader tells if ty is a bytes.Reader value.
+func isBytesReader(ty types.Type) bool {
+	path, name, ptr := sysNamed(ty)
+	return path == "bytes" && name == "Reader" && !ptr
+}
+
+// holdsBytesReader tells if ty is a bytes.Reader value, or a struct or an array with one in it.
+func holdsBytesReader(ty types.Type) bool {
+	if isBytesReader(ty) {
+		return true
+	}
+	switch u := types.Unalias(ty).Underlying().(type) {
+	case *types.Struct:
+		for i := 0; i < u.NumFields(); i++ {
+			if holdsBytesReader(u.Field(i).Type()) {
+				return true
+			}
+		}
+	case *types.Array:
+		return holdsBytesReader(u.Elem())
+	}
+	return false
+}
+
 // zero gives the Go zero value of a type, as a Lean term.
 func (t *translator) zero(ty types.Type, at ast.Node) string {
 	ty = t.substType(ty)
@@ -236,6 +263,9 @@ func (t *translator) zero(ty types.Type, at ast.Node) string {
 	}
 	if isError(ty) {
 		return "none"
+	}
+	if _, isStruct := ty.Underlying().(*types.Struct); isStruct && !isBytesReader(ty) && holdsBytesReader(ty) {
+		return t.unsupported(at, "the zero value of "+types.TypeString(ty, t.qualifier)+" (it has a bytes.Reader value inside, whose zero value words its errors as bytes.Reader and the model of a struct does not keep that: use a *bytes.Reader from bytes.NewReader)")
 	}
 	if z, ok := syncZero(ty); ok {
 		if isSyncMap(ty) {

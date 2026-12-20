@@ -474,7 +474,7 @@ def ReadAtBytes (w : Go2Lean.Writer) (s : GoString) (off : Int64) (n : UInt8) : 
   let r_1 ← Std.strReaderResetP r (GoString.toSlice s)
   r := r_1
   let mut p : (Slice UInt8) := (← (Slice.make (conv n : Int64) : GoM (Slice UInt8)))
-  let r_2 ← Std.strReaderReadAtP r p off
+  let r_2 ← Std.bytesReaderReadAtP r p off
   r := r_2.2.2.1
   p := r_2.2.2.2
   let k : Int64 := r_2.1
@@ -499,7 +499,7 @@ def At (s : GoString) (off : Int64) (n : UInt8) (asBytes : Bool) : GoM (GoString
     let mut r : (Option Go2Lean.StrReader) := (← Std.bytesNewReader (GoString.toSlice (GoString.ofList [111, 108, 100])))
     let r_1 ← Std.strReaderResetP r (GoString.toSlice s)
     r := r_1
-    let r_2 ← Std.strReaderReadAtP r p off
+    let r_2 ← Std.bytesReaderReadAtP r p off
     r := r_2.2.2.1
     p := r_2.2.2.2
     k := r_2.1

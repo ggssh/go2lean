@@ -110,12 +110,12 @@ func (g *gen) stateValue(kind string) value {
 		return value{goLit: "func() *strings.Builder { b := new(strings.Builder); b.WriteString(" + s.goLit + "); return b }()",
 			leanLit: "(some ({ data := " + data + " } : Go2Lean.Builder))", show: strconv.Quote(text)}
 	}
-	goLit := "strings.NewReader(" + s.goLit + ")"
+	goLit, tag := "strings.NewReader("+s.goLit+")", ""
 	if kind == "bytesreader" {
-		goLit = "bytes.NewReader([]byte(" + s.goLit + "))"
+		goLit, tag = "bytes.NewReader([]byte("+s.goLit+"))", ", isBytes := true"
 	}
 	return value{goLit: goLit,
-		leanLit: "(some ({ data := " + data + ", size := (" + data + ").len } : Go2Lean.StrReader))", show: strconv.Quote(text)}
+		leanLit: "(some ({ data := " + data + ", size := (" + data + ").len" + tag + " } : Go2Lean.StrReader))", show: strconv.Quote(text)}
 }
 
 // goShowHelper prints the values of those types, as the Lean side does.

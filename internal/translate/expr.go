@@ -1139,6 +1139,12 @@ func (f *funcCtx) compositeLitOf(e *ast.CompositeLit, ty types.Type) string {
 		return t.unsupported(e, "composite literals of "+types.TypeString(ty, t.qualifier))
 	}
 	lt := t.leanType(ty, e)
+	if isBytesReader(ty) && len(e.Elts) == 0 {
+		return "({ isBytes := true } : " + lt + ")" // the zero bytes.Reader (#528)
+	}
+	if !isBytesReader(ty) && holdsBytesReader(ty) {
+		return t.unsupported(e, "a composite literal of "+types.TypeString(ty, t.qualifier)+" (it has a bytes.Reader value inside, whose zero value words its errors as bytes.Reader and the model of a struct does not keep that: use a *bytes.Reader from bytes.NewReader)")
+	}
 	if len(e.Elts) == 0 {
 		return "({} : " + lt + ")"
 	}
