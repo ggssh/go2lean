@@ -49,8 +49,26 @@ func (f *funcCtx) borrowOf(call *ast.CallExpr, a ast.Expr) (borrow, string, bool
 		}
 		b.addr, b.place = true, x.X
 	case *ast.SliceExpr:
-		if _, ok := t.typeOf(x.X).Underlying().(*types.Slice); !ok {
-			return b, "a part of an array or a string", false
+		switch t.typeOf(x.X).Underlying().(type) {
+		case *types.Slice:
+		case *types.Array:
+			// A part of a named array, such as uuid[:] (issue #381): a slice
+			// of the array shares its memory, so the model takes the part out
+			// of the array and splices the final value back, as for a part of
+			// a slice. That is the same as Go only if no other slice of the
+			// array exists: any other slice expression of an array in a
+			// function that writes a slice is rejected (the SliceExpr rule of
+			// checkAliasing), and a slice of an array cannot come from the
+			// caller. The array must be a variable or a field of one that is
+			// held by value: a pointer, or an element of a slice or an
+			// array, can have other names.
+			if why := f.arrayPartPlace(x.X); why != "" {
+				return b, why, false
+			}
+		case *types.Pointer:
+			return b, "a part of an array behind a pointer (another name can reach the array)", false
+		default:
+			return b, "a part of a string", false
 		}
 		b.part, b.place = x, x.X
 		for _, i := range []ast.Expr{x.Low, x.High, x.Max} {
@@ -107,6 +125,29 @@ func (f *funcCtx) borrowOf(call *ast.CallExpr, a ast.Expr) (borrow, string, bool
 			p = ast.Unparen(x.X)
 		default:
 			return b, "a place that is not in a variable", false
+		}
+	}
+}
+
+// arrayPartPlace checks that the array e, of which a call writes a part, is
+// a variable or a field (of fields) of a variable, with no pointer, slice
+// element or array element on the way. It gives the reason if not.
+func (f *funcCtx) arrayPartPlace(e ast.Expr) string {
+	t := f.t
+	if mayShare(t.typeOf(e)) {
+		return "a part of an array that holds a slice, a pointer or a map (the slices of its elements share memory)"
+	}
+	for p := ast.Unparen(e); ; {
+		switch x := p.(type) {
+		case *ast.Ident:
+			return ""
+		case *ast.SelectorExpr:
+			if sel, ok := t.info.Selections[x]; !ok || sel.Kind() != types.FieldVal || sel.Indirect() || t.isPointer(x.X) {
+				return "a part of an array in a struct behind a pointer (another name can reach the array)"
+			}
+			p = ast.Unparen(x.X)
+		default:
+			return "a part of an array that is an element, or is behind a pointer (another name can reach the array)"
 		}
 	}
 }

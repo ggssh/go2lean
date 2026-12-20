@@ -153,6 +153,12 @@ func (t *translator) stateOpOf(c *ast.CallExpr) *stateOp {
 			}
 		}
 	}
+	if isPkgFunc(t.info, c, "io", "ReadFull") && len(c.Args) == 2 {
+		// io.ReadFull(r, p): the model gives the count, the error and the new p,
+		// as r.Read(p) does. The bytes of p past the count are not known: the
+		// Reader contract lets a Read use all of p as scratch (issue #378).
+		return &stateOp{typ: "Reader", method: "ReadFull", lead: c.Args[0], recv: c.Args[1], write: true, fn: true}
+	}
 	if isPkgFunc(t.info, c, "io", "ReadAll") && len(c.Args) == 1 {
 		// io.ReadAll(&b) or io.ReadAll(p) reads the buffer or the reader that it is given.
 		if recv, typ, ptr, ok := t.concreteReader(c.Args[0]); ok && !t.freshReader(c.Args[0]) {
