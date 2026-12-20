@@ -325,7 +325,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "go2lean needs: %v\n", err)
 			return 1
 		}
-		if !needs(dirs, translate.Options{Version: buildVersion(), All: *all}, *asJSON, stdout) {
+		if !needs(dirs, translate.Options{Version: buildVersion(), All: *all, Session: translate.NewSession()}, *asJSON, stdout) {
 			return 1
 		}
 		return 0

@@ -43,6 +43,7 @@ func loadPackages(opts *Options) error {
 			}
 		}
 	}
+	opts.Session.attach(opts)
 	return nil
 }
 
@@ -53,17 +54,27 @@ func loadPackages(opts *Options) error {
 // type-checked from source. If no exports are known (the package is not
 // in a directory, as in the golden tests), it uses the source importer.
 func newImporter(fset *token.FileSet, opts *Options) types.Importer {
+	if opts.shared != nil {
+		return opts.shared.imp
+	}
 	if exports := opts.exports; exports != nil {
-		lookup := func(path string) (io.ReadCloser, error) {
-			f, ok := exports[path]
-			if !ok || f == "" {
-				return nil, fmt.Errorf("no export data for %q", path)
-			}
-			return os.Open(f)
-		}
-		return importer.ForCompiler(fset, "gc", lookup)
+		return newExportImporter(fset, exports)
 	}
 	return importer.ForCompiler(fset, "source", nil)
+}
+
+// newExportImporter returns an importer that reads the export data files
+// in exports, by import path. It looks the map up at each import, so files
+// added later are found.
+func newExportImporter(fset *token.FileSet, exports map[string]string) types.Importer {
+	lookup := func(path string) (io.ReadCloser, error) {
+		f, ok := exports[path]
+		if !ok || f == "" {
+			return nil, fmt.Errorf("no export data for %q", path)
+		}
+		return os.Open(f)
+	}
+	return importer.ForCompiler(fset, "gc", lookup)
 }
 
 // listedPackage is the output of go list for one package.

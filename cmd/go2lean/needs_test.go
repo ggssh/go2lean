@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
+	"fmt"
+	"github.com/kitproj/go2lean/internal/translate"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -146,6 +148,34 @@ func TestNewerGo(t *testing.T) {
 		for _, want := range []string{"needs go1.999.1", "toolchain go1.999.1", "built with " + runtime.Version(), "go install", "go tool go2lean"} {
 			if !strings.Contains(errOut.String(), want) {
 				t.Errorf("run(%q): stderr has no %q:\n%s", args, want, errOut.String())
+			}
+		}
+	}
+}
+
+// TestNeedsSession checks that sharing the analysis of the dependencies
+// between the packages of one run (issue #369) does not change the output:
+// go2lean needs gives the same text and JSON with a session, as in the
+// command, as it does with each package analysed on its own. The modules
+// have packages that import each other, with and without contracts.
+func TestNeedsSession(t *testing.T) {
+	for _, mod := range []string{"needs", "multipkg", "samename", "needslib", "tags"} {
+		for _, all := range []bool{false, true} {
+			for _, asJSON := range []bool{false, true} {
+				name := fmt.Sprintf("%s/all=%v/json=%v", mod, all, asJSON)
+				t.Run(name, func(t *testing.T) {
+					t.Chdir(filepath.Join("testdata", mod))
+					dirs, err := listPackageDirs([]string{"./..."}, all)
+					if err != nil {
+						t.Skip(err) // no package with contracts
+					}
+					var plain, shared bytes.Buffer
+					okPlain := needs(dirs, translate.Options{All: all}, asJSON, &plain)
+					okShared := needs(dirs, translate.Options{All: all, Session: translate.NewSession()}, asJSON, &shared)
+					if okPlain != okShared || plain.String() != shared.String() {
+						t.Errorf("with a session:\n%s\nwithout:\n%s", shared.String(), plain.String())
+					}
+				})
 			}
 		}
 	}

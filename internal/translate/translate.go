@@ -102,6 +102,14 @@ type Options struct {
 	// depModels gives what the model of each other package of the program
 	// has, by import path (see depModelOf). It is shared as depFuncs is.
 	depModels map[string]*depModel
+
+	// Session shares the analysis of the dependencies between the
+	// packages of one run that are in one module (issue #369). If it is
+	// nil, each package analyses its dependencies again. The output is
+	// the same.
+	Session *Session
+	// shared is the part of the session for the module of Dir.
+	shared *sharedDeps
 }
 
 // Func is a translated function, for the proof stubs and the differential
@@ -339,6 +347,9 @@ func check(srcs map[string][]byte, opts Options) (*translator, error) {
 		}
 	}
 	fset := token.NewFileSet()
+	if opts.shared != nil {
+		fset = opts.shared.fset
+	}
 	names := make([]string, 0, len(srcs))
 	for n := range srcs {
 		names = append(names, n)
@@ -1060,7 +1071,7 @@ func (t *translator) depInOut(fn *types.Func) []int {
 		t.opts.depInputs[path] = ins
 		dir := filepath.Dir(t.fset.Position(fn.Pos()).Filename)
 		if srcs, err := readDir(dir); err == nil {
-			opts := Options{exports: t.opts.exports, modules: t.opts.modules, depFuncs: t.opts.depFuncs, depDeep: t.opts.depDeep, depRes: t.opts.depRes, depSum: t.opts.depSum, depInputs: t.opts.depInputs}
+			opts := Options{shared: t.opts.shared, exports: t.opts.exports, modules: t.opts.modules, depFuncs: t.opts.depFuncs, depDeep: t.opts.depDeep, depRes: t.opts.depRes, depSum: t.opts.depSum, depInputs: t.opts.depInputs}
 			if dt, err := check(srcs, opts); err == nil {
 				dt.findInOut(dt.funcDecls())
 				for fn, idx := range dt.inout {
