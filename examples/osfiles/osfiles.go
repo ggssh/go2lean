@@ -234,6 +234,7 @@ func FirstArg(def string) string {
 // Configure defines the flags of the program, reads them and writes a
 // summary to w.
 //
+//lean:may_panic
 //lean:ensures true
 func Configure(w io.Writer) (string, int) {
 	var name string

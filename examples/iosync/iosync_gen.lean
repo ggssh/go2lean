@@ -232,7 +232,7 @@ abbrev Getenv.spec : Prop :=
   ∀ (key : GoString) («def» : GoString),
     ⦃ True ⦄ Getenv key «def» ⦃ fun result => ((result.size : Int) > 0) ∨ ((«def».size : Int) = 0) ⦄
 
-/-- `func Configure(w io.Writer) int` (iosync.go:216) -/
+/-- `func Configure(w io.Writer) int` (iosync.go:218) -/
 def Configure (w : Go2Lean.Writer) : GoIO Int64 := do
   let verbose : (Option Bool) := (← Std.flagBool (GoString.ofList [118, 101, 114, 98, 111, 115, 101]) false (GoString.ofList [112, 114, 105, 110, 116, 32, 109, 111, 114, 101]))
   let count : (Option Int64) := (← Std.flagInt (GoString.ofList [99, 111, 117, 110, 116]) 1 (GoString.ofList [104, 111, 119, 32, 109, 97, 110, 121]))
@@ -247,6 +247,6 @@ def Configure (w : Go2Lean.Writer) : GoIO Int64 := do
 /-- The contract of `Configure`. -/
 abbrev Configure.spec : Prop :=
   ∀ (w : Go2Lean.Writer),
-    ⦃ fun _ => True ⦄ Configure w ⦃ fun _ _ => True ⦄
+    ⦃ fun _ => True ⦄ Configure w ⦃ fun _ _ => True; fun _ => True ⦄
 
 end examples.iosync

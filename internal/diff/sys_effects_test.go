@@ -213,7 +213,7 @@ func compareSysEffects(t *testing.T, src, want string) {
 	var got strings.Builder
 	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
 		switch line {
-		case "GO2LEAN-PLACEHOLDER nowTime", "GO2LEAN-PLACEHOLDER envText", "GO2LEAN-PLACEHOLDER flagText", "GO2LEAN-PLACEHOLDER flagNumber", "GO2LEAN-PLACEHOLDER flagSwitch":
+		case "GO2LEAN-PLACEHOLDER nowTime", "GO2LEAN-PLACEHOLDER envText", "GO2LEAN-PLACEHOLDER flagText", "GO2LEAN-PLACEHOLDER flagNumber", "GO2LEAN-PLACEHOLDER flagSwitch", "GO2LEAN-PLACEHOLDER flagParseExit":
 			continue
 		}
 		fmt.Fprintln(&got, line)

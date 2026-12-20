@@ -226,6 +226,7 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 	f.checkAliasing()
 	f.checkNetInterfaceWrites()
 	f.checkReslice()
+	f.checkFlags()
 	f.checkParamWrites(fd.Body, allPs)
 	f.t.stateCopies(f.fd.Body)
 	f.checkAppendRet()

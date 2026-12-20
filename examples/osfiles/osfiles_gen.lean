@@ -353,7 +353,7 @@ abbrev FirstArg.spec : Prop :=
   ∀ («def» : GoString),
     ⦃ True ⦄ FirstArg «def» ⦃ fun _ => True ⦄
 
-/-- `func Configure(w io.Writer) (string, int)` (osfiles.go:238) -/
+/-- `func Configure(w io.Writer) (string, int)` (osfiles.go:239) -/
 def Configure (w : Go2Lean.Writer) : GoM (GoString × Int64) := do
   let mut name : GoString := default
   let mut count : Int64 := 0
@@ -376,9 +376,9 @@ def Configure (w : Go2Lean.Writer) : GoM (GoString × Int64) := do
 /-- The contract of `Configure`. -/
 abbrev Configure.spec : Prop :=
   ∀ (w : Go2Lean.Writer),
-    ⦃ True ⦄ Configure w ⦃ fun _ => True ⦄
+    ⦃ True ⦄ Configure w ⦃ fun _ => True; fun _ => True ⦄
 
-/-- `func NewLogger(w io.Writer, prefix string) *log.Logger` (osfiles.go:259) -/
+/-- `func NewLogger(w io.Writer, prefix string) *log.Logger` (osfiles.go:260) -/
 def NewLogger (w : Go2Lean.Writer) («prefix» : GoString) : GoM Go2Lean.Logger := do
   let _ ← Std.logSetFlags 0
   let _ ← Std.logSetPrefix (GoString.ofList [111, 115, 102, 105, 108, 101, 115, 58, 32])
@@ -392,7 +392,7 @@ abbrev NewLogger.spec : Prop :=
   ∀ (w : Go2Lean.Writer) («prefix» : GoString),
     ⦃ («prefix».size : Int) < 1000000 ⦄ NewLogger w «prefix» ⦃ fun _ => True ⦄
 
-/-- `func Warn(l *log.Logger, msg string)` (osfiles.go:271) -/
+/-- `func Warn(l *log.Logger, msg string)` (osfiles.go:272) -/
 def Warn (l : Go2Lean.Logger) (msg : GoString) : GoM Unit := do
   let _ ← Std.loggerPrintf l (GoString.ofList [119, 97, 114, 110, 105, 110, 103, 58, 32, 37, 115]) [fmtArg "string" msg]
   let _ ← Std.loggerPrintln l [fmtArg "string" (GoString.ofList [119, 97, 114, 110, 105, 110, 103]), fmtArg "string" msg]
@@ -405,7 +405,7 @@ abbrev Warn.spec : Prop :=
   ∀ (l : Go2Lean.Logger) (msg : GoString),
     ⦃ True ⦄ Warn l msg ⦃ fun _ => True ⦄
 
-/-- `func Positive(l *log.Logger, n int) int` (osfiles.go:283) -/
+/-- `func Positive(l *log.Logger, n int) int` (osfiles.go:284) -/
 def Positive (l : Go2Lean.Logger) (n : Int64) : GoM Int64 := do
   if n ≤ 0 then
     let _ ← Std.loggerPanicf l (GoString.ofList [110, 111, 116, 32, 112, 111, 115, 105, 116, 105, 118, 101, 58, 32, 37, 100]) [fmtArg "int" n]
@@ -416,7 +416,7 @@ abbrev Positive.spec : Prop :=
   ∀ (l : Go2Lean.Logger) (n : Int64),
     ⦃ True ⦄ Positive l n ⦃ fun result => (result.toInt = n.toInt) ∧ (n.toInt > 0); fun _ => True ⦄
 
-/-- `func Nonzero(l *log.Logger, n int) int` (osfiles.go:295) -/
+/-- `func Nonzero(l *log.Logger, n int) int` (osfiles.go:296) -/
 def Nonzero (l : Go2Lean.Logger) (n : Int64) : GoM Int64 := do
   if n = 0 then
     let _ ← Std.loggerFatalf l (GoString.ofList [122, 101, 114, 111]) []
@@ -429,7 +429,7 @@ abbrev Nonzero.spec : Prop :=
   ∀ (l : Go2Lean.Logger) (n : Int64),
     ⦃ True ⦄ Nonzero l n ⦃ fun result => (result.toInt = n.toInt) ∧ (n.toInt > 0); fun _ => True ⦄
 
-/-- `func (c *Cache) Warm()` (osfiles.go:316) -/
+/-- `func (c *Cache) Warm()` (osfiles.go:317) -/
 def Cache.Warm (c : (Option Cache)) : GoM (Option Cache) := do
   let mut c_1 := c
   let r ← Std.onceDo ((← Ptr.get c_1).once) (fun (_ : Unit) => do
@@ -443,7 +443,7 @@ abbrev Cache.Warm.spec : Prop :=
   ∀ (c : (Option Cache)),
     ⦃ c ≠ none ⦄ Cache.Warm c ⦃ fun c' => (c' ≠ none) ∧ (((c'.getD default).n.toInt) = ((c.getD default).n.toInt)) ⦄
 
-/-- `func (c *Cache) WarmTwice()` (osfiles.go:324) -/
+/-- `func (c *Cache) WarmTwice()` (osfiles.go:325) -/
 def Cache.WarmTwice (c : (Option Cache)) : GoM (Option Cache) := do
   let mut c_1 := c
   let r ← Cache.Warm c_1

@@ -285,12 +285,23 @@ def ioCopy (_w : Writer) (_r : Reader) : GoM Unit := pure ()
     ⦃ True ⦄ ioCopy w r ⦃ fun r => r = () ⦄ := by
   vcgen [ioCopy]
 
-/-- Go `flag.Parse()`. Status: assumption (successful parse).
-[Go 1.24.11, src/flag/flag.go:1153–1189](https://github.com/golang/go/blob/go1.24.11/src/flag/flag.go#L1153-L1189) -/
-def flagParse : GoM Unit := pure ()
+/-- Whether `flag.Parse()` exits the program (issue #527). Go exits with status 2
+on an undefined flag or a bad value, and with status 0 on `-h` or `-help`, because
+the command line has `ExitOnError`. The model does not know the arguments. -/
+opaque flagParseExit : Option Int := placeholder "flagParseExit" fun _ => none
 
-@[spec] theorem flagParse_spec : ⦃ True ⦄ flagParse ⦃ fun r => r = () ⦄ := by
-  vcgen [flagParse]
+/-- Go `flag.Parse()`. It can end the program (`GoError.exit`), so a function
+that calls it needs `//lean:may_panic`. Status: havoc (exit or return).
+[Go 1.24.11, src/flag/flag.go:1153–1189](https://github.com/golang/go/blob/go1.24.11/src/flag/flag.go#L1153-L1189) -/
+def flagParse : GoM Unit :=
+  match flagParseExit with
+  | some code => throw (.exit code)
+  | none => pure ()
+
+@[spec] theorem flagParse_spec :
+    ⦃ True ⦄ flagParse ⦃ fun _ => True; fun e => ∃ code, e = .exit code ⦄ := by
+  unfold flagParse
+  cases flagParseExit <;> vcgen <;> exact ⟨_, rfl⟩
 
 /-- Go `flag.String(name, value, usage)`: a pointer to the value of the flag. Status: havoc for the value under the registration assumptions.
 [Go 1.24.11, src/flag/flag.go:898–900](https://github.com/golang/go/blob/go1.24.11/src/flag/flag.go#L898-L900) -/

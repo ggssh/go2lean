@@ -210,8 +210,10 @@ func Getenv(key, def string) string {
 	return v
 }
 
-// Configure reads the flags. The model does not know their values.
+// Configure reads the flags. The model does not know their values, and
+// flag.Parse can exit the program (-h, or a bad argument).
 //
+//lean:may_panic
 //lean:ensures true
 func Configure(w io.Writer) int {
 	verbose := flag.Bool("verbose", false, "print more")

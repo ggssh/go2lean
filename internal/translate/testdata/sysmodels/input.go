@@ -54,9 +54,9 @@ func Check(x int) {
 }
 
 func Env() string {
-	flag.Parse()
 	p := flag.String("name", "d", "usage")
 	n := flag.Int("n", 1, "u")
+	flag.Parse()
 	t := time.Now()
 	_ = t
 	io.Copy(os.Stdout, os.Stdin)

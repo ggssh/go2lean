@@ -463,6 +463,9 @@ func moduleGoVersion(dir string) string {
 }
 
 type translator struct {
+	// flagSiteList and flagUseMap are the facts of flagcheck.go, once computed.
+	flagSiteList *[]flagSite
+	flagUseMap   map[types.Object][]flagUse
 	// capTaint is the set of the functions of the package that reach a
 	// reslice (reslice.go), once it is computed.
 	capTaint map[types.Object]bool

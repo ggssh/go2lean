@@ -114,9 +114,9 @@ abbrev Check.spec : Prop :=
 
 /-- `func Env() string` (input.go:56) -/
 def Env : GoIO GoString := do
-  let _ ← Std.flagParse
   let p : (Option GoString) := (← Std.flagString (GoString.ofList [110, 97, 109, 101]) (GoString.ofList [100]) (GoString.ofList [117, 115, 97, 103, 101]))
   let n : (Option Int64) := (← Std.flagInt (GoString.ofList [110]) 1 (GoString.ofList [117]))
+  let _ ← Std.flagParse
   let t : Go2Lean.Time := (← Std.timeNow)
   let _ := t
   let _ ← Std.ioCopy (Go2Lean.File.writer Go2Lean.File.stdout) (Go2Lean.File.reader Go2Lean.File.stdin)
