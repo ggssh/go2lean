@@ -444,7 +444,7 @@ func (c *specCtx) expr(e ast.Expr) specVal {
 		x, i := c.expr(e.X), c.expr(e.Index)
 		c.raw = raw
 		if mt, ok := c.info.Types[e.X].Type.Underlying().(*types.Map); ok {
-			return c.typed("("+atom(x.s)+".find "+atom(c.mapKey(i, mt))+")", mt.Elem())
+			return c.typed(c.f.t.mapFind(atom(x.s), atom(c.mapKey(i, mt)), mt), mt.Elem())
 		}
 		if x.kind != kSlice || i.kind != kInt {
 			return c.errorf("unsupported index expression")

@@ -66,6 +66,7 @@ func (t *translator) leanType(ty types.Type, at ast.Node) string {
 			if ty.TypeArgs().Len() > 0 {
 				args := []string{t.typeRef(ty.Obj().Name())}
 				for i := 0; i < ty.TypeArgs().Len(); i++ {
+					t.checkTypeArg(ty.TypeArgs().At(i), at)
 					args = append(args, atom(t.leanType(ty.TypeArgs().At(i), at)))
 				}
 				return "(" + strings.Join(args, " ") + ")"
@@ -173,6 +174,48 @@ func (t *translator) leanType(ty types.Type, at ast.Node) string {
 // the structure too.
 func (t *translator) typeRef(name string) string {
 	return t.qualified(name)
+}
+
+// defaultIsZero tells if `default` of the Lean type of a Go type is the Go
+// zero value of the type. A place that Lean fills with `default` (make, a
+// missing key of a map, the Inhabited instance of a structure) is right for
+// these types. For the others it is not: a fixed array [2]byte is a Slice,
+// whose `default` has no element, and its zero value has two. Code that fills
+// such a place uses t.zero (issue #388). A type parameter is true: its
+// Inhabited instance comes with the type argument, and checkTypeArg refuses
+// an argument that is not true.
+func (t *translator) defaultIsZero(ty types.Type) bool {
+	ty = t.substType(ty)
+	if _, ok := ty.(*types.TypeParam); ok {
+		return true
+	}
+	if t.ifaceOf(ty) != nil || isAny(ty) || isError(ty) {
+		return true
+	}
+	if _, ok := syncZero(ty); ok {
+		return true
+	}
+	switch u := ty.Underlying().(type) {
+	case *types.Basic, *types.Map, *types.Slice, *types.Pointer, *types.Signature:
+		return true
+	case *types.Struct:
+		// The Inhabited instance of a structure is its zero value {}
+		// (structDecl), whatever its fields.
+		return true
+	case *types.Array:
+		return u.Len() == 0
+	}
+	return false
+}
+
+// checkTypeArg refuses a type argument of a generic function or type that
+// the model cannot give the zero value of: the Inhabited instance that Lean
+// finds for it is `default` (see defaultIsZero), and the body of the generic
+// code uses it for `var z T`, make([]T, n) and a missing key of a map.
+func (t *translator) checkTypeArg(ty types.Type, at ast.Node) {
+	if !t.defaultIsZero(ty) {
+		t.unsupported(at, "the type argument "+types.TypeString(ty, t.qualifier)+" (its zero value is not the default of its Lean type, which is what the generic code uses for var z T and make([]T, n); a fixed array has elements in its zero value)")
+	}
 }
 
 // zero gives the Go zero value of a type, as a Lean term.

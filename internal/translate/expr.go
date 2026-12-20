@@ -232,7 +232,7 @@ func (f *funcCtx) expr(e ast.Expr) val {
 		case *types.Slice, *types.Array:
 		case *types.Map:
 			// m[k] is the value of k, or the zero value: it does not panic.
-			return val{s: fmt.Sprintf("(%s.find %s)", atom(f.value(e.X)), atom(f.value(e.Index)))}
+			return val{s: t.mapFind(atom(f.value(e.X)), atom(f.value(e.Index)), xt.(*types.Map))}
 		default:
 			if !isString(xt) {
 				return val{s: t.unsupported(e, "index of "+types.TypeString(xt, t.qualifier))}
@@ -685,12 +685,23 @@ func (f *funcCtx) call(c *ast.CallExpr) val {
 				if !ok {
 					return val{s: t.unsupported(c, "make of this type")}
 				}
+				// The elements are `default` of the element type. If that is
+				// not the Go zero value (a fixed array has elements), the
+				// call gets an Inhabited instance of the zero value
+				// (issue #388).
+				et := t.leanType(st.Elem(), c)
+				mk := func(name string) string {
+					if t.defaultIsZero(st.Elem()) {
+						return "Slice." + name
+					}
+					return fmt.Sprintf("@Slice.%s %s ⟨%s⟩", name, atom(et), t.zero(st.Elem(), c))
+				}
 				if len(c.Args) == 3 {
 					// The model has no capacity: Slice.makeCap checks it and
 					// ignores it.
-					return val{s: fmt.Sprintf("(← (Slice.makeCap %s %s : GoM (Slice %s)))", atom(f.intIndex(c.Args[1])), atom(f.intIndex(c.Args[2])), t.leanType(st.Elem(), c))}
+					return val{s: fmt.Sprintf("(← (%s %s %s : GoM (Slice %s)))", mk("makeCap"), atom(f.intIndex(c.Args[1])), atom(f.intIndex(c.Args[2])), et)}
 				}
-				return val{s: fmt.Sprintf("(← (Slice.make %s : GoM (Slice %s)))", atom(f.intIndex(c.Args[1])), t.leanType(st.Elem(), c))}
+				return val{s: fmt.Sprintf("(← (%s %s : GoM (Slice %s)))", mk("make"), atom(f.intIndex(c.Args[1])), et)}
 			case "append":
 				// append(p, …) on the parameter of an append function, in a
 				// return (checkAppendRet): a new slice in the model.
@@ -792,6 +803,7 @@ func (f *funcCtx) callTerm(c *ast.CallExpr) string {
 	if t.floatTypeArg(c) {
 		return t.unsupported(c, "a call of a generic function with a float type argument (NaN is not equal to itself, so the model has no equality or order of floats)")
 	}
+	t.checkCallTypeArgs(c)
 	s := t.funcLeanName(fn)
 	if suffix := t.callInstance(c, fn); suffix != "" {
 		// An instance of a function with union constraints: no type arguments.
@@ -1211,6 +1223,41 @@ func (f *funcCtx) floatConversion(c *ast.CallExpr, from, to types.Type) string {
 		return t.unsupported(c, "conversion of a float to "+types.TypeString(to, t.qualifier))
 	}
 	return t.unsupported(c, "conversion from "+types.TypeString(from, t.qualifier)+" to "+types.TypeString(to, t.qualifier))
+}
+
+// checkCallTypeArgs refuses a call of a generic function with a type argument
+// whose zero value is not the default of its Lean type (checkTypeArg).
+func (t *translator) checkCallTypeArgs(c *ast.CallExpr) {
+	fun := ast.Unparen(c.Fun)
+	switch ix := fun.(type) {
+	case *ast.IndexExpr:
+		fun = ix.X
+	case *ast.IndexListExpr:
+		fun = ix.X
+	}
+	if sel, ok := fun.(*ast.SelectorExpr); ok {
+		fun = sel.Sel
+	}
+	id, ok := fun.(*ast.Ident)
+	if !ok {
+		return
+	}
+	inst, ok := t.info.Instances[id]
+	if !ok {
+		return
+	}
+	for i := 0; i < inst.TypeArgs.Len(); i++ {
+		t.checkTypeArg(inst.TypeArgs.At(i), c)
+	}
+}
+
+// mapFind gives the value of key k in map m, or the zero value of the value
+// type: m[k] does not panic.
+func (t *translator) mapFind(m, k string, mt *types.Map) string {
+	if t.defaultIsZero(mt.Elem()) {
+		return fmt.Sprintf("(%s.find %s)", m, k)
+	}
+	return fmt.Sprintf("((%s.get? %s).getD %s)", m, k, atom(t.zero(mt.Elem(), nil)))
 }
 
 // floatTypeArg tells if a call of a generic function has a type argument

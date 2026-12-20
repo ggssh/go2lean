@@ -35,7 +35,10 @@ structure CaseRange where
   Lo : UInt32 := 0
   Hi : UInt32 := 0
   Delta : (Slice Int32) := Slice.ofList (List.replicate 3 0)
-  deriving Repr, DecidableEq, Inhabited
+  deriving Repr, DecidableEq
+
+/-- The zero value of `CaseRange`: its fields have the zero values of Go, which `default` of a fixed array does not give (issue #388). -/
+instance : Inhabited CaseRange := ⟨{}⟩
 
 /-- `var _L` (no function changes it) -/
 def _L : RangeTable :=

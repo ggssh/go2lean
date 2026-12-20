@@ -263,8 +263,8 @@ func TestValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res) != 20 {
-		t.Fatalf("%d programs, want 20", len(res))
+	if len(res) != 21 {
+		t.Fatalf("%d programs, want 21", len(res))
 	}
 	for _, r := range res {
 		var want string

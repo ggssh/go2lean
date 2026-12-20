@@ -2067,6 +2067,16 @@ func (t *translator) structDecl(s *ast.TypeSpec) string {
 		ty := t.leanType(f.Type(), s)
 		fmt.Fprintf(&b, "  %s : %s := %s\n", leanName(f.Name()), ty, t.zero(f.Type(), s))
 	}
+	// Lean derives Inhabited from the `default` of the field types, which is
+	// not the zero value of a field of a fixed array type (issue #388). Such
+	// a structure has the instance {}: its field defaults, which are the
+	// zero values.
+	zeroInst := false
+	for i := 0; i < st.NumFields(); i++ {
+		if !st.Field(i).Embedded() && !t.defaultIsZero(st.Field(i).Type()) {
+			zeroInst = true
+		}
+	}
 	// Lean cannot derive DecidableEq for a structure that contains itself,
 	// or for one that contains such a structure.
 	selfPtr := []string{}
@@ -2075,22 +2085,38 @@ func (t *translator) structDecl(s *ast.TypeSpec) string {
 			selfPtr = append(selfPtr, st.Field(i).Name())
 		}
 	}
+	var derives []string
 	if named, ok := obj.Type().(*types.Named); ok && named.TypeParams().Len() > 0 {
 		// A generic structure: Lean derives Inhabited from the instances of
 		// its parameters.
-		b.WriteString("  deriving Inhabited\n")
 	} else if containsFunc(obj.Type(), map[types.Type]bool{}) {
 		// A Lean function has no Repr and no DecidableEq, and Go cannot
 		// compare such a struct either.
-		b.WriteString("  deriving Inhabited\n")
 	} else if len(selfPtr) > 0 || containsRecursive(obj.Type(), map[types.Type]bool{}) || containsMap(obj.Type(), map[types.Type]bool{}) ||
 		containsError(obj.Type(), map[types.Type]bool{}) || containsFloat(obj.Type(), map[types.Type]bool{}) {
 		// GoMap has no DecidableEq, and Go cannot compare such a struct
 		// either. Err has none: two errors of errors.New with the same text
 		// are not equal in Go.
-		b.WriteString("  deriving Repr, Inhabited\n")
+		derives = append(derives, "Repr")
 	} else {
-		b.WriteString("  deriving Repr, DecidableEq, Inhabited\n")
+		derives = append(derives, "Repr", "DecidableEq")
+	}
+	if !zeroInst {
+		derives = append(derives, "Inhabited")
+	}
+	if len(derives) > 0 {
+		b.WriteString("  deriving " + strings.Join(derives, ", ") + "\n")
+	}
+	if zeroInst {
+		self := leanName(s.Name.Name)
+		if tparams != "" {
+			var names []string
+			for i := 0; i < obj.Type().(*types.Named).TypeParams().Len(); i++ {
+				names = append(names, leanName(obj.Type().(*types.Named).TypeParams().At(i).Obj().Name()))
+			}
+			self = "(" + self + " " + strings.Join(names, " ") + ")"
+		}
+		fmt.Fprintf(&b, "\n/-- The zero value of `%s`: its fields have the zero values of Go, which `default` of a fixed array does not give (issue #388). -/\ninstance%s : Inhabited %s := ⟨{}⟩\n", s.Name.Name, tparams, self)
 	}
 	if len(selfPtr) == 1 {
 		// The contract built-in length(p): the number of nodes in the chain.

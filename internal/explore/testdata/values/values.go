@@ -414,3 +414,35 @@ func ForallInvariant() {
 	}
 	wg.Wait()
 }
+
+type rec struct {
+	a [2]byte
+	n int
+}
+
+// The zero value of a fixed array has its elements (issue #388): make,
+// a missing key of a map, a receive from a closed channel, and var.
+//
+//lean:system
+func ZeroArraysOK() {
+	b := make([][2]byte, 2)
+	must(len(b[1]) == 2 && b[1][1] == 0)
+	b[1][1] = 7
+	must(b[1][1] == 7 && len(b[0]) == 2)
+	rs := make([]rec, 1)
+	must(len(rs[0].a) == 2)
+	m := map[int][2]byte{}
+	must(len(m[5]) == 2)
+	mr := map[int]rec{}
+	must(len(mr[5].a) == 2)
+	ch := make(chan [2]byte, 1)
+	close(ch)
+	v := <-ch
+	must(len(v) == 2 && v[0] == 0)
+	rc := make(chan rec, 1)
+	close(rc)
+	r := <-rc
+	must(len(r.a) == 2)
+	var z [2][3]byte
+	must(len(z[1]) == 3)
+}

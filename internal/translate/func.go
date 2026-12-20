@@ -903,7 +903,12 @@ func (f *funcCtx) assignStmt(s *ast.AssignStmt, ind int) {
 		if ix, ok := ast.Unparen(s.Rhs[0]).(*ast.IndexExpr); ok && isMap(t.info.Types[ix.X].Type) {
 			r := f.tmp("r")
 			m, k := atom(f.value(ix.X)), atom(f.value(ix.Index))
-			f.line(ind, fmt.Sprintf("let %s := (%s.find %s, %s.has %s)", r, m, k, m, k))
+			mt := t.info.Types[ix.X].Type.Underlying().(*types.Map)
+			find := fmt.Sprintf("%s.find %s", m, k)
+			if !t.defaultIsZero(mt.Elem()) {
+				find = strings.TrimSuffix(strings.TrimPrefix(t.mapFind(m, k, mt), "("), ")")
+			}
+			f.line(ind, fmt.Sprintf("let %s := (%s, %s.has %s)", r, find, m, k))
 			for i, l := range s.Lhs {
 				v := r + proj(i, 2)
 				switch {
@@ -946,8 +951,12 @@ func (f *funcCtx) assignStmt(s *ast.AssignStmt, ind int) {
 				return
 			}
 			r := f.tmp("r")
-			f.line(ind, fmt.Sprintf("let %s := match %s with | .%s v => (v, true) | _ => (default, false)",
-				r, atom(f.value(ta.X)), leanName(named.Obj().Name())))
+			zero := "default"
+			if !t.defaultIsZero(named) {
+				zero = t.zero(named, ta)
+			}
+			f.line(ind, fmt.Sprintf("let %s := match %s with | .%s v => (v, true) | _ => (%s, false)",
+				r, atom(f.value(ta.X)), leanName(named.Obj().Name()), zero))
 			for i, l := range s.Lhs {
 				v := r + proj(i, 2)
 				switch {
