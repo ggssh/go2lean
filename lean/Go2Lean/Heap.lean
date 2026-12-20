@@ -743,9 +743,12 @@ nil. -/
 hypotheses of the proof: a proof of a triple whose precondition is
 `h = h0 ∧ P h` can assume `P h0`, and then prove the triple with the
 precondition `h = h0` only. The contract of a `HeapM` function has this
-form. -/
+form. Keep the same exceptional postcondition in both triples so this
+step also applies to `//lean:may_panic` without weakening ordinary proofs. -/
 theorem triple_at {β : Type} {x : HeapM σ β} {h0 : σ} {P : σ → Prop} {Q : β → σ → Prop}
-    (hx : P h0 → ⦃ fun h => h = h0 ⦄ x ⦃ Q ⦄) : ⦃ fun h => h = h0 ∧ P h ⦄ x ⦃ Q ⦄ := by
+    {E : GoError → Prop}
+    (hx : P h0 → ⦃ fun h => h = h0 ⦄ x ⦃ Q; E ⦄) :
+    ⦃ fun h => h = h0 ∧ P h ⦄ x ⦃ Q; E ⦄ := by
   constructor
   intro h ⟨e, hp⟩
   subst e
