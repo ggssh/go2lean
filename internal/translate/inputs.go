@@ -39,7 +39,10 @@ func (t *translator) inputCall(c *ast.CallExpr) bool {
 		// io.Copy(w, &b) write to an opaque writer, whose count and error
 		// the model does not know (issue #210). An atomic or a sync.Map
 		// that another goroutine can reach (sharedSync).
-		return op.typ == "Reader" || op.method == "WriteTo" || t.sharedSync(op)
+		// b.Grow(n) of a bytes.Buffer: whether it moves the unread bytes
+		// depends on the capacity, which the model does not have, so each
+		// Grow takes a fresh tick (Std.bufferGrowIO, issue #482).
+		return op.typ == "Reader" || op.method == "WriteTo" || (op.typ == "Buffer" && op.method == "Grow") || t.sharedSync(op)
 	}
 	if place, _ := t.lockHavoc(c); place != nil {
 		// A Lock of a mutex in a struct that another goroutine can reach.

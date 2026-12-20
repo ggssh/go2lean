@@ -571,6 +571,11 @@ func (op *stateOp) stateFunc() string {
 		// A nil *bytes.Reader: the model has to know the type for the text of the error.
 		s = "Std.bytesReaderReadAt"
 	}
+	if op.typ == "Buffer" && op.method == "Grow" {
+		// Whether Grow moves the unread bytes depends on the capacity, which
+		// the model does not have: each Grow takes a fresh tick (#482).
+		s += "IO"
+	}
 	if op.write && op.ptr {
 		s += "P"
 	}

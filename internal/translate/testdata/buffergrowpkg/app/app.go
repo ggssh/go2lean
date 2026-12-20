@@ -3,11 +3,11 @@ package app
 import (
 	"bytes"
 
-	"example.com/bufcappkg/lib"
+	"example.com/buffergrowpkg/lib"
 )
 
-// Check unreads here, and package lib grows (issue #482): rejected, for
-// the program is not proved to keep the buffers apart.
+// Check unreads here, and package lib grows (issue #482): translated (it was rejected before #557), and
+// each Grow takes a fresh tick.
 func Check() bool {
 	var b bytes.Buffer
 	b.WriteString("ab")

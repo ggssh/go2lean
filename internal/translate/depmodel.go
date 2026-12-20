@@ -29,8 +29,6 @@ type depModel struct {
 	why map[string]string
 	// capTaint gives the functions that can reach a reslice (reslice.go).
 	capTaint map[string]bool
-	// bufGrow and bufUnread: the program of the package calls Grow, or Unread (bufcap.go).
-	bufGrow, bufUnread bool
 }
 
 // keptNames gives the types and the functions of a translation, by name.
@@ -102,7 +100,6 @@ func (t *translator) depModelOf(obj types.Object) *depModel {
 		return m
 	}
 	m.kept, m.why, m.capTaint = res.kept, res.why, res.capTaint
-	m.bufGrow, m.bufUnread = res.bufGrow, res.bufUnread
 	return m
 }
 
