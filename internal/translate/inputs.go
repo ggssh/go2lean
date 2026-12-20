@@ -56,6 +56,11 @@ func (t *translator) inputCall(c *ast.CallExpr) bool {
 			"os.Open", "os.Create", "os.OpenFile", "os.ReadFile", "os.WriteFile", "os.Stat",
 			"os.Remove", "os.Mkdir", "os.MkdirAll", "os.Getwd", "os.Getuid", "os.Getgid":
 			return true
+		case "math.Float64bits", "math.Float32bits", "math.Signbit", "math.Copysign":
+			// Lean has one NaN: the sign and the payload that Go keeps are
+			// opaque and depend on the tick, so two observations of a NaN
+			// are not equal (issue #337).
+			return true
 		case "io.ReadAll":
 			// A new buffer or reader (io.ReadAll(strings.NewReader(s))) is a value.
 			if len(c.Args) == 1 && t.freshReader(c.Args[0]) {

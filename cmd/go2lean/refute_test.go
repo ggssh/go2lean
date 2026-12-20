@@ -155,6 +155,21 @@ func TestRefute(t *testing.T) {
 		{"float to int8 out of range", []string{"./opaques.Trunc8", "259.5"}, 1, []string{
 			"Cannot decide: the model reaches floatOutInt8,",
 		}, undecided},
+		// Issue #337: Lean has one NaN, so two observations of NaNs that Go
+		// keeps apart (by sign or payload) are inputs with new ticks, and the
+		// model does not decide them. A non-NaN is exact.
+		{"NaN bits", []string{"./opaques.NaNBits", "-1.0"}, 1, []string{
+			"Cannot decide: the model reaches nanBits64,",
+		}, undecided},
+		{"NaN sign", []string{"./opaques.NaNSign", "-1.0"}, 1, []string{
+			"Cannot decide: the model reaches nanBits64,",
+		}, undecided},
+		{"Copysign into a NaN", []string{"./opaques.Negated", "-1.0"}, 1, []string{
+			"Cannot decide: the model reaches nanBits64,",
+		}, undecided},
+		{"bits of numbers", []string{"./opaques.SameBits", "1.5", "2.5"}, 0, []string{
+			"Lean proved SameBits.refuted : ¬ SameBits.spec, by decide.",
+		}, nil},
 		{"bad literal", []string{"./ranges.Mid", "1", "x"}, 1, []string{"go2lean refute: x: undefined: x"}, nil},
 		{"bad type", []string{"./ranges.Name", "-1"}, 1, []string{"go2lean refute: -1: -1 overflows uint8"}, nil},
 		{"string without quotes", []string{"./argo.ParseStringToDuration", "10"}, 1, []string{

@@ -1,0 +1,11 @@
+input.go:8:5: unsupported: package-level variables that a function changes, or with no value or a call in the value
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/61
+input.go:13:24: unsupported: a call that reads an input (the clock, a file or a reader: math.Float64bits) in an init function: the model reads an input only in a function or a method that it calls directly (issue #138)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:27:30: unsupported: a call that reads an input (the clock, a file or a reader: math.Float64bits) in a function literal: the model reads an input only in a function or a method that it calls directly (issue #138)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:35:7: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:41:16: //lean:ensures: contracts cannot call functions
+input.go:41:16: //lean:ensures: == needs two values of the same kind
+input.go:41:16: //lean:ensures needs a condition

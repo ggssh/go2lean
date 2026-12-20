@@ -271,13 +271,13 @@ abbrev Big.spec : Prop :=
     ⦃ True ⦄ Big n ⦃ fun result => (result = true) ↔ (n.toInt = 9223372036854775807) ⦄
 
 /-- `func Bits(x float64) uint64` (floats.go:240) -/
-def Bits (x : Float) : GoM UInt64 := do
-  return (← Std.mathFloat64bits x)
+def Bits (x : Float) : GoIO UInt64 := do
+  return (← Std.mathFloat64bitsIO x)
 
 /-- The contract of `Bits`. -/
 abbrev Bits.spec : Prop :=
   ∀ (x : Float),
-    ⦃ True ⦄ Bits x ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Bits x ⦃ fun _ _ => True ⦄
 
 /-- `func FromBits(b uint64) float64` (floats.go:247) -/
 def FromBits (b : UInt64) : GoM Float := do
@@ -289,13 +289,13 @@ abbrev FromBits.spec : Prop :=
     ⦃ True ⦄ FromBits b ⦃ fun _ => True ⦄
 
 /-- `func Bits32(x float32) uint32` (floats.go:254) -/
-def Bits32 (x : Float32) : GoM UInt32 := do
-  return (← Std.mathFloat32bits x)
+def Bits32 (x : Float32) : GoIO UInt32 := do
+  return (← Std.mathFloat32bitsIO x)
 
 /-- The contract of `Bits32`. -/
 abbrev Bits32.spec : Prop :=
   ∀ (x : Float32),
-    ⦃ True ⦄ Bits32 x ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Bits32 x ⦃ fun _ _ => True ⦄
 
 /-- `func FromBits32(b uint32) float32` (floats.go:261) -/
 def FromBits32 (b : UInt32) : GoM Float32 := do
@@ -307,22 +307,22 @@ abbrev FromBits32.spec : Prop :=
     ⦃ True ⦄ FromBits32 b ⦃ fun _ => True ⦄
 
 /-- `func Negative(x float64) bool` (floats.go:269) -/
-def Negative (x : Float) : GoM Bool := do
-  return (← Std.mathSignbit x)
+def Negative (x : Float) : GoIO Bool := do
+  return (← Std.mathSignbitIO x)
 
 /-- The contract of `Negative`. -/
 abbrev Negative.spec : Prop :=
   ∀ (x : Float),
-    ⦃ True ⦄ Negative x ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Negative x ⦃ fun _ _ => True ⦄
 
 /-- `func WithSign(x float64, s float64) float64` (floats.go:276) -/
-def WithSign (x : Float) (s : Float) : GoM Float := do
-  return (← Std.mathCopysign x s)
+def WithSign (x : Float) (s : Float) : GoIO Float := do
+  return (← Std.mathCopysignIO x s)
 
 /-- The contract of `WithSign`. -/
 abbrev WithSign.spec : Prop :=
   ∀ (x : Float) (s : Float),
-    ⦃ True ⦄ WithSign x s ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ WithSign x s ⦃ fun _ _ => True ⦄
 
 /-- `func Split(x float64) (float64, int)` (floats.go:283) -/
 def Split (x : Float) : GoM (Float × Int64) := do

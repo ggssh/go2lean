@@ -801,6 +801,9 @@ func (f *funcCtx) callTerm(c *ast.CallExpr) string {
 		if (isPkgFunc(t.info, c, "bytes", "NewBuffer") || isPkgFunc(t.info, c, "bytes", "NewReader")) && len(c.Args) == 1 && !t.freshSlice(c.Args[0]) {
 			t.unsupported(c.Args[0], "the slice of "+t.callName(c)+" that another name has (the buffer or the reader uses the memory of the slice, so a later write through the slice would change what it reads: pass a new slice, such as []byte(s), make([]byte, n), nil or the result of a call)")
 		}
+		if t.inputCall(c) {
+			f.needIO(c) // math.Float64bits of a NaN: see inputs.go
+		}
 		return f.stdCall(s, m, c)
 	}
 	// Explicit type arguments: F[int, bool](x) → (F (T := Int64) (U := Bool) x).
