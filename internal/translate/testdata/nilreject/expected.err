@@ -2,10 +2,6 @@ input.go:5:33: unsupported: comparison of a slice with nil (the model has no nil
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/61
 input.go:6:33: unsupported: comparison of a slice with nil (the model has no nil slice that is different from an empty slice)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/61
-input.go:7:33: unsupported: comparison of a function value with nil (the model has no nil function value that a program can tell from another)
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/61
-input.go:8:33: unsupported: comparison of a function value with nil (the model has no nil function value that a program can tell from another)
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/61
 input.go:10:1: unsupported: channels
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:10:31: unsupported: nil of the type chan int

@@ -12,21 +12,21 @@ namespace examples.funcs
 
 theorem Twice.correct : Twice.spec := by
   intro f x
-  have h_f := fun a0 => GoM.triple_returns (f a0)
+  have h_f := fun a0 => GoM.triple_returns (GoFunc.call1 f a0)
   go_verify [Twice]
 go_spec Twice.correct
 
 set_option maxHeartbeats 1000000 in
 theorem Map.correct : Map.spec := by
   intro f a
-  have h_f := fun a0 => GoM.triple_returns (f a0)
+  have h_f := fun a0 => GoM.triple_returns (GoFunc.call1 f a0)
   vcgen [Map]
   all_goals (try go_fn_inst)
   -- The loop step: the new element is f(a[i]), the others did not change.
   case vc10 =>
     go_norm
     go_subst_toInt
-    have hv := GoM.valueD_eq_of (d := (0 : Int64)) ‹f _ = pure _›
+    have hv := GoM.valueD_eq_of (d := (0 : Int64)) ‹GoFunc.call1 f _ = pure _›
     refine ⟨by omega, ⟨⟨by omega, by omega⟩, ?_⟩, ?_⟩
     · simp_all
     · intro k hk
@@ -160,8 +160,8 @@ go_spec KeepNonNegative.correct
 
 theorem Compose.correct : Compose.spec := by
   intro f g x
-  have h_f := fun a0 => GoM.triple_returns (f a0)
-  have h_g := fun a0 => GoM.triple_returns (g a0)
+  have h_f := fun a0 => GoM.triple_returns (GoFunc.call1 f a0)
+  have h_g := fun a0 => GoM.triple_returns (GoFunc.call1 g a0)
   go_verify [Compose]
 go_spec Compose.correct
 
@@ -181,7 +181,7 @@ theorem DoubleTwice.correct : DoubleTwice.spec := by
     rename_i hx r hr
     obtain ⟨v1, h1, p1⟩ := GoM.ok_of_triple (Double.correct x) trivial
     obtain ⟨v2, h2, p2⟩ := GoM.ok_of_triple (Double.correct v1) trivial
-    simp only [Int64.ofInt_toInt, GoM.valueD_eq_of h1, GoM.valueD_eq_of h2] at hr
+    simp only [Int64.ofInt_toInt, GoFunc.call1_some, GoM.valueD_eq_of h1, GoM.valueD_eq_of h2] at hr
     go_norm
     have := p1 (by omega)
     have := p2 (by omega)
@@ -210,7 +210,7 @@ theorem DoubleThenInc.correct : DoubleThenInc.spec := by
   case vc3 =>
     rename_i hx r hr
     obtain ⟨v1, h1, p1⟩ := GoM.ok_of_triple (Double.correct x) trivial
-    simp only [Int64.ofInt_toInt, GoM.valueD_eq_of h1, GoM.valueD_pure] at hr
+    simp only [Int64.ofInt_toInt, GoFunc.call1_some, GoM.valueD_eq_of h1, GoM.valueD_pure] at hr
     go_norm
     have := p1 (by omega)
     omega

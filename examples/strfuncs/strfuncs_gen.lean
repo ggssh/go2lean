@@ -18,13 +18,13 @@ abbrev FirstSpace.spec : Prop :=
     ⦃ True ⦄ FirstSpace s ⦃ fun result => ((-1) ≤ result.toInt) ∧ (result.toInt < (s.size : Int)) ⦄
 
 /-- `func IndexWhere(s string, f func(rune) bool) int` (strfuncs.go:20) -/
-def IndexWhere (s : GoString) (f : (Int32 → GoM Bool)) : GoM Int64 := do
-  return (← Std.stringsIndexFunc s f)
+def IndexWhere (s : GoString) (f : (Option (Int32 → GoM Bool))) : GoM Int64 := do
+  return (← Std.stringsIndexFunc s (GoFunc.get f))
 
 /-- The contract of `IndexWhere`. -/
 abbrev IndexWhere.spec : Prop :=
-  ∀ (s : GoString) (f : (Int32 → GoM Bool)),
-    ⦃ ∀ (c : Int), GoM.Returns (f (Int32.ofInt c)) ⦄ IndexWhere s f ⦃ fun result => ((-1) ≤ result.toInt) ∧ (result.toInt < (s.size : Int)) ⦄
+  ∀ (s : GoString) (f : (Option (Int32 → GoM Bool))),
+    ⦃ ∀ (c : Int), GoM.Returns (GoFunc.call1 f (Int32.ofInt c)) ⦄ IndexWhere s f ⦃ fun result => ((-1) ≤ result.toInt) ∧ (result.toInt < (s.size : Int)) ⦄
 
 /-- `func FirstDigit(s string) int` (strfuncs.go:32) -/
 def FirstDigit (s : GoString) : GoM Int64 := do

@@ -100,8 +100,8 @@ abbrev C.spec : Prop :=
   ⦃ True ⦄ C ⦃ fun _ => True ⦄
 
 /-- `func F() func()` (input.go:17) -/
-def F : GoM (Unit → GoM Unit) := do
-  return fun _ => throw (.panic "call of a nil function")
+def F : GoM (Option (Unit → GoM Unit)) := do
+  return (none : (Option (Unit → GoM Unit)))
 
 /-- The contract of `F`. -/
 abbrev F.spec : Prop :=

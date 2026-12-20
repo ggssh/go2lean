@@ -413,8 +413,8 @@ abbrev NilMap.spec : Prop :=
   ⦃ True ⦄ NilMap ⦃ fun result => result.live = false ⦄
 
 /-- `func NilFunc() func(int) int` (lang.go:286) -/
-def NilFunc : GoM (Int64 → GoM Int64) := do
-  return fun _ => throw (.panic "call of a nil function")
+def NilFunc : GoM (Option (Int64 → GoM Int64)) := do
+  return (none : (Option (Int64 → GoM Int64)))
 
 /-- The contract of `NilFunc`. -/
 abbrev NilFunc.spec : Prop :=
@@ -422,8 +422,8 @@ abbrev NilFunc.spec : Prop :=
 
 /-- `func CallNil() int` (lang.go:293) -/
 def CallNil : GoM Int64 := do
-  let f : (Int64 → GoM Int64) := (← NilFunc)
-  return (← f 1)
+  let f : (Option (Int64 → GoM Int64)) := (← NilFunc)
+  return (← GoFunc.call1 f 1)
 
 /-- The contract of `CallNil`. -/
 abbrev CallNil.spec : Prop :=

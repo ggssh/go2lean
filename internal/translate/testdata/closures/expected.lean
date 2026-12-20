@@ -14,7 +14,7 @@ structure P where
   deriving Repr, DecidableEq, Inhabited
 
 /-- `func Apply(f func(int) int, a []int) []int` (input.go:18) -/
-def Apply (f : (Int64 → GoM Int64)) (a : (Slice Int64)) : GoM (Slice Int64) := do
+def Apply (f : (Option (Int64 → GoM Int64))) (a : (Slice Int64)) : GoM (Slice Int64) := do
   let mut out : (Slice Int64) := (← (Slice.make a.len : GoM (Slice Int64)))
   let mut i : Int64 := 0
   while i < a.len
@@ -22,20 +22,20 @@ def Apply (f : (Int64 → GoM Int64)) (a : (Slice Int64)) : GoM (Slice Int64) :=
       (done → ¬ (i < a.len))
     decreasing ((a.size : Int) - i.toInt).toNat
   do
-    let v := (← f (← a.get i))
+    let v := (← GoFunc.call1 f (← a.get i))
     out ← out.set i v
     i := i + 1
   return out
 
 /-- The contract of `Apply`. -/
 abbrev Apply.spec : Prop :=
-  ∀ (f : (Int64 → GoM Int64)) (a : (Slice Int64)),
+  ∀ (f : (Option (Int64 → GoM Int64))) (a : (Slice Int64)),
     ⦃ True ⦄ Apply f a ⦃ fun _ => True ⦄
 
 /-- `func AddAll(a []int, n int) []int` (input.go:14) -/
 def AddAll (a : (Slice Int64)) (n : Int64) : GoM (Slice Int64) := do
-  return (← Apply (fun (x : Int64) => do
-      return x + n) a)
+  return (← Apply (some (fun (x : Int64) => do
+      return x + n)) a)
 
 /-- The contract of `AddAll`. -/
 abbrev AddAll.spec : Prop :=
@@ -44,8 +44,8 @@ abbrev AddAll.spec : Prop :=
 
 /-- `func CountAbove(a []int, t int) int` (input.go:28) -/
 def CountAbove (a : (Slice Int64)) (t : Int64) : GoM Int64 := do
-  let above : (Int64 → GoM Bool) := fun (x : Int64) => do
-      return decide (x > t)
+  let above : (Option (Int64 → GoM Bool)) := some (fun (x : Int64) => do
+      return decide (x > t))
   let mut n : Int64 := 0
   let mut i : Int64 := 0
   while i < a.len
@@ -53,7 +53,7 @@ def CountAbove (a : (Slice Int64)) (t : Int64) : GoM Int64 := do
       (done → ¬ (i < a.len))
     decreasing ((a.size : Int) - i.toInt).toNat
   do
-    if (← above (← a.get i)) then
+    if (← GoFunc.call1 above (← a.get i)) then
       n := n + 1
     i := i + 1
   return n
@@ -72,9 +72,9 @@ def PerIteration (a : (Slice Int64)) : GoM Int64 := do
       (done → ¬ (i < a.len))
     decreasing ((a.size : Int) - i.toInt).toNat
   do
-    let g : (Unit → GoM Int64) := fun (_ : Unit) => do
-        return i
-    n := n + (← g ())
+    let g : (Option (Unit → GoM Int64)) := some (fun (_ : Unit) => do
+        return i)
+    n := n + (← GoFunc.call0 g)
     i := i + 1
   return n
 
@@ -108,9 +108,9 @@ abbrev Immediate.spec : Prop :=
     ⦃ True ⦄ Immediate a ⦃ fun _ => True ⦄
 
 /-- `func Adder(n int) func(int) int` (input.go:66) -/
-def Adder (n : Int64) : GoM (Int64 → GoM Int64) := do
-  return fun (x : Int64) => do
-      return x + n
+def Adder (n : Int64) : GoM (Option (Int64 → GoM Int64)) := do
+  return some (fun (x : Int64) => do
+      return x + n)
 
 /-- The contract of `Adder`. -/
 abbrev Adder.spec : Prop :=
@@ -127,17 +127,17 @@ abbrev Double.spec : Prop :=
     ⦃ True ⦄ Double x ⦃ fun _ => True ⦄
 
 /-- `func Apply1(f func(int) int, x int) int` (input.go:73) -/
-def Apply1 (f : (Int64 → GoM Int64)) (x : Int64) : GoM Int64 := do
-  return (← f x)
+def Apply1 (f : (Option (Int64 → GoM Int64))) (x : Int64) : GoM Int64 := do
+  return (← GoFunc.call1 f x)
 
 /-- The contract of `Apply1`. -/
 abbrev Apply1.spec : Prop :=
-  ∀ (f : (Int64 → GoM Int64)) (x : Int64),
+  ∀ (f : (Option (Int64 → GoM Int64))) (x : Int64),
     ⦃ True ⦄ Apply1 f x ⦃ fun _ => True ⦄
 
 /-- `func UseNamed(x int) int` (input.go:71) -/
 def UseNamed (x : Int64) : GoM Int64 := do
-  return (← Apply1 Double x)
+  return (← Apply1 (some Double) x)
 
 /-- The contract of `UseNamed`. -/
 abbrev UseNamed.spec : Prop :=

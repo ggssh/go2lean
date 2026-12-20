@@ -569,6 +569,17 @@ func (c *specCtx) expr(e ast.Expr) specVal {
 					return specVal{s: "(" + atom(v.s) + ".live = " + want + ")", kind: kProp}
 				}
 			}
+			// f == nil on a function value: none.
+			for _, pair := range [][2]ast.Expr{{e.X, e.Y}, {e.Y, e.X}} {
+				if _, isFunc := c.info.Types[pair[0]].Type.Underlying().(*types.Signature); isFunc && isNil(c.info, pair[1]) {
+					v := c.expr(pair[0])
+					want := ".isNone"
+					if e.Op == token.NEQ {
+						want = ".isSome"
+					}
+					return specVal{s: "(" + atom(v.s) + want + " = true)", kind: kProp}
+				}
+			}
 			switch {
 			case x.kind == kProp && y.kind == kProp:
 				s := "(" + atom(x.s) + " ↔ " + atom(y.s) + ")"
@@ -893,7 +904,10 @@ func (c *specCtx) funcApp(e *ast.CallExpr, head, name string, sig *types.Signatu
 		c.errorf("wrong number of arguments in the call of %s", name)
 		return "", false
 	}
-	s := head
+	s := "GoFunc.call" + strconv.Itoa(len(e.Args)) + " " + atom(head)
+	if len(e.Args) > 4 {
+		s = "(GoFunc.get " + atom(head) + ")"
+	}
 	for i, a := range e.Args {
 		av := c.expr(a)
 		pt := sig.Params().At(i).Type()
@@ -905,9 +919,6 @@ func (c *specCtx) funcApp(e *ast.CallExpr, head, name string, sig *types.Signatu
 		default:
 			s += " " + atom(av.s)
 		}
-	}
-	if len(e.Args) == 0 {
-		s += " ()"
 	}
 	return "(" + s + ")", true
 }

@@ -10,7 +10,7 @@ namespace examples.funcfields
 /-- `type Op struct` -/
 structure Op where
   Name : GoString := default
-  Apply : (Int64 → GoM Int64) := (fun _ => throw (.panic "call of a nil function"))
+  Apply : (Option (Int64 → GoM Int64)) := none
   deriving Inhabited
 
 /-- `type Range struct` -/
@@ -22,41 +22,41 @@ structure Range where
 /-- `type Machine struct` -/
 structure Machine where
   State : Int64 := 0
-  Step : (Int64 → GoM Int64) := (fun _ => throw (.panic "call of a nil function"))
+  Step : (Option (Int64 → GoM Int64)) := none
   deriving Inhabited
 
 /-- `func Twice(o Op, x int) int` (funcfields.go:21) -/
 def Twice (o : Op) (x : Int64) : GoM Int64 := do
-  return (← o.Apply (← o.Apply x))
+  return (← GoFunc.call1 o.Apply (← GoFunc.call1 o.Apply x))
 
 /-- The contract of `Twice`. -/
 abbrev Twice.spec : Prop :=
   ∀ (o : Op) (x : Int64),
-    ⦃ ∀ (y : Int), GoM.Returns (o.Apply (Int64.ofInt y)) ⦄ Twice o x ⦃ fun result => result.toInt = ((GoM.valueD (o.Apply (Int64.ofInt ((GoM.valueD (o.Apply (Int64.ofInt x.toInt)) 0).toInt))) 0).toInt) ⦄
+    ⦃ ∀ (y : Int), GoM.Returns (GoFunc.call1 o.Apply (Int64.ofInt y)) ⦄ Twice o x ⦃ fun result => result.toInt = ((GoM.valueD (GoFunc.call1 o.Apply (Int64.ofInt ((GoM.valueD (GoFunc.call1 o.Apply (Int64.ofInt x.toInt)) 0).toInt))) 0).toInt) ⦄
 
 /-- `func Then(a Op, b Op, x int) int` (funcfields.go:29) -/
 def Then (a : Op) (b : Op) (x : Int64) : GoM Int64 := do
-  return (← b.Apply (← a.Apply x))
+  return (← GoFunc.call1 b.Apply (← GoFunc.call1 a.Apply x))
 
 /-- The contract of `Then`. -/
 abbrev Then.spec : Prop :=
   ∀ (a : Op) (b : Op) (x : Int64),
-    ⦃ ∀ (y : Int), (GoM.Returns (a.Apply (Int64.ofInt y))) ∧ (GoM.Returns (b.Apply (Int64.ofInt y))) ⦄ Then a b x ⦃ fun result => result.toInt = ((GoM.valueD (b.Apply (Int64.ofInt ((GoM.valueD (a.Apply (Int64.ofInt x.toInt)) 0).toInt))) 0).toInt) ⦄
+    ⦃ ∀ (y : Int), (GoM.Returns (GoFunc.call1 a.Apply (Int64.ofInt y))) ∧ (GoM.Returns (GoFunc.call1 b.Apply (Int64.ofInt y))) ⦄ Then a b x ⦃ fun result => result.toInt = ((GoM.valueD (GoFunc.call1 b.Apply (Int64.ofInt ((GoM.valueD (GoFunc.call1 a.Apply (Int64.ofInt x.toInt)) 0).toInt))) 0).toInt) ⦄
 
 /-- `func Adder(k int) Op` (funcfields.go:38) -/
 def Adder (k : Int64) : GoM Op := do
-  return ({ Name := (GoString.ofList [97, 100, 100]), Apply := (fun (x : Int64) => do
-      return x + k) } : Op)
+  return ({ Name := (GoString.ofList [97, 100, 100]), Apply := (some (fun (x : Int64) => do
+      return x + k)) } : Op)
 
 /-- The contract of `Adder`. -/
 abbrev Adder.spec : Prop :=
   ∀ (k : Int64),
-    ⦃ ((-1000) ≤ k.toInt) ∧ (k.toInt ≤ 1000) ⦄ Adder k ⦃ fun result => ∀ (y : Int), (((-1000) ≤ y) ∧ (y ≤ 1000)) → ((GoM.Returns (result.Apply (Int64.ofInt y))) ∧ (((GoM.valueD (result.Apply (Int64.ofInt y)) 0).toInt) = (y + k.toInt))) ⦄
+    ⦃ ((-1000) ≤ k.toInt) ∧ (k.toInt ≤ 1000) ⦄ Adder k ⦃ fun result => ∀ (y : Int), (((-1000) ≤ y) ∧ (y ≤ 1000)) → ((GoM.Returns (GoFunc.call1 result.Apply (Int64.ofInt y))) ∧ (((GoM.valueD (GoFunc.call1 result.Apply (Int64.ofInt y)) 0).toInt) = (y + k.toInt))) ⦄
 
 /-- `func AddTwice(k int, x int) int` (funcfields.go:46) -/
 def AddTwice (k : Int64) (x : Int64) : GoM Int64 := do
   let o : Op := (← Adder k)
-  return (← o.Apply (← o.Apply x))
+  return (← GoFunc.call1 o.Apply (← GoFunc.call1 o.Apply x))
 
 /-- The contract of `AddTwice`. -/
 abbrev AddTwice.spec : Prop :=
@@ -80,8 +80,8 @@ abbrev Range.Clamp.spec : Prop :=
 def ClampOp (r : Range) (x : Int64) : GoM Int64 := do
   let mut o : Op := {}
   o := { o with Name := GoString.ofList [99, 108, 97, 109, 112] }
-  o := { o with Apply := Range.Clamp r }
-  return (← o.Apply x)
+  o := { o with Apply := some (Range.Clamp r) }
+  return (← GoFunc.call1 o.Apply x)
 
 /-- The contract of `ClampOp`. -/
 abbrev ClampOp.spec : Prop :=
@@ -89,15 +89,15 @@ abbrev ClampOp.spec : Prop :=
     ⦃ r.Lo.toInt ≤ r.Hi.toInt ⦄ ClampOp r x ⦃ fun result => (r.Lo.toInt ≤ result.toInt) ∧ (result.toInt ≤ r.Hi.toInt) ⦄
 
 /-- `func WithStep(m Machine, f func(int) int) Machine` (funcfields.go:93) -/
-def WithStep (m : Machine) (f : (Int64 → GoM Int64)) : GoM Machine := do
+def WithStep (m : Machine) (f : (Option (Int64 → GoM Int64))) : GoM Machine := do
   let mut m_1 := m
   m_1 := { m_1 with Step := f }
   return m_1
 
 /-- The contract of `WithStep`. -/
 abbrev WithStep.spec : Prop :=
-  ∀ (m : Machine) (f : (Int64 → GoM Int64)),
-    ⦃ ∀ (y : Int), GoM.Returns (f (Int64.ofInt y)) ⦄ WithStep m f ⦃ fun result => (result.State.toInt = m.State.toInt) ∧ (∀ (y : Int), (GoM.Returns (result.Step (Int64.ofInt y))) ∧ (((GoM.valueD (result.Step (Int64.ofInt y)) 0).toInt) = ((GoM.valueD (f (Int64.ofInt y)) 0).toInt))) ⦄
+  ∀ (m : Machine) (f : (Option (Int64 → GoM Int64))),
+    ⦃ ∀ (y : Int), GoM.Returns (GoFunc.call1 f (Int64.ofInt y)) ⦄ WithStep m f ⦃ fun result => (result.State.toInt = m.State.toInt) ∧ (∀ (y : Int), (GoM.Returns (GoFunc.call1 result.Step (Int64.ofInt y))) ∧ (((GoM.valueD (GoFunc.call1 result.Step (Int64.ofInt y)) 0).toInt) = ((GoM.valueD (GoFunc.call1 f (Int64.ofInt y)) 0).toInt))) ⦄
 
 /-- `func Run(m Machine, n int) int` (funcfields.go:101) -/
 def Run (m : Machine) (n : Int64) : GoM Int64 := do
@@ -108,21 +108,21 @@ def Run (m : Machine) (n : Int64) : GoM Int64 := do
       (done → ¬ (i < n))
     decreasing (n.toInt - i.toInt).toNat
   do
-    s := (← m.Step s)
+    s := (← GoFunc.call1 m.Step s)
     i := i + 1
   return s
 
 /-- The contract of `Run`. -/
 abbrev Run.spec : Prop :=
   ∀ (m : Machine) (n : Int64),
-    ⦃ ∀ (y : Int), GoM.Returns (m.Step (Int64.ofInt y)) ⦄ Run m n ⦃ fun _ => True ⦄
+    ⦃ ∀ (y : Int), GoM.Returns (GoFunc.call1 m.Step (Int64.ofInt y)) ⦄ Run m n ⦃ fun _ => True ⦄
 
 /-- `func CountTo(k int, n int) int` (funcfields.go:112) -/
 def CountTo (k : Int64) (n : Int64) : GoM Int64 := do
   let mut n_1 := n
   n_1 := (← Range.Clamp ({ Lo := 0, Hi := 100 } : Range) n_1)
-  let m : Machine := (← WithStep ({} : Machine) (fun (x : Int64) => do
-      return x + k))
+  let m : Machine := (← WithStep ({} : Machine) (some (fun (x : Int64) => do
+      return x + k)))
   return (← Run m n_1)
 
 /-- The contract of `CountTo`. -/
@@ -135,7 +135,7 @@ def Copied (k : Int64) (x : Int64) : GoM Int64 := do
   let o : Op := (← Adder k)
   let mut c : Op := o
   c := { c with Name := GoString.ofList [99, 111, 112, 121] }
-  return (← o.Apply x) + (← c.Apply x)
+  return (← GoFunc.call1 o.Apply x) + (← GoFunc.call1 c.Apply x)
 
 /-- The contract of `Copied`. -/
 abbrev Copied.spec : Prop :=
@@ -144,10 +144,10 @@ abbrev Copied.spec : Prop :=
 
 /-- `func Pipeline(x int) int` (funcfields.go:134) -/
 def Pipeline (x : Int64) : GoM Int64 := do
-  let steps : (Slice (Int64 → GoM Int64)) := (Slice.ofList [fun (v : Int64) => do
-      return v + (1 : Int64), fun (v_1 : Int64) => do
-      return (2 : Int64) * v_1] : (Slice (Int64 → GoM Int64)))
-  return (← (← steps.get 1) (← (← steps.get 0) x))
+  let steps : (Slice (Option (Int64 → GoM Int64))) := (Slice.ofList [some (fun (v : Int64) => do
+      return v + (1 : Int64)), some (fun (v_1 : Int64) => do
+      return (2 : Int64) * v_1)] : (Slice (Option (Int64 → GoM Int64))))
+  return (← GoFunc.call1 (← steps.get 1) (← GoFunc.call1 (← steps.get 0) x))
 
 /-- The contract of `Pipeline`. -/
 abbrev Pipeline.spec : Prop :=
@@ -156,14 +156,14 @@ abbrev Pipeline.spec : Prop :=
 
 /-- `func ApplyNamed(name string, x int) int` (funcfields.go:148) -/
 def ApplyNamed (name : GoString) (x : Int64) : GoM Int64 := do
-  let ops : (GoMap GoString (Int64 → GoM Int64)) := (GoMap.ofList [(GoString.ofList [100, 111, 117, 98, 108, 101], fun (v : Int64) => do
-      return (2 : Int64) * v), (GoString.ofList [105, 110, 99], fun (v_1 : Int64) => do
-      return v_1 + (1 : Int64))] : (GoMap GoString (Int64 → GoM Int64)))
+  let ops : (GoMap GoString (Option (Int64 → GoM Int64))) := (GoMap.ofList [(GoString.ofList [100, 111, 117, 98, 108, 101], some (fun (v : Int64) => do
+      return (2 : Int64) * v)), (GoString.ofList [105, 110, 99], some (fun (v_1 : Int64) => do
+      return v_1 + (1 : Int64)))] : (GoMap GoString (Option (Int64 → GoM Int64))))
   let r := (ops.find name, ops.has name)
-  let f : (Int64 → GoM Int64) := r.1
+  let f : (Option (Int64 → GoM Int64)) := r.1
   let ok : Bool := r.2
   if ok then
-    return (← f x)
+    return (← GoFunc.call1 f x)
   return x
 
 /-- The contract of `ApplyNamed`. -/
@@ -173,8 +173,8 @@ abbrev ApplyNamed.spec : Prop :=
 
 /-- `func CallNil(x int) int` (funcfields.go:164) -/
 def CallNil (x : Int64) : GoM Int64 := do
-  let fs : (Slice (Int64 → GoM Int64)) := (← (Slice.make 1 : GoM (Slice (Int64 → GoM Int64))))
-  return (← (← fs.get 0) x)
+  let fs : (Slice (Option (Int64 → GoM Int64))) := (← (Slice.make 1 : GoM (Slice (Option (Int64 → GoM Int64)))))
+  return (← GoFunc.call1 (← fs.get 0) x)
 
 /-- The contract of `CallNil`. -/
 abbrev CallNil.spec : Prop :=

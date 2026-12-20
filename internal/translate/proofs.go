@@ -3,6 +3,7 @@ package translate
 import (
 	"fmt"
 	"go/types"
+	"strconv"
 	"strings"
 )
 
@@ -56,15 +57,20 @@ func funcHyps(b *strings.Builder, ty types.Type, term, name string, depth int) {
 	switch u := ty.Underlying().(type) {
 	case *types.Signature:
 		n := u.Params().Len()
-		if n == 0 {
-			n = 1
-		}
 		var args []string
 		for k := 0; k < n; k++ {
 			args = append(args, fmt.Sprintf("a%d", k))
 		}
-		fmt.Fprintf(b, "  have %s := fun %s => GoM.triple_returns (%s %s)\n",
-			leanName("h_"+name), strings.Join(args, " "), term, strings.Join(args, " "))
+		call := "GoFunc.call" + strconv.Itoa(n) + " " + term
+		if n > 4 {
+			call = "GoFunc.get " + term
+		}
+		binder := "fun " + strings.Join(args, " ") + " => "
+		if n == 0 {
+			binder = ""
+		}
+		fmt.Fprintf(b, "  have %s := %sGoM.triple_returns (%s%s)\n",
+			leanName("h_"+name), binder, call, strings.Join(append([]string{""}, args...), " "))
 	case *types.Struct:
 		if depth == 0 {
 			return

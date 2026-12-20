@@ -24,7 +24,7 @@ abbrev nilSelNode.get.spec : Prop :=
 /-- `func nilValueReceiverMethodValue() int` (input.go:7) -/
 def nilValueReceiverMethodValue : GoM Int64 := do
   let p : (Option nilSelNode) := none
-  let f : (Unit → GoM Int64) := (fun recv => (fun (_ : Unit) => nilSelNode.get recv)) (← Ptr.get p)
+  let f : (Option (Unit → GoM Int64)) := some ((fun recv => (fun (_ : Unit) => nilSelNode.get recv)) (← Ptr.get p))
   let _ := f
   return 1
 
@@ -35,9 +35,9 @@ abbrev nilValueReceiverMethodValue.spec : Prop :=
 /-- `func methodValueOfPointer(n int) int` (input.go:15) -/
 def methodValueOfPointer (n : Int64) : GoM Int64 := do
   let mut p : (Option nilSelNode) := some ({ n := n } : nilSelNode)
-  let f : (Unit → GoM Int64) := (fun recv => (fun (_ : Unit) => nilSelNode.get recv)) (← Ptr.get p)
+  let f : (Option (Unit → GoM Int64)) := some ((fun recv => (fun (_ : Unit) => nilSelNode.get recv)) (← Ptr.get p))
   p ← Ptr.modify p (fun s0 => pure { s0 with n := 0 })
-  return (← f ())
+  return (← GoFunc.call0 f)
 
 /-- The contract of `methodValueOfPointer`. -/
 abbrev methodValueOfPointer.spec : Prop :=

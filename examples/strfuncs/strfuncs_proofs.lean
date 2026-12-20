@@ -75,7 +75,7 @@ go_spec TrimNonASCII.correct
 
 theorem IndexWhere.correct : IndexWhere.spec := by
   intro s f
-  have h_f := fun a0 => GoM.triple_returns (f a0)
+  have h_f := fun a0 => GoM.triple_returns (GoFunc.call1 f a0)
   go_verify [IndexWhere]
 go_spec IndexWhere.correct
 

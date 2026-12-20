@@ -107,7 +107,7 @@ go_spec Magnitude.correct
 
 theorem Measure.correct : Measure.spec := by
   intro work
-  have h_work := fun a0 => GoM.triple_returns (work a0)
+  have h_work := GoM.triple_returns (GoFunc.call0 work)
   go_verify [Measure]
 go_spec Measure.correct
 

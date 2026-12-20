@@ -26,11 +26,6 @@ func setApply(b *Box, f func(int) int) {
 	b.op.Apply = f
 }
 
-// Go cannot compare a function with nil in the model.
-func IsNil(o Op) bool {
-	return o.Apply == nil
-}
-
 // A method value with a pointer receiver writes through the pointer.
 func PtrMethod(c *Counter) int {
 	o := Op{Apply: c.Inc}

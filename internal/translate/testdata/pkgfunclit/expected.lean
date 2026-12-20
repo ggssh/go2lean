@@ -8,22 +8,22 @@ set_option linter.unusedVariables false
 namespace pkgfunclit
 
 /-- `var double` (no function changes it) -/
-def double : (Int64 → GoM Int64) :=
-  fun (x : Int64) => do
-    return x * (2 : Int64)
+def double : (Option (Int64 → GoM Int64)) :=
+  some (fun (x : Int64) => do
+    return x * (2 : Int64))
 
 /-- `var offset` (no function changes it) -/
 def offset : Int64 :=
   3
 
 /-- `var shift` (no function changes it) -/
-def shift : (Int64 → GoM Int64) :=
-  fun (x : Int64) => do
-    return x + offset
+def shift : (Option (Int64 → GoM Int64)) :=
+  some (fun (x : Int64) => do
+    return x + offset)
 
 /-- `func Apply(x int) int` (input.go:10) -/
 def Apply (x : Int64) : GoM Int64 := do
-  return (← double (← shift x))
+  return (← GoFunc.call1 double (← GoFunc.call1 shift x))
 
 /-- The contract of `Apply`. -/
 abbrev Apply.spec : Prop :=

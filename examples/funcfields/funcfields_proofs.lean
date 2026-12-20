@@ -12,14 +12,14 @@ namespace examples.funcfields
 
 theorem Twice.correct : Twice.spec := by
   intro o x
-  have h_o_Apply := fun a0 => GoM.triple_returns (o.Apply a0)
+  have h_o_Apply := fun a0 => GoM.triple_returns (GoFunc.call1 o.Apply a0)
   go_verify [Twice]
 go_spec Twice.correct
 
 theorem Then.correct : Then.spec := by
   intro a b x
-  have h_a_Apply := fun a0 => GoM.triple_returns (a.Apply a0)
-  have h_b_Apply := fun a0 => GoM.triple_returns (b.Apply a0)
+  have h_a_Apply := fun a0 => GoM.triple_returns (GoFunc.call1 a.Apply a0)
+  have h_b_Apply := fun a0 => GoM.triple_returns (GoFunc.call1 b.Apply a0)
   go_verify [Then]
 go_spec Then.correct
 
@@ -57,14 +57,14 @@ go_spec ClampOp.correct
 
 theorem WithStep.correct : WithStep.spec := by
   intro m f
-  have h_m_Step := fun a0 => GoM.triple_returns (m.Step a0)
-  have h_f := fun a0 => GoM.triple_returns (f a0)
+  have h_m_Step := fun a0 => GoM.triple_returns (GoFunc.call1 m.Step a0)
+  have h_f := fun a0 => GoM.triple_returns (GoFunc.call1 f a0)
   go_verify [WithStep]
 go_spec WithStep.correct
 
 theorem Run.correct : Run.spec := by
   intro m n
-  have h_m_Step := fun a0 => GoM.triple_returns (m.Step a0)
+  have h_m_Step := fun a0 => GoM.triple_returns (GoFunc.call1 m.Step a0)
   go_verify [Run]
 go_spec Run.correct
 

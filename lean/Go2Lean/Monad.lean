@@ -21,6 +21,7 @@ the program has read, and each input is an `opaque` value of the count at its
 call, so two calls give two values that a proof cannot equate.
 -/
 import Std.WP
+import Go2Lean.SimpAttr
 
 namespace Go2Lean
 
@@ -45,6 +46,77 @@ structure is the nil function. A function of more parameters is a
 function that gives a function, and gets this instance at the end. -/
 instance (priority := high) instInhabitedGoFunc {α β : Type} : Inhabited (α → GoM β) :=
   ⟨fun _ => throw (.panic "call of a nil function")⟩
+
+/-- A Go function value is an `Option` of a Lean function, and `none` is nil
+(issue #241). A program tells nil from another function with `f.isNone` and
+`f.isSome`. A call of a nil function panics, as in Go. `GoFunc.call0` to
+`GoFunc.call4` are the calls, for the number of parameters (the call of a
+function with no parameter passes `()`): a `match` that `vcgen` reduces for a
+function that is known (`some g`) and splits for one that is not. The panic of
+`none` is the `default` of the function type above. -/
+@[spec] def GoFunc.call0 {β : Type} (f : Option (Unit → GoM β)) : GoM β :=
+  match f with
+  | some g => g ()
+  | none => throw (.panic "call of a nil function")
+
+@[spec] def GoFunc.call1 {α β : Type} (f : Option (α → GoM β)) (a : α) : GoM β :=
+  match f with
+  | some g => g a
+  | none => throw (.panic "call of a nil function")
+
+@[spec] def GoFunc.call2 {α β γ : Type} (f : Option (α → β → GoM γ)) (a : α) (b : β) : GoM γ :=
+  match f with
+  | some g => g a b
+  | none => throw (.panic "call of a nil function")
+
+@[spec] def GoFunc.call3 {α β γ δ : Type} (f : Option (α → β → γ → GoM δ)) (a : α) (b : β) (c : γ) : GoM δ :=
+  match f with
+  | some g => g a b c
+  | none => throw (.panic "call of a nil function")
+
+@[spec] def GoFunc.call4 {α β γ δ ε : Type} (f : Option (α → β → γ → δ → GoM ε)) (a : α) (b : β) (c : γ)
+    (d : δ) : GoM ε :=
+  match f with
+  | some g => g a b c d
+  | none => throw (.panic "call of a nil function")
+
+@[simp, go_simp] theorem GoFunc.call0_some {β : Type} (g : Unit → GoM β) :
+    GoFunc.call0 (some g) = g () := rfl
+
+@[simp, go_simp] theorem GoFunc.call1_some {α β : Type} (g : α → GoM β) (a : α) :
+    GoFunc.call1 (some g) a = g a := rfl
+
+@[simp, go_simp] theorem GoFunc.call2_some {α β γ : Type} (g : α → β → GoM γ) (a : α) (b : β) :
+    GoFunc.call2 (some g) a b = g a b := rfl
+
+@[simp, go_simp] theorem GoFunc.call3_some {α β γ δ : Type} (g : α → β → γ → GoM δ) (a : α) (b : β)
+    (c : γ) : GoFunc.call3 (some g) a b c = g a b c := rfl
+
+@[simp, go_simp] theorem GoFunc.call4_some {α β γ δ ε : Type} (g : α → β → γ → δ → GoM ε) (a : α)
+    (b : β) (c : γ) (d : δ) : GoFunc.call4 (some g) a b c d = g a b c d := rfl
+
+/-- The Lean function of a function value, for a function of the library that
+takes one (issue #241). Calling `none` panics. -/
+def GoFunc.get {F : Type} [Inhabited F] : Option F → F
+  | some g => g
+  | none => default
+
+/-- The zero value of a function value, a missing key of a map, is nil. -/
+@[simp] theorem GoFunc.default_eq_none {F : Type} : (default : Option F) = none := rfl
+
+@[simp, go_simp] theorem GoFunc.get_apply1 {α β : Type} (f : Option (α → GoM β)) (a : α) :
+    GoFunc.get f a = GoFunc.call1 f a := by
+  cases f <;> rfl
+
+@[simp, go_simp] theorem GoFunc.get_apply2 {α β γ : Type} (f : Option (α → β → GoM γ)) (a : α)
+    (b : β) : GoFunc.get f a b = GoFunc.call2 f a b := by
+  cases f <;> rfl
+
+@[simp, go_simp] theorem GoFunc.get_apply3 {α β γ δ : Type} (f : Option (α → β → γ → GoM δ)) (a : α)
+    (b : β) (c : γ) : GoFunc.get f a b c = GoFunc.call3 f a b c := by
+  cases f <;> rfl
+
+@[simp] theorem GoFunc.get_some {F : Type} [Inhabited F] (g : F) : GoFunc.get (some g) = g := rfl
 
 /-- The inputs that the program has read so far (issue #138): `tick` is the
 number of calls of an input. An input model reads the tick and adds one

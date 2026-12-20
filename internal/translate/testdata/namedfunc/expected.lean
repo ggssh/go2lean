@@ -8,25 +8,25 @@ set_option linter.unusedVariables false
 namespace namedfunc
 
 /-- `type Op func(int) int` -/
-abbrev Op := (Int64 → GoM Int64)
+abbrev Op := (Option (Int64 → GoM Int64))
 
 /-- `type Pred func(string) bool` -/
-abbrev Pred := (GoString → GoM Bool)
+abbrev Pred := (Option (GoString → GoM Bool))
 
 /-- `type Ops struct` -/
 structure Ops where
-  Op : _root_.namedfunc.Op := (fun _ => throw (.panic "call of a nil function"))
+  Op : _root_.namedfunc.Op := none
   deriving Inhabited
 
 /-- `type Pair func(int, string) (int, bool)` -/
-abbrev Pair := (Int64 → GoString → GoM (Int64 × Bool))
+abbrev Pair := (Option (Int64 → GoString → GoM (Int64 × Bool)))
 
 /-- `type Thunk func() int` -/
-abbrev Thunk := (Unit → GoM Int64)
+abbrev Thunk := (Option (Unit → GoM Int64))
 
 /-- `func (o Op) Apply(x int) int` (input.go:9) -/
 def Op.Apply (o : Op) (x : Int64) : GoM Int64 := do
-  return (← o x)
+  return (← GoFunc.call1 o x)
 
 /-- The contract of `Apply`. -/
 abbrev Op.Apply.spec : Prop :=
@@ -35,7 +35,7 @@ abbrev Op.Apply.spec : Prop :=
 
 /-- `func (o Op) Twice(x int) int` (input.go:12) -/
 def Op.Twice (o : Op) (x : Int64) : GoM Int64 := do
-  return (← o (← o x))
+  return (← GoFunc.call1 o (← GoFunc.call1 o x))
 
 /-- The contract of `Twice`. -/
 abbrev Op.Twice.spec : Prop :=
@@ -53,7 +53,7 @@ abbrev double.spec : Prop :=
 
 /-- `func Double() Op` (input.go:16) -/
 def Double : GoM Op := do
-  return double
+  return some double
 
 /-- The contract of `Double`. -/
 abbrev Double.spec : Prop :=
@@ -61,24 +61,24 @@ abbrev Double.spec : Prop :=
 
 /-- `func Inc() Op` (input.go:18) -/
 def Inc : GoM Op := do
-  return fun (x : Int64) => do
-      return x + (1 : Int64)
+  return some (fun (x : Int64) => do
+      return x + (1 : Int64))
 
 /-- The contract of `Inc`. -/
 abbrev Inc.spec : Prop :=
   ⦃ True ⦄ Inc ⦃ fun _ => True ⦄
 
 /-- `func Conv(f func(int) int) Op` (input.go:20) -/
-def Conv (f : (Int64 → GoM Int64)) : GoM Op := do
+def Conv (f : (Option (Int64 → GoM Int64))) : GoM Op := do
   return f
 
 /-- The contract of `Conv`. -/
 abbrev Conv.spec : Prop :=
-  ∀ (f : (Int64 → GoM Int64)),
+  ∀ (f : (Option (Int64 → GoM Int64))),
     ⦃ True ⦄ Conv f ⦃ fun _ => True ⦄
 
 /-- `func Unwrap(o Op) func(int) int` (input.go:22) -/
-def Unwrap (o : Op) : GoM (Int64 → GoM Int64) := do
+def Unwrap (o : Op) : GoM (Option (Int64 → GoM Int64)) := do
   return o
 
 /-- The contract of `Unwrap`. -/
@@ -88,7 +88,7 @@ abbrev Unwrap.spec : Prop :=
 
 /-- `func Nil() Op` (input.go:24) -/
 def Nil : GoM Op := do
-  return fun _ => throw (.panic "call of a nil function")
+  return (none : Op)
 
 /-- The contract of `Nil`. -/
 abbrev Nil.spec : Prop :=
@@ -96,8 +96,8 @@ abbrev Nil.spec : Prop :=
 
 /-- `func Run(x int) int` (input.go:26) -/
 def Run (x : Int64) : GoM Int64 := do
-  let o : Op := double
-  return ((← Op.Apply o x) + (← Op.Twice double x)) + (← (← Inc) x)
+  let o : Op := some double
+  return ((← Op.Apply o x) + (← Op.Twice (some double) x)) + (← GoFunc.call1 (← Inc) x)
 
 /-- The contract of `Run`. -/
 abbrev Run.spec : Prop :=
@@ -118,7 +118,7 @@ def Count (p : Pred) (xs : (Slice GoString)) : GoM Int64 := do
   do
     let x : GoString := (← xs.get i)
     i := i + 1
-    if (← p x) then
+    if (← GoFunc.call1 p x) then
       n := n + 1
   return n
 
@@ -129,7 +129,7 @@ abbrev Count.spec : Prop :=
 
 /-- `func (s Ops) Run(x int) int` (input.go:45) -/
 def Ops.Run (s : Ops) (x : Int64) : GoM Int64 := do
-  return (← s.Op x)
+  return (← GoFunc.call1 s.Op x)
 
 /-- The contract of `Run`. -/
 abbrev Ops.Run.spec : Prop :=
@@ -137,8 +137,8 @@ abbrev Ops.Run.spec : Prop :=
     ⦃ True ⦄ Ops.Run s x ⦃ fun _ => True ⦄
 
 /-- `func MV(o Op) func(int) int` (input.go:48) -/
-def MV (o : Op) : GoM (Int64 → GoM Int64) := do
-  return Op.Apply o
+def MV (o : Op) : GoM (Option (Int64 → GoM Int64)) := do
+  return some (Op.Apply o)
 
 /-- The contract of `MV`. -/
 abbrev MV.spec : Prop :=
@@ -147,7 +147,7 @@ abbrev MV.spec : Prop :=
 
 /-- `func CallPair(p Pair) int` (input.go:53) -/
 def CallPair (p : Pair) : GoM Int64 := do
-  let r ← p 1 (GoString.ofList [97])
+  let r ← GoFunc.call2 p 1 (GoString.ofList [97])
   let n : Int64 := r.1
   let ok : Bool := r.2
   if ok then
@@ -161,8 +161,8 @@ abbrev CallPair.spec : Prop :=
 
 /-- `func Compose(a Op, b Op) Op` (input.go:61) -/
 def Compose (a : Op) (b : Op) : GoM Op := do
-  return fun (x : Int64) => do
-      return (← b (← a x))
+  return some (fun (x : Int64) => do
+      return (← GoFunc.call1 b (← GoFunc.call1 a x)))
 
 /-- The contract of `Compose`. -/
 abbrev Compose.spec : Prop :=
@@ -171,7 +171,7 @@ abbrev Compose.spec : Prop :=
 
 /-- `func (t Thunk) Get() int` (input.go:67) -/
 def Thunk.Get (t : Thunk) : GoM Int64 := do
-  return (← t ())
+  return (← GoFunc.call0 t)
 
 /-- The contract of `Get`. -/
 abbrev Thunk.Get.spec : Prop :=
@@ -180,8 +180,8 @@ abbrev Thunk.Get.spec : Prop :=
 
 /-- `func K() Thunk` (input.go:69) -/
 def K : GoM Thunk := do
-  return fun (_ : Unit) => do
-      return 7
+  return some (fun (_ : Unit) => do
+      return 7)
 
 /-- The contract of `K`. -/
 abbrev K.spec : Prop :=

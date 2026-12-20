@@ -214,27 +214,27 @@ abbrev Iface.spec : Prop :=
 
 /-- `func Values() int` (input.go:97) -/
 def Values : GoM Int64 := do
-  let f : ((Slice Int64) → GoM Int64) := Sum
-  let g : (Int64 → (Slice Int64) → GoM Int64) := fun («prefix» : Int64) (xs : (Slice Int64)) => do
-      return «prefix» + xs.len
-  return (((← f (Slice.ofList [1, 2] : (Slice Int64))) + (← f (Slice.ofList [] : (Slice Int64)))) + (← g 1 (Slice.ofList [2, 3] : (Slice Int64)))) + (← g 0 (Slice.ofList [] : (Slice Int64)))
+  let f : (Option ((Slice Int64) → GoM Int64)) := some Sum
+  let g : (Option (Int64 → (Slice Int64) → GoM Int64)) := some (fun («prefix» : Int64) (xs : (Slice Int64)) => do
+      return «prefix» + xs.len)
+  return (((← GoFunc.call1 f (Slice.ofList [1, 2] : (Slice Int64))) + (← GoFunc.call1 f (Slice.ofList [] : (Slice Int64)))) + (← GoFunc.call2 g 1 (Slice.ofList [2, 3] : (Slice Int64)))) + (← GoFunc.call2 g 0 (Slice.ofList [] : (Slice Int64)))
 
 /-- The contract of `Values`. -/
 abbrev Values.spec : Prop :=
   ⦃ True ⦄ Values ⦃ fun _ => True ⦄
 
 /-- `func Param(f func(...int) int, a []int) int` (input.go:104) -/
-def Param (f : ((Slice Int64) → GoM Int64)) (a : (Slice Int64)) : GoM Int64 := do
-  return (← f (Slice.ofList [1, 2] : (Slice Int64))) + (← f a)
+def Param (f : (Option ((Slice Int64) → GoM Int64))) (a : (Slice Int64)) : GoM Int64 := do
+  return (← GoFunc.call1 f (Slice.ofList [1, 2] : (Slice Int64))) + (← GoFunc.call1 f a)
 
 /-- The contract of `Param`. -/
 abbrev Param.spec : Prop :=
-  ∀ (f : ((Slice Int64) → GoM Int64)) (a : (Slice Int64)),
+  ∀ (f : (Option ((Slice Int64) → GoM Int64))) (a : (Slice Int64)),
     ⦃ True ⦄ Param f a ⦃ fun _ => True ⦄
 
 /-- `func UseParam() int` (input.go:109) -/
 def UseParam : GoM Int64 := do
-  return (← Param Sum (default : (Slice Int64)))
+  return (← Param (some Sum) (default : (Slice Int64)))
 
 /-- The contract of `UseParam`. -/
 abbrev UseParam.spec : Prop :=

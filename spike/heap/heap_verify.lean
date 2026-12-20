@@ -760,7 +760,7 @@ theorem LRU.Put.correct : LRU.Put.spec := by
   simp only [LRU.put]
   cases hk : (h0.heapLRU.read rc).items.get? k with
   | none =>
-    have hfind : (h0.heapLRU.read rc).items.find k = none := by simp [GoMap.find_eq, hk]; rfl
+    have hfind : (h0.heapLRU.read rc).items.find k = none := by simp [GoMap.find_eq, hk] <;> rfl
     have hhas : (h0.heapLRU.read rc).items.has k = false := by simp [GoMap.has_eq, hk]
     by_cases hfull : (h0.heapList.read rl).n = (h0.heapLRU.read rc).cap
     · have hlc : ((List.nodes h0 (some rl)).length : Int) = (h0.heapLRU.read rc).cap.toInt := by

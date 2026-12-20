@@ -10,7 +10,7 @@ namespace funcfield
 /-- `type Op struct` -/
 structure Op where
   Name : GoString := default
-  Apply : (Int64 → GoM Int64) := (fun _ => throw (.panic "call of a nil function"))
+  Apply : (Option (Int64 → GoM Int64)) := none
   deriving Inhabited
 
 /-- `type Pipeline struct` -/
@@ -22,8 +22,8 @@ structure Pipeline where
 
 /-- `type Handler struct` -/
 structure Handler where
-  Run : (Unit → GoM Int64) := (fun _ => throw (.panic "call of a nil function"))
-  Split : (Int64 → GoM (Int64 × Int64)) := (fun _ => throw (.panic "call of a nil function"))
+  Run : (Option (Unit → GoM Int64)) := none
+  Split : (Option (Int64 → GoM (Int64 × Int64))) := none
   deriving Inhabited
 
 /-- `type Counter struct` -/
@@ -89,7 +89,7 @@ abbrev halves.spec : Prop :=
 
 /-- `func Named() Op` (input.go:50) -/
 def Named : GoM Op := do
-  return ({ Name := (GoString.ofList [100, 111, 117, 98, 108, 101]), Apply := double } : Op)
+  return ({ Name := (GoString.ofList [100, 111, 117, 98, 108, 101]), Apply := (some double) } : Op)
 
 /-- The contract of `Named`. -/
 abbrev Named.spec : Prop :=
@@ -97,9 +97,9 @@ abbrev Named.spec : Prop :=
 
 /-- `func Unkeyed(n int) int` (input.go:55) -/
 def Unkeyed (n : Int64) : GoM Int64 := do
-  let o : Op := ({ Name := (GoString.ofList [97, 100, 100]), Apply := (fun (x : Int64) => do
-      return x + n) } : Op)
-  return (← o.Apply 1)
+  let o : Op := ({ Name := (GoString.ofList [97, 100, 100]), Apply := (some (fun (x : Int64) => do
+      return x + n)) } : Op)
+  return (← GoFunc.call1 o.Apply 1)
 
 /-- The contract of `Unkeyed`. -/
 abbrev Unkeyed.spec : Prop :=
@@ -109,9 +109,9 @@ abbrev Unkeyed.spec : Prop :=
 /-- `func Assign(n int) int` (input.go:61) -/
 def Assign (n : Int64) : GoM Int64 := do
   let mut o : Op := {}
-  o := { o with Apply := fun (x : Int64) => do
-      return x * n }
-  return (← o.Apply 3)
+  o := { o with Apply := some (fun (x : Int64) => do
+      return x * n) }
+  return (← GoFunc.call1 o.Apply 3)
 
 /-- The contract of `Assign`. -/
 abbrev Assign.spec : Prop :=
@@ -120,7 +120,7 @@ abbrev Assign.spec : Prop :=
 
 /-- `func Call(o Op, x int) int` (input.go:68) -/
 def Call (o : Op) (x : Int64) : GoM Int64 := do
-  return (← o.Apply x)
+  return (← GoFunc.call1 o.Apply x)
 
 /-- The contract of `Call`. -/
 abbrev Call.spec : Prop :=
@@ -129,7 +129,7 @@ abbrev Call.spec : Prop :=
 
 /-- `func Twice(o Op, x int) int` (input.go:73) -/
 def Twice (o : Op) (x : Int64) : GoM Int64 := do
-  return (← o.Apply (← o.Apply x))
+  return (← GoFunc.call1 o.Apply (← GoFunc.call1 o.Apply x))
 
 /-- The contract of `Twice`. -/
 abbrev Twice.spec : Prop :=
@@ -138,7 +138,7 @@ abbrev Twice.spec : Prop :=
 
 /-- `func Nested(p Pipeline) int` (input.go:78) -/
 def Nested (p : Pipeline) : GoM Int64 := do
-  let mut x : Int64 := (← p.First.Apply p.Count)
+  let mut x : Int64 := (← GoFunc.call1 p.First.Apply p.Count)
   let xs := p.Steps
   let n := xs.len
   let mut i : Int64 := 0
@@ -151,9 +151,9 @@ def Nested (p : Pipeline) : GoM Int64 := do
   do
     let s : Op := (← xs.get i)
     i := i + 1
-    x := (← s.Apply x)
+    x := (← GoFunc.call1 s.Apply x)
   if p.Steps.len > 0 then
-    x := (← ((← p.Steps.get 0).Apply) x)
+    x := (← GoFunc.call1 ((← p.Steps.get 0).Apply) x)
   return x
 
 /-- The contract of `Nested`. -/
@@ -163,7 +163,7 @@ abbrev Nested.spec : Prop :=
 
 /-- `func ViaPtr(b *Box, x int) int` (input.go:90) -/
 def ViaPtr (b : (Option Box)) (x : Int64) : GoM Int64 := do
-  return (← (((← Ptr.get b).op).Apply) x)
+  return (← GoFunc.call1 (((← Ptr.get b).op).Apply) x)
 
 /-- The contract of `ViaPtr`. -/
 abbrev ViaPtr.spec : Prop :=
@@ -173,7 +173,7 @@ abbrev ViaPtr.spec : Prop :=
 /-- `func SetDouble(b *Box)` (input.go:95) -/
 def SetDouble (b : (Option Box)) : GoM (Option Box) := do
   let mut b_1 := b
-  b_1 ← Ptr.modify b_1 (fun s0 => pure { s0 with op := ({ Name := (GoString.ofList [100, 111, 117, 98, 108, 101]), Apply := double } : Op) })
+  b_1 ← Ptr.modify b_1 (fun s0 => pure { s0 with op := ({ Name := (GoString.ofList [100, 111, 117, 98, 108, 101]), Apply := (some double) } : Op) })
   return b_1
 
 /-- The contract of `SetDouble`. -/
@@ -182,23 +182,23 @@ abbrev SetDouble.spec : Prop :=
     ⦃ True ⦄ SetDouble b ⦃ fun _ => True ⦄
 
 /-- `func SetApply(b *Box, f func(int) int)` (input.go:100) -/
-def SetApply (b : (Option Box)) (f : (Int64 → GoM Int64)) : GoM (Option Box) := do
+def SetApply (b : (Option Box)) (f : (Option (Int64 → GoM Int64))) : GoM (Option Box) := do
   let mut b_1 := b
   b_1 ← Ptr.modify b_1 (fun s0 => (do return { s0 with op := (← pure { s0.op with Apply := f }) }))
   return b_1
 
 /-- The contract of `SetApply`. -/
 abbrev SetApply.spec : Prop :=
-  ∀ (b : (Option Box)) (f : (Int64 → GoM Int64)),
+  ∀ (b : (Option Box)) (f : (Option (Int64 → GoM Int64))),
     ⦃ True ⦄ SetApply b f ⦃ fun _ => True ⦄
 
 /-- `func UseSet(k int) int` (input.go:105) -/
 def UseSet (k : Int64) : GoM Int64 := do
   let mut b : (Option Box) := some ({} : Box)
-  let r ← SetApply b (fun (x : Int64) => do
-      return x + k)
+  let r ← SetApply b (some (fun (x : Int64) => do
+      return x + k))
   b := r
-  return (← (((← Ptr.get b).op).Apply) 1)
+  return (← GoFunc.call1 (((← Ptr.get b).op).Apply) 1)
 
 /-- The contract of `UseSet`. -/
 abbrev UseSet.spec : Prop :=
@@ -209,7 +209,7 @@ abbrev UseSet.spec : Prop :=
 def Copy (o : Op) : GoM Int64 := do
   let mut c : Op := o
   c := { c with Name := GoString.ofList [99, 111, 112, 121] }
-  return (← c.Apply 1) + (← o.Apply 2)
+  return (← GoFunc.call1 c.Apply 1) + (← GoFunc.call1 o.Apply 2)
 
 /-- The contract of `Copy`. -/
 abbrev Copy.spec : Prop :=
@@ -219,10 +219,10 @@ abbrev Copy.spec : Prop :=
 /-- `func Handlers(n int) int` (input.go:119) -/
 def Handlers (n : Int64) : GoM Int64 := do
   let h : Handler := ({
-      Run := (fun (_ : Unit) => do
-      return n),
-      Split := halves } : Handler)
-  let r ← h.Split (← h.Run ())
+      Run := (some (fun (_ : Unit) => do
+      return n)),
+      Split := (some halves) } : Handler)
+  let r ← GoFunc.call1 h.Split (← GoFunc.call0 h.Run)
   let a : Int64 := r.1
   let b : Int64 := r.2
   return a * b
@@ -234,9 +234,9 @@ abbrev Handlers.spec : Prop :=
 
 /-- `func Methods(c Counter) int` (input.go:126) -/
 def Methods (c : Counter) : GoM Int64 := do
-  let o : Op := ({ Name := (GoString.ofList [97, 100, 100]), Apply := (Counter.Add c) } : Op)
-  let h : Handler := ({ Run := (fun (_ : Unit) => Counter.Total c) } : Handler)
-  return (← o.Apply 1) + (← h.Run ())
+  let o : Op := ({ Name := (GoString.ofList [97, 100, 100]), Apply := (some (Counter.Add c)) } : Op)
+  let h : Handler := ({ Run := (some (fun (_ : Unit) => Counter.Total c)) } : Handler)
+  return (← GoFunc.call1 o.Apply 1) + (← GoFunc.call0 h.Run)
 
 /-- The contract of `Methods`. -/
 abbrev Methods.spec : Prop :=
@@ -245,8 +245,8 @@ abbrev Methods.spec : Prop :=
 
 /-- `func MethodOfPtr(p *Counter) int` (input.go:133) -/
 def MethodOfPtr (p : (Option Counter)) : GoM Int64 := do
-  let o : Op := ({ Apply := (Counter.Add (← Ptr.get p)) } : Op)
-  return (← o.Apply 1)
+  let o : Op := ({ Apply := (some (Counter.Add (← Ptr.get p))) } : Op)
+  return (← GoFunc.call1 o.Apply 1)
 
 /-- The contract of `MethodOfPtr`. -/
 abbrev MethodOfPtr.spec : Prop :=
@@ -256,7 +256,7 @@ abbrev MethodOfPtr.spec : Prop :=
 /-- `func NilCall(x int) int` (input.go:139) -/
 def NilCall (x : Int64) : GoM Int64 := do
   let o : Op := {}
-  return (← o.Apply x)
+  return (← GoFunc.call1 o.Apply x)
 
 /-- The contract of `NilCall`. -/
 abbrev NilCall.spec : Prop :=
@@ -265,8 +265,8 @@ abbrev NilCall.spec : Prop :=
 
 /-- `func NilField() int` (input.go:145) -/
 def NilField : GoM Int64 := do
-  let o : Op := ({ Name := (GoString.ofList [110, 111, 110, 101]), Apply := (fun _ => throw (.panic "call of a nil function")) } : Op)
-  return (← o.Apply 1)
+  let o : Op := ({ Name := (GoString.ofList [110, 111, 110, 101]), Apply := (none : (Option (Int64 → GoM Int64))) } : Op)
+  return (← GoFunc.call1 o.Apply 1)
 
 /-- The contract of `NilField`. -/
 abbrev NilField.spec : Prop :=
@@ -274,8 +274,8 @@ abbrev NilField.spec : Prop :=
 
 /-- `func Make(k int) Op` (input.go:151) -/
 def Make (k : Int64) : GoM Op := do
-  return ({ Name := (GoString.ofList [107]), Apply := (fun (x : Int64) => do
-      return x * k) } : Op)
+  return ({ Name := (GoString.ofList [107]), Apply := (some (fun (x : Int64) => do
+      return x * k)) } : Op)
 
 /-- The contract of `Make`. -/
 abbrev Make.spec : Prop :=
@@ -285,7 +285,7 @@ abbrev Make.spec : Prop :=
 /-- `func UseMake() int` (input.go:156) -/
 def UseMake : GoM Int64 := do
   let o : Op := (← Make 3)
-  return (← o.Apply 4)
+  return (← GoFunc.call1 o.Apply 4)
 
 /-- The contract of `UseMake`. -/
 abbrev UseMake.spec : Prop :=

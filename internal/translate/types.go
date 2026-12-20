@@ -272,12 +272,8 @@ func (t *translator) zero(ty types.Type, at ast.Node) string {
 		}
 		return "none"
 	case *types.Signature:
-		// A nil function: a call of it panics.
-		n := u.Params().Len()
-		if n == 0 {
-			n = 1
-		}
-		return "(fun" + strings.Repeat(" _", n) + " => throw (.panic \"call of a nil function\"))"
+		// A nil function: none. A call of it panics (GoFunc.get).
+		return "none"
 	case *types.Array:
 		return fmt.Sprintf("Slice.ofList (List.replicate %d %s)", u.Len(), atom(t.zero(u.Elem(), at)))
 	}
@@ -433,8 +429,9 @@ func isMap(ty types.Type) bool {
 	return ok
 }
 
-// funcType gives the Lean type of a Go function type: a Lean function that
-// can panic. A function with no parameters takes a Unit.
+// funcType gives the Lean type of a Go function type: an Option of a Lean
+// function that can panic, where none is nil. A function with no parameters
+// takes a Unit.
 func (t *translator) funcType(sig *types.Signature, at ast.Node) string {
 	var parts []string
 	for i := 0; i < sig.Params().Len(); i++ {
@@ -443,7 +440,7 @@ func (t *translator) funcType(sig *types.Signature, at ast.Node) string {
 	if len(parts) == 0 {
 		parts = []string{"Unit"}
 	}
-	return "(" + strings.Join(parts, " → ") + " → GoM " + atom(t.leanType(sig.Results(), at)) + ")"
+	return "(Option (" + strings.Join(parts, " → ") + " → GoM " + atom(t.leanType(sig.Results(), at)) + "))"
 }
 
 // noFuncIn rejects a function value behind a pointer: the model has

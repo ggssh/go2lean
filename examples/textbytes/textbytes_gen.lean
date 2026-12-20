@@ -383,9 +383,9 @@ abbrev RuneCount.spec : Prop :=
 
 /-- `func SpaceSearch(s []byte) (int, int, bool, bool)` (textbytes.go:288) -/
 def SpaceSearch (s : (Slice UInt8)) : GoM (Int64 × Int64 × Bool × Bool) := do
-  let isSpace : (Int32 → GoM Bool) := fun (r : Int32) => do
-      return decide ((r = 32) ∨ (r = 9))
-  return ((← Std.bytesIndexFunc s isSpace), (← Std.bytesLastIndexFunc s isSpace), (← Std.bytesContainsFunc s isSpace), (← Std.stringsContainsFunc (GoString.ofSlice s) isSpace))
+  let isSpace : (Option (Int32 → GoM Bool)) := some (fun (r : Int32) => do
+      return decide ((r = 32) ∨ (r = 9)))
+  return ((← Std.bytesIndexFunc s (GoFunc.get isSpace)), (← Std.bytesLastIndexFunc s (GoFunc.get isSpace)), (← Std.bytesContainsFunc s (GoFunc.get isSpace)), (← Std.stringsContainsFunc (GoString.ofSlice s) (GoFunc.get isSpace)))
 
 /-- The contract of `SpaceSearch`. -/
 abbrev SpaceSearch.spec : Prop :=
@@ -394,9 +394,9 @@ abbrev SpaceSearch.spec : Prop :=
 
 /-- `func TrimSpaces(s []byte) (string, string, string, int)` (textbytes.go:296) -/
 def TrimSpaces (s : (Slice UInt8)) : GoM (GoString × GoString × GoString × Int64) := do
-  let isSpace : (Int32 → GoM Bool) := fun (r : Int32) => do
-      return decide ((r = 32) ∨ (r = 9))
-  return ((GoString.ofSlice (← Std.bytesTrimFunc s isSpace)), (GoString.ofSlice (← Std.bytesTrimLeftFunc s isSpace)), (GoString.ofSlice (← Std.bytesTrimRightFunc s isSpace)), (← Std.bytesFieldsFunc s isSpace).len)
+  let isSpace : (Option (Int32 → GoM Bool)) := some (fun (r : Int32) => do
+      return decide ((r = 32) ∨ (r = 9)))
+  return ((GoString.ofSlice (← Std.bytesTrimFunc s (GoFunc.get isSpace))), (GoString.ofSlice (← Std.bytesTrimLeftFunc s (GoFunc.get isSpace))), (GoString.ofSlice (← Std.bytesTrimRightFunc s (GoFunc.get isSpace))), (← Std.bytesFieldsFunc s (GoFunc.get isSpace)).len)
 
 /-- The contract of `TrimSpaces`. -/
 abbrev TrimSpaces.spec : Prop :=

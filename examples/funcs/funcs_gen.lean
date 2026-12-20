@@ -20,39 +20,39 @@ abbrev byAge := (Slice Person)
 abbrev byOldest := (Slice Person)
 
 /-- `func Twice(f func(int) int, x int) int` (funcs.go:21) -/
-def Twice (f : (Int64 → GoM Int64)) (x : Int64) : GoM Int64 := do
-  return (← f (← f x))
+def Twice (f : (Option (Int64 → GoM Int64))) (x : Int64) : GoM Int64 := do
+  return (← GoFunc.call1 f (← GoFunc.call1 f x))
 
 /-- The contract of `Twice`. -/
 abbrev Twice.spec : Prop :=
-  ∀ (f : (Int64 → GoM Int64)) (x : Int64),
-    ⦃ ∀ (y : Int), GoM.Returns (f (Int64.ofInt y)) ⦄ Twice f x ⦃ fun result => result.toInt = ((GoM.valueD (f (Int64.ofInt ((GoM.valueD (f (Int64.ofInt x.toInt)) 0).toInt))) 0).toInt) ⦄
+  ∀ (f : (Option (Int64 → GoM Int64))) (x : Int64),
+    ⦃ ∀ (y : Int), GoM.Returns (GoFunc.call1 f (Int64.ofInt y)) ⦄ Twice f x ⦃ fun result => result.toInt = ((GoM.valueD (GoFunc.call1 f (Int64.ofInt ((GoM.valueD (GoFunc.call1 f (Int64.ofInt x.toInt)) 0).toInt))) 0).toInt) ⦄
 
 /-- `func Map(f func(int) int, a []int) []int` (funcs.go:31) -/
-def Map (f : (Int64 → GoM Int64)) (a : (Slice Int64)) : GoM (Slice Int64) := do
+def Map (f : (Option (Int64 → GoM Int64))) (a : (Slice Int64)) : GoM (Slice Int64) := do
   let mut out : (Slice Int64) := (← (Slice.make a.len : GoM (Slice Int64)))
   let mut i : Int64 := 0
   while i < a.len
     invariant done =>
       (((0 ≤ i.toInt) ∧ (i.toInt ≤ (a.size : Int))) ∧ ((out.size : Int) = (a.size : Int))) ∧
-        (∀ (k : Int), ((0 ≤ k) ∧ (k < i.toInt)) → (((out.at! k.toNat).toInt) = ((GoM.valueD (f (Int64.ofInt ((a.at! k.toNat).toInt))) 0).toInt))) ∧
+        (∀ (k : Int), ((0 ≤ k) ∧ (k < i.toInt)) → (((out.at! k.toNat).toInt) = ((GoM.valueD (GoFunc.call1 f (Int64.ofInt ((a.at! k.toNat).toInt))) 0).toInt))) ∧
         (done → ¬ (i < a.len))
     decreasing ((a.size : Int) - i.toInt).toNat
   do
-    let v := (← f (← a.get i))
+    let v := (← GoFunc.call1 f (← a.get i))
     out ← out.set i v
     i := i + 1
   return out
 
 /-- The contract of `Map`. -/
 abbrev Map.spec : Prop :=
-  ∀ (f : (Int64 → GoM Int64)) (a : (Slice Int64)),
-    ⦃ ∀ (y : Int), GoM.Returns (f (Int64.ofInt y)) ⦄ Map f a ⦃ fun result => ((result.size : Int) = (a.size : Int)) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (a.size : Int))) → (((result.at! i.toNat).toInt) = ((GoM.valueD (f (Int64.ofInt ((a.at! i.toNat).toInt))) 0).toInt))) ⦄
+  ∀ (f : (Option (Int64 → GoM Int64))) (a : (Slice Int64)),
+    ⦃ ∀ (y : Int), GoM.Returns (GoFunc.call1 f (Int64.ofInt y)) ⦄ Map f a ⦃ fun result => ((result.size : Int) = (a.size : Int)) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (a.size : Int))) → (((result.at! i.toNat).toInt) = ((GoM.valueD (GoFunc.call1 f (Int64.ofInt ((a.at! i.toNat).toInt))) 0).toInt))) ⦄
 
 /-- `func AddAll(a []int, n int) []int` (funcs.go:48) -/
 def AddAll (a : (Slice Int64)) (n : Int64) : GoM (Slice Int64) := do
-  return (← Map (fun (x : Int64) => do
-      return x + n) a)
+  return (← Map (some (fun (x : Int64) => do
+      return x + n)) a)
 
 /-- The contract of `AddAll`. -/
 abbrev AddAll.spec : Prop :=
@@ -60,9 +60,9 @@ abbrev AddAll.spec : Prop :=
     ⦃ ∀ (i : Int), ((0 ≤ i) ∧ (i < (a.size : Int))) → (((((a.at! i.toNat).toInt) + n.toInt) < 9223372036854775807) ∧ ((((a.at! i.toNat).toInt) + n.toInt) ≥ (-9223372036854775808))) ⦄ AddAll a n ⦃ fun result => ((result.size : Int) = (a.size : Int)) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (a.size : Int))) → (((result.at! i.toNat).toInt) = (((a.at! i.toNat).toInt) + n.toInt))) ⦄
 
 /-- `func Adder(n int) func(int) int` (funcs.go:54) -/
-def Adder (n : Int64) : GoM (Int64 → GoM Int64) := do
-  return fun (x : Int64) => do
-      return x + n
+def Adder (n : Int64) : GoM (Option (Int64 → GoM Int64)) := do
+  return some (fun (x : Int64) => do
+      return x + n)
 
 /-- The contract of `Adder`. -/
 abbrev Adder.spec : Prop :=
@@ -71,8 +71,8 @@ abbrev Adder.spec : Prop :=
 
 /-- `func CountAbove(a []int, t int) int` (funcs.go:62) -/
 def CountAbove (a : (Slice Int64)) (t : Int64) : GoM Int64 := do
-  let above : (Int64 → GoM Bool) := fun (x : Int64) => do
-      return decide (x > t)
+  let above : (Option (Int64 → GoM Bool)) := some (fun (x : Int64) => do
+      return decide (x > t))
   let mut n : Int64 := 0
   let mut i : Int64 := 0
   while i < a.len
@@ -81,7 +81,7 @@ def CountAbove (a : (Slice Int64)) (t : Int64) : GoM Int64 := do
         (done → ¬ (i < a.len))
     decreasing ((a.size : Int) - i.toInt).toNat
   do
-    if (← above (← a.get i)) then
+    if (← GoFunc.call1 above (← a.get i)) then
       n := n + 1
     i := i + 1
   return n
@@ -374,9 +374,9 @@ def LastIndex (a : (Slice Int64)) : GoM Int64 := do
         (done → ¬ (i < a.len))
     decreasing ((a.size : Int) - i.toInt).toNat
   do
-    let get : (Unit → GoM Int64) := fun (_ : Unit) => do
-        return i
-    last := (← get ())
+    let get : (Option (Unit → GoM Int64)) := some (fun (_ : Unit) => do
+        return i)
+    last := (← GoFunc.call0 get)
     i := i + 1
   return last
 
@@ -386,13 +386,13 @@ abbrev LastIndex.spec : Prop :=
     ⦃ True ⦄ LastIndex a ⦃ fun result => (((a.size : Int) = 0) → (result.toInt = 0)) ∧ (((a.size : Int) > 0) → (result.toInt = ((a.size : Int) - 1))) ⦄
 
 /-- `func Compose(f func(int) int, g func(int) int, x int) int` (funcs.go:277) -/
-def Compose (f : (Int64 → GoM Int64)) (g : (Int64 → GoM Int64)) (x : Int64) : GoM Int64 := do
-  return (← g (← f x))
+def Compose (f : (Option (Int64 → GoM Int64))) (g : (Option (Int64 → GoM Int64))) (x : Int64) : GoM Int64 := do
+  return (← GoFunc.call1 g (← GoFunc.call1 f x))
 
 /-- The contract of `Compose`. -/
 abbrev Compose.spec : Prop :=
-  ∀ (f : (Int64 → GoM Int64)) (g : (Int64 → GoM Int64)) (x : Int64),
-    ⦃ ∀ (y : Int), (GoM.Returns (f (Int64.ofInt y))) ∧ (GoM.Returns (g (Int64.ofInt y))) ⦄ Compose f g x ⦃ fun result => result.toInt = ((GoM.valueD (g (Int64.ofInt ((GoM.valueD (f (Int64.ofInt x.toInt)) 0).toInt))) 0).toInt) ⦄
+  ∀ (f : (Option (Int64 → GoM Int64))) (g : (Option (Int64 → GoM Int64))) (x : Int64),
+    ⦃ ∀ (y : Int), (GoM.Returns (GoFunc.call1 f (Int64.ofInt y))) ∧ (GoM.Returns (GoFunc.call1 g (Int64.ofInt y))) ⦄ Compose f g x ⦃ fun result => result.toInt = ((GoM.valueD (GoFunc.call1 g (Int64.ofInt ((GoM.valueD (GoFunc.call1 f (Int64.ofInt x.toInt)) 0).toInt))) 0).toInt) ⦄
 
 /-- `func Double(x int) int` (funcs.go:284) -/
 def Double (x : Int64) : GoM Int64 := do
@@ -405,7 +405,7 @@ abbrev Double.spec : Prop :=
 
 /-- `func DoubleTwice(x int) int` (funcs.go:292) -/
 def DoubleTwice (x : Int64) : GoM Int64 := do
-  return (← Twice Double x)
+  return (← Twice (some Double) x)
 
 /-- The contract of `DoubleTwice`. -/
 abbrev DoubleTwice.spec : Prop :=
@@ -414,8 +414,8 @@ abbrev DoubleTwice.spec : Prop :=
 
 /-- `func DoubleThenInc(x int) int` (funcs.go:300) -/
 def DoubleThenInc (x : Int64) : GoM Int64 := do
-  return (← Compose Double (fun (y : Int64) => do
-      return y + (1 : Int64)) x)
+  return (← Compose (some Double) (some (fun (y : Int64) => do
+      return y + (1 : Int64))) x)
 
 /-- The contract of `DoubleThenInc`. -/
 abbrev DoubleThenInc.spec : Prop :=

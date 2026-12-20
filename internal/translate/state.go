@@ -623,6 +623,11 @@ func (f *funcCtx) stateCall(c *ast.CallExpr) (string, bool) {
 						t.unsupported(a, "the slice of bytes.Reader.Reset that another name has (the reader uses the memory of the slice, so a later write through the slice would change what it reads: pass a new slice, such as []byte(s), make([]byte, n), nil or the result of a call)")
 					}
 				}
+				if _, isFunc := sig.Params().At(i + off).Type().Underlying().(*types.Signature); isFunc {
+					// The model takes a Lean function (sync.Once.Do).
+					s += " " + atom(f.funcRaw(a))
+					continue
+				}
 				s += " " + atom(f.valueAs(a, sig.Params().At(i+off).Type()))
 			}
 		}

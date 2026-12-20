@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"go/types"
 	"go/version"
+	"strconv"
 	"strings"
 )
 
@@ -565,11 +566,42 @@ func (f *funcCtx) funcValueCall(c *ast.CallExpr, sig *types.Signature) string {
 			return t.unsupported(c, "f(g()) with a multi-value g")
 		}
 	}
-	s := atom(f.value(c.Fun))
-	if sig.Params().Len() == 0 {
-		return s + " ()"
+	n := sig.Params().Len()
+	if _, isLit := ast.Unparen(c.Fun).(*ast.FuncLit); isLit || n > 4 {
+		// A literal is the function itself; a function of more than 4
+		// parameters has no GoFunc.call.
+		s := atom(f.funcRaw(c.Fun))
+		if n == 0 {
+			return s + " ()"
+		}
+		return s + f.callArgs(c, sig, nil)
+	}
+	// A call of nil panics (GoFunc.callN).
+	s := "GoFunc.call" + strconv.Itoa(n) + " " + atom(f.value(c.Fun))
+	if n == 0 {
+		return s
 	}
 	return s + f.callArgs(c, sig, nil)
+}
+
+// funcRaw translates a Go expression of a function type to a Lean function,
+// not an Option: a call of nil panics. A function literal, a function of the
+// package and a method value are the function itself.
+func (f *funcCtx) funcRaw(e ast.Expr) string {
+	t := f.t
+	switch x := ast.Unparen(e).(type) {
+	case *ast.FuncLit:
+		return f.funcLit(x, nil).s
+	case *ast.Ident:
+		if fn, ok := t.info.Uses[x].(*types.Func); ok {
+			return f.funcRef(x, fn)
+		}
+	case *ast.SelectorExpr:
+		if sel, ok := t.info.Selections[x]; ok && sel.Kind() == types.MethodVal {
+			return f.methodValue(x, sel)
+		}
+	}
+	return "(GoFunc.get " + atom(f.value(e)) + ")"
 }
 
 // funcRef translates the name of a function of the package used as a value.

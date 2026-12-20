@@ -52,6 +52,8 @@ roots = [
   "examples.fraction.fraction_proofs",
   "examples.funcfields.funcfields_gen",
   "examples.funcfields.funcfields_proofs",
+  "examples.funcnil.funcnil_gen",
+  "examples.funcnil.funcnil_proofs",
   "examples.funcs.funcs_gen",
   "examples.funcs.funcs_proofs",
   "examples.httpget.httpget_gen",

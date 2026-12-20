@@ -89,10 +89,42 @@ elab "go_fn_inst" : tactic => do
     while h : stack.size > 0 do
       let e := stack.back
       stack := stack.pop
+      let env ← getEnv
+      -- A function value is an `Option` of a function, and its call is
+      -- `GoFunc.callN F a₁ … aₙ` (issue #241): the arguments are the `aᵢ`.
+      if let .const cn _ := e.getAppFn then
+        let callN := [``GoFunc.call1, ``GoFunc.call2, ``GoFunc.call3, ``GoFunc.call4].findIdx? (· == cn)
+        if let some k := callN then
+          let n := k + 1
+          let args := e.getAppArgs
+          if args.size == 2 * n + 2 then
+            let fnTerm := args[n + 1]!
+            let fieldFn := match fnTerm.getAppFn with
+              | .const pn _ => env.isProjectionFn pn && fnTerm.getAppArgs.any (·.getAppFn.isFVar)
+              | _ => false
+            if fnTerm.getAppFn.isFVar || fieldFn then
+              for i in [n + 2:args.size] do
+                let a := args[i]!
+                if !a.hasLooseBVars && !a.hasMVar then
+                  if let .const tn [] := (← whnfR (← inferType a)).getAppFn then
+                    if tn ∈ intTypes && !out.any (·.1 == a) then out := out.push (a, tn)
+      -- The function of a library call: `GoFunc.get F a₁ …`.
+      if let .const cn _ := e.getAppFn then
+        if cn == ``GoFunc.get && e.getAppNumArgs ≥ 4 then
+          let args := e.getAppArgs
+          let fnTerm := args[2]!
+          let fieldFn := match fnTerm.getAppFn with
+            | .const pn _ => env.isProjectionFn pn && fnTerm.getAppArgs.any (·.getAppFn.isFVar)
+            | _ => false
+          if fnTerm.getAppFn.isFVar || fieldFn then
+            for i in [3:args.size] do
+              let a := args[i]!
+              if !a.hasLooseBVars && !a.hasMVar then
+                if let .const tn [] := (← whnfR (← inferType a)).getAppFn then
+                  if tn ∈ intTypes && !out.any (·.1 == a) then out := out.push (a, tn)
       if let .app f a := e then
         -- A function parameter `f a`, or a field of a function type of a
         -- struct parameter `o.f a` (issue #91).
-        let env ← getEnv
         let fieldFn := match f.getAppFn with
           | .const n _ => env.isProjectionFn n && f.getAppArgs.any (·.getAppFn.isFVar)
           | _ => false

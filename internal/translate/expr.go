@@ -71,26 +71,26 @@ func (f *funcCtx) ident(id *ast.Ident) string {
 		return "sorry" // pkgVars gave the error at the declaration
 	}
 	if fn, ok := obj.(*types.Func); ok {
-		return f.funcRef(id, fn)
+		return "(some " + f.funcRef(id, fn) + ")"
 	}
 	return f.t.unsupported(id, "the name "+id.Name)
 }
 
 // nilOf translates nil of type ty. A nil slice is an empty slice in the model,
-// and a nil function is a function that panics when it is called. The
-// comparisons with nil are in binary.
+// and a nil function is none, and a call of it panics. The comparisons with
+// nil are in binary.
 func (f *funcCtx) nilOf(ty types.Type, e ast.Expr) string {
 	t := f.t
 	if ty == nil {
 		return t.unsupported(e, "nil of this type")
 	}
-	switch u := types.Unalias(ty).Underlying().(type) {
+	switch types.Unalias(ty).Underlying().(type) {
 	case *types.Pointer:
 		return "(none : " + t.leanType(ty, e) + ")"
 	case *types.Map, *types.Slice:
 		return "(default : " + t.leanType(ty, e) + ")"
 	case *types.Signature:
-		return t.zero(u, e)
+		return "(none : " + t.leanType(ty, e) + ")"
 	case *types.Interface:
 		if isError(ty) {
 			return "(none : Option Go2Lean.Err)"
@@ -193,7 +193,7 @@ func (f *funcCtx) expr(e ast.Expr) val {
 			return val{s: l}
 		}
 		if sel, ok := t.info.Selections[e]; ok && sel.Kind() == types.MethodVal {
-			return val{s: f.methodValue(e, sel)}
+			return val{s: "(some " + f.methodValue(e, sel) + ")"}
 		}
 		if obj := t.info.Uses[e.Sel]; obj != nil && t.info.Selections[e] == nil {
 			if s, ok := t.unsupportedPkgObj(e, obj); ok {
@@ -204,7 +204,7 @@ func (f *funcCtx) expr(e ast.Expr) val {
 	case *ast.CompositeLit:
 		return val{s: f.compositeLit(e)}
 	case *ast.FuncLit:
-		return f.funcLit(e, nil)
+		return val{s: "(some " + f.funcLit(e, nil).s + ")"}
 	case *ast.IndexExpr:
 		// a[i] in the less function of sort.Slice is an element.
 		if sub := f.elemSub; sub != nil {
@@ -426,8 +426,6 @@ func (f *funcCtx) binary(e *ast.BinaryExpr) val {
 			switch other.Underlying().(type) {
 			case *types.Slice:
 				return val{s: t.unsupportedIn(e, "comparison of a slice with nil (the model has no nil slice that is different from an empty slice)", issueLanguage)}
-			case *types.Signature:
-				return val{s: t.unsupportedIn(e, "comparison of a function value with nil (the model has no nil function value that a program can tell from another)", issueLanguage)}
 			}
 		}
 		if isSysPtr(xt) || isSysPtr(t.info.Types[e.Y].Type) {
@@ -441,7 +439,8 @@ func (f *funcCtx) binary(e *ast.BinaryExpr) val {
 			}
 			return val{s: "(" + atom(f.value(e.X)) + op + atom(f.value(e.Y)) + ")", prop: true}
 		}
-		if _, isPtr := xt.Underlying().(*types.Pointer); isPtr || isNil(t.info, e.X) || isError(xt) {
+		_, isFuncX := xt.Underlying().(*types.Signature)
+		if _, isPtr := xt.Underlying().(*types.Pointer); isPtr || isNil(t.info, e.X) || isError(xt) || isFuncX {
 			// Only a comparison with nil: the model has no pointer identity.
 			other := e.X
 			if isNil(t.info, e.X) {
@@ -975,6 +974,11 @@ func (f *funcCtx) stdCall(s string, m stdModel, c *ast.CallExpr) string {
 		return t.unsupported(c, "variadic calls")
 	}
 	for i := 0; i < n && i < len(c.Args); i++ {
+		if _, isFunc := params.At(i).Type().Underlying().(*types.Signature); isFunc {
+			// The model of the library takes a Lean function.
+			s += " " + atom(f.funcRaw(c.Args[i]))
+			continue
+		}
 		s += " " + atom(f.valueAs(c.Args[i], params.At(i).Type()))
 	}
 	if m.variadic {
@@ -1115,7 +1119,14 @@ func (f *funcCtx) compositeLitOf(e *ast.CompositeLit, ty types.Type) string {
 		var pairs []string
 		for _, el := range e.Elts {
 			kv := el.(*ast.KeyValueExpr)
-			pairs = append(pairs, "("+strip(f.value(kv.Key))+", "+strip(f.value(kv.Value))+")")
+			var val string
+			if isNil(t.info, kv.Value) {
+				// nil of the type of the values (a function value, a pointer).
+				val = f.valueAs(kv.Value, ty.Underlying().(*types.Map).Elem())
+			} else {
+				val = f.value(kv.Value)
+			}
+			pairs = append(pairs, "("+strip(f.value(kv.Key))+", "+strip(val)+")")
 		}
 		return fmt.Sprintf("(GoMap.ofList [%s] : %s)", strings.Join(pairs, ", "), t.leanType(ty, e))
 	}
@@ -1376,6 +1387,10 @@ func (f *funcCtx) seqCall(name string, seq map[string]string, c *ast.CallExpr) s
 						s := lean + " " + atom(f.value(in.Args[0]))
 						// The cmp function of SortedFunc and SortedStableFunc.
 						for _, a := range c.Args[1:] {
+							if _, isFunc := t.info.Types[a].Type.Underlying().(*types.Signature); isFunc {
+								s += " " + atom(f.funcRaw(a))
+								continue
+							}
 							s += " " + atom(f.value(a))
 						}
 						return s
