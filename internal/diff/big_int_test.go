@@ -35,17 +35,32 @@ example (n : BigInt) :
   vcgen
   all_goals simp_all
 
+example (x y : BigInt) :
+    ⦃ True ⦄ (do
+      let sum ← Std.bigIntAdd x y
+      let diff ← Std.bigIntSub sum y
+      Std.bigIntFormatD diff : GoM GoString)
+    ⦃ fun s => s = GoString.ofString (toString x.value) ⦄ := by
+  vcgen
+  all_goals simp_all [Std.bigIntDecimal]
+
 def observe (i : Nat) (x y : BigInt) : IO Unit := do
   let .ok copy := Std.bigIntSet x | throw (IO.userError "Set")
   let .ok mag := Std.bigIntAbs x | throw (IO.userError "Abs")
   let .ok sign := Std.bigIntSign x | throw (IO.userError "Sign")
   let .ok cmp := Std.bigIntCmp x y | throw (IO.userError "Cmp")
+  let .ok sum := Std.bigIntAdd x y | throw (IO.userError "Add")
+  let .ok diff := Std.bigIntSub x y | throw (IO.userError "Sub")
+  let .ok decimal := Std.bigIntString x | throw (IO.userError "String")
+  let .ok formatted := Std.bigIntFormatD x | throw (IO.userError "Format %d")
+  let .ok bytes := formatted.concat (.ofString " B") | throw (IO.userError "suffix")
   let .ok product := Std.bigIntMul x y | throw (IO.userError "Mul")
   let .ok fits := Std.bigIntIsInt64 x | throw (IO.userError "IsInt64")
   let conversion ← if fits then do
     let .ok value := Std.bigIntInt64 x | throw (IO.userError "Int64")
     let .ok back := Std.bigNewInt value | throw (IO.userError "NewInt")
-    pure s!"{value} {back.value}"
+    let .ok reset := Std.bigIntSetInt64 value | throw (IO.userError "SetInt64")
+    pure s!"{value} {back.value} {reset.value}"
   else pure "out-of-range"
   let d := match Std.bigIntDiv x y with
     | .ok q => toString q.value
@@ -55,7 +70,8 @@ def observe (i : Nat) (x y : BigInt) : IO Unit := do
     | .ok (q, r) => s!"{q.value} {r.value}"
     | .error (.panic msg) => msg
     | .error _ => "exit"
-  IO.println s!"RESULT {i} {copy.value} {mag.value} {sign} {cmp} {product.value} {fits} {conversion} {d} {dm}"
+  let text := s!"{decimal.data.toList} {formatted.data.toList} {bytes.data.toList}"
+  IO.println s!"RESULT {i} {copy.value} {mag.value} {sign} {cmp} {sum.value} {diff.value} {text} {product.value} {fits} {conversion} {d} {dm}"
 
 def main : IO Unit := do
 `)
@@ -69,13 +85,17 @@ def main : IO Unit := do
 		return f()
 	}
 	var want []string
+	bytesOf := func(s string) string {
+		return strings.ReplaceAll(fmt.Sprint([]byte(s)), " ", ", ")
+	}
 	check := func(x, y *big.Int) {
 		fmt.Fprintf(&src, "  observe %d ⟨%s⟩ ⟨%s⟩\n", len(want), x, y)
 		// Int64 is undefined outside this interval.
 		conversion := "out-of-range"
 		if x.IsInt64() {
 			v := x.Int64()
-			conversion = fmt.Sprintf("%d %s", v, big.NewInt(v))
+			reset := new(big.Int).Set(y)
+			conversion = fmt.Sprintf("%d %s %s", v, big.NewInt(v), reset.SetInt64(v))
 		}
 		d := division(func() string {
 			z := new(big.Int).Set(y)
@@ -88,8 +108,13 @@ def main : IO Unit := do
 		})
 		product := new(big.Int).Set(x)
 		product.Mul(product, y)
-		want = append(want, fmt.Sprintf("%s %s %d %d %s %t %s %s %s",
+		// Use the receiver as the first operand for Add and the second for Sub.
+		sum, diff := new(big.Int).Set(x), new(big.Int).Set(y)
+		sum.Add(sum, y)
+		diff.Sub(x, diff)
+		want = append(want, fmt.Sprintf("%s %s %d %d %s %s %s %s %s %s %t %s %s %s",
 			new(big.Int).Set(x), new(big.Int).Abs(x), x.Sign(), x.Cmp(y),
+			sum, diff, bytesOf(x.String()), bytesOf(fmt.Sprintf("%d", x)), bytesOf(fmt.Sprintf("%d B", x)),
 			product, x.IsInt64(), conversion, d, dm))
 	}
 	for _, x := range []int64{-1 << 63, -7, -6, -1, 0, 1, 6, 7, 1<<63 - 1} {
@@ -101,6 +126,11 @@ def main : IO Unit := do
 	limit := new(big.Int).Lsh(big.NewInt(1), 63)
 	check(limit, big.NewInt(1))
 	check(new(big.Int).Not(limit), big.NewInt(-1))
+	huge := new(big.Int).Lsh(big.NewInt(1), 512)
+	negative := new(big.Int).Neg(huge)
+	check(huge, negative)
+	check(negative, huge)
+	check(big.NewInt(0), huge)
 	for _, base := range []int64{1000, 1024} {
 		n := new(big.Int).Exp(big.NewInt(base), big.NewInt(10), nil)
 		check(n, big.NewInt(base))
@@ -108,6 +138,12 @@ def main : IO Unit := do
 		check(new(big.Int).Neg(n), big.NewInt(0))
 		check(new(big.Int).Neg(new(big.Int).Lsh(n, 200)), new(big.Int).Add(n, big.NewInt(1)))
 	}
+	var nilInt *big.Int
+	fmt.Fprintf(&src, `  let .ok s := Std.bigIntString none | throw (IO.userError "nil String")
+  let .ok d := Std.bigIntFormatD none | throw (IO.userError "nil Format")
+  IO.println s!"RESULT %d {s.data.toList} {d.data.toList}"
+`, len(want))
+	want = append(want, bytesOf(nilInt.String())+" "+bytesOf(fmt.Sprintf("%d", nilInt)))
 	got, _, err := runLean(lean, src.String())
 	if err != nil {
 		t.Fatal(err)

@@ -116,7 +116,10 @@ proves the high and low words of the generated `bits.Mul64`.
 used in the package's separate large-number helpers (#615). Read the
 operands before replacing the owned destination. The remainder destination
 of `DivMod` must be separate. Division by zero panics and `Int64` requires
-a representable value. These lemmas cover arithmetic steps. A proof of
+a representable value. The library also supplies `SetInt64`, `Add`, `Sub`,
+`String` and plain `%d` for future dispatch. Both decimal conversions take
+an optional receiver. A nil pointer prints `<nil>`. Append literal suffixes
+such as `" B"` with `GoString.concat`. These lemmas cover arithmetic steps. A proof of
 the full `ParseBytes` function also needs its translated loop and unit table.
 
 ## Owned standard hashes

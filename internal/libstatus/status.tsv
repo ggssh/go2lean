@@ -306,6 +306,7 @@ math.Y0	havoc	havoc	Float.lean:mathY0	Opaque result
 math.Y1	havoc	havoc	Float.lean:mathY1	Opaque result
 math.Yn	havoc	havoc	Float.lean:mathYn	Opaque result
 math/big.Int.Abs	modelled	exact	BigInt.lean:bigIntAbs	Owned non-aliased *big.Int; statement, or on a new big.Int (the result is the receiver); nil receiver or operand panics
+math/big.Int.Add	not yet	unreviewed	BigInt.lean:bigIntAdd	Library helper only, dispatch pending (#449)
 math/big.Int.Cmp	modelled	exact	BigInt.lean:bigIntCmp	Owned *big.Int; nil operand panics, except x.Cmp(y) with both nil, which is 0 as in Go
 math/big.Int.Div	modelled	exact	BigInt.lean:bigIntDiv	Euclidean quotient; operands are snapshots, so z.Div(z, y) is as in Go; division by zero panics; statement, or on a new big.Int
 math/big.Int.DivMod	modelled	exact	BigInt.lean:bigIntDivMod	Euclidean quotient and modulus; the remainder must be a variable other than the receiver and the operands; division by zero panics
@@ -313,7 +314,10 @@ math/big.Int.Int64	modelled	assumption	BigInt.lean:bigIntInt64	Exact in the int6
 math/big.Int.IsInt64	modelled	exact	BigInt.lean:bigIntIsInt64	Owned *big.Int; nil receiver panics
 math/big.Int.Mul	modelled	exact	BigInt.lean:bigIntMul	Operands are snapshots, so z.Mul(z, y) and z.Mul(x, x) are as in Go; statement, or on a new big.Int
 math/big.Int.Set	modelled	exact	BigInt.lean:bigIntSet	z.Set(x) with both nil does not panic, as in Go; statement, or on a new big.Int such as (&big.Int{}).Set(x)
+math/big.Int.SetInt64	not yet	unreviewed	BigInt.lean:bigIntSetInt64	Library helper only, dispatch pending (#449)
 math/big.Int.Sign	modelled	exact	BigInt.lean:bigIntSign	Owned *big.Int; nil receiver panics
+math/big.Int.String	not yet	unreviewed	BigInt.lean:bigIntString	Library helper only, dispatch pending (#449)
+math/big.Int.Sub	not yet	unreviewed	BigInt.lean:bigIntSub	Library helper only, dispatch pending (#449)
 math/big.NewInt	modelled	exact	BigInt.lean:bigNewInt	A new *big.Int that nothing else names, including MinInt64
 math/bits.Add	translated	exact	Gen/Bits.lean:Add	Translated std/bits copy
 math/bits.Add32	translated	exact	Gen/Bits.lean:Add32	Translated std/bits copy

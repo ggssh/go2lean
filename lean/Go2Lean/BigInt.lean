@@ -13,6 +13,7 @@ copy. Pointer equality and representation details are outside the model.
 -/
 import Go2Lean.DivMod
 import Go2Lean.Slices
+import Go2Lean.Strings
 
 open Std.WP
 
@@ -38,6 +39,48 @@ def bigIntSet (x : BigInt) : GoM BigInt := pure x
 
 @[spec] theorem bigIntSet_spec (x : BigInt) :
     ⦃ True ⦄ bigIntSet x ⦃ fun z => z = x ⦄ := triple_pure rfl
+
+/-- Go z.SetInt64(x). Status: exact. The previous value of z is discarded.
+[Go 1.24.11, math/big/int.go:58–65](https://github.com/golang/go/blob/go1.24.11/src/math/big/int.go#L58-L65) -/
+def bigIntSetInt64 (x : Int64) : GoM BigInt := bigNewInt x
+
+@[spec] theorem bigIntSetInt64_spec (x : Int64) :
+    ⦃ True ⦄ bigIntSetInt64 x ⦃ fun z => z.value = x.toInt ⦄ := bigNewInt_spec x
+
+/-- Go z.Add(x, y). Status: exact on operand snapshots.
+[Go 1.24.11, math/big/int.go:141–159](https://github.com/golang/go/blob/go1.24.11/src/math/big/int.go#L141-L159) -/
+def bigIntAdd (x y : BigInt) : GoM BigInt := pure ⟨x.value + y.value⟩
+
+@[spec] theorem bigIntAdd_spec (x y : BigInt) :
+    ⦃ True ⦄ bigIntAdd x y ⦃ fun z => z.value = x.value + y.value ⦄ := triple_pure rfl
+
+/-- Go z.Sub(x, y). Status: exact on operand snapshots.
+[Go 1.24.11, math/big/int.go:162–180](https://github.com/golang/go/blob/go1.24.11/src/math/big/int.go#L162-L180) -/
+def bigIntSub (x y : BigInt) : GoM BigInt := pure ⟨x.value - y.value⟩
+
+@[spec] theorem bigIntSub_spec (x y : BigInt) :
+    ⦃ True ⦄ bigIntSub x y ⦃ fun z => z.value = x.value - y.value ⦄ := triple_pure rfl
+
+/-- Go x.String() calls Text(10). Unlike arithmetic, both Text and Format
+accept a nil pointer. Status: exact for decimal strings that fit in Go.
+[Go 1.24.11, math/big/intconv.go:21–41](https://github.com/golang/go/blob/go1.24.11/src/math/big/intconv.go#L21-L41) -/
+def bigIntDecimal : Option BigInt → GoString
+  | none => .ofString "<nil>"
+  | some x => .ofString (toString x.value)
+
+def bigIntString (x : Option BigInt) : GoM GoString := pure (bigIntDecimal x)
+
+@[spec] theorem bigIntString_spec (x : Option BigInt) :
+    ⦃ True ⦄ bigIntString x ⦃ fun s => s = bigIntDecimal x ⦄ := triple_pure rfl
+
+/-- Go fmt.Sprintf("%d", x). Status: exact for the same domain as String.
+Only plain %d, without width, precision or flags. Keep literal text such as
+the " B" in humanateBigBytes outside this conversion.
+[Go 1.24.11, math/big/intconv.go:66–165](https://github.com/golang/go/blob/go1.24.11/src/math/big/intconv.go#L66-L165) -/
+def bigIntFormatD (x : Option BigInt) : GoM GoString := bigIntString x
+
+@[spec] theorem bigIntFormatD_spec (x : Option BigInt) :
+    ⦃ True ⦄ bigIntFormatD x ⦃ fun s => s = bigIntDecimal x ⦄ := bigIntString_spec x
 
 /-- Go z.Abs(x). Status: exact for an owned destination.
 [Go 1.24.11, math/big/int.go:126–131](https://github.com/golang/go/blob/go1.24.11/src/math/big/int.go#L126-L131) -/
