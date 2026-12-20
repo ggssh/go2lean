@@ -228,6 +228,56 @@ theorem IsSSH.correct : IsSSH.spec := by
   go_verify [IsSSH]
 go_spec IsSSH.correct
 
+theorem FoundBytes.correct : FoundBytes.spec := by
+  intro pattern_1 b
+  go_verify [FoundBytes]
+go_spec FoundBytes.correct
+
+theorem FoundAllBytes.correct : FoundAllBytes.spec := by
+  intro pattern_1 b n
+  go_verify [FoundAllBytes]
+go_spec FoundAllBytes.correct
+
+theorem FoundSubmatchBytes.correct : FoundSubmatchBytes.spec := by
+  intro pattern_1 b
+  go_verify [FoundSubmatchBytes]
+go_spec FoundSubmatchBytes.correct
+
+theorem FoundAllSubmatchBytes.correct : FoundAllSubmatchBytes.spec := by
+  intro pattern_1 b n
+  go_verify [FoundAllSubmatchBytes]
+go_spec FoundAllSubmatchBytes.correct
+
+theorem LongestMatch.correct : LongestMatch.spec := by
+  intro pattern_1 s longest
+  go_verify [LongestMatch]
+go_spec LongestMatch.correct
+
+theorem LongestAll.correct : LongestAll.spec := by
+  intro pattern_1 s
+  go_verify [LongestAll]
+go_spec LongestAll.correct
+
+theorem posixPattern.correct : posixPattern.spec := by
+  intro i
+  go_verify [posixPattern]
+go_spec posixPattern.correct
+
+theorem PosixClasses.correct : PosixClasses.spec := by
+  intro i s
+  go_verify [PosixClasses]
+go_spec PosixClasses.correct
+
+theorem longestPattern.correct : longestPattern.spec := by
+  intro i
+  go_verify [longestPattern]
+go_spec longestPattern.correct
+
+theorem LongestTable.correct : LongestTable.spec := by
+  intro i s
+  go_verify [LongestTable]
+go_spec LongestTable.correct
+
 end examples.regexps
 
 -- Go consumes the entire unbraced reference before deciding whether it is numeric.

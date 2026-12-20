@@ -776,6 +776,11 @@ func (f *funcCtx) viewRoot(e ast.Expr) *types.Var {
 func (f *funcCtx) aliasArg(c *ast.CallExpr) ast.Expr {
 	if sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr); ok {
 		if s, ok := f.t.info.Selections[sel]; ok && s.Kind() == types.MethodVal {
+			if fn := f.t.callee(c); fn != nil && regexpByteViews[fn.Name()] && len(c.Args) > 0 {
+				if recv := fn.Type().(*types.Signature).Recv(); recv != nil && isRegexpType(recv.Type()) {
+					return c.Args[0] // the input shares memory with the result, not the regexp
+				}
+			}
 			return sel.X
 		}
 	}

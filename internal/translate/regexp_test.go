@@ -79,7 +79,11 @@ func TestRegexpSubset(t *testing.T) {
 		strings.Repeat("a", 1001): regexpTooLong,
 		`(a{100}){100}`:           "", // Go gives an error, and the model too
 		strings.Repeat("(", 1001): "",
-		`[[:alpha:]]`:             "[:",
+		`[[:alpha:]]`:             "", // the 14 POSIX ASCII classes are modelled (issue #545)
+		`[[:^digit:]a[:xdigit:]]`: "",
+		`[[:nope:]]`:              "", // Go gives an error, and the model too
+		`(?i)[[:alpha:]]`:         "(?i",
+		`\pL[[:alpha:]]`:          `\p`,
 	} {
 		if got := regexpSubsetError(p); got != want {
 			t.Errorf("%.20q: %q, want %q", p, got, want)

@@ -38,6 +38,380 @@ abbrev AllOffsets.spec : Prop :=
   ∀ (pattern_1 : GoString) (b : (Slice UInt8)) (n : Int64) (groups : Bool),
     ⦃ True ⦄ AllOffsets pattern_1 b n groups ⦃ fun (result0, result1) => (result0.size : Int) = (result1.size : Int) ⦄
 
+/-- `func FoundBytes(pattern string, b []byte) (string, string)` (found.go:9) -/
+def FoundBytes (pattern_1 : GoString) (b : (Slice UInt8)) : GoM (GoString × GoString) := do
+  let r ← Std.regexpCompile pattern_1
+  let re : (Option Go2Lean.Regexp) := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return ((default : GoString), (default : GoString))
+  return ((GoString.ofSlice (← Std.regexpFind re b)), (← Std.regexpFindString re (GoString.ofSlice b)))
+
+/-- The contract of `FoundBytes`. -/
+abbrev FoundBytes.spec : Prop :=
+  ∀ (pattern_1 : GoString) (b : (Slice UInt8)),
+    ⦃ True ⦄ FoundBytes pattern_1 b ⦃ fun _ => True ⦄
+
+/-- `func FoundAllBytes(pattern string, b []byte, n int) (int, int, int, int)` (found.go:21) -/
+def FoundAllBytes (pattern_1 : GoString) (b : (Slice UInt8)) (n : Int64) : GoM (Int64 × Int64 × Int64 × Int64) := do
+  let r ← Std.regexpCompile pattern_1
+  let re : (Option Go2Lean.Regexp) := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return (0, 0, 0, 0)
+  let mut cnt : Int64 := 0
+  let mut h : Int64 := 0
+  let xs := (← Std.regexpFindAll re b n)
+  let n_1 := xs.len
+  let mut i : Int64 := 0
+  while i < n_1
+    invariant done =>
+      (0 ≤ i.toInt ∧ i.toInt ≤ n_1.toInt) ∧
+        ((xs.size : Int) = n_1.toInt) ∧
+        (done → ¬ i < n_1)
+    decreasing (n_1.toInt - i.toInt).toNat
+  do
+    let m : (Slice UInt8) := (← xs.get i)
+    i := i + 1
+    cnt := cnt + 1
+    let n_2 := m.len
+    let mut i_1 : Int64 := 0
+    while i_1 < n_2
+      invariant done =>
+        (0 ≤ i_1.toInt ∧ i_1.toInt ≤ n_2.toInt) ∧
+          ((m.size : Int) = n_2.toInt) ∧
+          (done → ¬ i_1 < n_2)
+      decreasing (n_2.toInt - i_1.toInt).toNat
+    do
+      let c : UInt8 := (← m.get i_1)
+      i_1 := i_1 + 1
+      h := (h * (31 : Int64)) + (conv c : Int64)
+    h := (h * (31 : Int64)) + (1000 : Int64)
+  let mut cnt2 : Int64 := 0
+  let mut h2 : Int64 := 0
+  let xs_1 := (← Std.regexpFindAllString re (GoString.ofSlice b) n)
+  let n_3 := xs_1.len
+  let mut i_2 : Int64 := 0
+  while i_2 < n_3
+    invariant done =>
+      (0 ≤ i_2.toInt ∧ i_2.toInt ≤ n_3.toInt) ∧
+        ((xs_1.size : Int) = n_3.toInt) ∧
+        (done → ¬ i_2 < n_3)
+    decreasing (n_3.toInt - i_2.toInt).toNat
+  do
+    let m_1 : GoString := (← xs_1.get i_2)
+    i_2 := i_2 + 1
+    cnt2 := cnt2 + 1
+    let mut i_3 : Int64 := 0
+    while i_3 < m_1.len
+      invariant done =>
+        ((0 ≤ i_3.toInt) ∧ (i_3.toInt ≤ (m_1.size : Int))) ∧
+          (done → ¬ (i_3 < m_1.len))
+      decreasing ((m_1.size : Int) - i_3.toInt).toNat
+    do
+      h2 := (h2 * (31 : Int64)) + (conv (← m_1.get i_3) : Int64)
+      i_3 := i_3 + 1
+    h2 := (h2 * (31 : Int64)) + (1000 : Int64)
+  return (cnt, h, cnt2, h2)
+
+/-- The contract of `FoundAllBytes`. -/
+abbrev FoundAllBytes.spec : Prop :=
+  ∀ (pattern_1 : GoString) (b : (Slice UInt8)) (n : Int64),
+    ⦃ True ⦄ FoundAllBytes pattern_1 b n ⦃ fun _ => True ⦄
+
+/-- `func FoundSubmatchBytes(pattern string, b []byte) (int, int, int, int)` (found.go:50) -/
+def FoundSubmatchBytes (pattern_1 : GoString) (b : (Slice UInt8)) : GoM (Int64 × Int64 × Int64 × Int64) := do
+  let r ← Std.regexpCompile pattern_1
+  let re : (Option Go2Lean.Regexp) := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return (0, 0, 0, 0)
+  let mut cnt : Int64 := 0
+  let mut h : Int64 := 0
+  let xs := (← Std.regexpFindSubmatch re b)
+  let n := xs.len
+  let mut i : Int64 := 0
+  while i < n
+    invariant done =>
+      (0 ≤ i.toInt ∧ i.toInt ≤ n.toInt) ∧
+        ((xs.size : Int) = n.toInt) ∧
+        (done → ¬ i < n)
+    decreasing (n.toInt - i.toInt).toNat
+  do
+    let m : (Slice UInt8) := (← xs.get i)
+    i := i + 1
+    cnt := cnt + 1
+    let n_1 := m.len
+    let mut i_1 : Int64 := 0
+    while i_1 < n_1
+      invariant done =>
+        (0 ≤ i_1.toInt ∧ i_1.toInt ≤ n_1.toInt) ∧
+          ((m.size : Int) = n_1.toInt) ∧
+          (done → ¬ i_1 < n_1)
+      decreasing (n_1.toInt - i_1.toInt).toNat
+    do
+      let c : UInt8 := (← m.get i_1)
+      i_1 := i_1 + 1
+      h := (h * (31 : Int64)) + (conv c : Int64)
+    h := (h * (31 : Int64)) + (1000 : Int64)
+  let mut cnt2 : Int64 := 0
+  let mut h2 : Int64 := 0
+  let xs_1 := (← Std.regexpFindStringSubmatch re (GoString.ofSlice b))
+  let n_2 := xs_1.len
+  let mut i_2 : Int64 := 0
+  while i_2 < n_2
+    invariant done =>
+      (0 ≤ i_2.toInt ∧ i_2.toInt ≤ n_2.toInt) ∧
+        ((xs_1.size : Int) = n_2.toInt) ∧
+        (done → ¬ i_2 < n_2)
+    decreasing (n_2.toInt - i_2.toInt).toNat
+  do
+    let m_1 : GoString := (← xs_1.get i_2)
+    i_2 := i_2 + 1
+    cnt2 := cnt2 + 1
+    let mut i_3 : Int64 := 0
+    while i_3 < m_1.len
+      invariant done =>
+        ((0 ≤ i_3.toInt) ∧ (i_3.toInt ≤ (m_1.size : Int))) ∧
+          (done → ¬ (i_3 < m_1.len))
+      decreasing ((m_1.size : Int) - i_3.toInt).toNat
+    do
+      h2 := (h2 * (31 : Int64)) + (conv (← m_1.get i_3) : Int64)
+      i_3 := i_3 + 1
+    h2 := (h2 * (31 : Int64)) + (1000 : Int64)
+  return (cnt, h, cnt2, h2)
+
+/-- The contract of `FoundSubmatchBytes`. -/
+abbrev FoundSubmatchBytes.spec : Prop :=
+  ∀ (pattern_1 : GoString) (b : (Slice UInt8)),
+    ⦃ True ⦄ FoundSubmatchBytes pattern_1 b ⦃ fun _ => True ⦄
+
+/-- `func FoundAllSubmatchBytes(pattern string, b []byte, n int) (int, int, int, int)` (found.go:79) -/
+def FoundAllSubmatchBytes (pattern_1 : GoString) (b : (Slice UInt8)) (n : Int64) : GoM (Int64 × Int64 × Int64 × Int64) := do
+  let r ← Std.regexpCompile pattern_1
+  let re : (Option Go2Lean.Regexp) := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return (0, 0, 0, 0)
+  let mut cnt : Int64 := 0
+  let mut h : Int64 := 0
+  let xs := (← Std.regexpFindAllSubmatch re b n)
+  let n_1 := xs.len
+  let mut i : Int64 := 0
+  while i < n_1
+    invariant done =>
+      (0 ≤ i.toInt ∧ i.toInt ≤ n_1.toInt) ∧
+        ((xs.size : Int) = n_1.toInt) ∧
+        (done → ¬ i < n_1)
+    decreasing (n_1.toInt - i.toInt).toNat
+  do
+    let row : (Slice (Slice UInt8)) := (← xs.get i)
+    i := i + 1
+    cnt := cnt + 1
+    let n_2 := row.len
+    let mut i_1 : Int64 := 0
+    while i_1 < n_2
+      invariant done =>
+        (0 ≤ i_1.toInt ∧ i_1.toInt ≤ n_2.toInt) ∧
+          ((row.size : Int) = n_2.toInt) ∧
+          (done → ¬ i_1 < n_2)
+      decreasing (n_2.toInt - i_1.toInt).toNat
+    do
+      let m : (Slice UInt8) := (← row.get i_1)
+      i_1 := i_1 + 1
+      let n_3 := m.len
+      let mut i_2 : Int64 := 0
+      while i_2 < n_3
+        invariant done =>
+          (0 ≤ i_2.toInt ∧ i_2.toInt ≤ n_3.toInt) ∧
+            ((m.size : Int) = n_3.toInt) ∧
+            (done → ¬ i_2 < n_3)
+        decreasing (n_3.toInt - i_2.toInt).toNat
+      do
+        let c : UInt8 := (← m.get i_2)
+        i_2 := i_2 + 1
+        h := (h * (31 : Int64)) + (conv c : Int64)
+      h := (h * (31 : Int64)) + (1000 : Int64)
+    h := (h * (31 : Int64)) + (2000 : Int64)
+  let mut cnt2 : Int64 := 0
+  let mut h2 : Int64 := 0
+  let xs_1 := (← Std.regexpFindAllStringSubmatch re (GoString.ofSlice b) n)
+  let n_4 := xs_1.len
+  let mut i_3 : Int64 := 0
+  while i_3 < n_4
+    invariant done =>
+      (0 ≤ i_3.toInt ∧ i_3.toInt ≤ n_4.toInt) ∧
+        ((xs_1.size : Int) = n_4.toInt) ∧
+        (done → ¬ i_3 < n_4)
+    decreasing (n_4.toInt - i_3.toInt).toNat
+  do
+    let row_1 : (Slice GoString) := (← xs_1.get i_3)
+    i_3 := i_3 + 1
+    cnt2 := cnt2 + 1
+    let n_5 := row_1.len
+    let mut i_4 : Int64 := 0
+    while i_4 < n_5
+      invariant done =>
+        (0 ≤ i_4.toInt ∧ i_4.toInt ≤ n_5.toInt) ∧
+          ((row_1.size : Int) = n_5.toInt) ∧
+          (done → ¬ i_4 < n_5)
+      decreasing (n_5.toInt - i_4.toInt).toNat
+    do
+      let m_1 : GoString := (← row_1.get i_4)
+      i_4 := i_4 + 1
+      let mut i_5 : Int64 := 0
+      while i_5 < m_1.len
+        invariant done =>
+          ((0 ≤ i_5.toInt) ∧ (i_5.toInt ≤ (m_1.size : Int))) ∧
+            (done → ¬ (i_5 < m_1.len))
+        decreasing ((m_1.size : Int) - i_5.toInt).toNat
+      do
+        h2 := (h2 * (31 : Int64)) + (conv (← m_1.get i_5) : Int64)
+        i_5 := i_5 + 1
+      h2 := (h2 * (31 : Int64)) + (1000 : Int64)
+    h2 := (h2 * (31 : Int64)) + (2000 : Int64)
+  return (cnt, h, cnt2, h2)
+
+/-- The contract of `FoundAllSubmatchBytes`. -/
+abbrev FoundAllSubmatchBytes.spec : Prop :=
+  ∀ (pattern_1 : GoString) (b : (Slice UInt8)) (n : Int64),
+    ⦃ True ⦄ FoundAllSubmatchBytes pattern_1 b n ⦃ fun _ => True ⦄
+
+/-- `func LongestMatch(pattern string, s string, longest bool) (string, []string)` (found.go:115) -/
+def LongestMatch (pattern_1 : GoString) (s : GoString) (longest : Bool) : GoM (GoString × (Slice GoString)) := do
+  let r ← Std.regexpCompile pattern_1
+  let mut re : (Option Go2Lean.Regexp) := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return ((default : GoString), (default : (Slice GoString)))
+  if longest then
+    re := (← Std.regexpLongest re)
+  return ((← Std.regexpFindString re s), (← Std.regexpFindStringSubmatch re s))
+
+/-- The contract of `LongestMatch`. -/
+abbrev LongestMatch.spec : Prop :=
+  ∀ (pattern_1 : GoString) (s : GoString) (longest : Bool),
+    ⦃ True ⦄ LongestMatch pattern_1 s longest ⦃ fun _ => True ⦄
+
+/-- `func LongestAll(pattern string, s string) ([]string, []int, bool)` (found.go:129) -/
+def LongestAll (pattern_1 : GoString) (s : GoString) : GoM ((Slice GoString) × (Slice Int64) × Bool) := do
+  let r ← Std.regexpCompile pattern_1
+  let mut re : (Option Go2Lean.Regexp) := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return ((default : (Slice GoString)), (default : (Slice Int64)), false)
+  re := (← Std.regexpLongest re)
+  re := (← Std.regexpLongest re)
+  return ((← Std.regexpFindAllString re s (-1)), (← Std.regexpFindStringSubmatchIndex re s), (← Std.regexpMatchString re s))
+
+/-- The contract of `LongestAll`. -/
+abbrev LongestAll.spec : Prop :=
+  ∀ (pattern_1 : GoString) (s : GoString),
+    ⦃ True ⦄ LongestAll pattern_1 s ⦃ fun _ => True ⦄
+
+/-- `func posixPattern(i int) string` (found.go:142) -/
+def posixPattern (i : Int64) : GoM GoString := do
+  if i = 0 then
+    return GoString.ofList [91, 91, 58, 97, 108, 110, 117, 109, 58, 93, 93, 43]
+  else if i = 1 then
+    return GoString.ofList [91, 91, 58, 97, 108, 112, 104, 97, 58, 93, 93, 43]
+  else if i = 2 then
+    return GoString.ofList [91, 91, 58, 97, 115, 99, 105, 105, 58, 93, 93, 43]
+  else if i = 3 then
+    return GoString.ofList [91, 91, 58, 98, 108, 97, 110, 107, 58, 93, 93, 43]
+  else if i = 4 then
+    return GoString.ofList [91, 91, 58, 99, 110, 116, 114, 108, 58, 93, 93, 43]
+  else if i = 5 then
+    return GoString.ofList [91, 91, 58, 100, 105, 103, 105, 116, 58, 93, 93, 43]
+  else if i = 6 then
+    return GoString.ofList [91, 91, 58, 103, 114, 97, 112, 104, 58, 93, 93, 43]
+  else if i = 7 then
+    return GoString.ofList [91, 91, 58, 108, 111, 119, 101, 114, 58, 93, 93, 43]
+  else if i = 8 then
+    return GoString.ofList [91, 91, 58, 112, 114, 105, 110, 116, 58, 93, 93, 43]
+  else if i = 9 then
+    return GoString.ofList [91, 91, 58, 112, 117, 110, 99, 116, 58, 93, 93, 43]
+  else if i = 10 then
+    return GoString.ofList [91, 91, 58, 115, 112, 97, 99, 101, 58, 93, 93, 43]
+  else if i = 11 then
+    return GoString.ofList [91, 91, 58, 117, 112, 112, 101, 114, 58, 93, 93, 43]
+  else if i = 12 then
+    return GoString.ofList [91, 91, 58, 119, 111, 114, 100, 58, 93, 93, 43]
+  else if i = 13 then
+    return GoString.ofList [91, 91, 58, 120, 100, 105, 103, 105, 116, 58, 93, 93, 43]
+  else if i = 14 then
+    return GoString.ofList [91, 91, 58, 94, 97, 108, 112, 104, 97, 58, 93, 93, 43]
+  else if i = 15 then
+    return GoString.ofList [91, 94, 91, 58, 115, 112, 97, 99, 101, 58, 93, 120, 93, 43]
+  else if i = 16 then
+    return GoString.ofList [91, 97, 91, 58, 100, 105, 103, 105, 116, 58, 93, 45, 93, 43]
+  return GoString.ofList [91, 91, 58, 117, 112, 112, 101, 114, 58, 93, 91, 58, 94, 108, 111, 119, 101, 114, 58, 93, 93, 43]
+
+/-- The contract of `posixPattern`. -/
+abbrev posixPattern.spec : Prop :=
+  ∀ (i : Int64),
+    ⦃ True ⦄ posixPattern i ⦃ fun _ => True ⦄
+
+/-- `func PosixClasses(i int, s string) ([]string, []string)` (found.go:186) -/
+def PosixClasses (i : Int64) (s : GoString) : GoM ((Slice GoString) × (Slice GoString)) := do
+  let r ← Std.regexpCompile (← posixPattern i)
+  let mut re : (Option Go2Lean.Regexp) := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return ((default : (Slice GoString)), (default : (Slice GoString)))
+  let first : (Slice GoString) := (← Std.regexpFindAllString re s (-1))
+  re := (← Std.regexpLongest re)
+  return (first, (← Std.regexpFindAllString re s (-1)))
+
+/-- The contract of `PosixClasses`. -/
+abbrev PosixClasses.spec : Prop :=
+  ∀ (i : Int64) (s : GoString),
+    ⦃ True ⦄ PosixClasses i s ⦃ fun _ => True ⦄
+
+/-- `func longestPattern(i int) string` (found.go:199) -/
+def longestPattern (i : Int64) : GoM GoString := do
+  if i = 0 then
+    return GoString.ofList [97, 124, 97, 98]
+  else if i = 1 then
+    return GoString.ofList [40, 97, 124, 97, 98, 41, 40, 99, 124, 98, 99, 100, 41, 40, 100, 42, 41]
+  else if i = 2 then
+    return GoString.ofList [97, 42, 63]
+  else if i = 3 then
+    return GoString.ofList [40, 97, 43, 63, 41, 40, 98, 63, 41]
+  else if i = 4 then
+    return GoString.ofList [40, 97, 124, 98, 41, 42, 63, 99]
+  else if i = 5 then
+    return GoString.ofList [97, 40, 124, 98, 41]
+  else if i = 6 then
+    return GoString.ofList [91, 91, 58, 97, 108, 112, 104, 97, 58, 93, 93, 43, 63, 91, 91, 58, 100, 105, 103, 105, 116, 58, 93, 93, 42]
+  else if i = 7 then
+    return GoString.ofList [40, 97, 42, 41, 40, 97, 124, 97, 98, 41, 42]
+  else if i = 8 then
+    return GoString.ofList [40, 63, 58, 120, 124, 120, 121, 41, 43, 63, 40, 122, 63, 41]
+  return GoString.ofList [92, 98, 40, 92, 119, 43, 63, 41, 40, 92, 119, 42, 41, 92, 98]
+
+/-- The contract of `longestPattern`. -/
+abbrev longestPattern.spec : Prop :=
+  ∀ (i : Int64),
+    ⦃ True ⦄ longestPattern i ⦃ fun _ => True ⦄
+
+/-- `func LongestTable(i int, s string) ([]string, []int, []string, []int)` (found.go:227) -/
+def LongestTable (i : Int64) (s : GoString) : GoM ((Slice GoString) × (Slice Int64) × (Slice GoString) × (Slice Int64)) := do
+  let r ← Std.regexpCompile (← longestPattern i)
+  let mut re : (Option Go2Lean.Regexp) := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return ((default : (Slice GoString)), (default : (Slice Int64)), (default : (Slice GoString)), (default : (Slice Int64)))
+  let a : (Slice GoString) := (← Std.regexpFindStringSubmatch re s)
+  let b : (Slice Int64) := (← Std.regexpFindStringSubmatchIndex re s)
+  re := (← Std.regexpLongest re)
+  return (a, b, (← Std.regexpFindStringSubmatch re s), (← Std.regexpFindStringSubmatchIndex re s))
+
+/-- The contract of `LongestTable`. -/
+abbrev LongestTable.spec : Prop :=
+  ∀ (i : Int64) (s : GoString),
+    ⦃ True ⦄ LongestTable i s ⦃ fun _ => True ⦄
+
 /-- `func HexMatches(s string) bool` (hex.go:8) -/
 def HexMatches (s : GoString) : GoM Bool := do
   let r ← Std.regexpMatchStringPat (GoString.ofList [91, 92, 120, 52, 49, 45, 92, 120, 123, 53, 97, 125, 93, 124, 92, 120, 123, 48, 48, 69, 57, 125, 124, 92, 120, 123, 49, 70, 54, 48, 48, 125, 124, 92, 120, 48, 48]) s

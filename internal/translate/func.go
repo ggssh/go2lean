@@ -654,6 +654,9 @@ func (f *funcCtx) findMutable() {
 			if place, _ := f.t.acquireHavoc(s); place != nil {
 				mark(place) // a Lock or an atomic acquire makes the struct new (issues #147, #152)
 			}
+			if f.t.isRegexpLongest(s) {
+				mark(ast.Unparen(s.Fun).(*ast.SelectorExpr).X) // re.Longest() gives the new re
+			}
 			if op := f.t.stateWrite(s); op != nil {
 				mark(op.recv)
 				if op.also != nil {
@@ -749,6 +752,9 @@ func (f *funcCtx) stmt(s ast.Stmt, ind int) {
 				f.assign(call.Args[0], "("+atom(f.value(call.Args[0]))+".erase "+atom(f.value(call.Args[1]))+")", ind)
 				return
 			}
+		}
+		if f.longestStmt(call, ind) {
+			return
 		}
 		if n := len(f.t.inoutArgs(call)); n > 0 {
 			f.callWithWriteBack(call, nil, ind)
@@ -1526,6 +1532,11 @@ func (t *translator) aliasCall(e ast.Expr) (string, bool) {
 	}
 	if recv := fn.Type().(*types.Signature).Recv(); recv != nil && fn.Name() == "SubexpNames" && isRegexpType(recv.Type()) {
 		return "regexp.Regexp.SubexpNames", true
+	}
+	if recv := fn.Type().(*types.Signature).Recv(); recv != nil && isRegexpType(recv.Type()) && regexpByteViews[fn.Name()] {
+		// Find, FindAll, FindSubmatch and FindAllSubmatch return views of
+		// the input slice (#545): the model gives copies.
+		return "regexp.Regexp." + fn.Name(), true
 	}
 	m, ok := t.stdModel(fn)
 	if !ok || !m.alias {

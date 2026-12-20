@@ -426,23 +426,23 @@ regexp.MatchString	modelled	assumption	Regexp.lean:regexpMatchStringPat	Supporte
 regexp.MustCompile	modelled	assumption	Regexp.lean:regexpMustCompile	Supported syntax up to 1000 bytes, additional patterns may be rejected, Unicode 17 tables for classes and names (Go 1.24 differs)
 regexp.QuoteMeta	modelled	exact	Regexp.lean:regexpQuoteMeta	Backslash escapes Go regexp metacharacters within string size limit
 regexp.Regexp	modelled	assumption	Regexp.lean:Regexp	Supported syntax up to 1000 bytes, additional patterns may be rejected
-regexp.Regexp.Find	not yet	unreviewed	RegexpBytes.lean:regexpFind	Library helper only, dispatch pending (#545)
-regexp.Regexp.FindAll	not yet	unreviewed	RegexpBytes.lean:regexpFindAll	Library helper only, dispatch pending (#545)
+regexp.Regexp.Find	modelled	assumption	RegexpBytes.lean:regexpFind	Leftmost-first search assumes sufficient matcher fuel; results are read-only views of the input (writes, nil and capacity tests, returns and stores are rejected)
+regexp.Regexp.FindAll	modelled	assumption	RegexpBytes.lean:regexpFindAll	Leftmost-first search assumes sufficient matcher fuel; results are read-only views of the input (writes, nil and capacity tests, returns and stores are rejected)
 regexp.Regexp.FindAllIndex	modelled	assumption	Regexp.lean:regexpFindAllIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindAllString	modelled	assumption	Regexp.lean:regexpFindAllString	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindAllStringIndex	modelled	assumption	Regexp.lean:regexpFindAllStringIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindAllStringSubmatch	modelled	assumption	Regexp.lean:regexpFindAllStringSubmatch	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindAllStringSubmatchIndex	modelled	assumption	Regexp.lean:regexpFindAllStringSubmatchIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
-regexp.Regexp.FindAllSubmatch	not yet	unreviewed	RegexpBytes.lean:regexpFindAllSubmatch	Library helper only, dispatch pending (#545)
+regexp.Regexp.FindAllSubmatch	modelled	assumption	RegexpBytes.lean:regexpFindAllSubmatch	Leftmost-first search assumes sufficient matcher fuel; results are read-only views of the input (writes, nil and capacity tests, returns and stores are rejected)
 regexp.Regexp.FindAllSubmatchIndex	modelled	assumption	Regexp.lean:regexpFindAllSubmatchIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindIndex	modelled	assumption	Regexp.lean:regexpFindIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindString	modelled	assumption	Regexp.lean:regexpFindString	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindStringIndex	modelled	assumption	Regexp.lean:regexpFindStringIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindStringSubmatch	modelled	assumption	Regexp.lean:regexpFindStringSubmatch	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindStringSubmatchIndex	modelled	assumption	Regexp.lean:regexpFindStringSubmatchIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
-regexp.Regexp.FindSubmatch	not yet	unreviewed	RegexpBytes.lean:regexpFindSubmatch	Library helper only, dispatch pending (#545)
+regexp.Regexp.FindSubmatch	modelled	assumption	RegexpBytes.lean:regexpFindSubmatch	Leftmost-first search assumes sufficient matcher fuel; results are read-only views of the input (writes, nil and capacity tests, returns and stores are rejected)
 regexp.Regexp.FindSubmatchIndex	modelled	assumption	Regexp.lean:regexpFindSubmatchIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
-regexp.Regexp.Longest	not yet	unreviewed	Regexp.lean:regexpLongest	Library helper only, dispatch pending (#545)
+regexp.Regexp.Longest	modelled	assumption	Regexp.lean:regexpLongest	Local variable from Compile or MustCompile with no other name for the pointer; leftmost-longest search assumes the instruction-position bound
 regexp.Regexp.Match	modelled	assumption	Regexp.lean:regexpMatch	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.MatchString	modelled	assumption	Regexp.lean:regexpMatchString	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.NumSubexp	modelled	exact	Regexp.lean:regexpNumSubexp	Number of capturing groups in accepted pattern

@@ -525,7 +525,8 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 		"regexp.Regexp.FindAllIndex", "regexp.Regexp.FindAllStringIndex",
 		"regexp.Regexp.FindAllSubmatchIndex", "regexp.Regexp.FindAllStringSubmatchIndex",
 		"regexp.Regexp.ReplaceAll", "regexp.Regexp.ReplaceAllString", "regexp.Regexp.ReplaceAllLiteral", "regexp.Regexp.ReplaceAllLiteralString", "regexp.Regexp.NumSubexp", "regexp.Regexp.String",
-		"regexp.Regexp.SubexpNames", "regexp.Regexp.SubexpIndex":
+		"regexp.Regexp.SubexpNames", "regexp.Regexp.SubexpIndex",
+		"regexp.Regexp.Find", "regexp.Regexp.FindAll", "regexp.Regexp.FindSubmatch", "regexp.Regexp.FindAllSubmatch":
 		if sl := t.info.Selections[sel]; sl != nil && len(sl.Index()) > 1 {
 			return t.unsupported(c, "a promoted "+name+" method"), sysValue, true
 		}

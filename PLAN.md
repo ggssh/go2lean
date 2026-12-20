@@ -1277,7 +1277,7 @@ This updates the open items in sections 8.58 and 8.61. Check the open claims bef
 **URLs, regular expressions and shared state (#148)**
 
 - Done. `URL.Redacted`, regexp splitting, byte matching, index searches, byte replacements and `FindAllStringSubmatch` (#192, #197, #200, #204, #207, #247). Hexadecimal escapes and capture names are supported (#258, #276).
-- Left. Coordinate `net/url` with #188 for `Values`, `Query`, `ResolveReference`, `JoinPath` and `*url.Error`. For regexp, cover flags, Unicode and POSIX classes, byte results that alias the input (including `FindAllSubmatch`), `ReplaceAllStringFunc`, `Longest` and package-level `MustCompile`.
+- Left. Coordinate `net/url` with #188 for `Values`, `Query`, `ResolveReference`, `JoinPath` and `*url.Error`. For regexp, cover flags, Unicode classes, `ReplaceAllStringFunc` and package-level `MustCompile`. POSIX classes, `Longest` (local variable) and byte results that alias the input (read-only) are done (#545).
 - Also open in #148. Cover `sync.Map` fields and its `Range`, `Swap`, `CompareAndSwap` and `Clear` methods, plus `atomic.Value`, `atomic.Pointer` and pointers to atomics. Check that regenerating `lakefile.toml` preserves comments in `roots`.
 
 **Proof coverage (#189, #304, #305)**

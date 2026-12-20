@@ -812,11 +812,22 @@ func (sc *sharedCopies) checkRangeValue(r *ast.RangeStmt, call bool, writes []wr
 						return true
 					}
 				}
+			case *ast.RangeStmt:
+				// for _, x := range v reads the elements of the view. A write
+				// through x is a write of a slice in the function, which the
+				// check of the call rejects (aliasCall, checkAliasing).
+				if _, alias := t.aliasCall(r.X); alias && p.X == m {
+					return true
+				}
 			case *ast.CallExpr:
 				if id, ok := ast.Unparen(p.Fun).(*ast.Ident); ok {
 					if b, ok := t.info.Uses[id].(*types.Builtin); ok && (b.Name() == "len" || b.Name() == "cap") {
 						return true
 					}
+				}
+				// string(v) copies the bytes: nothing shares the memory of the result.
+				if tv, ok := t.info.Types[p.Fun]; ok && tv.IsType() && isString(tv.Type) && len(p.Args) == 1 && p.Args[0] == m {
+					return true
 				}
 			}
 		}
