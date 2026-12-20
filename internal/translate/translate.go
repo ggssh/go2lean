@@ -429,6 +429,8 @@ func check(srcs map[string][]byte, opts Options) (*translator, error) {
 	// Aliases to a known place become the place (issue #86), before any
 	// analysis of the package.
 	t.rewriteAliases()
+	// A range over slices.All(s) and the like is the loop over s (seqrange.go).
+	t.rewriteSeqRanges()
 	return t, nil
 }
 
