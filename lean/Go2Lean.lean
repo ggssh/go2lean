@@ -10,7 +10,9 @@ import Go2Lean.Replacer
 import Go2Lean.Slices
 import Go2Lean.Bytes
 import Go2Lean.Bufio
+import Go2Lean.Scanner
 import Go2Lean.Net
+import Go2Lean.HashState
 import Go2Lean.Funcs
 import Go2Lean.SlicesOrd
 import Go2Lean.SlicesFunc
@@ -26,6 +28,7 @@ import Go2Lean.Hex
 import Go2Lean.Errors
 import Go2Lean.Sys
 import Go2Lean.Os
+import Go2Lean.NotExist
 import Go2Lean.FilepathAbs
 import Go2Lean.LogInputs
 import Go2Lean.FlagSet
@@ -36,6 +39,7 @@ import Go2Lean.Sync
 import Go2Lean.Url
 import Go2Lean.UrlValues
 import Go2Lean.Regexp
+import Go2Lean.RegexpBytes
 import Go2Lean.RegexpFunc
 import Go2Lean.Float
 import Go2Lean.Time

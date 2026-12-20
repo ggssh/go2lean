@@ -12,9 +12,12 @@ time, so the copy is for verification on small inputs.
 The Lean kernel checks `escapeByte_eq` for all 256 byte values in both
 modes against `Url.escape [c]`. The loop proof bounds the output between
 one and three bytes per input byte for inputs up to floor((2^63−1)/3)
-bytes. A full equality proof still needs a loop invariant relating the
-accumulator to `Url.escape` of the input prefix. Calls from user programs
-still use the port in `lean/Go2Lean/Url.lean`.
+bytes. `escapeString_eq` also proves equality of the complete
+byte sequence under that bound. The loop invariant identifies the
+accumulator with the escape of the consumed prefix. The corollaries
+`escapeString_query_eq` and `escapeString_pathSegment_eq` relate the
+generated loop to `Std.urlQueryEscape` and `Std.urlPathEscape`. Calls from
+user programs still use those wrappers in `lean/Go2Lean/Url.lean`.
 
 Run `go test ./std/url` to check the generated source and compare the Go
 copy with `url.PathEscape` and `url.QueryEscape` on every single byte,

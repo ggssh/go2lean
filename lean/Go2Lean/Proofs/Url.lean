@@ -112,4 +112,89 @@ theorem escapeString.correct : escapeString.spec := by
   go_verify [escapeString]
 go_spec escapeString.correct
 
+/-- Combine the source contract with the single-byte equality so that the
+loop can establish both the concatenation bound and the new prefix. -/
+private theorem escapeByte_full_spec (c : UInt8) (mode : encoding) (hm : mode = 32 ∨ mode = 2) :
+    ⦃ True ⦄ escapeByte c mode ⦃ fun r =>
+      r.data.toList = escape [c] (if mode = 32 then .queryComponent else .pathSegment) ∧
+      1 ≤ r.size ∧ r.size ≤ 3 ⦄ := by
+  refine Std.triple_of fun _ => ?_
+  have he := escapeByte_eq c mode hm
+  obtain ⟨r, hr, hsize⟩ := GoM.ok_of_triple (escapeByte.correct c mode) (by
+    rcases hm with rfl | rfl <;> decide)
+  simp [hr, Except.toOption] at he
+  exact ⟨r, hr, he, by omega⟩
+
+/-- The invariant is an annotation erased by the definition of the WP
+gadget. Strengthening it therefore preserves the generated program by
+reflexivity. Keep the original bounds, exit condition and decreasing
+measure while tracking the exact bytes produced so far. -/
+private theorem escapeString_strengthen (s : GoString) (mode : encoding) (loop : Lean.Loop)
+    (init : GoString × Int64)
+    (step : Unit → GoString × Int64 → GoM (ForInStep (GoString × Int64)))
+    (inv : WhileInvariant (GoString × Int64) Prop) (measure : GoString × Int64 → Nat) :
+    Gadget.forInLoopWithInvariantAndVariant loop init step inv measure =
+      Gadget.forInLoopWithInvariantAndVariant loop init step
+        (WhileInvariant.mk fun done (out, i) =>
+          inv done (out, i) ∧
+          out.data.toList = escape (s.data.toList.take i.toInt.toNat)
+            (if mode = 32 then .queryComponent else .pathSegment)) measure := rfl
+
+/-- The output contains exactly the escaped bytes. At exit the prefix
+tracked by the invariant covers the entire input. -/
+theorem escapeString_bytes (s : GoString) (mode : encoding) (hm : mode = 32 ∨ mode = 2)
+    (hs : s.size ≤ 3074457345618258602) :
+    ⦃ True ⦄ escapeString s mode
+    ⦃ fun r => r.data.toList = escape s.data.toList
+      (if mode = 32 then .queryComponent else .pathSegment) ⦄ := by
+  simp only [escapeString]
+  rw [escapeString_strengthen s mode]
+  have hbyte := fun c => escapeByte_full_spec c mode hm
+  vcgen [hbyte]
+  all_goals simp only [WhileInvariant.mk] at *
+  case vc1 => go_norm; simp [escape]
+  case vc2 h =>
+    go_norm
+    have hi : s.data.toList.length ≤ i.toInt.toNat := by rw [Array.length_toList]; omega
+    simpa only [List.take_of_length_le hi] using h.2
+  case vc3 => go_norm; omega
+  case vc4 => go_norm; omega
+  case vc5 => go_norm; omega
+  case vc6 mb inv hi c hc chunk hchunk next hnext =>
+    -- One step appends exactly the escape of the byte at the old index.
+    go_norm
+    refine ⟨by omega, by omega, ?_⟩
+    have idx : i.toInt.toNat < s.data.size := by omega
+    have hin : i.toInt.toNat < s.data.toList.length := by simpa using idx
+    have step : (i.toInt + 1).toNat = i.toInt.toNat + 1 := by omega
+    rw [hnext.1, Array.toList_append, inv.2.2, hchunk.1, hc, getElem!_pos s.data _ idx,
+      step, List.take_succ_eq_append_getElem hin, Array.getElem_toList]
+    simp only [escape, List.flatMap_append]
+  case vc7 mb inv hi =>
+    go_norm
+    exact ⟨by omega, inv.2.2⟩
+
+private theorem ofBytes_data_toList (s : GoString) :
+    GoString.ofBytes s.data.toList = s := by
+  simp [GoString.ofBytes, s.size_lt]
+
+/-- The translated loop computes the full port result for every string
+in the source contract, including arbitrary invalid UTF-8. -/
+theorem escapeString_eq (s : GoString) (mode : encoding) (hm : mode = 32 ∨ mode = 2)
+    (hs : s.size ≤ 3074457345618258602) :
+    escapeString s mode = .ok (GoString.ofBytes
+      (escape s.data.toList (if mode = 32 then .queryComponent else .pathSegment))) := by
+  obtain ⟨r, hr, he⟩ := GoM.ok_of_triple (escapeString_bytes s mode hm hs) trivial
+  rw [hr, ← he, ofBytes_data_toList]
+
+/-- Query escaping, with spaces encoded as plus signs. -/
+theorem escapeString_query_eq (s : GoString) (hs : s.size ≤ 3074457345618258602) :
+    escapeString s 32 = Std.urlQueryEscape s :=
+  escapeString_eq s 32 (Or.inl rfl) hs
+
+/-- Path segment escaping, including percent escapes for slashes. -/
+theorem escapeString_pathSegment_eq (s : GoString) (hs : s.size ≤ 3074457345618258602) :
+    escapeString s 2 = Std.urlPathEscape s :=
+  escapeString_eq s 2 (Or.inr rfl) hs
+
 end Go2Lean.Url

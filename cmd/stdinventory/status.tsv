@@ -1,8 +1,15 @@
 # Go declaration	registration	fidelity	Lean file:symbol	scope or evidence
+bufio.ErrTooLong	not yet	unreviewed	Scanner.lean:errTooLong	Library helper only, dispatch pending (#546)
+bufio.NewScanner	not yet	unreviewed	Scanner.lean:bufioNewScanner	Library helper only, dispatch pending (#546)
 bufio.ScanBytes	modelled	assumption	Bufio.lean:bufioScanBytes	Requires data or EOF because the slice model drops spare capacity
 bufio.ScanLines	modelled	exact	Bufio.lean:bufioScanLines	LF and final-line splitting with one trailing CR removed
 bufio.ScanRunes	modelled	exact	Bufio.lean:bufioScanRunes	UTF-8 split with incomplete input deferred until EOF
 bufio.ScanWords	modelled	exact	Bufio.lean:bufioScanWords	Unicode whitespace boundaries and incomplete final words
+bufio.Scanner	not yet	unreviewed	Scanner.lean:Scanner	Library helper only, dispatch pending (#546)
+bufio.Scanner.Bytes	not yet	unreviewed	Scanner.lean:scannerBytes	Library helper only, dispatch pending (#546)
+bufio.Scanner.Err	not yet	unreviewed	Scanner.lean:scannerErr	Library helper only, dispatch pending (#546)
+bufio.Scanner.Scan	not yet	unreviewed	Scanner.lean:scannerScan	Library helper only, dispatch pending (#546)
+bufio.Scanner.Text	not yet	unreviewed	Scanner.lean:scannerText	Library helper only, dispatch pending (#546)
 bytes.Buffer	modelled	assumption	State.lean:Buffer	Owned unread bytes and read history, no observable capacity or aliasing
 bytes.Buffer.Bytes	modelled	assumption	State.lean:bufferBytes	Copies the unread view, requires unobservable aliasing
 bytes.Buffer.Grow	havoc	havoc	State.lean:bufferGrow	Opaque movement decision affects later UnreadByte
@@ -88,6 +95,8 @@ bytes.TrimSuffix	modelled	exact	Bytes.lean:bytesTrimSuffix	Within model precondi
 cmp.Compare	modelled	exact	Slices.lean:cmpCompare	Ordered or zero-comparable types accepted by the translator
 cmp.Less	modelled	exact	SlicesOrd.lean:cmpLess	Ordered or zero-comparable types accepted by the translator
 cmp.Or	modelled	exact	Slices.lean:cmpOr	Ordered or zero-comparable types accepted by the translator
+crypto/md5.New	not yet	unreviewed	HashState.lean:md5New	Owned standard hashes only, dispatch pending (#449)
+crypto/sha1.New	not yet	unreviewed	HashState.lean:sha1New	Owned standard hashes only, dispatch pending (#449)
 encoding/binary.bigEndian.AppendUint16	modelled	exact	Binary.lean:binaryBigAppendUint16	Big-endian 16-bit append in slice value model
 encoding/binary.bigEndian.AppendUint32	modelled	exact	Binary.lean:binaryBigAppendUint32	Big-endian 32-bit append in slice value model
 encoding/binary.bigEndian.AppendUint64	modelled	exact	Binary.lean:binaryBigAppendUint64	Big-endian 64-bit append in slice value model
@@ -155,6 +164,11 @@ fmt.Println	modelled	assumption	Sys.lean:fmtPrintln	Output effects ignored for e
 fmt.Sprint	havoc	havoc	Strings.lean:fmtSprint	Opaque for unsupported formats or values
 fmt.Sprintf	havoc	havoc	Strings.lean:fmtSprintf	Opaque for unsupported formats or values
 fmt.Sprintln	not yet	unreviewed	Strings.lean:sprintlnText	Lean helper only, no translator dispatch
+hash.Hash	not yet	unreviewed	HashState.lean:HashState	Owned standard hashes only, dispatch pending (#449)
+hash.Hash.BlockSize	not yet	unreviewed	HashState.lean:hashBlockSize	Owned standard hashes only, dispatch pending (#449)
+hash.Hash.Reset	not yet	unreviewed	HashState.lean:hashReset	Owned standard hashes only, dispatch pending (#449)
+hash.Hash.Size	not yet	unreviewed	HashState.lean:hashSize	Owned standard hashes only, dispatch pending (#449)
+hash.Hash.Sum	not yet	unreviewed	HashState.lean:hashSum	Owned standard hashes only, dispatch pending (#449)
 io.Copy	modelled	assumption	Sys.lean:ioCopy	Statement form only, output ignored
 io.EOF	modelled	exact	Errors.lean:eof	Package sentinel identity for the supported error tree
 io.ErrClosedPipe	modelled	exact	Errors.lean:errClosedPipe	Package sentinel identity for the supported error tree
@@ -375,6 +389,7 @@ os.Getenv	havoc	havoc	Sys.lean:osGetenv	External input or effect
 os.Getgid	havoc	havoc	Os.lean:osGetgid	External input or effect
 os.Getuid	havoc	havoc	Os.lean:osGetuid	External input or effect
 os.Getwd	havoc	havoc	Os.lean:osGetwd	External input or effect
+os.IsNotExist	not yet	unreviewed	NotExist.lean:osIsNotExist	Library helper only, dispatch pending (#546)
 os.LookupEnv	havoc	havoc	Os.lean:osLookupEnv	External input or effect
 os.Mkdir	havoc	havoc	Os.lean:osMkdir	External input or effect
 os.MkdirAll	havoc	havoc	Os.lean:osMkdirAll	External input or effect
@@ -411,18 +426,23 @@ regexp.MatchString	modelled	assumption	Regexp.lean:regexpMatchStringPat	Supporte
 regexp.MustCompile	modelled	assumption	Regexp.lean:regexpMustCompile	Supported syntax up to 1000 bytes, additional patterns may be rejected
 regexp.QuoteMeta	modelled	exact	Regexp.lean:regexpQuoteMeta	Backslash escapes Go regexp metacharacters within string size limit
 regexp.Regexp	modelled	assumption	Regexp.lean:Regexp	Supported syntax up to 1000 bytes, additional patterns may be rejected
+regexp.Regexp.Find	not yet	unreviewed	RegexpBytes.lean:regexpFind	Library helper only, dispatch pending (#545)
+regexp.Regexp.FindAll	not yet	unreviewed	RegexpBytes.lean:regexpFindAll	Library helper only, dispatch pending (#545)
 regexp.Regexp.FindAllIndex	modelled	assumption	Regexp.lean:regexpFindAllIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindAllString	modelled	assumption	Regexp.lean:regexpFindAllString	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindAllStringIndex	modelled	assumption	Regexp.lean:regexpFindAllStringIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindAllStringSubmatch	modelled	assumption	Regexp.lean:regexpFindAllStringSubmatch	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindAllStringSubmatchIndex	modelled	assumption	Regexp.lean:regexpFindAllStringSubmatchIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
+regexp.Regexp.FindAllSubmatch	not yet	unreviewed	RegexpBytes.lean:regexpFindAllSubmatch	Library helper only, dispatch pending (#545)
 regexp.Regexp.FindAllSubmatchIndex	modelled	assumption	Regexp.lean:regexpFindAllSubmatchIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindIndex	modelled	assumption	Regexp.lean:regexpFindIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindString	modelled	assumption	Regexp.lean:regexpFindString	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindStringIndex	modelled	assumption	Regexp.lean:regexpFindStringIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindStringSubmatch	modelled	assumption	Regexp.lean:regexpFindStringSubmatch	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.FindStringSubmatchIndex	modelled	assumption	Regexp.lean:regexpFindStringSubmatchIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
+regexp.Regexp.FindSubmatch	not yet	unreviewed	RegexpBytes.lean:regexpFindSubmatch	Library helper only, dispatch pending (#545)
 regexp.Regexp.FindSubmatchIndex	modelled	assumption	Regexp.lean:regexpFindSubmatchIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
+regexp.Regexp.Longest	not yet	unreviewed	Regexp.lean:regexpLongest	Library helper only, dispatch pending (#545)
 regexp.Regexp.Match	modelled	assumption	Regexp.lean:regexpMatch	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.MatchString	modelled	assumption	Regexp.lean:regexpMatchString	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
 regexp.Regexp.NumSubexp	modelled	exact	Regexp.lean:regexpNumSubexp	Number of capturing groups in accepted pattern

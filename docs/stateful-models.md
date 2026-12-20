@@ -12,8 +12,8 @@ See [the Go subset](subset.md) for the supported calls and [the trust assumption
 | Time and duration | [Time.lean](../lean/Go2Lean/Time.lean) models instants and duration arithmetic. The clock reads a fresh input. | Zone and monotonic-clock details are restricted. |
 | Floating point | [Float.lean](../lean/Go2Lean/Float.lean) models both widths and selected math operations. | A proof cannot rely on the compiled stand-in for an opaque operation. |
 | Readers and writers | [Os.lean](../lean/Go2Lean/Os.lean) handles `Read` and `ReadFull` with a fresh input and a returned buffer. `Read` can overwrite all the bytes as scratch space. | An opaque sink has no observable identity. Counts and errors of writes, formatting and copies are tracked separately in [#455](https://github.com/kitproj/go2lean/issues/455). |
-| Files and errors | [Errors.lean](../lean/Go2Lean/Errors.lean) keeps the identity of the common `io/fs` sentinels and their `os` aliases. | `os.IsNotExist` has its own unwrapping rules. Directory reads remain open. File metadata and process calls are tracked in [#249](https://github.com/kitproj/go2lean/issues/249). |
-| Buffered input | [Bufio.lean](../lean/Go2Lean/Bufio.lean) models direct split operations. | The scanner and buffered reader state machines need separate models. |
+| Files and errors | [Errors.lean](../lean/Go2Lean/Errors.lean) keeps the identity of the common `io/fs` sentinels and their `os` aliases. | [NotExist.lean](../lean/Go2Lean/NotExist.lean) tests the sentinel or one recognized OS wrapper. Dispatch is pending (#546). Directory reads remain open. File metadata and process calls are tracked in [#249](https://github.com/kitproj/go2lean/issues/249). |
+| Buffered input | [Bufio.lean](../lean/Go2Lean/Bufio.lean) models direct split operations. | [Scanner.lean](../lean/Go2Lean/Scanner.lean) covers immutable known bytes with default ScanLines. Custom buffers and split functions, token aliases and general readers are excluded. Dispatch is pending (#546). |
 | Flags | [FlagSet.lean](../lean/Go2Lean/FlagSet.lean) handles read-only local flag sets. [LogInputs.lean](../lean/Go2Lean/LogInputs.lean) adds the package-level count. | Mutable sets need the ownership checks below. Callbacks such as `flag.Var` and `flag.Usage` need further work. |
 | Synchronization | `sync.Once.Do` records whether the callback has run. | `OnceFunc`, `OnceValue` and mutex misuse across calls need separate work. |
 
@@ -47,3 +47,16 @@ conditions on inputs and observable state are part of the model.
 The URL port also implements `(*URL).ResolveReference` and `(*URL).JoinPath`.
 The package function `url.JoinPath` has different malformed-escape behavior
 across Go versions. The method model does not establish support for that call.
+
+## Owned standard hashes
+
+[HashState.lean](../lean/Go2Lean/HashState.lean) describes the API used by
+`google/uuid` for name-based identifiers. It records the algorithm and bytes
+written since the last reset. `Sum` preserves that state and appends an opaque
+digest to its destination. The size is known. The proofs establish no property
+of the digest contents.
+
+The intended callers own a non-nil standard MD5 or SHA-1 instance. They cannot
+observe spare capacity or alias a destination across writes. The model excludes
+custom implementations, BoringCrypto and FIPS-only execution. Translating these
+interface calls requires [#449](https://github.com/kitproj/go2lean/issues/449).
