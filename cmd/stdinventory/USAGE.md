@@ -20,7 +20,7 @@ The tool uses `go list -deps -export` and the selected toolchain's
 
 ## Reference measurement
 
-With the pinned toolchain, 711 of 11,123 declarations have mappings.
+With the pinned toolchain, 712 of 11,123 declarations have mappings.
 The table counts 77 translations, 530 hand models and 104 entries with
 unknown results. In the survey below, 3,614 of 6,133 direct call sites
 target a mapped declaration (58.92%). Of those same 6,133 calls, 1,316

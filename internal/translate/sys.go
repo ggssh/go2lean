@@ -339,6 +339,10 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 				f.envRead(c)
 			}
 			return "Std." + strings.ToLower(path) + name, sysValue, true
+		case "path/filepath.Abs":
+			// A relative path reads the working directory: an input (GoIO).
+			// An absolute path is cleaned and reads nothing (FilepathAbs.lean).
+			return "Std.filepathAbs " + atom(f.valueAs(c.Args[0], types.Typ[types.String])), sysValue, true
 		case "flag.NewFlagSet":
 			// ErrorHandling affects parsing only. A constant cannot panic.
 			if len(c.Args) != 2 {

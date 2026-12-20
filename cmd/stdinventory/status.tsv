@@ -411,7 +411,7 @@ path.Ext	modelled	exact	Path.lean:pathExt	last dot suffix in final component
 path.IsAbs	modelled	exact	Path.lean:pathIsAbs	leading slash test
 path.Join	modelled	exact	Path.lean:pathJoin	Checks wrapped zero sum before reserving capacity, panic category only
 path.Split	modelled	exact	Path.lean:pathSplit	splits after last slash, retaining directory separator
-path/filepath.Abs	not yet	unreviewed	FilepathAbs.lean:filepathAbs	Library helper only, dispatch pending (#475)
+path/filepath.Abs	modelled	assumption	FilepathAbs.lean:filepathAbs	Unix only, absolute paths are cleaned, relative paths read an opaque working directory per call (GoIO)
 path/filepath.Base	modelled	exact	Path.lean:pathBase	Unix only, last nonempty slash component with dot and root defaults
 path/filepath.Clean	modelled	exact	Path.lean:pathClean	Unix only, lexical slash cleanup with rooted parent handling
 path/filepath.Dir	modelled	exact	Path.lean:pathDir	Unix only, cleaned directory from final slash split
