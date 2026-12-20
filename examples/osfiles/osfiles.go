@@ -182,6 +182,7 @@ func Save(w io.Writer, dir, name string, data []byte) error {
 // Tidy removes the file name and gives the directory.
 //
 //lean:ensures true
+//lean:may_panic
 func Tidy(w io.Writer, name string) (string, error) {
 	if err := os.Remove(name); err != nil {
 		return "", err
@@ -206,6 +207,7 @@ func EnvOr(key, def string) string {
 //
 //lean:requires len(key) < 1000000
 //lean:ensures true
+//lean:may_panic
 func Export(w io.Writer, key, value string) error {
 	fmt.Fprintln(w, "export", key)
 	if err := os.Setenv(key, value); err != nil {
@@ -218,6 +220,7 @@ func Export(w io.Writer, key, value string) error {
 // the environment.
 //
 //lean:ensures result >= 0
+//lean:may_panic
 func Args(w io.Writer) int {
 	fmt.Fprintln(w, os.Args)
 	return len(os.Environ())

@@ -155,9 +155,9 @@ flag.Parse	modelled	assumption	Sys.lean:flagParse	Parsing effects and exits omit
 flag.String	havoc	havoc	Sys.lean:flagString	Requires fresh registration and successful parsing, opaque value by name (#527)
 flag.StringVar	havoc	havoc	Os.lean:flagStringVar	Requires fresh registration and successful parsing, opaque value by name (#527)
 fmt.Errorf	havoc	havoc	Strings.lean:errorf	Exact known representable formats via errorfText, opaque text otherwise including %w
-fmt.Fprint	modelled	assumption	Sys.lean:fmtFprint	Discarded output assumes the writer and formatting return normally (#583)
+fmt.Fprint	modelled	assumption	WriterResults.lean:fmtFprintResult	Count and error are a fresh outcome per call, also with no operands; the writer or a formatter can panic, so a function needs //lean:may_panic
 fmt.Fprintf	modelled	assumption	WriterResults.lean:fmtFprintfResult	Count and error are a fresh outcome per call; the writer or a formatter can panic, so a function needs //lean:may_panic
-fmt.Fprintln	modelled	assumption	Sys.lean:fmtFprintln	Discarded output assumes the writer and formatting return normally (#583)
+fmt.Fprintln	modelled	assumption	WriterResults.lean:fmtFprintlnResult	Count and error are a fresh outcome per call, also with no operands; the writer or a formatter can panic, so a function needs //lean:may_panic
 fmt.Print	modelled	assumption	Sys.lean:fmtPrint	Output effects ignored for external sinks
 fmt.Printf	modelled	assumption	Sys.lean:fmtPrintf	Output effects ignored for external sinks
 fmt.Println	modelled	assumption	Sys.lean:fmtPrintln	Output effects ignored for external sinks

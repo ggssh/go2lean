@@ -70,4 +70,38 @@ abbrev Quiet.spec : Prop :=
   ∀ (w : Go2Lean.Writer),
     ⦃ fun _ => True ⦄ Quiet w ⦃ fun _ _ => True ⦄
 
+/-- `func Emit(w io.Writer, x int)` (input.go:57) -/
+def Emit (w : Go2Lean.Writer) (x : Int64) : GoIO Unit := do
+  let _ ← Std.fmtFprintResult w [fmtArg "string" (GoString.ofList [120])]
+  let _ ← Std.fmtFprintlnResult w [fmtArg "string" (GoString.ofList [121]), fmtArg "int" x]
+  let _ ← Std.fmtFprintResult w []
+  let _ ← Std.fmtFprintlnResult w []
+  pure ()
+
+/-- The contract of `Emit`. -/
+abbrev Emit.spec : Prop :=
+  ∀ (w : Go2Lean.Writer) (x : Int64),
+    ⦃ fun _ => True ⦄ Emit w x ⦃ fun _ _ => True; fun _ => True ⦄
+
+/-- `func QuietEmit(w io.Writer)` (input.go:67) -/
+def QuietEmit (w : Go2Lean.Writer) : GoIO Unit := do
+  let _ ← Std.fmtFprintResult w [fmtArg "string" (GoString.ofList [113])]
+  pure ()
+
+/-- The contract of `QuietEmit`. -/
+abbrev QuietEmit.spec : Prop :=
+  ∀ (w : Go2Lean.Writer),
+    ⦃ fun _ => True ⦄ QuietEmit w ⦃ fun _ _ => True ⦄
+
+/-- `func Count(w io.Writer) int` (input.go:74) -/
+def Count (w : Go2Lean.Writer) : GoIO Int64 := do
+  let r ← Std.fmtFprintlnResult w [fmtArg "string" (GoString.ofList [122])]
+  let n : Int64 := r.1
+  return n
+
+/-- The contract of `Count`. -/
+abbrev Count.spec : Prop :=
+  ∀ (w : Go2Lean.Writer),
+    ⦃ fun _ => True ⦄ Count w ⦃ fun _ _ => True; fun _ => True ⦄
+
 end writerresults

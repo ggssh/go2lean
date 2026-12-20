@@ -122,7 +122,7 @@ def Report (w : Go2Lean.Writer) (xs : (Slice Int64)) : GoIO Int64 := do
     i := i + 1
     let _ ← Std.fmtFprintfResult w (GoString.ofList [118, 97, 108, 117, 101, 32, 37, 100, 10]) [fmtArg "int" x]
     n := n + 1
-  let _ ← Std.fmtFprintln w [fmtArg "string" (GoString.ofList [116, 111, 116, 97, 108]), fmtArg "int" n]
+  let _ ← Std.fmtFprintlnResult w [fmtArg "string" (GoString.ofList [116, 111, 116, 97, 108]), fmtArg "int" n]
   let _ ← Std.writerWriteResult w (GoString.toSlice (GoString.ofList [100, 111, 110, 101, 10]))
   return n
 
@@ -133,7 +133,7 @@ abbrev Report.spec : Prop :=
 
 /-- `func ReportErr(xs []int) int` (iosync.go:120) -/
 def ReportErr (xs : (Slice Int64)) : GoIO Int64 := do
-  let _ ← Std.fmtFprint (Go2Lean.File.writer Go2Lean.File.stderr) [fmtArg "string" (GoString.ofList [114, 101, 112, 111, 114, 116, 58, 32])]
+  let _ ← Std.fmtFprintResult (Go2Lean.File.writer Go2Lean.File.stderr) [fmtArg "string" (GoString.ofList [114, 101, 112, 111, 114, 116, 58, 32])]
   return (← Report (Go2Lean.File.writer Go2Lean.File.stderr) xs)
 
 /-- The contract of `ReportErr`. -/
@@ -176,16 +176,16 @@ abbrev Echo.spec : Prop :=
   ⦃ fun _ => True ⦄ Echo ⦃ fun _ _ => True; fun _ => True ⦄
 
 /-- `func ExitOn(n int) int` (iosync.go:160) -/
-def ExitOn (n : Int64) : GoM Int64 := do
+def ExitOn (n : Int64) : GoIO Int64 := do
   if n = 1234567 then
-    let _ ← Std.fmtFprintln (Go2Lean.File.writer Go2Lean.File.stderr) [fmtArg "string" (GoString.ofList [117, 110, 108, 117, 99, 107, 121])]
+    let _ ← Std.fmtFprintlnResult (Go2Lean.File.writer Go2Lean.File.stderr) [fmtArg "string" (GoString.ofList [117, 110, 108, 117, 99, 107, 121])]
     let _ ← Std.osExit 2
   return n
 
 /-- The contract of `ExitOn`. -/
 abbrev ExitOn.spec : Prop :=
   ∀ (n : Int64),
-    ⦃ True ⦄ ExitOn n ⦃ fun result => result.toInt = n.toInt; fun _ => True ⦄
+    ⦃ fun _ => True ⦄ ExitOn n ⦃ fun result _ => result.toInt = n.toInt; fun _ => True ⦄
 
 /-- `func FatalOn(n int) int` (iosync.go:173) -/
 def FatalOn (n : Int64) : GoM Int64 := do
@@ -241,7 +241,7 @@ def Configure (w : Go2Lean.Writer) : GoIO Int64 := do
   let _ ← Std.flagParse
   let _ := start
   if (← Ptr.get verbose) then
-    let _ ← Std.fmtFprintln w [fmtArg "string" (GoString.ofList [104, 101, 108, 108, 111]), fmtArg "string" (← Ptr.get name)]
+    let _ ← Std.fmtFprintlnResult w [fmtArg "string" (GoString.ofList [104, 101, 108, 108, 111]), fmtArg "string" (← Ptr.get name)]
   return (← Ptr.get count)
 
 /-- The contract of `Configure`. -/

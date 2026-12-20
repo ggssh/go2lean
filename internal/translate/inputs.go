@@ -59,7 +59,7 @@ func (t *translator) inputCall(c *ast.CallExpr) bool {
 			"os.Open", "os.Create", "os.OpenFile", "os.ReadFile", "os.WriteFile", "os.Stat",
 			"os.Remove", "os.Mkdir", "os.MkdirAll", "os.Getwd", "path/filepath.Abs", "os.Getuid", "os.Getgid", "net.Interfaces":
 			return true
-		case "fmt.Fprintf", "io.WriteString", "io.Copy", "log.Flags", "log.Prefix", "flag.NFlag":
+		case "fmt.Fprintf", "fmt.Fprint", "fmt.Fprintln", "io.WriteString", "io.Copy", "log.Flags", "log.Prefix", "flag.NFlag":
 			// A call on an opaque writer (a buffer or a builder is a value:
 			// stateOpOf above). It can panic, and its count and error are new
 			// for each call (WriterResults.lean, issue #462).

@@ -48,3 +48,30 @@ func Both(w io.Writer, r io.Reader) (int64, int, error) {
 func Quiet(w io.Writer) {
 	_, _ = io.WriteString(w, "q")
 }
+
+// Emit drops the results of fmt.Fprint and fmt.Fprintln, with and without
+// operands. A writer can panic in Write even for no operands, so each call is an
+// outcome in GoIO (#583).
+//
+//lean:may_panic
+func Emit(w io.Writer, x int) {
+	fmt.Fprint(w, "x")
+	fmt.Fprintln(w, "y", x)
+	fmt.Fprint(w)
+	fmt.Fprintln(w)
+}
+
+// QuietEmit has no contract that allows a panic: the contract has no
+// exceptional postcondition, so a proof that the call returns must fail for a
+// writer that panics (regression test of #583).
+func QuietEmit(w io.Writer) {
+	fmt.Fprint(w, "q")
+}
+
+// Count uses the results of fmt.Fprintln.
+//
+//lean:may_panic
+func Count(w io.Writer) int {
+	n, _ := fmt.Fprintln(w, "z")
+	return n
+}

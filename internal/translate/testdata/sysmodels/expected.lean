@@ -86,7 +86,7 @@ abbrev C.Get.spec : Prop :=
 def Say (w : Go2Lean.Writer) (x : Int64) : GoIO Int64 := do
   let mut r : Int64 := 0
   let _ ← Std.fmtFprintfResult w (GoString.ofList [120, 61, 37, 100, 10]) [fmtArg "int" x]
-  let _ ← Std.fmtFprintln (Go2Lean.File.writer Go2Lean.File.stderr) [fmtArg "string" (GoString.ofList [104, 101, 108, 108, 111]), fmtArg "int" x, fmtArg "bool" true]
+  let _ ← Std.fmtFprintlnResult (Go2Lean.File.writer Go2Lean.File.stderr) [fmtArg "string" (GoString.ofList [104, 101, 108, 108, 111]), fmtArg "int" x, fmtArg "bool" true]
   let _ ← Std.fmtPrintln [fmtArg "string" (GoString.ofList [97]), fmtArg "int" x]
   let _ ← Std.fmtPrintf (GoString.ofList [37, 115, 32, 37, 118, 10]) [fmtArg "string" (GoString.ofList [98]), fmtOpaque ()]
   let _ ← Std.writerWriteResult w (GoString.toSlice (GoString.ofList [104, 105]))
@@ -128,8 +128,8 @@ abbrev Env.spec : Prop :=
 
 /-- `func Ignore(w io.Writer)` (input.go:66) -/
 def Ignore (w : Go2Lean.Writer) : GoIO Unit := do
-  let _ ← Std.fmtFprintln w [fmtArg "string" (GoString.ofList [120])]
-  let r ← Std.writerWriteResult w (default : (Slice UInt8))
+  let r ← Std.fmtFprintlnResult w [fmtArg "string" (GoString.ofList [120])]
+  let r_1 ← Std.writerWriteResult w (default : (Slice UInt8))
   let _ ← Std.logFatal [fmtArg "string" (GoString.ofList [120])]
   pure ()
 
@@ -155,14 +155,14 @@ abbrev Locked.spec : Prop :=
     ⦃ True ⦄ Locked m r ⦃ fun _ => True ⦄
 
 /-- `func Spread(w io.Writer, xs []any)` (input.go:81) -/
-def Spread (w : Go2Lean.Writer) (xs : (Slice GoAny)) : GoM Unit := do
-  let _ ← Std.fmtFprintln w ([] ++ [fmtOpaque xs])
+def Spread (w : Go2Lean.Writer) (xs : (Slice GoAny)) : GoIO Unit := do
+  let _ ← Std.fmtFprintlnResult w ([] ++ [fmtOpaque xs])
   let _ ← Std.fmtPrintln ([] ++ [fmtOpaque xs])
   pure ()
 
 /-- The contract of `Spread`. -/
 abbrev Spread.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (xs : (Slice GoAny)),
-    ⦃ True ⦄ Spread w xs ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Spread w xs ⦃ fun _ _ => True ⦄
 
 end sysmodels

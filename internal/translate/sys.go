@@ -302,12 +302,13 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 	name := fn.Name()
 	if sig.Recv() == nil {
 		switch path + "." + name {
-		case "fmt.Fprintf":
+		case "fmt.Fprintf", "fmt.Fprint", "fmt.Fprintln":
 			// The count and the error are the outcome of a fresh call, and the
 			// writer or a formatting method can panic or exit, even if the
-			// results are dropped (issue #462): an input, in GoIO.
-			return f.outputCall(c, path, "FprintfResult"), sysValue, true
-		case "fmt.Print", "fmt.Println", "fmt.Printf", "fmt.Fprint", "fmt.Fprintln",
+			// results are dropped (issues #462, #583): an input, in GoIO.
+			// With no operands Go still calls Write.
+			return f.outputCall(c, path, name+"Result"), sysValue, true
+		case "fmt.Print", "fmt.Println", "fmt.Printf",
 			"log.Print", "log.Println", "log.Printf", "log.Fatal", "log.Fatalln", "log.Fatalf",
 			"log.Panic", "log.Panicln", "log.Panicf":
 			return f.outputCall(c, path, name), sysStmt, true
