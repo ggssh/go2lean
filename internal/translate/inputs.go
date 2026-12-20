@@ -59,6 +59,11 @@ func (t *translator) inputCall(c *ast.CallExpr) bool {
 			"os.Open", "os.Create", "os.OpenFile", "os.ReadFile", "os.WriteFile", "os.Stat",
 			"os.Remove", "os.Mkdir", "os.MkdirAll", "os.Getwd", "path/filepath.Abs", "os.Getuid", "os.Getgid", "net.Interfaces":
 			return true
+		case "fmt.Fprintf", "io.WriteString", "io.Copy", "log.Flags", "log.Prefix", "flag.NFlag":
+			// A call on an opaque writer (a buffer or a builder is a value:
+			// stateOpOf above). It can panic, and its count and error are new
+			// for each call (WriterResults.lean, issue #462).
+			return true
 		case "math.Float64bits", "math.Float32bits", "math.Signbit", "math.Copysign":
 			// Lean has one NaN: the sign and the payload that Go keeps are
 			// opaque and depend on the tick, so two observations of a NaN
@@ -77,7 +82,9 @@ func (t *translator) inputCall(c *ast.CallExpr) bool {
 	}
 	path, name, _ := sysNamed(sig.Recv().Type())
 	switch path + "." + name + "." + fn.Name() {
-	case "os.File.Close", "os.File.Sync":
+	case "os.File.Close", "os.File.Sync",
+		"log.Logger.Flags", "log.Logger.Prefix",
+		"io.Writer.Write", "os.File.Write", "os.File.WriteString", "io.StringWriter.WriteString":
 		return true
 	}
 	return false

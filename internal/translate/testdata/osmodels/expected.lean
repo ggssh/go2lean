@@ -55,7 +55,7 @@ def Copy («from» : GoString) (to : GoString) : GoIO (Option Go2Lean.Err) := do
     let _ ← d
     return rv
   let d_1 := Std.fileClose out
-  let _ ← Std.ioCopy (Go2Lean.File.writer out) (Go2Lean.File.reader «in»)
+  let r_2 ← Std.ioCopyResult (Go2Lean.File.writer out) (Go2Lean.File.reader «in»)
   let rv_1 : (Option Go2Lean.Err) := (← Std.fileSync out)
   let _ ← d_1
   let _ ← d
@@ -157,16 +157,16 @@ abbrev Fill.spec : Prop :=
     ⦃ fun _ => True ⦄ Fill f buf ⦃ fun _ _ => True ⦄
 
 /-- `func Write(f *os.File, s string)` (input.go:89) -/
-def Write (f : Go2Lean.File) (s : GoString) : GoM Unit := do
-  let _ ← Std.writerWriteString (Go2Lean.File.writer f) s
-  let _ ← Std.writerWriteString (Go2Lean.File.writer f) s
-  let _ ← Std.writerWrite (Go2Lean.File.writer f) (GoString.toSlice s)
+def Write (f : Go2Lean.File) (s : GoString) : GoIO Unit := do
+  let _ ← Std.writerWriteStringResult (Go2Lean.File.writer f) s
+  let _ ← Std.writerWriteStringResult (Go2Lean.File.writer f) s
+  let _ ← Std.writerWriteResult (Go2Lean.File.writer f) (GoString.toSlice s)
   pure ()
 
 /-- The contract of `Write`. -/
 abbrev Write.spec : Prop :=
   ∀ (f : Go2Lean.File) (s : GoString),
-    ⦃ True ⦄ Write f s ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Write f s ⦃ fun _ _ => True ⦄
 
 /-- `func Env() (string, bool, int)` (input.go:95) -/
 def Env : GoM (GoString × Bool × Int64) := do

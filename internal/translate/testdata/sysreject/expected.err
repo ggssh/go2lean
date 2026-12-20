@@ -1,7 +1,5 @@
 input.go:15:6: unsupported: embedded field Mutex of type sync.Mutex in struct Locked
     give the field a name, for example `mutex sync.Mutex`, and go through it where the code uses its promoted methods or fields (`l.mutex.Lock()` for `l.Lock()`)
-input.go:21:12: unsupported: the results of fmt.Fprintf (the model writes and gives no count or error): use it as a statement
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:30:15: unsupported: a value of the type *Sink as an io.Writer (only os.Stdout, os.Stderr, os.Stdin and an io.Writer parameter)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:33:37: unsupported: comparison of io.Writer

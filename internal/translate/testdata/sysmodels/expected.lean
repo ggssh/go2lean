@@ -83,13 +83,13 @@ abbrev C.Get.spec : Prop :=
     ⦃ fun _ => True ⦄ C.Get c ⦃ fun _ _ => True ⦄
 
 /-- `func Say(w io.Writer, x int) (r int)` (input.go:34) -/
-def Say (w : Go2Lean.Writer) (x : Int64) : GoM Int64 := do
+def Say (w : Go2Lean.Writer) (x : Int64) : GoIO Int64 := do
   let mut r : Int64 := 0
-  let _ ← Std.fmtFprintf w (GoString.ofList [120, 61, 37, 100, 10]) [fmtArg "int" x]
+  let _ ← Std.fmtFprintfResult w (GoString.ofList [120, 61, 37, 100, 10]) [fmtArg "int" x]
   let _ ← Std.fmtFprintln (Go2Lean.File.writer Go2Lean.File.stderr) [fmtArg "string" (GoString.ofList [104, 101, 108, 108, 111]), fmtArg "int" x, fmtArg "bool" true]
   let _ ← Std.fmtPrintln [fmtArg "string" (GoString.ofList [97]), fmtArg "int" x]
   let _ ← Std.fmtPrintf (GoString.ofList [37, 115, 32, 37, 118, 10]) [fmtArg "string" (GoString.ofList [98]), fmtOpaque ()]
-  let _ ← Std.writerWrite w (GoString.toSlice (GoString.ofList [104, 105]))
+  let _ ← Std.writerWriteResult w (GoString.toSlice (GoString.ofList [104, 105]))
   let _ ← Std.mutexLock mu
   let _ ← Std.mutexUnlock mu
   return x
@@ -97,7 +97,7 @@ def Say (w : Go2Lean.Writer) (x : Int64) : GoM Int64 := do
 /-- The contract of `Say`. -/
 abbrev Say.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (x : Int64),
-    ⦃ True ⦄ Say w x ⦃ fun r => r.toInt = x.toInt ⦄
+    ⦃ fun _ => True ⦄ Say w x ⦃ fun r _ => r.toInt = x.toInt ⦄
 
 /-- `func Check(x int)` (input.go:47) -/
 def Check (x : Int64) : GoM Unit := do
@@ -119,7 +119,7 @@ def Env : GoIO GoString := do
   let _ ← Std.flagParse
   let t : Go2Lean.Time := (← Std.timeNow)
   let _ := t
-  let _ ← Std.ioCopy (Go2Lean.File.writer Go2Lean.File.stdout) (Go2Lean.File.reader Go2Lean.File.stdin)
+  let _ ← Std.ioCopyResult (Go2Lean.File.writer Go2Lean.File.stdout) (Go2Lean.File.reader Go2Lean.File.stdin)
   return (← GoString.concat (← GoString.concat (← Std.osGetenv (GoString.ofList [72, 79, 77, 69])) (← Ptr.get p)) (← Std.fmtSprint [fmtArg "int" (← Ptr.get n)]))
 
 /-- The contract of `Env`. -/
@@ -127,16 +127,16 @@ abbrev Env.spec : Prop :=
   ⦃ fun _ => True ⦄ Env ⦃ fun _ _ => True ⦄
 
 /-- `func Ignore(w io.Writer)` (input.go:66) -/
-def Ignore (w : Go2Lean.Writer) : GoM Unit := do
+def Ignore (w : Go2Lean.Writer) : GoIO Unit := do
   let _ ← Std.fmtFprintln w [fmtArg "string" (GoString.ofList [120])]
-  let _ ← Std.writerWrite w (default : (Slice UInt8))
+  let r ← Std.writerWriteResult w (default : (Slice UInt8))
   let _ ← Std.logFatal [fmtArg "string" (GoString.ofList [120])]
   pure ()
 
 /-- The contract of `Ignore`. -/
 abbrev Ignore.spec : Prop :=
   ∀ (w : Go2Lean.Writer),
-    ⦃ True ⦄ Ignore w ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Ignore w ⦃ fun _ _ => True ⦄
 
 /-- `func Locked(m *sync.Mutex, r *sync.RWMutex)` (input.go:72) -/
 def Locked (m : (Option Go2Lean.Mutex)) (r : (Option Go2Lean.RWMutex)) : GoM Unit := do

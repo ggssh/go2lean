@@ -149,6 +149,7 @@ func ReadN(r io.Reader, buf []byte, n int) int {
 // Copy copies the file src to dst, and reports each step to w.
 //
 //lean:ensures true
+//lean:may_panic
 func Copy(w io.Writer, dst, src string) error {
 	in, err := os.Open(src)
 	if err != nil {
@@ -169,6 +170,7 @@ func Copy(w io.Writer, dst, src string) error {
 //
 //lean:requires len(dir) < 1000000 && len(name) < 1000000
 //lean:ensures true
+//lean:may_panic
 func Save(w io.Writer, dir, name string, data []byte) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err

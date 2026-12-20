@@ -44,3 +44,9 @@ func TestUrls(t *testing.T) {
 		t.Error("Again or WithUser")
 	}
 }
+
+func TestResolve(t *testing.T) {
+	if got := Resolve("http://h/a/b?q=1", "../c"); got != "http://h/c" {
+		t.Errorf("Resolve %q", got)
+	}
+}

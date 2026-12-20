@@ -251,7 +251,7 @@ abbrev ReadN.spec : Prop :=
   ∀ (r : Go2Lean.Reader) (buf : (Slice UInt8)) (n : Int64),
     ⦃ fun _ => ((0 ≤ n.toInt) ∧ (n.toInt ≤ 1000)) ∧ ((buf.size : Int) ≤ 1000) ⦄ ReadN r buf n ⦃ fun (result, buf') _ => (0 ≤ result.toInt) ∧ (result.toInt ≤ 1000000) ⦄
 
-/-- `func Copy(w io.Writer, dst string, src string) error` (osfiles.go:152) -/
+/-- `func Copy(w io.Writer, dst string, src string) error` (osfiles.go:153) -/
 def Copy (w : Go2Lean.Writer) (dst : GoString) (src : GoString) : GoIO (Option Go2Lean.Err) := do
   let r ← Std.osOpen src
   let «in» : Go2Lean.File := r.1
@@ -267,8 +267,8 @@ def Copy (w : Go2Lean.Writer) (dst : GoString) (src : GoString) : GoIO (Option G
     let _ ← d
     return rv
   let d_1 := Std.fileClose out
-  let _ ← Std.ioCopy (Go2Lean.File.writer out) (Go2Lean.File.reader «in»)
-  let _ ← Std.fmtFprintf w (GoString.ofList [99, 111, 112, 105, 101, 100, 32, 37, 115, 10]) [fmtArg "string" src]
+  let _ ← Std.ioCopyResult (Go2Lean.File.writer out) (Go2Lean.File.reader «in»)
+  let _ ← Std.fmtFprintfResult w (GoString.ofList [99, 111, 112, 105, 101, 100, 32, 37, 115, 10]) [fmtArg "string" src]
   let rv_1 : (Option Go2Lean.Err) := (← Std.fileSync out)
   let _ ← d_1
   let _ ← d
@@ -277,22 +277,22 @@ def Copy (w : Go2Lean.Writer) (dst : GoString) (src : GoString) : GoIO (Option G
 /-- The contract of `Copy`. -/
 abbrev Copy.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (dst : GoString) (src : GoString),
-    ⦃ fun _ => True ⦄ Copy w dst src ⦃ fun _ _ => True ⦄
+    ⦃ fun _ => True ⦄ Copy w dst src ⦃ fun _ _ => True; fun _ => True ⦄
 
-/-- `func Save(w io.Writer, dir string, name string, data []byte) error` (osfiles.go:172) -/
+/-- `func Save(w io.Writer, dir string, name string, data []byte) error` (osfiles.go:174) -/
 def Save (w : Go2Lean.Writer) (dir : GoString) (name : GoString) (data : (Slice UInt8)) : GoIO (Option Go2Lean.Err) := do
   let err : (Option Go2Lean.Err) := (← Std.osMkdirAll dir)
   if err.isSome then
     return err
-  let _ ← Std.writerWriteString w (GoString.ofList [115, 97, 118, 105, 110, 103, 10])
+  let _ ← Std.writerWriteStringResult w (GoString.ofList [115, 97, 118, 105, 110, 103, 10])
   return (← Std.osWriteFile (← GoString.concat (← GoString.concat dir (GoString.ofList [47])) name) data)
 
 /-- The contract of `Save`. -/
 abbrev Save.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (dir : GoString) (name : GoString) (data : (Slice UInt8)),
-    ⦃ fun _ => ((dir.size : Int) < 1000000) ∧ ((name.size : Int) < 1000000) ⦄ Save w dir name data ⦃ fun _ _ => True ⦄
+    ⦃ fun _ => ((dir.size : Int) < 1000000) ∧ ((name.size : Int) < 1000000) ⦄ Save w dir name data ⦃ fun _ _ => True; fun _ => True ⦄
 
-/-- `func Tidy(w io.Writer, name string) (string, error)` (osfiles.go:183) -/
+/-- `func Tidy(w io.Writer, name string) (string, error)` (osfiles.go:185) -/
 def Tidy (w : Go2Lean.Writer) (name : GoString) : GoIO (GoString × (Option Go2Lean.Err)) := do
   let err : (Option Go2Lean.Err) := (← Std.osRemove name)
   if err.isSome then
@@ -305,7 +305,7 @@ abbrev Tidy.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (name : GoString),
     ⦃ fun _ => True ⦄ Tidy w name ⦃ fun _ _ => True ⦄
 
-/-- `func EnvOr(key string, def string) string` (osfiles.go:195) -/
+/-- `func EnvOr(key string, def string) string` (osfiles.go:197) -/
 def EnvOr (key : GoString) («def» : GoString) : GoM GoString := do
   let r ← Std.osLookupEnv key
   let v : GoString := r.1
@@ -319,7 +319,7 @@ abbrev EnvOr.spec : Prop :=
   ∀ (key : GoString) («def» : GoString),
     ⦃ True ⦄ EnvOr key «def» ⦃ fun result => ((result.size : Int) > 0) ∨ ((«def».size : Int) = 0) ⦄
 
-/-- `func Export(w io.Writer, key string, value string) error` (osfiles.go:207) -/
+/-- `func Export(w io.Writer, key string, value string) error` (osfiles.go:209) -/
 def Export (w : Go2Lean.Writer) (key : GoString) (value : GoString) : GoM (Option Go2Lean.Err) := do
   let _ ← Std.fmtFprintln w [fmtArg "string" (GoString.ofList [101, 120, 112, 111, 114, 116]), fmtArg "string" key]
   let err : (Option Go2Lean.Err) := (← Std.osSetenv key value)
@@ -332,7 +332,7 @@ abbrev Export.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (key : GoString) (value : GoString),
     ⦃ (key.size : Int) < 1000000 ⦄ Export w key value ⦃ fun _ => True ⦄
 
-/-- `func Args(w io.Writer) int` (osfiles.go:219) -/
+/-- `func Args(w io.Writer) int` (osfiles.go:221) -/
 def Args (w : Go2Lean.Writer) : GoM Int64 := do
   let _ ← Std.fmtFprintln w [fmtOpaque Go2Lean.osArgs]
   return (← Std.osEnviron).len
@@ -342,7 +342,7 @@ abbrev Args.spec : Prop :=
   ∀ (w : Go2Lean.Writer),
     ⦃ True ⦄ Args w ⦃ fun result => result.toInt ≥ 0 ⦄
 
-/-- `func FirstArg(def string) string` (osfiles.go:227) -/
+/-- `func FirstArg(def string) string` (osfiles.go:229) -/
 def FirstArg («def» : GoString) : GoM GoString := do
   if (← Std.flagNArg) > 0 then
     return (← Std.flagArg 0)
@@ -353,7 +353,7 @@ abbrev FirstArg.spec : Prop :=
   ∀ («def» : GoString),
     ⦃ True ⦄ FirstArg «def» ⦃ fun _ => True ⦄
 
-/-- `func Configure(w io.Writer) (string, int)` (osfiles.go:239) -/
+/-- `func Configure(w io.Writer) (string, int)` (osfiles.go:241) -/
 def Configure (w : Go2Lean.Writer) : GoM (GoString × Int64) := do
   let mut name : GoString := default
   let mut count : Int64 := 0
@@ -378,7 +378,7 @@ abbrev Configure.spec : Prop :=
   ∀ (w : Go2Lean.Writer),
     ⦃ True ⦄ Configure w ⦃ fun _ => True; fun _ => True ⦄
 
-/-- `func NewLogger(w io.Writer, prefix string) *log.Logger` (osfiles.go:260) -/
+/-- `func NewLogger(w io.Writer, prefix string) *log.Logger` (osfiles.go:262) -/
 def NewLogger (w : Go2Lean.Writer) («prefix» : GoString) : GoM Go2Lean.Logger := do
   let _ ← Std.logSetFlags 0
   let _ ← Std.logSetPrefix (GoString.ofList [111, 115, 102, 105, 108, 101, 115, 58, 32])
@@ -392,7 +392,7 @@ abbrev NewLogger.spec : Prop :=
   ∀ (w : Go2Lean.Writer) («prefix» : GoString),
     ⦃ («prefix».size : Int) < 1000000 ⦄ NewLogger w «prefix» ⦃ fun _ => True ⦄
 
-/-- `func Warn(l *log.Logger, msg string)` (osfiles.go:272) -/
+/-- `func Warn(l *log.Logger, msg string)` (osfiles.go:274) -/
 def Warn (l : Go2Lean.Logger) (msg : GoString) : GoM Unit := do
   let _ ← Std.loggerPrintf l (GoString.ofList [119, 97, 114, 110, 105, 110, 103, 58, 32, 37, 115]) [fmtArg "string" msg]
   let _ ← Std.loggerPrintln l [fmtArg "string" (GoString.ofList [119, 97, 114, 110, 105, 110, 103]), fmtArg "string" msg]
@@ -405,7 +405,7 @@ abbrev Warn.spec : Prop :=
   ∀ (l : Go2Lean.Logger) (msg : GoString),
     ⦃ True ⦄ Warn l msg ⦃ fun _ => True ⦄
 
-/-- `func Positive(l *log.Logger, n int) int` (osfiles.go:284) -/
+/-- `func Positive(l *log.Logger, n int) int` (osfiles.go:286) -/
 def Positive (l : Go2Lean.Logger) (n : Int64) : GoM Int64 := do
   if n ≤ 0 then
     let _ ← Std.loggerPanicf l (GoString.ofList [110, 111, 116, 32, 112, 111, 115, 105, 116, 105, 118, 101, 58, 32, 37, 100]) [fmtArg "int" n]
@@ -416,7 +416,7 @@ abbrev Positive.spec : Prop :=
   ∀ (l : Go2Lean.Logger) (n : Int64),
     ⦃ True ⦄ Positive l n ⦃ fun result => (result.toInt = n.toInt) ∧ (n.toInt > 0); fun _ => True ⦄
 
-/-- `func Nonzero(l *log.Logger, n int) int` (osfiles.go:296) -/
+/-- `func Nonzero(l *log.Logger, n int) int` (osfiles.go:298) -/
 def Nonzero (l : Go2Lean.Logger) (n : Int64) : GoM Int64 := do
   if n = 0 then
     let _ ← Std.loggerFatalf l (GoString.ofList [122, 101, 114, 111]) []
@@ -429,7 +429,7 @@ abbrev Nonzero.spec : Prop :=
   ∀ (l : Go2Lean.Logger) (n : Int64),
     ⦃ True ⦄ Nonzero l n ⦃ fun result => (result.toInt = n.toInt) ∧ (n.toInt > 0); fun _ => True ⦄
 
-/-- `func (c *Cache) Warm()` (osfiles.go:317) -/
+/-- `func (c *Cache) Warm()` (osfiles.go:319) -/
 def Cache.Warm (c : (Option Cache)) : GoM (Option Cache) := do
   let mut c_1 := c
   let r ← Std.onceDo ((← Ptr.get c_1).once) (fun (_ : Unit) => do
@@ -443,7 +443,7 @@ abbrev Cache.Warm.spec : Prop :=
   ∀ (c : (Option Cache)),
     ⦃ c ≠ none ⦄ Cache.Warm c ⦃ fun c' => (c' ≠ none) ∧ (((c'.getD default).n.toInt) = ((c.getD default).n.toInt)) ⦄
 
-/-- `func (c *Cache) WarmTwice()` (osfiles.go:325) -/
+/-- `func (c *Cache) WarmTwice()` (osfiles.go:327) -/
 def Cache.WarmTwice (c : (Option Cache)) : GoM (Option Cache) := do
   let mut c_1 := c
   let r ← Cache.Warm c_1

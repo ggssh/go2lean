@@ -110,4 +110,9 @@ theorem RedactUser.correct : RedactUser.spec := by
   vcgen [RedactUser] <;> simp_all [Url.redacted]
 go_spec RedactUser.correct
 
+theorem Resolve.correct : Resolve.spec := by
+  intro base ref
+  go_verify [Resolve]
+go_spec Resolve.correct
+
 end examples.urls

@@ -105,13 +105,13 @@ abbrev Stats.Total.spec : Prop :=
   ∀ (s : (Option Stats)),
     ⦃ fun _ => s ≠ none ⦄ Stats.Total s ⦃ fun (result, s') _ => ((((0 ≤ ((s'.getD default).hits.toInt)) ∧ (((s'.getD default).hits.toInt) < 1000000)) ∧ (0 ≤ ((s'.getD default).misses.toInt))) ∧ (((s'.getD default).misses.toInt) < 1000000)) → (result.toInt = (((s'.getD default).hits.toInt) + ((s'.getD default).misses.toInt))) ⦄
 
-/-- `func Report(w io.Writer, xs []int) int` (iosync.go:103) -/
-def Report (w : Go2Lean.Writer) (xs : (Slice Int64)) : GoM Int64 := do
+/-- `func Report(w io.Writer, xs []int) int` (iosync.go:104) -/
+def Report (w : Go2Lean.Writer) (xs : (Slice Int64)) : GoIO Int64 := do
   let mut n : Int64 := 0
   let n_1 := xs.len
   let mut i : Int64 := 0
   while i < n_1
-    invariant done =>
+    invariant done _w =>
       (0 ≤ i.toInt ∧ i.toInt ≤ n_1.toInt) ∧
         ((xs.size : Int) = n_1.toInt) ∧
         (n.toInt = i.toInt) ∧
@@ -120,28 +120,28 @@ def Report (w : Go2Lean.Writer) (xs : (Slice Int64)) : GoM Int64 := do
   do
     let x : Int64 := (← xs.get i)
     i := i + 1
-    let _ ← Std.fmtFprintf w (GoString.ofList [118, 97, 108, 117, 101, 32, 37, 100, 10]) [fmtArg "int" x]
+    let _ ← Std.fmtFprintfResult w (GoString.ofList [118, 97, 108, 117, 101, 32, 37, 100, 10]) [fmtArg "int" x]
     n := n + 1
   let _ ← Std.fmtFprintln w [fmtArg "string" (GoString.ofList [116, 111, 116, 97, 108]), fmtArg "int" n]
-  let _ ← Std.writerWrite w (GoString.toSlice (GoString.ofList [100, 111, 110, 101, 10]))
+  let _ ← Std.writerWriteResult w (GoString.toSlice (GoString.ofList [100, 111, 110, 101, 10]))
   return n
 
 /-- The contract of `Report`. -/
 abbrev Report.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (xs : (Slice Int64)),
-    ⦃ True ⦄ Report w xs ⦃ fun result => result.toInt = (xs.size : Int) ⦄
+    ⦃ fun _ => True ⦄ Report w xs ⦃ fun result _ => result.toInt = (xs.size : Int); fun _ => True ⦄
 
-/-- `func ReportErr(xs []int) int` (iosync.go:118) -/
-def ReportErr (xs : (Slice Int64)) : GoM Int64 := do
+/-- `func ReportErr(xs []int) int` (iosync.go:120) -/
+def ReportErr (xs : (Slice Int64)) : GoIO Int64 := do
   let _ ← Std.fmtFprint (Go2Lean.File.writer Go2Lean.File.stderr) [fmtArg "string" (GoString.ofList [114, 101, 112, 111, 114, 116, 58, 32])]
   return (← Report (Go2Lean.File.writer Go2Lean.File.stderr) xs)
 
 /-- The contract of `ReportErr`. -/
 abbrev ReportErr.spec : Prop :=
   ∀ (xs : (Slice Int64)),
-    ⦃ True ⦄ ReportErr xs ⦃ fun result => result.toInt = (xs.size : Int) ⦄
+    ⦃ fun _ => True ⦄ ReportErr xs ⦃ fun result _ => result.toInt = (xs.size : Int); fun _ => True ⦄
 
-/-- `func Show(x int) int` (iosync.go:127) -/
+/-- `func Show(x int) int` (iosync.go:129) -/
 def Show (x : Int64) : GoM Int64 := do
   let _ ← Std.fmtPrintln [fmtArg "string" (GoString.ofList [120, 32, 105, 115]), fmtArg "int" x]
   let _ ← Std.fmtPrintf (GoString.ofList [120, 43, 49, 32, 105, 115, 32, 37, 100, 10]) [fmtArg "int" (x + (1 : Int64))]
@@ -156,26 +156,26 @@ abbrev Show.spec : Prop :=
   ∀ (x : Int64),
     ⦃ x.toInt < 1000000000 ⦄ Show x ⦃ fun result => result.toInt = (x.toInt + 1) ⦄
 
-/-- `func Copy(w io.Writer, r io.Reader)` (iosync.go:140) -/
-def Copy (w : Go2Lean.Writer) (r : Go2Lean.Reader) : GoM Unit := do
-  let _ ← Std.ioCopy w r
+/-- `func Copy(w io.Writer, r io.Reader)` (iosync.go:143) -/
+def Copy (w : Go2Lean.Writer) (r : Go2Lean.Reader) : GoIO Unit := do
+  let _ ← Std.ioCopyResult w r
   pure ()
 
 /-- The contract of `Copy`. -/
 abbrev Copy.spec : Prop :=
   ∀ (w : Go2Lean.Writer) (r : Go2Lean.Reader),
-    ⦃ True ⦄ Copy w r ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Copy w r ⦃ fun _ _ => True; fun _ => True ⦄
 
-/-- `func Echo()` (iosync.go:147) -/
-def Echo : GoM Unit := do
-  let _ ← Std.ioCopy (Go2Lean.File.writer Go2Lean.File.stdout) (Go2Lean.File.reader Go2Lean.File.stdin)
+/-- `func Echo()` (iosync.go:151) -/
+def Echo : GoIO Unit := do
+  let _ ← Std.ioCopyResult (Go2Lean.File.writer Go2Lean.File.stdout) (Go2Lean.File.reader Go2Lean.File.stdin)
   pure ()
 
 /-- The contract of `Echo`. -/
 abbrev Echo.spec : Prop :=
-  ⦃ True ⦄ Echo ⦃ fun _ => True ⦄
+  ⦃ fun _ => True ⦄ Echo ⦃ fun _ _ => True; fun _ => True ⦄
 
-/-- `func ExitOn(n int) int` (iosync.go:156) -/
+/-- `func ExitOn(n int) int` (iosync.go:160) -/
 def ExitOn (n : Int64) : GoM Int64 := do
   if n = 1234567 then
     let _ ← Std.fmtFprintln (Go2Lean.File.writer Go2Lean.File.stderr) [fmtArg "string" (GoString.ofList [117, 110, 108, 117, 99, 107, 121])]
@@ -187,7 +187,7 @@ abbrev ExitOn.spec : Prop :=
   ∀ (n : Int64),
     ⦃ True ⦄ ExitOn n ⦃ fun result => result.toInt = n.toInt; fun _ => True ⦄
 
-/-- `func FatalOn(n int) int` (iosync.go:169) -/
+/-- `func FatalOn(n int) int` (iosync.go:173) -/
 def FatalOn (n : Int64) : GoM Int64 := do
   if n = 7654321 then
     let _ ← Std.logFatalf (GoString.ofList [117, 110, 108, 117, 99, 107, 121, 32, 37, 100]) [fmtArg "int" n]
@@ -198,7 +198,7 @@ abbrev FatalOn.spec : Prop :=
   ∀ (n : Int64),
     ⦃ n.toInt < 1000000000 ⦄ FatalOn n ⦃ fun result => result.toInt = (n.toInt + 1); fun _ => True ⦄
 
-/-- `func ExitCode(code int) int` (iosync.go:183) -/
+/-- `func ExitCode(code int) int` (iosync.go:187) -/
 def ExitCode (code : Int64) : GoM Int64 := do
   if code ≠ 0 then
     let _ ← Std.osExit code
@@ -209,7 +209,7 @@ abbrev ExitCode.spec : Prop :=
   ∀ (code : Int64),
     ⦃ True ⦄ ExitCode code ⦃ fun result => result.toInt = 0; fun _ => True ⦄
 
-/-- `func FatalIfNegative(n int) int` (iosync.go:195) -/
+/-- `func FatalIfNegative(n int) int` (iosync.go:199) -/
 def FatalIfNegative (n : Int64) : GoM Int64 := do
   if n < 0 then
     let _ ← Std.logFatalf (GoString.ofList [110, 101, 103, 97, 116, 105, 118, 101, 58, 32, 37, 100]) [fmtArg "int" n]
@@ -220,7 +220,7 @@ abbrev FatalIfNegative.spec : Prop :=
   ∀ (n : Int64),
     ⦃ True ⦄ FatalIfNegative n ⦃ fun result => (result.toInt ≥ 0) ∧ (result.toInt = n.toInt); fun _ => True ⦄
 
-/-- `func Getenv(key string, def string) string` (iosync.go:205) -/
+/-- `func Getenv(key string, def string) string` (iosync.go:209) -/
 def Getenv (key : GoString) («def» : GoString) : GoM GoString := do
   let v : GoString := (← Std.osGetenv key)
   if v = (default : GoString) then
@@ -232,7 +232,7 @@ abbrev Getenv.spec : Prop :=
   ∀ (key : GoString) («def» : GoString),
     ⦃ True ⦄ Getenv key «def» ⦃ fun result => ((result.size : Int) > 0) ∨ ((«def».size : Int) = 0) ⦄
 
-/-- `func Configure(w io.Writer) int` (iosync.go:218) -/
+/-- `func Configure(w io.Writer) int` (iosync.go:222) -/
 def Configure (w : Go2Lean.Writer) : GoIO Int64 := do
   let verbose : (Option Bool) := (← Std.flagBool (GoString.ofList [118, 101, 114, 98, 111, 115, 101]) false (GoString.ofList [112, 114, 105, 110, 116, 32, 109, 111, 114, 101]))
   let count : (Option Int64) := (← Std.flagInt (GoString.ofList [99, 111, 117, 110, 116]) 1 (GoString.ofList [104, 111, 119, 32, 109, 97, 110, 121]))

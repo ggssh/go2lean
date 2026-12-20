@@ -219,3 +219,18 @@ func RedactUser(name, password string, hasPassword bool) (string, string) {
 	}
 	return u.Redacted(), u.String()
 }
+
+// Resolve gives the target of a relative reference. Both URLs come from Parse.
+//
+//lean:ensures true
+func Resolve(base, ref string) string {
+	b, err := url.Parse(base)
+	if err != nil {
+		return ""
+	}
+	r, err := url.Parse(ref)
+	if err != nil {
+		return ""
+	}
+	return b.ResolveReference(r).String()
+}

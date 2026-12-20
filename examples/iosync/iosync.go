@@ -100,6 +100,7 @@ func (s *Stats) Total() int {
 // depend on the text.
 //
 //lean:ensures result == len(xs)
+//lean:may_panic
 func Report(w io.Writer, xs []int) int {
 	n := 0
 	//lean:invariant n == iterations()
@@ -115,6 +116,7 @@ func Report(w io.Writer, xs []int) int {
 // ReportErr writes the report to the standard error.
 //
 //lean:ensures result == len(xs)
+//lean:may_panic
 func ReportErr(xs []int) int {
 	fmt.Fprint(os.Stderr, "report: ")
 	return Report(os.Stderr, xs)
@@ -137,6 +139,7 @@ func Show(x int) int {
 // Copy copies r to w.
 //
 //lean:ensures true
+//lean:may_panic
 func Copy(w io.Writer, r io.Reader) {
 	io.Copy(w, r)
 }
@@ -144,6 +147,7 @@ func Copy(w io.Writer, r io.Reader) {
 // Echo copies the standard input to the standard output.
 //
 //lean:ensures true
+//lean:may_panic
 func Echo() {
 	io.Copy(os.Stdout, os.Stdin)
 }

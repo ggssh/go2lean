@@ -1272,12 +1272,12 @@ This updates the open items in sections 8.58 and 8.61. Check the open claims bef
 
 - Done. Direct calls to all four `bufio` split functions (#251, #281, #294), `flag.NewFlagSet`, read-only `FlagSet` methods and read-only `Lookup` metadata (#269, #273).
 - Done (#546). The default `bufio.Scanner` over a new `strings.NewReader` or `bytes.NewReader`, and `os.IsNotExist` of known errors. Left. A Scanner of a file, a custom `Buffer` or `Split`, a Scanner as a parameter or a field. For flags, cover registration, mutation and parsing, including `Var`, `Set` and custom `flag.Value` methods. The current lookup model exposes only presence, name, usage and default text. Recheck `urfave/cli` with `go2lean needs -all` as these land. Also cover package-level `flag.Var`, `flag.NFlag` and `flag.Usage`.
-- Also open in #139. Model per-call counts and errors for `fmt.Fprintf`, `Write` and `io.Copy`, filesystem errors and operations (coordinate with #249), logger getters, `sync.OnceFunc` and `sync.OnceValue`. Check mutex misuse across function boundaries.
+- Also open in #139. Done (#462): per-call counts and errors for `fmt.Fprintf`, `Write`, `WriteString`, `io.WriteString` and `io.Copy` on an opaque writer, with a possible panic, and the logger and flag getters. Left: `fmt.Fprint`, `fmt.Fprintln` and `log` output (no outcome model), `Logger.Writer`, and filesystem errors and operations (coordinate with #249), logger getters, `sync.OnceFunc` and `sync.OnceValue`. Check mutex misuse across function boundaries.
 
 **URLs, regular expressions and shared state (#148)**
 
 - Done. `URL.Redacted`, regexp splitting, byte matching, index searches, byte replacements and `FindAllStringSubmatch` (#192, #197, #200, #204, #207, #247). Hexadecimal escapes and capture names are supported (#258, #276).
-- Left. Coordinate `net/url` with #188 for `Values`, `Query`, `ResolveReference`, `JoinPath` and `*url.Error`. For regexp, cover flags, Unicode classes, `ReplaceAllStringFunc` and package-level `MustCompile`. POSIX classes, `Longest` (local variable) and byte results that alias the input (read-only) are done (#545).
+- Left. Coordinate `net/url` with #188 for `Values`, `Query`, `ResolveReference`, `JoinPath` and `*url.Error`. For regexp, cover flags, Unicode classes and package-level `MustCompile`. `ReplaceAllStringFunc` (a callback that writes no captured variable and reads no input), `ResolveReference` and `JoinPath` are done (#462). POSIX classes, `Longest` (local variable) and byte results that alias the input (read-only) are done (#545).
 - Also open in #148. Cover `sync.Map` fields and its `Range`, `Swap`, `CompareAndSwap` and `Clear` methods, plus `atomic.Value`, `atomic.Pointer` and pointers to atomics. Check that regenerating `lakefile.toml` preserves comments in `roots`.
 
 **Proof coverage (#189, #304, #305)**

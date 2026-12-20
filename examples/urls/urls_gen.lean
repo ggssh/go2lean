@@ -278,4 +278,23 @@ abbrev RedactUser.spec : Prop :=
   ∀ (name : GoString) (password : GoString) (hasPassword : Bool),
     ⦃ True ⦄ RedactUser name password hasPassword ⦃ fun (result0, result1) => (¬ (hasPassword = true)) → (result0 = result1) ⦄
 
+/-- `func Resolve(base string, ref string) string` (urls.go:226) -/
+def Resolve (base : GoString) (ref : GoString) : GoM GoString := do
+  let r ← Std.urlParse base
+  let b : (Option Go2Lean.URL) := r.1
+  let mut err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return (default : GoString)
+  let r_1 ← Std.urlParse ref
+  let r_2 : (Option Go2Lean.URL) := r_1.1
+  err := r_1.2
+  if err.isSome then
+    return (default : GoString)
+  return (← Std.urlString (← Ptr.get (← Std.urlResolveReference b r_2)))
+
+/-- The contract of `Resolve`. -/
+abbrev Resolve.spec : Prop :=
+  ∀ (base : GoString) (ref : GoString),
+    ⦃ True ⦄ Resolve base ref ⦃ fun _ => True ⦄
+
 end examples.urls
