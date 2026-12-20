@@ -43,6 +43,21 @@ func TestOpaqueResults(t *testing.T) {
 	if h := rep.Coverage["Std.stringsContains"]; h == nil || h.Compared != h.Reached || h.Reached == 0 {
 		t.Errorf("Std.stringsContains is exact, and every call must compare: %+v", h)
 	}
+	// The counts are a partition, and the TSV that the corpus runners sum
+	// says the same (issue #441): an unknown call is not a compared call.
+	for m, cv := range rep.Coverage {
+		if cv.Compared+cv.Unknown+cv.Differed != cv.Reached {
+			t.Errorf("%s: %+v does not add up", m, *cv)
+		}
+	}
+	var tsv bytes.Buffer
+	if err := rep.Table().WriteTSV(&tsv, "test"); err != nil {
+		t.Fatal(err)
+	}
+	back, err := ParseCoverageTSV(&tsv)
+	if err != nil || *back["Std.mathPow"] != *c || back["Std.mathPow"].Unknown == 0 {
+		t.Errorf("tsv round trip: %v, %+v", err, back["Std.mathPow"])
+	}
 	var out bytes.Buffer
 	rep.Print(&out, "opaque")
 	rep.PrintCoverage(&out)

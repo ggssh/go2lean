@@ -27,6 +27,7 @@ Usage:
   go2lean lock [flags] dir...    write contracts.lock, the contracts that check holds the code to
   go2lean needs [flags] dir...   list the library code with no model and the unsupported constructs
   go2lean run-diff [flags] dir... run the Go code and the Lean model on the same inputs
+  go2lean coverage [flags] f.tsv... add the -coverage-tsv files of run-diff, and compare with a baseline
   go2lean explore [flags] dir...  search the concurrent programs (//lean:system) for a deadlock, a panic, a data race or a false //lean:always
   go2lean refute [flags] dir.F args...  prove that the contract of F is false for the inputs
   go2lean mutate [flags] dir...  change the Go code and list the changes that the contracts do not catch
@@ -172,6 +173,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		coverage := fs.Bool("coverage", false, "run-diff: print for each model of the library the calls that reached it and the calls that compared a result with Go")
 		baseline := fs.String("coverage-baseline", "", "run-diff: a file of models that must have a compared call; fail if one has none (see -coverage-write)")
 		write := fs.String("coverage-write", "", "run-diff: write the models that have a compared call to this file")
+		tsv := fs.String("coverage-tsv", "", "run-diff: write the counts of each model (reached, compared, unknown, differed) to this TSV file, for go2lean coverage")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
 		}
@@ -196,6 +198,19 @@ func run(args []string, stdout, stderr io.Writer) int {
 			if *coverage {
 				rep.PrintCoverage(stdout)
 			}
+			if *tsv != "" {
+				f, err := os.Create(*tsv)
+				if err == nil {
+					err = rep.Table().WriteTSV(f, "go2lean run-diff -coverage-tsv "+dir)
+					if cerr := f.Close(); err == nil {
+						err = cerr
+					}
+				}
+				if err != nil {
+					fmt.Fprintf(stderr, "%s: %v\n", dir, err)
+					code = 1
+				}
+			}
 			if *write != "" {
 				if err := os.WriteFile(*write, []byte(rep.BaselineText()), 0o644); err != nil {
 					fmt.Fprintf(stderr, "%s: %v\n", dir, err)
@@ -218,6 +233,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 			}
 		}
 		return code
+	case "coverage":
+		return coverageCmd(args[1:], stdout, stderr)
 	case "refute":
 		fs := flags(stderr)
 		keep := fs.Bool("keep", false, "refute: write the theorem to <dir>/<pkg>_refute.lean")

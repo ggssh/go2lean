@@ -1,0 +1,3 @@
+# Per-model run-diff coverage of the semantics tests of goose-lang/goose, summed: model, calls that reached it, compared with Go, unknown (not compared), differed. scripts/goose-semantics.sh --update writes it; scripts/corpus-regress.sh fails if a model has fewer compared calls.
+Std.mutexLock	40	40	0	0
+Std.mutexUnlock	40	40	0	0

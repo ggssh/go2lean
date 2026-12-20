@@ -76,3 +76,28 @@ if [ -n "$unknown_regressed" ]; then
 	exit 1
 fi
 echo "$name: no regression"
+
+# Per-model coverage (issue #441): the models that compared calls with Go in
+# <dir of pass.txt>/coverage.tsv must still compare at least as many, and no
+# model may have a call that differs. A model that was exact and is opaque now
+# fails here even if every program still agrees-unknown. To accept a loss on
+# purpose, run the runner with --update and commit coverage.tsv in the PR.
+cov=$(dirname "$pass")/coverage.tsv
+now=$(dirname "$results")/coverage.tsv
+if [ -f "$cov" ]; then
+	if [ ! -s "$now" ]; then
+		echo "::error title=$name coverage::no $now: run-diff wrote no per-model coverage"
+		exit 1
+	fi
+	bin=${GO2LEAN:-$(dirname "$results")/go2lean}
+	if [ ! -x "$bin" ]; then
+		bin=$(mktemp -d)/go2lean
+		(cd "$(dirname "$0")/.." && go build -o "$bin" ./cmd/go2lean)
+	fi
+	if ! "$bin" coverage -q -baseline "$cov" "$now"; then
+		echo "::error title=$name coverage regressed::a std model compares fewer calls with Go than in $cov"
+		exit 1
+	fi
+else
+	echo "$name: no $cov yet: per-model coverage is not enforced (run the runner with --update)"
+fi

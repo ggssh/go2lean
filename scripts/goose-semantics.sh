@@ -43,7 +43,7 @@ if [ "${1:-}" = "--one" ]; then
 	base=${name%.go}
 	prog="$out/work/$base"
 	rm -rf "$prog"
-	mkdir -p "$prog" "$out/logs"
+	mkdir -p "$prog" "$out/logs" "$out/coverage"
 	cp "$src/$dir/$name" "$prog/"
 	# interfaces_complex.go uses the types of interfaces.go.
 	if [ "$name" = interfaces_complex.go ]; then
@@ -64,7 +64,7 @@ if [ "${1:-}" = "--one" ]; then
 	(cd "$prog" && go test -timeout 5m ./... > "$log.go" 2>&1) || gostatus="go gives false or fails"
 	rm -f "$prog/zz_goose_test.go"
 	status=0
-	(cd "$prog" && timeout "${GOOSE_TIMEOUT:-300}" "$go2lean" run-diff -lean "$root" . > "$log" 2>&1) || status=$?
+	(cd "$prog" && timeout "${GOOSE_TIMEOUT:-300}" "$go2lean" run-diff -lean "$root" -coverage-tsv "$out/coverage/$(basename "$name" .go).tsv" . > "$log" 2>&1) || status=$?
 	first=$(grep -m1 -v '^$' "$log" | cut -c1-200 || true)
 	if [ "$gostatus" != ok ]; then
 		printf '%s\tnot translated\t%s: %s\n' "$name" "$gostatus" "$(grep -m1 -E 'gives false|FAIL|error|\.go:' "$log.go" | cut -c1-150)"
@@ -115,6 +115,16 @@ fi
 printf '%s\n' "${names[@]}" | xargs -P "${GOOSE_JOBS:-2}" -I{} "$BASH" "$0" --one {} "$src" "$out" "$go2lean" >> "$out/results.tsv"
 sort -o "$out/results.tsv" "$out/results.tsv"
 
+# Per-model coverage, summed over the files (issue #441); see golean-corpus.sh.
+if ls "$out"/coverage/*.tsv > /dev/null 2>&1; then
+	"$go2lean" coverage -q -write "$out/coverage.tsv" -comment "Per-model run-diff coverage of the semantics tests of goose-lang/goose at ${GOOSE_COMMIT:0:8}, summed (scripts/goose-semantics.sh)." "$out"/coverage/*.tsv
+fi
+if [ -s "$out/coverage.tsv" ]; then
+	echo
+	echo "== per-model coverage (coverage.tsv; model, reached, compared, unknown, differed)"
+	grep -v '^#' "$out/coverage.tsv"
+fi
+
 echo
 echo "== goose semantics summary ($(wc -l < "$out/results.tsv") files)"
 cut -f2 "$out/results.tsv" | sort | uniq -c
@@ -127,5 +137,9 @@ if [ "$update" -eq 1 ]; then
 		awk -F'\t' '$2 == "agree" { print $1 }' "$out/results.tsv"
 	} > "$root/corpus/goose/pass.txt"
 	echo "wrote corpus/goose/pass.txt"
+	if [ -s "$out/coverage.tsv" ]; then
+		"$go2lean" coverage -q -write "$root/corpus/goose/coverage.tsv" -comment "Per-model run-diff coverage of the semantics tests of goose-lang/goose at ${GOOSE_COMMIT:0:8}, summed: model, calls that reached it, compared with Go, unknown (not compared), differed. scripts/goose-semantics.sh --update writes it; scripts/corpus-regress.sh fails if a model has fewer compared calls." "$out/coverage.tsv"
+		echo "wrote corpus/goose/coverage.tsv"
+	fi
 fi
 echo "results: $out/results.tsv"

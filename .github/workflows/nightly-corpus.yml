@@ -5,7 +5,8 @@ name: Nightly corpus
 # google/uuid. They are long, so they run every night and on request, and not
 # on a pull request. A program listed in corpus/golean/pass.txt or
 # corpus/goose/pass.txt that no longer agrees in Go and in Lean fails the job,
-# and the message lists it. The pinned commits are in the scripts.
+# and the message lists it; so does a std model that compares fewer calls with
+# Go than in the checked-in coverage.tsv beside them (issue #441). The pinned commits are in the scripts.
 on:
   schedule:
     - cron: "17 3 * * *"
@@ -65,7 +66,7 @@ jobs:
           GOOSE_OUT: ${{ runner.temp }}/goose-out
           CORPUS_WORK: ${{ runner.temp }}/corpus-work
         run: make ${{ matrix.target }}
-      - name: Fail if a program that agreed no longer does
+      - name: Fail if a program that agreed no longer does, or a model compares fewer calls
         if: ${{ matrix.pass != '' && !cancelled() }}
         env:
           RESULTS: ${{ matrix.target == 'golean-corpus' && format('{0}/golean-out/results.tsv', runner.temp) || format('{0}/goose-out/results.tsv', runner.temp) }}
@@ -78,5 +79,7 @@ jobs:
           path: |
             ${{ runner.temp }}/golean-out/results.tsv
             ${{ runner.temp }}/goose-out/results.tsv
+            ${{ runner.temp }}/golean-out/coverage.tsv
+            ${{ runner.temp }}/goose-out/coverage.tsv
           if-no-files-found: ignore
           retention-days: 14

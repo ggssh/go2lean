@@ -65,9 +65,9 @@ if [ "${1:-}" = "--one" ]; then
 		sed -i -e 's/^package main$/package prog/' -e 's/^func main()/func entry()/' "$f"
 	done
 	log="$out/logs/$(echo "$name" | tr / _).log"
-	mkdir -p "$out/logs"
+	mkdir -p "$out/logs" "$out/coverage"
 	status=0
-	(cd "$prog" && timeout "${GOLEAN_TIMEOUT:-300}" "$go2lean" run-diff -lean "$root" . > "$log" 2>&1) || status=$?
+	(cd "$prog" && timeout "${GOLEAN_TIMEOUT:-300}" "$go2lean" run-diff -lean "$root" -coverage-tsv "$out/coverage/$(echo "$name" | tr / _).tsv" . > "$log" 2>&1) || status=$?
 	first=$(grep -m1 -v '^$' "$log" | cut -c1-200 || true)
 	if [ "$status" -eq 0 ] && echo "$first" | grep -q ', 0 with different results$'; then
 		printf '%s\tagree\t%s\n' "$name" "${first#*: }"
@@ -128,6 +128,19 @@ fi
 printf '%s\n' "${names[@]}" | xargs -P "${GOLEAN_JOBS:-4}" -I{} "$BASH" "$0" --one {} "$src" "$out" "$go2lean" >> "$out/results.tsv"
 sort -o "$out/results.tsv" "$out/results.tsv"
 
+# The calls of each std model that run-diff compared with Go, that reached an
+# opaque value (not compared), or that differed, added over all the programs
+# (issue #441). scripts/corpus-regress.sh compares this file with the
+# checked-in corpus/golean/coverage.tsv.
+if ls "$out"/coverage/*.tsv > /dev/null 2>&1; then
+	"$go2lean" coverage -q -write "$out/coverage.tsv" -comment "Per-model run-diff coverage of the programs of OathTech/golean at ${GOLEAN_COMMIT:0:8}, summed (scripts/golean-corpus.sh)." "$out"/coverage/*.tsv
+fi
+if [ -s "$out/coverage.tsv" ]; then
+	echo
+	echo "== per-model coverage (coverage.tsv; model, reached, compared, unknown, differed)"
+	grep -v '^#' "$out/coverage.tsv"
+fi
+
 echo
 echo "== golean corpus summary ($(wc -l < "$out/results.tsv") programs)"
 cut -f2 "$out/results.tsv" | sort | uniq -c
@@ -155,5 +168,9 @@ if [ "$update" -eq 1 ]; then
 		awk -F'\t' '$2 == "agree-unknown" { print $1 }' "$out/results.tsv"
 	} > "$root/corpus/golean/unknown.txt"
 	echo "wrote corpus/golean/unknown.txt"
+	if [ -s "$out/coverage.tsv" ]; then
+		"$go2lean" coverage -q -write "$root/corpus/golean/coverage.tsv" -comment "Per-model run-diff coverage of the programs of OathTech/golean at ${GOLEAN_COMMIT:0:8}, summed over all the programs: model, calls that reached it, compared with Go, unknown (an opaque value: not compared), differed. scripts/golean-corpus.sh --update writes it; scripts/corpus-regress.sh fails if a model has fewer compared calls." "$out/coverage.tsv"
+		echo "wrote corpus/golean/coverage.tsv"
+	fi
 fi
 echo "results: $out/results.tsv"
