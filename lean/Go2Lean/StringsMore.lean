@@ -1311,6 +1311,11 @@ theorem parseBool_spec (s : GoString) :
     · simp_all
     · simp_all [numError, NumError.toErr]
 
+@[go_simp] theorem parseBool_invalid (s : GoString)
+    (ht : s.data.toList ∉ trueStrs) (hf : s.data.toList ∉ falseStrs) :
+    parseBool s = (false, numError "ParseBool" s .syntax 0 0) := by
+  simp [parseBool, ht, hf]
+
 /-- Go `strconv.FormatBool(b)`: "true" or "false". -/
 def formatBool (b : Bool) : GoString :=
   if b then GoString.ofList [116, 114, 117, 101] else GoString.ofList [102, 97, 108, 115, 101]
@@ -1619,6 +1624,53 @@ theorem trimLeft_not_hasPrefix (s cutset : GoString) (hc : cutset.size = 1)
 end Strings
 
 namespace Strconv
+
+/-- The unsigned core returns at most one at width one, including when
+the base comes from a prefix. -/
+private theorem parseUintCore_one_le (l : List UInt8) (base : Int64) (n : Nat)
+    (h : parseUintCore l base 1 = .ok n) : n ≤ 1 := by
+  have hbits : ¬ (bitsOf 1 < 0 ∨ 64 < bitsOf 1) := by decide
+  have hm : maxOf 1 = 1 := by decide
+  unfold parseUintCore at h
+  split at h
+  · contradiction
+  · split at h
+    · split at h
+      · have hc := parseUintBase0_cases l 1 hbits
+        rw [h] at hc
+        exact hm ▸ hc.2.2.1
+      · contradiction
+    · rename_i hb
+      have hc := parseDigits_cases base.toInt.toNat (maxOf 1) l 0 (by omega) (Nat.zero_le _)
+      split at h <;> try contradiction
+      rename_i m he
+      rw [he] at hc
+      cases h
+      exact hm ▸ hc.2.2
+
+/-- [Go 1.24.11 ParseInt](https://github.com/golang/go/blob/go1.24.11/src/strconv/atoi.go#L197-L239)
+at width one. Go runs the signed check even after unsigned overflow.
+The unsigned maximum is one, so a negative overflow gives -1 without
+an error. Unsigned positive magnitudes give zero and ErrRange. -/
+theorem parseInt_one (s : GoString) (base : Int64) :
+    parseInt s base 1 =
+      match parseUintCore (signOf s.data.toList).2 base 1 with
+      | .ok 0 => (0, none)
+      | .ok _ | .error .range =>
+        if (signOf s.data.toList).1 then (-1, none)
+        else (0, numError "ParseInt" s .range base 1)
+      | .error e => (0, numError "ParseInt" s e base 1) := by
+  unfold parseInt parseIntWith
+  split
+  · rename_i h
+    simp [h, signOf, parseUintCore]
+  · cases hc : parseUintCore (signOf s.data.toList).2 base 1 with
+    | ok n =>
+      have hn := parseUintCore_one_le _ _ _ hc
+      have : n = 0 ∨ n = 1 := by omega
+      rcases this with rfl | rfl <;> cases (signOf s.data.toList).1 <;> rfl
+    | error e =>
+      cases e <;> cases (signOf s.data.toList).1 <;> rfl
 
 /-- `strconv.ParseInt` (and `strconv.Atoi`) with a bit size B from 2 to 64
 (0 is 64), for each base: the result is from -2^(B-1) to 2^(B-1) - 1. -/
@@ -2061,11 +2113,17 @@ def stringsTrimRight (s cutset : GoString) : GoM GoString := pure (Strings.trimR
     | exact Strings.trimRight_size s cutset
     | simp [Strings.trimRight, ‹cutset.data.size = 0›]
 
-/-- Go `strconv.FormatUint(u, base)`. It panics for a base that is not from 2
-to 36, as Go does. -/
+/-- [Go 1.24.11 strconv.FormatUint](https://github.com/golang/go/blob/go1.24.11/src/strconv/itoa.go#L14-L20).
+Status: exact. -/
 def strconvFormatUint (u : UInt64) (base : GoInt) : GoM GoString :=
   if 2 ≤ base.toInt ∧ base.toInt ≤ 36 then pure (Strconv.formatUint u base)
   else throw (.panic "strconv: illegal AppendInt/FormatInt base")
+
+@[go_simp] theorem strconvFormatUint_invalid (v : UInt64) (base : GoInt)
+    (hb : ¬ (2 ≤ base.toInt ∧ base.toInt ≤ 36)) :
+    strconvFormatUint v base = .error (.panic "strconv: illegal AppendInt/FormatInt base") := by
+  simp [strconvFormatUint, hb]
+  rfl
 
 @[spec] theorem strconvFormatUint_spec (u : UInt64) (base : GoInt) :
     ⦃ 2 ≤ base.toInt ∧ base.toInt ≤ 36 ⦄ strconvFormatUint u base
@@ -2085,11 +2143,17 @@ def strconvFormatUint (u : UInt64) (base : GoInt) : GoM GoString :=
     | exact (Strconv.formatUint_spec u base ‹_›).2.2
     | strings_spec_close
 
-/-- Go `strconv.FormatInt(i, base)`. It panics for a base that is not from 2
-to 36, as Go does. -/
+/-- [Go 1.24.11 strconv.FormatInt](https://github.com/golang/go/blob/go1.24.11/src/strconv/itoa.go#L25-L31).
+Status: exact. -/
 def strconvFormatInt (i : Int64) (base : GoInt) : GoM GoString :=
   if 2 ≤ base.toInt ∧ base.toInt ≤ 36 then pure (Strconv.formatInt i base)
   else throw (.panic "strconv: illegal AppendInt/FormatInt base")
+
+@[go_simp] theorem strconvFormatInt_invalid (v : Int64) (base : GoInt)
+    (hb : ¬ (2 ≤ base.toInt ∧ base.toInt ≤ 36)) :
+    strconvFormatInt v base = .error (.panic "strconv: illegal AppendInt/FormatInt base") := by
+  simp [strconvFormatInt, hb]
+  rfl
 
 @[spec] theorem strconvFormatInt_spec (i : Int64) (base : GoInt) :
     ⦃ 2 ≤ base.toInt ∧ base.toInt ≤ 36 ⦄ strconvFormatInt i base
@@ -2111,7 +2175,8 @@ def strconvFormatInt (i : Int64) (base : GoInt) : GoM GoString :=
     | exact (Strconv.formatInt_spec i base ‹_›).2
     | strings_spec_close
 
-/-- Go `strconv.ParseBool(s)`. -/
+/-- [Go 1.24.11 strconv.ParseBool](https://github.com/golang/go/blob/go1.24.11/src/strconv/atob.go#L10-L18).
+Status: assumption for NumError text, which uses Unicode 17 quoting within size bounds. -/
 def strconvParseBool (s : GoString) : GoM (Bool × Option Err) := pure (Strconv.parseBool s)
 
 @[spec] theorem strconvParseBool_spec (s : GoString) :
@@ -2123,7 +2188,8 @@ def strconvParseBool (s : GoString) : GoM (Bool × Option Err) := pure (Strconv.
   vcgen [strconvParseBool]
   all_goals strings_spec_close
 
-/-- Go `strconv.FormatBool(b)`. -/
+/-- [Go 1.24.11 strconv.FormatBool](https://github.com/golang/go/blob/go1.24.11/src/strconv/atob.go#L21-L26).
+Status: exact. -/
 def strconvFormatBool (b : Bool) : GoM GoString := pure (Strconv.formatBool b)
 
 @[spec] theorem strconvFormatBool_spec (b : Bool) :

@@ -1,0 +1,49 @@
+# Stateful library models
+
+This audit tracks [#60](https://github.com/kitproj/go2lean/issues/60) and [#139](https://github.com/kitproj/go2lean/issues/139).
+A model in Lean can be used by a translated Go program only once the translator recognizes the call.
+See [the Go subset](subset.md) for the supported calls and [the trust assumptions](trust.md) for the limits of their proofs.
+
+## What a call can change
+
+| Area | What the model records | Limits and remaining work |
+|---|---|---|
+| `bytes.Buffer` and `strings.Builder` | [State.lean](../lean/Go2Lean/State.lean) returns the updated value with the results of each write. Buffer reads consume bytes. | A view from `Bytes` cannot be used where an alias would observe a write. Buffer capacity and `ReadFrom` remain open. |
+| Time and duration | [Time.lean](../lean/Go2Lean/Time.lean) models instants and duration arithmetic. The clock reads a fresh input. | Zone and monotonic-clock details are restricted. |
+| Floating point | [Float.lean](../lean/Go2Lean/Float.lean) models both widths and selected math operations. | A proof cannot rely on the compiled stand-in for an opaque operation. |
+| Readers and writers | [Os.lean](../lean/Go2Lean/Os.lean) handles `Read` and `ReadFull` with a fresh input and a returned buffer. `Read` can overwrite all the bytes as scratch space. | An opaque sink has no observable identity. Counts and errors of writes, formatting and copies are tracked separately in [#455](https://github.com/kitproj/go2lean/issues/455). |
+| Files and errors | [Errors.lean](../lean/Go2Lean/Errors.lean) keeps the identity of the common `io/fs` sentinels and their `os` aliases. | `os.IsNotExist` has its own unwrapping rules. Directory reads remain open. File metadata and process calls are tracked in [#249](https://github.com/kitproj/go2lean/issues/249). |
+| Buffered input | [Bufio.lean](../lean/Go2Lean/Bufio.lean) models direct split operations. | The scanner and buffered reader state machines need separate models. |
+| Flags | [FlagSet.lean](../lean/Go2Lean/FlagSet.lean) handles read-only local flag sets. [LogInputs.lean](../lean/Go2Lean/LogInputs.lean) adds the package-level count. | Mutable sets need the ownership checks below. Callbacks such as `flag.Var` and `flag.Usage` need further work. |
+| Synchronization | `sync.Once.Do` records whether the callback has run. | `OnceFunc`, `OnceValue` and mutex misuse across calls need separate work. |
+
+## Logger and flag inputs
+
+[LogInputs.lean](../lean/Go2Lean/LogInputs.lean) supplies the Lean side of `Flags`, `Prefix` and `Writer` on a non-nil logger and on the standard logger, plus `flag.NFlag` with a non-nil `flag.CommandLine`.
+Each operation consumes one tick of `World` under the input model of [#138](https://github.com/kitproj/go2lean/issues/138). This lets a setter, another alias or another goroutine change the result between calls.
+A proof cannot infer that a getter returns the value just set.
+
+- `Flags` sign-extends the signed 32-bit word used by Go 1.24.11. The prefix can be any Go string.
+- `Writer` gives an opaque output sink. The translator must reject uses that depend on its identity, nil status, dynamic type or aliasing with readable state.
+- `flag.NFlag` counts explicitly set names. Repeating a flag contributes one name. Positional arguments and unset defaults do not contribute.
+
+[The regression test](../internal/diff/loginputs_test.go) checks the sequence of seven input ticks, observed flag words at the 32-bit boundaries and a repeated command-line flag with two positional arguments. It supplies observed values directly to the model, independently of Go translator dispatch.
+
+## Library helpers awaiting translator support
+
+The helpers below do not by themselves make a Go program translate. The inventory
+counts a mapping only once the translator dispatches the relevant call. The
+conditions on inputs and observable state are part of the model.
+
+| File in `lean/Go2Lean` | Scope and prerequisites |
+|---|---|
+| [WriterResults.lean](../lean/Go2Lean/WriterResults.lean) | Opaque writer, formatting and copy results use fresh inputs. Calls may stop, return a partial count or report an error. A concrete buffer or reader needs its own state transitions. |
+| [Json.lean](../lean/Go2Lean/Json.lean) | Marshal a plain string with default HTML escaping, or unmarshal into a non-nil, uniquely owned string. Observe only whether the error is nil. Structs and custom codecs need separate dispatch. |
+| [FlagMutation.lean](../lean/Go2Lean/FlagMutation.lean) | Register distinct local destinations on a fresh `ContinueOnError` set. Parsing retains partial assignments on failure. Diagnostics must be unobservable and the caller must write back each value. |
+| [UrlValues.lean](../lean/Go2Lean/UrlValues.lean) | Query parsing, ordered values and encoding under Go 1.24.11 rules. Mutations require exclusive access to the map and nested slices. |
+| [FilepathAbs.lean](../lean/Go2Lean/FilepathAbs.lean) | On Unix an absolute path is cleaned directly. Relative paths use one working-directory input, including possible failure. |
+| [RegexpFunc.lean](../lean/Go2Lean/RegexpFunc.lean) | Callback replacement requires a total function with no observable side effects and inherits the regexp syntax and matcher limits. |
+
+The URL port also implements `(*URL).ResolveReference` and `(*URL).JoinPath`.
+The package function `url.JoinPath` has different malformed-escape behavior
+across Go versions. The method model does not establish support for that call.

@@ -253,7 +253,7 @@ abbrev All.spec : Prop :=
   ∀ (pattern_1 : GoString) (s : GoString) (n : Int64),
     ⦃ True ⦄ All pattern_1 s n ⦃ fun _ => True ⦄
 
-/-- `func Replace(pattern string, s string) string` (regexps.go:122) -/
+/-- `func Replace(pattern string, s string) string` (regexps.go:123) -/
 def Replace (pattern_1 : GoString) (s : GoString) : GoM GoString := do
   let r ← Std.regexpCompile pattern_1
   let re : (Option Go2Lean.Regexp) := r.1
@@ -265,9 +265,9 @@ def Replace (pattern_1 : GoString) (s : GoString) : GoM GoString := do
 /-- The contract of `Replace`. -/
 abbrev Replace.spec : Prop :=
   ∀ (pattern_1 : GoString) (s : GoString),
-    ⦃ True ⦄ Replace pattern_1 s ⦃ fun _ => True ⦄
+    ⦃ (s.size : Int) < 536870912 ⦄ Replace pattern_1 s ⦃ fun _ => True ⦄
 
-/-- `func ReplaceBraces(pattern string, s string) string` (regexps.go:133) -/
+/-- `func ReplaceBraces(pattern string, s string) string` (regexps.go:135) -/
 def ReplaceBraces (pattern_1 : GoString) (s : GoString) : GoM GoString := do
   let r ← Std.regexpCompile pattern_1
   let re : (Option Go2Lean.Regexp) := r.1
@@ -279,9 +279,9 @@ def ReplaceBraces (pattern_1 : GoString) (s : GoString) : GoM GoString := do
 /-- The contract of `ReplaceBraces`. -/
 abbrev ReplaceBraces.spec : Prop :=
   ∀ (pattern_1 : GoString) (s : GoString),
-    ⦃ True ⦄ ReplaceBraces pattern_1 s ⦃ fun _ => True ⦄
+    ⦃ (s.size : Int) < 536870912 ⦄ ReplaceBraces pattern_1 s ⦃ fun _ => True ⦄
 
-/-- `func ReplaceLiteral(pattern string, s string) string` (regexps.go:144) -/
+/-- `func ReplaceLiteral(pattern string, s string) string` (regexps.go:147) -/
 def ReplaceLiteral (pattern_1 : GoString) (s : GoString) : GoM GoString := do
   let r ← Std.regexpCompile pattern_1
   let re : (Option Go2Lean.Regexp) := r.1
@@ -293,9 +293,9 @@ def ReplaceLiteral (pattern_1 : GoString) (s : GoString) : GoM GoString := do
 /-- The contract of `ReplaceLiteral`. -/
 abbrev ReplaceLiteral.spec : Prop :=
   ∀ (pattern_1 : GoString) (s : GoString),
-    ⦃ True ⦄ ReplaceLiteral pattern_1 s ⦃ fun _ => True ⦄
+    ⦃ (s.size : Int) < 1073741824 ⦄ ReplaceLiteral pattern_1 s ⦃ fun _ => True ⦄
 
-/-- `func Quote(s string) string` (regexps.go:156) -/
+/-- `func Quote(s string) string` (regexps.go:159) -/
 def Quote (s : GoString) : GoM GoString := do
   return (← Std.regexpQuoteMeta s)
 
@@ -304,7 +304,7 @@ abbrev Quote.spec : Prop :=
   ∀ (s : GoString),
     ⦃ (s.size : Int) < 1000 ⦄ Quote s ⦃ fun result => (result.size : Int) ≤ (2 * (s.size : Int)) ⦄
 
-/-- `func QuotedMatches(s string) bool` (regexps.go:164) -/
+/-- `func QuotedMatches(s string) bool` (regexps.go:167) -/
 def QuotedMatches (s : GoString) : GoM Bool := do
   let r ← Std.regexpCompile (← GoString.concat (← GoString.concat (GoString.ofList [94]) (← Std.regexpQuoteMeta s)) (GoString.ofList [36]))
   let re : (Option Go2Lean.Regexp) := r.1
@@ -318,7 +318,7 @@ abbrev QuotedMatches.spec : Prop :=
   ∀ (s : GoString),
     ⦃ (s.size : Int) < 1000 ⦄ QuotedMatches s ⦃ fun _ => True ⦄
 
-/-- `func Source(pattern string) string` (regexps.go:175) -/
+/-- `func Source(pattern string) string` (regexps.go:178) -/
 def Source (pattern_1 : GoString) : GoM GoString := do
   let r ← Std.regexpCompile pattern_1
   let re : (Option Go2Lean.Regexp) := r.1
@@ -332,7 +332,7 @@ abbrev Source.spec : Prop :=
   ∀ (pattern_1 : GoString),
     ⦃ True ⦄ Source pattern_1 ⦃ fun _ => True ⦄
 
-/-- `func Version(s string) (string, string, string, bool)` (regexps.go:187) -/
+/-- `func Version(s string) (string, string, string, bool)` (regexps.go:190) -/
 def Version (s : GoString) : GoM (GoString × GoString × GoString × Bool) := do
   let re : (Option Go2Lean.Regexp) := (← Std.regexpMustCompile (GoString.ofList [94, 118, 63, 40, 92, 100, 43, 41, 92, 46, 40, 92, 100, 43, 41, 92, 46, 40, 92, 100, 43, 41, 36]))
   let m : (Slice GoString) := (← Std.regexpFindStringSubmatch re s)
@@ -345,7 +345,7 @@ abbrev Version.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ Version s ⦃ fun _ => True; fun _ => True ⦄
 
-/-- `func Named(s string) string` (regexps.go:199) -/
+/-- `func Named(s string) string` (regexps.go:203) -/
 def Named (s : GoString) : GoM GoString := do
   let r ← Std.regexpCompile (GoString.ofList [40, 63, 80, 60, 107, 101, 121, 62, 91, 97, 45, 122, 93, 43, 41, 61, 40, 63, 80, 60, 118, 97, 108, 62, 91, 48, 45, 57, 93, 42, 41])
   let re : (Option Go2Lean.Regexp) := r.1
@@ -357,9 +357,9 @@ def Named (s : GoString) : GoM GoString := do
 /-- The contract of `Named`. -/
 abbrev Named.spec : Prop :=
   ∀ (s : GoString),
-    ⦃ True ⦄ Named s ⦃ fun _ => True ⦄
+    ⦃ (s.size : Int) < 536870912 ⦄ Named s ⦃ fun _ => True ⦄
 
-/-- `func pattern(i int) string` (regexps.go:210) -/
+/-- `func pattern(i int) string` (regexps.go:214) -/
 def pattern (i : Int64) : GoM GoString := do
   if i = 0 then
     return GoString.ofList [97, 43]
@@ -406,7 +406,7 @@ abbrev pattern.spec : Prop :=
   ∀ (i : Int64),
     ⦃ True ⦄ pattern i ⦃ fun _ => True ⦄
 
-/-- `func text(j int) string` (regexps.go:257) -/
+/-- `func text(j int) string` (regexps.go:261) -/
 def text (j : Int64) : GoM GoString := do
   if j = 0 then
     return GoString.ofList [97, 98, 99, 100]
@@ -431,15 +431,15 @@ def text (j : Int64) : GoM GoString := do
 /-- The contract of `text`. -/
 abbrev text.spec : Prop :=
   ∀ (j : Int64),
-    ⦃ True ⦄ text j ⦃ fun _ => True ⦄
+    ⦃ True ⦄ text j ⦃ fun result => (result.size : Int) ≤ 10 ⦄
 
-/-- `func Battery(s string) []string` (regexps.go:285) -/
+/-- `func Battery(s string) []string` (regexps.go:290) -/
 def Battery (s : GoString) : GoM (Slice GoString) := do
   let mut out : (Slice GoString) := default
   let mut k : Int64 := 0
   while k < 308
     invariant done =>
-      (((0 ≤ k.toInt) ∧ (k.toInt ≤ 308)) ∧ ((out.size : Int) ≤ (8 * k.toInt))) ∧
+      ((((0 ≤ k.toInt) ∧ (k.toInt ≤ 308)) ∧ ((out.size : Int) ≤ (8 * k.toInt))) ∧ ((s.size : Int) < 536870912)) ∧
         (done → ¬ (k < 308))
     decreasing (308 - k.toInt).toNat
   do
@@ -470,9 +470,9 @@ def Battery (s : GoString) : GoM (Slice GoString) := do
 /-- The contract of `Battery`. -/
 abbrev Battery.spec : Prop :=
   ∀ (s : GoString),
-    ⦃ True ⦄ Battery s ⦃ fun _ => True; fun _ => True ⦄
+    ⦃ (s.size : Int) < 536870912 ⦄ Battery s ⦃ fun _ => True; fun _ => True ⦄
 
-/-- `func Octal(s string) string` (regexps.go:321) -/
+/-- `func Octal(s string) string` (regexps.go:327) -/
 def Octal (s : GoString) : GoM GoString := do
   let re : (Option Go2Lean.Regexp) := (← Std.regexpMustCompile (GoString.ofList [97, 92, 49, 50, 63, 98, 124, 91, 92, 48, 45, 92, 48, 55, 93, 43, 124, 92, 49, 48, 49]))
   return (← Std.regexpReplaceAllString re s (GoString.ofList [60, 36, 48, 62]))
@@ -480,9 +480,9 @@ def Octal (s : GoString) : GoM GoString := do
 /-- The contract of `Octal`. -/
 abbrev Octal.spec : Prop :=
   ∀ (s : GoString),
-    ⦃ True ⦄ Octal s ⦃ fun _ => True ⦄
+    ⦃ (s.size : Int) < 536870912 ⦄ Octal s ⦃ fun _ => True ⦄
 
-/-- `func SameName(s string) string` (regexps.go:330) -/
+/-- `func SameName(s string) string` (regexps.go:337) -/
 def SameName (s : GoString) : GoM GoString := do
   let re : (Option Go2Lean.Regexp) := (← Std.regexpMustCompile (GoString.ofList [40, 63, 80, 60, 110, 62, 97, 43, 41, 124, 40, 63, 80, 60, 110, 62, 98, 43, 41]))
   return (← Std.regexpReplaceAllString re s (GoString.ofList [60, 36, 123, 110, 125, 62]))
@@ -490,9 +490,9 @@ def SameName (s : GoString) : GoM GoString := do
 /-- The contract of `SameName`. -/
 abbrev SameName.spec : Prop :=
   ∀ (s : GoString),
-    ⦃ True ⦄ SameName s ⦃ fun _ => True ⦄
+    ⦃ (s.size : Int) < 536870912 ⦄ SameName s ⦃ fun _ => True ⦄
 
-/-- `func limitPattern(i int) string` (regexps.go:340) -/
+/-- `func limitPattern(i int) string` (regexps.go:347) -/
 def limitPattern (i : Int64) : GoM GoString := do
   if i = 0 then
     return GoString.ofList [40, 97, 123, 49, 48, 125, 41, 123, 49, 48, 48, 125]
@@ -549,7 +549,7 @@ abbrev limitPattern.spec : Prop :=
   ∀ (i : Int64),
     ⦃ True ⦄ limitPattern i ⦃ fun _ => True ⦄
 
-/-- `func Limits() []bool` (regexps.go:397) -/
+/-- `func Limits() []bool` (regexps.go:404) -/
 def Limits : GoM (Slice Bool) := do
   let mut out : (Slice Bool) := default
   let mut i : Int64 := 0
@@ -569,7 +569,7 @@ def Limits : GoM (Slice Bool) := do
 abbrev Limits.spec : Prop :=
   ⦃ True ⦄ Limits ⦃ fun _ => True ⦄
 
-/-- `func Split(pattern string, s string, n int) []string` (regexps.go:411) -/
+/-- `func Split(pattern string, s string, n int) []string` (regexps.go:418) -/
 def Split (pattern_1 : GoString) (s : GoString) (n : Int64) : GoM (Slice GoString) := do
   let r ← Std.regexpCompile pattern_1
   let re : (Option Go2Lean.Regexp) := r.1
@@ -583,7 +583,7 @@ abbrev Split.spec : Prop :=
   ∀ (pattern_1 : GoString) (s : GoString) (n : Int64),
     ⦃ True ⦄ Split pattern_1 s n ⦃ fun result => (n.toInt ≥ 0) → ((result.size : Int) ≤ n.toInt) ⦄
 
-/-- `func SplitEmpty(s string, n int) []string` (regexps.go:422) -/
+/-- `func SplitEmpty(s string, n int) []string` (regexps.go:429) -/
 def SplitEmpty (s : GoString) (n : Int64) : GoM (Slice GoString) := do
   return (← Std.regexpSplit (← Std.regexpMustCompile (default : GoString)) s n)
 
@@ -592,7 +592,7 @@ abbrev SplitEmpty.spec : Prop :=
   ∀ (s : GoString) (n : Int64),
     ⦃ True ⦄ SplitEmpty s n ⦃ fun _ => True ⦄
 
-/-- `func SplitZero(s string) []string` (regexps.go:429) -/
+/-- `func SplitZero(s string) []string` (regexps.go:436) -/
 def SplitZero (s : GoString) : GoM (Slice GoString) := do
   let re : (Option Go2Lean.Regexp) := default
   return (← Std.regexpSplit re s 0)
@@ -602,7 +602,7 @@ abbrev SplitZero.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ SplitZero s ⦃ fun result => (result.size : Int) = 0 ⦄
 
-/-- `func MatchBytes(pattern string, b []byte) (bool, bool)` (regexps.go:437) -/
+/-- `func MatchBytes(pattern string, b []byte) (bool, bool)` (regexps.go:444) -/
 def MatchBytes (pattern_1 : GoString) (b : (Slice UInt8)) : GoM (Bool × Bool) := do
   let r ← Std.regexpCompile pattern_1
   let re : (Option Go2Lean.Regexp) := r.1
@@ -616,7 +616,7 @@ abbrev MatchBytes.spec : Prop :=
   ∀ (pattern_1 : GoString) (b : (Slice UInt8)),
     ⦃ True ⦄ MatchBytes pattern_1 b ⦃ fun (result0, result1) => (result0 = true) ↔ (result1 = true) ⦄
 
-/-- `func IsSHA(s string) bool` (regexps.go:448) -/
+/-- `func IsSHA(s string) bool` (regexps.go:455) -/
 def IsSHA (s : GoString) : GoM Bool := do
   return (← Std.regexpMatchString (← Std.regexpMustCompile (GoString.ofList [94, 91, 48, 45, 57, 65, 45, 70, 97, 45, 102, 93, 123, 52, 48, 125, 36])) s)
 
@@ -625,7 +625,7 @@ abbrev IsSHA.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ IsSHA s ⦃ fun _ => True ⦄
 
-/-- `func IsSSH(s string) bool` (regexps.go:455) -/
+/-- `func IsSSH(s string) bool` (regexps.go:462) -/
 def IsSSH (s : GoString) : GoM Bool := do
   return (← Std.regexpMatchString (← Std.regexpMustCompile (GoString.ofList [94, 40, 115, 115, 104, 58, 47, 47, 41, 63, 40, 91, 94, 47, 58, 93, 42, 63, 41, 64, 91, 94, 64, 93, 43, 36])) s)
 
@@ -634,7 +634,7 @@ abbrev IsSSH.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ IsSSH s ⦃ fun _ => True ⦄
 
-/-- `func LiteralBytes(pattern string, src []byte, repl []byte) (string, string)` (replace.go:8) -/
+/-- `func LiteralBytes(pattern string, src []byte, repl []byte) (string, string)` (replace.go:9) -/
 def LiteralBytes (pattern_1 : GoString) (src : (Slice UInt8)) (repl : (Slice UInt8)) : GoM (GoString × GoString) := do
   let r ← Std.regexpCompile pattern_1
   let re : (Option Go2Lean.Regexp) := r.1
@@ -646,9 +646,9 @@ def LiteralBytes (pattern_1 : GoString) (src : (Slice UInt8)) (repl : (Slice UIn
 /-- The contract of `LiteralBytes`. -/
 abbrev LiteralBytes.spec : Prop :=
   ∀ (pattern_1 : GoString) (src : (Slice UInt8)) (repl : (Slice UInt8)),
-    ⦃ True ⦄ LiteralBytes pattern_1 src repl ⦃ fun (result0, result1) => result0 = result1 ⦄
+    ⦃ ((src.size : Int) < 1073741824) ∧ ((repl.size : Int) < 1073741824) ⦄ LiteralBytes pattern_1 src repl ⦃ fun (result0, result1) => result0 = result1 ⦄
 
-/-- `func ExpandBytes(pattern string, src []byte, repl []byte) (string, string)` (replace.go:19) -/
+/-- `func ExpandBytes(pattern string, src []byte, repl []byte) (string, string)` (replace.go:21) -/
 def ExpandBytes (pattern_1 : GoString) (src : (Slice UInt8)) (repl : (Slice UInt8)) : GoM (GoString × GoString) := do
   let r ← Std.regexpCompile pattern_1
   let re : (Option Go2Lean.Regexp) := r.1
@@ -660,6 +660,6 @@ def ExpandBytes (pattern_1 : GoString) (src : (Slice UInt8)) (repl : (Slice UInt
 /-- The contract of `ExpandBytes`. -/
 abbrev ExpandBytes.spec : Prop :=
   ∀ (pattern_1 : GoString) (src : (Slice UInt8)) (repl : (Slice UInt8)),
-    ⦃ True ⦄ ExpandBytes pattern_1 src repl ⦃ fun (result0, result1) => result0 = result1 ⦄
+    ⦃ ((src.size : Int) < 1048576) ∧ ((repl.size : Int) < 1048576) ⦄ ExpandBytes pattern_1 src repl ⦃ fun (result0, result1) => result0 = result1 ⦄
 
 end examples.regexps

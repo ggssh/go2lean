@@ -1,5 +1,6 @@
 /- Direct calls to the bufio split functions. The translator treats the
-returned token as a view of data, like the results of bytes.Cut. -/
+returned token as a view of data, like the results of bytes.Cut. Contracts
+describe token bytes. Slice represents nil and empty tokens identically. -/
 import Go2Lean.Bytes
 import Go2Lean.Errors
 import Go2Lean.State
@@ -13,7 +14,9 @@ namespace Go2Lean.Std
   (0 ≤ r.1.toInt ∧ r.1.toInt ≤ (data.size : Int)) ∧ r.2.2 = none
 
 /-- Go slices data[:1] unless the buffer is empty at EOF. On empty input
-before EOF the operation depends on capacity, which Slice does not track. -/
+before EOF the operation depends on capacity, which Slice does not track.
+[Go 1.24.11, src/bufio/scan.go:294–299](https://github.com/golang/go/blob/go1.24.11/src/bufio/scan.go#L294-L299).
+Status: assumption (nonempty input or EOF). -/
 def bufioScanBytes (data : Slice UInt8) (eof : Bool) : GoM (Int64 × Slice UInt8 × Option Err) :=
   if data.size = 0 then
     if eof then pure (0, default, none) else throw (.panic "slice bounds out of range")
@@ -23,9 +26,10 @@ def bufioScanBytes (data : Slice UInt8) (eof : Bool) : GoM (Int64 × Slice UInt8
 
 @[spec] theorem bufioScanBytes_spec (data : Slice UInt8) (eof : Bool) :
     ⦃ data.size ≠ 0 ∨ eof = true ⦄ bufioScanBytes data eof
-    ⦃ fun r => splitResult data r ∧ r.1.toInt = if data.size = 0 then 0 else 1 ⦄ := by
+    ⦃ fun r => splitResult data r ∧ (r.1.toInt = if data.size = 0 then 0 else 1) ∧
+        r.2.1.data.toList = data.data.toList.take 1 ⦄ := by
   vcgen [bufioScanBytes]
-  all_goals simp_all [splitResult] <;> try omega
+  all_goals simp_all [splitResult, Slice.ofList] <;> try omega
   have h : data.data.size ≠ 0 := by simpa using ‹¬ data.data = #[]›
   unfold Slice.size
   omega
@@ -42,7 +46,18 @@ def lineToken (data : Slice UInt8) (n : Nat) : Slice UInt8 :=
     unfold token
     split <;> simp [List.length_dropLast] <;> omega)
 
-/-- Go bufio.ScanLines consumes the LF, but keeps it out of the token. -/
+/-- Byte count and token of the first complete line. At EOF even a final
+unterminated line loses one trailing CR. -/
+def lineSplit (l : List UInt8) (eof : Bool) : Nat × List UInt8 :=
+  let i := l.idxOf 10
+  let token := fun line : List UInt8 => if line.getLast? == some 13 then line.dropLast else line
+  if i < l.length then (i + 1, token (l.take i))
+  else if eof then (l.length, token l)
+  else (0, [])
+
+/-- Go bufio.ScanLines consumes the LF, but keeps it out of the token.
+[Go 1.24.11, src/bufio/scan.go:342–369](https://github.com/golang/go/blob/go1.24.11/src/bufio/scan.go#L342-L369).
+Status: exact. -/
 def bufioScanLines (data : Slice UInt8) (eof : Bool) : GoM (Int64 × Slice UInt8 × Option Err) :=
   let i := data.data.toList.idxOf 10
   if i < data.size then pure (Int64.ofNat (i + 1), lineToken data i, none)
@@ -50,16 +65,17 @@ def bufioScanLines (data : Slice UInt8) (eof : Bool) : GoM (Int64 × Slice UInt8
   else pure (0, default, none)
 
 @[spec] theorem bufioScanLines_spec (data : Slice UInt8) (eof : Bool) :
-    ⦃ True ⦄ bufioScanLines data eof ⦃ splitResult data ⦄ := by
+    ⦃ True ⦄ bufioScanLines data eof ⦃ fun r => splitResult data r ∧
+        r.1.toInt = ((lineSplit data.data.toList eof).1 : Int) ∧
+        r.2.1.data.toList = (lineSplit data.data.toList eof).2 ⦄ := by
   have hs : data.size < 2 ^ 63 := data.size_lt
-  have small (n : Nat) (h : n ≤ data.size) : (Int64.ofNat n).toInt = n := by
-    simp only [Int64.toInt_ofNat', Int64.size]
-    exact Int.bmod_eq_of_le (by omega) (by omega)
-  have size_eq : data.size = data.data.size := rfl
   vcgen [bufioScanLines]
-  all_goals simp only [splitResult, Slice.toInt_len, Int64.toInt_zero, and_true] <;> try omega
-  rw [small _ (by omega)]
-  omega
+  all_goals simp_all only [splitResult, lineSplit, lineToken, Slice.ofList, Slice.size,
+    Array.length_toList, List.toList_toArray, Slice.toInt_len, Int64.toInt_zero, and_true, ↓reduceIte]
+  all_goals try rw [List.take_of_length_le (by simp)]
+  all_goals try rfl
+  all_goals try omega
+  all_goals rw [Int64.toInt_ofNat', Int64.size, Int.bmod_eq_of_le (by omega) (by omega)] <;> omega
 
 /-- A nonempty prefix that can still become a valid UTF-8 rune. Check the
 second byte before waiting, including the surrogate and scalar limits. -/
@@ -73,7 +89,19 @@ def incompleteRune (b : Array UInt8) : Bool :=
     (b.size == 1 || (0xe0 ≤ x && lo ≤ y && y ≤ hi &&
       (b.size == 2 || (0xf0 ≤ x && b.size == 3 && 0x80 ≤ z && z ≤ 0xbf))))
 
-/-- ScanRunes emits U+FFFD for a bad byte, consuming just that byte. -/
+/-- The first encoding and its input width on nonempty data or at EOF. Incomplete input
+before EOF waits. A malformed byte consumes one byte but emits three. -/
+def runeSplit (b : Array UInt8) (eof : Bool) : Nat × List UInt8 :=
+  if b.size = 0 then (0, [])
+  else if !eof && incompleteRune b then (0, [])
+  else
+    let w := (GoString.decodeAt b 0).2
+    if w = 1 ∧ 0x80 ≤ b.getD 0 0 then (1, [0xef, 0xbf, 0xbd])
+    else (w, b.toList.take w)
+
+/-- ScanRunes emits U+FFFD for a bad byte, consuming just that byte.
+[Go 1.24.11, src/bufio/scan.go:309–339](https://github.com/golang/go/blob/go1.24.11/src/bufio/scan.go#L309-L339).
+Status: exact. Empty input before EOF panics at data[0]. -/
 def bufioScanRunes (data : Slice UInt8) (eof : Bool) : GoM (Int64 × Slice UInt8 × Option Err) :=
   if data.size = 0 then
     if eof then pure (0, default, none) else throw (.panic "index out of range")
@@ -87,19 +115,25 @@ def bufioScanRunes (data : Slice UInt8) (eof : Bool) : GoM (Int64 × Slice UInt8
       simp only [List.length_take, Array.length_toList]
       omega), none)
 
+/-- Unlike ScanBytes, the index operation fails even with spare capacity. -/
+theorem bufioScanRunes_empty_before_eof (data : Slice UInt8) (h : data.size = 0) :
+    bufioScanRunes data false = throw (.panic "index out of range") := by
+  simp only [bufioScanRunes, h, ↓reduceIte, Bool.false_eq_true]
+
 @[spec] theorem bufioScanRunes_spec (data : Slice UInt8) (eof : Bool) :
     ⦃ data.size ≠ 0 ∨ eof = true ⦄ bufioScanRunes data eof
-    ⦃ fun r => splitResult data r ∧ r.1.toInt ≤ 4 ⦄ := by
+    ⦃ fun r => splitResult data r ∧ r.1.toInt ≤ 4 ∧
+        r.1.toInt = ((runeSplit data.data eof).1 : Int) ∧
+        r.2.1.data.toList = (runeSplit data.data eof).2 ⦄ := by
   have size_eq : data.size = data.data.size := rfl
   have width (h : data.size ≠ 0) := GoString.decodeAt_width data.data 0 (by omega)
   vcgen [bufioScanRunes]
-  all_goals try simp only [splitResult, Slice.size, Int64.toInt_zero, Int64.toInt_one, and_true]
+  all_goals simp_all only [splitResult, runeSplit, Slice.size, Slice.ofList, List.toList_toArray,
+    Int64.toInt_zero, Int64.toInt_one, and_true, ↓reduceIte, not_false_eq_true, true_implies,
+    not_true_eq_false, false_or, Bool.false_eq_true]
+  all_goals try rfl
   all_goals try omega
-  all_goals try solve | simp_all
-  all_goals
-    have hw := width (by omega)
-    rw [Int64.toInt_ofNat', Int64.size, Int.bmod_eq_of_le (by omega) (by omega)]
-    omega
+  all_goals rw [Int64.toInt_ofNat', Int64.size, Int.bmod_eq_of_le (by omega) (by omega)] <;> omega
 
 /-- The word length and advance relative to the first non-space byte.
 A whitespace encoding cannot start inside a multibyte UTF-8 rune. -/
@@ -150,6 +184,9 @@ theorem wordSplit_bounds (l : List UInt8) (eof : Bool) :
     omega
   · split <;> simp <;> omega
 
+/-- ScanWords skips leading spaces and consumes one delimiter after a word.
+[Go 1.24.11, src/bufio/scan.go:374–424](https://github.com/golang/go/blob/go1.24.11/src/bufio/scan.go#L374-L424).
+Status: exact. -/
 def bufioScanWords (data : Slice UInt8) (eof : Bool) : GoM (Int64 × Slice UInt8 × Option Err) :=
   let pair := wordSplit data.data.toList eof
   pure (Int64.ofNat pair.1, Slice.ofList pair.2 (by
@@ -161,7 +198,9 @@ def bufioScanWords (data : Slice UInt8) (eof : Bool) : GoM (Int64 × Slice UInt8
 
 @[spec] theorem bufioScanWords_spec (data : Slice UInt8) (eof : Bool) :
     ⦃ True ⦄ bufioScanWords data eof
-    ⦃ fun r => splitResult data r ∧ (r.2.1.size : Int) ≤ r.1.toInt ⦄ := by
+    ⦃ fun r => splitResult data r ∧ (r.2.1.size : Int) ≤ r.1.toInt ∧
+        r.1.toInt = ((wordSplit data.data.toList eof).1 : Int) ∧
+        r.2.1.data.toList = (wordSplit data.data.toList eof).2 ⦄ := by
   have h := wordSplit_bounds data.data.toList eof
   rw [Array.length_toList] at h
   have hs := data.size_lt

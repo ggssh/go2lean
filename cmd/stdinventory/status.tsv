@@ -1,0 +1,745 @@
+# Go declaration	registration	fidelity	Lean file:symbol	scope or evidence
+bufio.ScanBytes	modelled	assumption	Bufio.lean:bufioScanBytes	Requires data or EOF because the slice model drops spare capacity
+bufio.ScanLines	modelled	exact	Bufio.lean:bufioScanLines	LF and final-line splitting with one trailing CR removed
+bufio.ScanRunes	modelled	exact	Bufio.lean:bufioScanRunes	UTF-8 split with incomplete input deferred until EOF
+bufio.ScanWords	modelled	exact	Bufio.lean:bufioScanWords	Unicode whitespace boundaries and incomplete final words
+bytes.Buffer	modelled	assumption	State.lean:Buffer	Owned unread bytes and read history, no observable capacity or aliasing
+bytes.Buffer.Bytes	modelled	assumption	State.lean:bufferBytes	Copies the unread view, requires unobservable aliasing
+bytes.Buffer.Grow	havoc	havoc	State.lean:bufferGrow	Opaque movement decision affects later UnreadByte
+bytes.Buffer.Len	modelled	exact	State.lean:bufferLen	Number of unread bytes
+bytes.Buffer.Next	modelled	assumption	State.lean:bufferNext	Copies the unread view, requires unobservable aliasing
+bytes.Buffer.Read	modelled	exact	State.lean:bufferRead	Copies the available prefix and advances the buffer
+bytes.Buffer.ReadByte	modelled	exact	State.lean:bufferReadByte	Consumes one byte or returns EOF
+bytes.Buffer.ReadBytes	modelled	exact	State.lean:bufferReadBytes	Consumes through the delimiter or returns the remainder with EOF
+bytes.Buffer.ReadRune	modelled	exact	State.lean:bufferReadRune	Consumes one UTF-8 rune with its byte width or EOF
+bytes.Buffer.ReadString	modelled	exact	State.lean:bufferReadString	Consumes through the delimiter or returns the remainder with EOF
+bytes.Buffer.Reset	modelled	exact	State.lean:bufferReset	Clears contents and read history
+bytes.Buffer.String	modelled	exact	State.lean:bufferString	Unread bytes converted to a string
+bytes.Buffer.Truncate	modelled	exact	State.lean:bufferTruncate	Retains the requested unread prefix with bounds checks
+bytes.Buffer.UnreadByte	modelled	exact	State.lean:bufferUnreadByte	Checks last read and restores the modeled byte or rune history
+bytes.Buffer.UnreadRune	modelled	exact	State.lean:bufferUnreadRune	Checks last read and restores the modeled byte or rune history
+bytes.Buffer.Write	modelled	assumption	State.lean:bufferWrite	Appends input bytes under the model size limit, excluding allocation failure
+bytes.Buffer.WriteByte	modelled	assumption	State.lean:bufferWriteByte	Appends one byte under the model size limit, excluding allocation failure
+bytes.Buffer.WriteRune	modelled	assumption	State.lean:bufferWriteRune	Appends UTF-8 bytes under the model size limit, excluding allocation failure
+bytes.Buffer.WriteString	modelled	assumption	State.lean:bufferWriteString	Appends string bytes under the model size limit, excluding allocation failure
+bytes.Buffer.WriteTo	havoc	havoc	State.lean:bufferWriteTo	External writer supplies count and error at a fresh input tick
+bytes.Clone	modelled	exact	Runes.lean:bytesClone	Within model preconditions
+bytes.Compare	modelled	exact	Bytes.lean:bytesCompare	Within model preconditions
+bytes.Contains	modelled	exact	Bytes.lean:bytesContains	Within model preconditions
+bytes.ContainsAny	modelled	exact	Runes.lean:bytesContainsAny	Within model preconditions
+bytes.ContainsFunc	modelled	exact	Runes.lean:bytesContainsFunc	Existence on decoded runes for a total pure predicate
+bytes.ContainsRune	modelled	exact	Runes.lean:bytesContainsRune	Within model preconditions
+bytes.Count	modelled	exact	Bytes.lean:bytesCount	Within model preconditions
+bytes.Cut	modelled	exact	Runes.lean:bytesCut	Within model preconditions
+bytes.CutPrefix	modelled	exact	Runes.lean:bytesCutPrefix	Within model preconditions
+bytes.CutSuffix	modelled	exact	Runes.lean:bytesCutSuffix	Within model preconditions
+bytes.Equal	modelled	exact	Bytes.lean:bytesEqual	Within model preconditions
+bytes.EqualFold	modelled	assumption	Bytes.lean:bytesEqualFold	Unicode 17 simple fold orbits differ from Go 1.24.11
+bytes.Fields	modelled	exact	Bytes.lean:bytesFields	Nonempty runs between Unicode white space runes, preserving original bytes, under slice sharing restrictions
+bytes.FieldsFunc	modelled	exact	Runes.lean:bytesFieldsFunc	Nonempty runs between separators for a total pure rune predicate, under slice sharing restrictions
+bytes.HasPrefix	modelled	exact	Bytes.lean:bytesHasPrefix	Within model preconditions
+bytes.HasSuffix	modelled	exact	Bytes.lean:bytesHasSuffix	Within model preconditions
+bytes.Index	modelled	exact	Bytes.lean:bytesIndex	Within model preconditions
+bytes.IndexAny	modelled	exact	Runes.lean:bytesIndexAny	Within model preconditions
+bytes.IndexByte	modelled	exact	Bytes.lean:bytesIndexByte	Within model preconditions
+bytes.IndexFunc	modelled	exact	Runes.lean:bytesIndexFunc	First matching byte offset for a total pure rune predicate or -1
+bytes.IndexRune	modelled	exact	Runes.lean:bytesIndexRune	Within model preconditions
+bytes.Join	modelled	exact	Bytes.lean:bytesJoin	Within model preconditions
+bytes.LastIndex	modelled	exact	Bytes.lean:bytesLastIndex	Within model preconditions
+bytes.LastIndexAny	modelled	exact	Runes.lean:bytesLastIndexAny	Within model preconditions
+bytes.LastIndexByte	modelled	exact	Runes.lean:bytesLastIndexByte	Within model preconditions
+bytes.LastIndexFunc	modelled	exact	Runes.lean:bytesLastIndexFunc	Last matching byte offset for a total pure rune predicate or -1
+bytes.Map	modelled	exact	Runes.lean:bytesMap	Total pure callback, negative results dropped, invalid runes become U+FFFD, 4*len fits int
+bytes.NewBuffer	modelled	assumption	State.lean:bytesNewBuffer	Requires input storage with no observable alias after construction
+bytes.NewBufferString	modelled	exact	State.lean:bytesNewBufferString	Initial unread data is the supplied string
+bytes.NewReader	modelled	assumption	State.lean:bytesNewReader	Requires input storage with no observable alias after construction
+bytes.Reader	modelled	exact	State.lean:StrReader	Read position and previous rune retained for supported methods
+bytes.Reader.Len	modelled	exact	State.lean:strReaderLen	Remaining length, zero past the end
+bytes.Reader.Read	modelled	exact	State.lean:strReaderRead	Copies bytes and advances the cursor
+bytes.Reader.ReadAt	modelled	assumption	State.lean:strReaderReadAt	Requires correct receiver tag for negative-offset error text (#534)
+bytes.Reader.ReadByte	modelled	exact	State.lean:strReaderReadByte	Advances one byte or returns EOF
+bytes.Reader.ReadRune	modelled	exact	State.lean:strReaderReadRune	Decodes UTF-8 and records the rune start
+bytes.Reader.Reset	modelled	exact	State.lean:strReaderReset	Replaces input and clears read history
+bytes.Reader.Seek	modelled	exact	State.lean:strReaderSeek	Signed offset from start, current position or end with error checks
+bytes.Reader.Size	modelled	exact	State.lean:strReaderSize	Original byte length independent of the cursor
+bytes.Reader.UnreadByte	modelled	exact	State.lean:strReaderUnreadByte	Moves back one byte unless already at the start
+bytes.Reader.UnreadRune	modelled	exact	State.lean:strReaderUnreadRune	Restores the previous rune position after ReadRune
+bytes.Reader.WriteTo	havoc	havoc	State.lean:strReaderWriteTo	External writer supplies count and error at a fresh input tick
+bytes.Repeat	modelled	exact	Bytes.lean:bytesRepeat	Nonnegative count with len*count fitting int
+bytes.Replace	modelled	exact	Runes.lean:bytesReplace	Nonoverlapping replacements up to n, negative n means all, within size bounds
+bytes.ReplaceAll	modelled	exact	Runes.lean:bytesReplaceAll	All nonoverlapping matches, empty old inserts at rune boundaries, within size bounds
+bytes.Runes	modelled	exact	Runes.lean:bytesRunes	UTF-8 decoding with one U+FFFD per invalid byte
+bytes.Split	modelled	exact	Bytes.lean:bytesSplit	Within model preconditions
+bytes.SplitAfter	modelled	exact	Runes.lean:bytesSplitAfter	Split retaining separators, empty separator uses rune boundaries, len+1 fits int, under slice sharing restrictions
+bytes.SplitAfterN	modelled	exact	Runes.lean:bytesSplitAfterN	Split retaining separators, empty separator uses rune boundaries, len+1 fits int, n=0 models zero length only, under slice sharing restrictions
+bytes.SplitN	modelled	exact	Runes.lean:bytesSplitN	Split dropping separators, empty separator uses rune boundaries, len+1 fits int, n=0 models zero length only, under slice sharing restrictions
+bytes.ToLower	modelled	assumption	Bytes.lean:bytesToLower	Unicode 17 case mappings within output size bounds differ from Go 1.24.11
+bytes.ToUpper	modelled	assumption	Bytes.lean:bytesToUpper	Unicode 17 case mappings within output size bounds differ from Go 1.24.11
+bytes.ToValidUTF8	modelled	exact	Runes.lean:bytesToValidUTF8	One replacement per invalid byte run within allocation and result size bounds
+bytes.Trim	modelled	exact	Bytes.lean:bytesTrim	Trim both ends by decoded rune cutset, preserving remaining bytes, under slice sharing restrictions
+bytes.TrimFunc	modelled	exact	Runes.lean:bytesTrimFunc	Trim both ends by total pure rune predicate, preserving remaining bytes, under slice sharing restrictions
+bytes.TrimLeft	modelled	exact	Bytes.lean:bytesTrimLeft	Trim left by decoded rune cutset, preserving remaining bytes, under slice sharing restrictions
+bytes.TrimLeftFunc	modelled	exact	Runes.lean:bytesTrimLeftFunc	Trim left by total pure rune predicate, preserving remaining bytes, under slice sharing restrictions
+bytes.TrimPrefix	modelled	exact	Bytes.lean:bytesTrimPrefix	Within model preconditions
+bytes.TrimRight	modelled	exact	Bytes.lean:bytesTrimRight	Trim right by decoded rune cutset, preserving remaining bytes, under slice sharing restrictions
+bytes.TrimRightFunc	modelled	exact	Runes.lean:bytesTrimRightFunc	Trim right by total pure rune predicate, preserving remaining bytes, under slice sharing restrictions
+bytes.TrimSpace	modelled	exact	Bytes.lean:bytesTrimSpace	Within model preconditions
+bytes.TrimSuffix	modelled	exact	Bytes.lean:bytesTrimSuffix	Within model preconditions
+cmp.Compare	modelled	exact	Slices.lean:cmpCompare	Ordered or zero-comparable types accepted by the translator
+cmp.Less	modelled	exact	SlicesOrd.lean:cmpLess	Ordered or zero-comparable types accepted by the translator
+cmp.Or	modelled	exact	Slices.lean:cmpOr	Ordered or zero-comparable types accepted by the translator
+encoding/binary.bigEndian.AppendUint16	modelled	exact	Binary.lean:binaryBigAppendUint16	Big-endian 16-bit append in slice value model
+encoding/binary.bigEndian.AppendUint32	modelled	exact	Binary.lean:binaryBigAppendUint32	Big-endian 32-bit append in slice value model
+encoding/binary.bigEndian.AppendUint64	modelled	exact	Binary.lean:binaryBigAppendUint64	Big-endian 64-bit append in slice value model
+encoding/binary.bigEndian.PutUint16	modelled	exact	Binary.lean:binaryBigPutUint16	Big-endian 16-bit prefix write, short destination panics
+encoding/binary.bigEndian.PutUint32	modelled	exact	Binary.lean:binaryBigPutUint32	Big-endian 32-bit prefix write, short destination panics
+encoding/binary.bigEndian.PutUint64	modelled	exact	Binary.lean:binaryBigPutUint64	Big-endian 64-bit prefix write, short destination panics
+encoding/binary.bigEndian.Uint16	modelled	exact	Binary.lean:binaryBigUint16	Big-endian 16-bit prefix read, short input panics
+encoding/binary.bigEndian.Uint32	modelled	exact	Binary.lean:binaryBigUint32	Big-endian 32-bit prefix read, short input panics
+encoding/binary.bigEndian.Uint64	modelled	exact	Binary.lean:binaryBigUint64	Big-endian 64-bit prefix read, short input panics
+encoding/binary.littleEndian.AppendUint16	modelled	exact	Binary.lean:binaryLittleAppendUint16	Little-endian 16-bit append in slice value model
+encoding/binary.littleEndian.AppendUint32	modelled	exact	Binary.lean:binaryLittleAppendUint32	Little-endian 32-bit append in slice value model
+encoding/binary.littleEndian.AppendUint64	modelled	exact	Binary.lean:binaryLittleAppendUint64	Little-endian 64-bit append in slice value model
+encoding/binary.littleEndian.PutUint16	modelled	exact	Binary.lean:binaryLittlePutUint16	Little-endian 16-bit prefix write, short destination panics
+encoding/binary.littleEndian.PutUint32	modelled	exact	Binary.lean:binaryLittlePutUint32	Little-endian 32-bit prefix write, short destination panics
+encoding/binary.littleEndian.PutUint64	modelled	exact	Binary.lean:binaryLittlePutUint64	Little-endian 64-bit prefix write, short destination panics
+encoding/binary.littleEndian.Uint16	modelled	exact	Binary.lean:binaryLittleUint16	Little-endian 16-bit prefix read, short input panics
+encoding/binary.littleEndian.Uint32	modelled	exact	Binary.lean:binaryLittleUint32	Little-endian 32-bit prefix read, short input panics
+encoding/binary.littleEndian.Uint64	modelled	exact	Binary.lean:binaryLittleUint64	Little-endian 64-bit prefix read, short input panics
+encoding/hex.Decode	modelled	exact	Hex.lean:hexDecode	Writes decoded prefix before ErrLength or InvalidByteError, assumes disjoint slices
+encoding/hex.DecodeString	modelled	exact	Hex.lean:hexDecodeString	Returns decoded prefix and first invalid byte or odd-length error
+encoding/hex.DecodedLen	modelled	exact	Hex.lean:hexDecodedLen	Signed 64-bit division by two toward zero
+encoding/hex.Encode	modelled	exact	Hex.lean:hexEncode	Lowercase byte pairs in disjoint destination, short buffer panics
+encoding/hex.EncodeToString	modelled	exact	Hex.lean:hexEncodeToString	Two lowercase hex digits per byte within string size limit
+encoding/hex.EncodedLen	modelled	exact	Hex.lean:hexEncodedLen	Signed 64-bit multiplication by two with wraparound
+encoding/hex.ErrLength	modelled	exact	Hex.lean:hexErrLength	Named odd-length sentinel with Go error text
+encoding/json.Marshal	not yet	unreviewed	Json.lean:jsonMarshalString	Library helper only, dispatch pending (#475)
+encoding/json.Unmarshal	not yet	unreviewed	Json.lean:jsonUnmarshalString	Library helper only, dispatch pending (#475)
+errors.As	modelled	exact	Errors.lean:errorsAsF	Supported error targets and wrappers without custom matching methods
+errors.Is	modelled	exact	Errors.lean:errorsIs	Supported error targets and wrappers without custom matching methods
+errors.New	modelled	exact	Str.lean:errorsNew	Non-nil error with given message, fresh identity outside supported comparisons
+errors.Unwrap	modelled	exact	Errors.lean:errorsUnwrap	Supported error targets and wrappers without custom matching methods
+flag.Arg	havoc	havoc	Os.lean:flagArg	Derived from an opaque positional argument list fixed for the run
+flag.Args	havoc	havoc	Os.lean:flagArgs	Derived from an opaque positional argument list fixed for the run
+flag.Bool	havoc	havoc	Sys.lean:flagBool	Requires fresh registration and successful parsing, opaque value by name (#527)
+flag.BoolVar	havoc	havoc	Os.lean:flagBoolVar	Requires fresh registration and successful parsing, opaque value by name (#527)
+flag.Duration	havoc	havoc	Os.lean:flagDuration	Requires fresh registration and successful parsing, opaque value by name (#527)
+flag.DurationVar	havoc	havoc	Os.lean:flagDurationVar	Requires fresh registration and successful parsing, opaque value by name (#527)
+flag.FlagSet	modelled	assumption	FlagSet.lean:FlagSet	Read-only snapshot without callback or parser state
+flag.FlagSet.Arg	modelled	exact	FlagSet.lean:flagSetArg	Positional lookup with empty string outside bounds
+flag.FlagSet.Args	modelled	exact	FlagSet.lean:flagSetArgs	Read-only positional arguments
+flag.FlagSet.BoolVar	not yet	unreviewed	FlagMutation.lean:register	Library helper only, dispatch pending (#475)
+flag.FlagSet.IntVar	not yet	unreviewed	FlagMutation.lean:register	Library helper only, dispatch pending (#475)
+flag.FlagSet.Lookup	modelled	exact	FlagSet.lean:flagSetLookup	Registered names and read-only metadata, excluding Value
+flag.FlagSet.NArg	modelled	exact	FlagSet.lean:flagSetNArg	Number of positional arguments
+flag.FlagSet.NFlag	modelled	exact	FlagSet.lean:flagSetNFlag	Count of explicitly set names
+flag.FlagSet.Name	modelled	exact	FlagSet.lean:flagSetName	Stored flag set name
+flag.FlagSet.Parse	not yet	unreviewed	FlagMutation.lean:parse	Library helper only, dispatch pending (#475)
+flag.FlagSet.Parsed	modelled	exact	FlagSet.lean:flagSetParsed	Stored parse status
+flag.FlagSet.StringVar	not yet	unreviewed	FlagMutation.lean:register	Library helper only, dispatch pending (#475)
+flag.Int	havoc	havoc	Sys.lean:flagInt	Requires fresh registration and successful parsing, opaque value by name (#527)
+flag.IntVar	havoc	havoc	Os.lean:flagIntVar	Requires fresh registration and successful parsing, opaque value by name (#527)
+flag.NArg	havoc	havoc	Os.lean:flagNArg	Derived from an opaque positional argument list fixed for the run
+flag.NFlag	not yet	unreviewed	LogInputs.lean:flagNFlag	Library helper only, dispatch pending (#462)
+flag.NewFlagSet	modelled	exact	FlagSet.lean:flagNewFlagSet	Empty unparsed set with the given name for supported policies
+flag.Parse	modelled	assumption	Sys.lean:flagParse	Parsing effects and exits omitted, values supplied as inputs
+flag.String	havoc	havoc	Sys.lean:flagString	Requires fresh registration and successful parsing, opaque value by name (#527)
+flag.StringVar	havoc	havoc	Os.lean:flagStringVar	Requires fresh registration and successful parsing, opaque value by name (#527)
+fmt.Errorf	havoc	havoc	Strings.lean:errorf	Exact known representable formats via errorfText, opaque text otherwise including %w
+fmt.Fprint	modelled	assumption	Sys.lean:fmtFprint	Output effects ignored for external sinks
+fmt.Fprintf	modelled	assumption	Sys.lean:fmtFprintf	Output effects ignored for external sinks
+fmt.Fprintln	modelled	assumption	Sys.lean:fmtFprintln	Output effects ignored for external sinks
+fmt.Print	modelled	assumption	Sys.lean:fmtPrint	Output effects ignored for external sinks
+fmt.Printf	modelled	assumption	Sys.lean:fmtPrintf	Output effects ignored for external sinks
+fmt.Println	modelled	assumption	Sys.lean:fmtPrintln	Output effects ignored for external sinks
+fmt.Sprint	havoc	havoc	Strings.lean:fmtSprint	Opaque for unsupported formats or values
+fmt.Sprintf	havoc	havoc	Strings.lean:fmtSprintf	Opaque for unsupported formats or values
+fmt.Sprintln	not yet	unreviewed	Strings.lean:sprintlnText	Lean helper only, no translator dispatch
+io.Copy	modelled	assumption	Sys.lean:ioCopy	Statement form only, output ignored
+io.EOF	modelled	exact	Errors.lean:eof	Package sentinel identity for the supported error tree
+io.ErrClosedPipe	modelled	exact	Errors.lean:errClosedPipe	Package sentinel identity for the supported error tree
+io.ErrNoProgress	modelled	exact	Errors.lean:errNoProgress	Package sentinel identity for the supported error tree
+io.ErrShortBuffer	modelled	exact	Errors.lean:errShortBuffer	Package sentinel identity for the supported error tree
+io.ErrShortWrite	modelled	exact	Errors.lean:errShortWrite	Package sentinel identity for the supported error tree
+io.ErrUnexpectedEOF	modelled	exact	Errors.lean:errUnexpectedEOF	Package sentinel identity for the supported error tree
+io.ReadAll	havoc	havoc	Os.lean:ioReadAll	External input
+io.ReadFull	havoc	havoc	Os.lean:readerReadFull	External input
+io.Reader	havoc	havoc	Sys.lean:Reader	Opaque source, each read supplies a fresh input
+io.Reader.Read	havoc	havoc	Os.lean:readerRead	External input
+io.StringWriter.WriteString	modelled	assumption	Os.lean:writerWriteString	Statement form only, output ignored
+io.WriteString	modelled	assumption	Os.lean:writerWriteString	Statement form only, output ignored
+io.Writer	modelled	assumption	Sys.lean:Writer	Sink identity and observable output omitted
+io.Writer.Write	modelled	assumption	Sys.lean:writerWrite	Statement form only, output ignored
+io/fs.ErrClosed	modelled	exact	Errors.lean:errClosed	Package sentinel identity for the supported error tree
+io/fs.ErrExist	modelled	exact	Errors.lean:errExist	Package sentinel identity for the supported error tree
+io/fs.ErrInvalid	modelled	exact	Errors.lean:errInvalid	Package sentinel identity for the supported error tree
+io/fs.ErrNotExist	modelled	exact	Errors.lean:errNotExist	Package sentinel identity for the supported error tree
+io/fs.ErrPermission	modelled	exact	Errors.lean:errPermission	Package sentinel identity for the supported error tree
+io/fs.FileInfo	havoc	havoc	Os.lean:FileInfo	Stat snapshot of presence, name, size and directory status
+io/fs.FileInfo.IsDir	havoc	havoc	Os.lean:fileInfoIsDir	External input
+io/fs.FileInfo.Name	havoc	havoc	Os.lean:fileInfoName	External input
+io/fs.FileInfo.Size	havoc	havoc	Os.lean:fileInfoSize	External input
+log.Default	modelled	assumption	Os.lean:logDefault	Non-nil logger handle without identity or mutable output settings
+log.Fatal	modelled	assumption	Sys.lean:logFatal	External output effects ignored
+log.Fatalf	modelled	assumption	Sys.lean:logFatalf	External output effects ignored
+log.Fatalln	modelled	assumption	Sys.lean:logFatalln	External output effects ignored
+log.Flags	not yet	unreviewed	LogInputs.lean:logFlags	Library helper only, dispatch pending (#462)
+log.Logger	modelled	assumption	Os.lean:Logger	Non-nil logger handle without identity or mutable output settings
+log.Logger.Fatal	modelled	assumption	Os.lean:loggerFatal	External output effects ignored
+log.Logger.Fatalf	modelled	assumption	Os.lean:loggerFatalf	External output effects ignored
+log.Logger.Fatalln	modelled	assumption	Os.lean:loggerFatalln	External output effects ignored
+log.Logger.Flags	not yet	unreviewed	LogInputs.lean:loggerFlags	Library helper only, dispatch pending (#462)
+log.Logger.Panic	modelled	assumption	Os.lean:loggerPanic	External output effects ignored
+log.Logger.Panicf	modelled	assumption	Os.lean:loggerPanicf	External output effects ignored
+log.Logger.Panicln	modelled	assumption	Os.lean:loggerPanicln	External output effects ignored
+log.Logger.Prefix	not yet	unreviewed	LogInputs.lean:loggerPrefix	Library helper only, dispatch pending (#462)
+log.Logger.Print	modelled	assumption	Os.lean:loggerPrint	External output effects ignored
+log.Logger.Printf	modelled	assumption	Os.lean:loggerPrintf	External output effects ignored
+log.Logger.Println	modelled	assumption	Os.lean:loggerPrintln	External output effects ignored
+log.Logger.SetFlags	modelled	assumption	Os.lean:loggerSetFlags	External output effects ignored
+log.Logger.SetOutput	modelled	assumption	Os.lean:loggerSetOutput	External output effects ignored
+log.Logger.SetPrefix	modelled	assumption	Os.lean:loggerSetPrefix	External output effects ignored
+log.Logger.Writer	not yet	unreviewed	LogInputs.lean:loggerWriter	Library helper only, dispatch pending (#462)
+log.New	modelled	assumption	Os.lean:logNew	Non-nil logger handle without identity or mutable output settings
+log.Panic	modelled	assumption	Os.lean:logPanic	External output effects ignored
+log.Panicf	modelled	assumption	Os.lean:logPanicf	External output effects ignored
+log.Panicln	modelled	assumption	Os.lean:logPanicln	External output effects ignored
+log.Prefix	not yet	unreviewed	LogInputs.lean:logPrefix	Library helper only, dispatch pending (#462)
+log.Print	modelled	assumption	Sys.lean:logPrint	External output effects ignored
+log.Printf	modelled	assumption	Sys.lean:logPrintf	External output effects ignored
+log.Println	modelled	assumption	Sys.lean:logPrintln	External output effects ignored
+log.SetFlags	modelled	assumption	Os.lean:logSetFlags	External output effects ignored
+log.SetOutput	modelled	assumption	Os.lean:logSetOutput	External output effects ignored
+log.SetPrefix	modelled	assumption	Os.lean:logSetPrefix	External output effects ignored
+log.Writer	not yet	unreviewed	LogInputs.lean:logWriter	Library helper only, dispatch pending (#462)
+maps.Clone	modelled	assumption	Slices.lean:mapsClone	Requires value keys and no observable sharing of nested references after shallow copies
+maps.Copy	modelled	assumption	Slices.lean:mapsCopy	Requires value keys and no observable sharing of nested references after shallow copies
+maps.DeleteFunc	modelled	assumption	MapsFunc.lean:mapsDeleteFunc	Requires a total callback independent of the chosen map traversal order
+maps.Equal	modelled	assumption	MapsFunc.lean:mapsEqual	Requires value equality to agree with Go, excludes untracked pointer identity (#517)
+maps.EqualFunc	modelled	assumption	MapsFunc.lean:mapsEqualFunc	Requires a total callback independent of the chosen map traversal order
+math.Abs	modelled	assumption	Float.lean:mathAbs	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Acos	havoc	havoc	Float.lean:mathAcos	Opaque result
+math.Acosh	havoc	havoc	Float.lean:mathAcosh	Opaque result
+math.Asin	havoc	havoc	Float.lean:mathAsin	Opaque result
+math.Asinh	havoc	havoc	Float.lean:mathAsinh	Opaque result
+math.Atan	havoc	havoc	Float.lean:mathAtan	Opaque result
+math.Atan2	havoc	havoc	Float.lean:mathAtan2	Opaque result
+math.Atanh	havoc	havoc	Float.lean:mathAtanh	Opaque result
+math.Cbrt	havoc	havoc	Float.lean:mathCbrt	Opaque result
+math.Ceil	modelled	assumption	Float.lean:mathCeil	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Copysign	havoc	havoc	Float.lean:mathCopysignIO	Fresh observation for NaN sign or payload
+math.Cos	havoc	havoc	Float.lean:mathCos	Opaque result
+math.Cosh	havoc	havoc	Float.lean:mathCosh	Opaque result
+math.Dim	modelled	assumption	Float.lean:mathDim	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Erf	havoc	havoc	Float.lean:mathErf	Opaque result
+math.Erfc	havoc	havoc	Float.lean:mathErfc	Opaque result
+math.Erfcinv	havoc	havoc	Float.lean:mathErfcinv	Opaque result
+math.Erfinv	havoc	havoc	Float.lean:mathErfinv	Opaque result
+math.Exp	havoc	havoc	Float.lean:mathExp	Opaque result
+math.Exp2	havoc	havoc	Float.lean:mathExp2	Opaque result
+math.Expm1	havoc	havoc	Float.lean:mathExpm1	Opaque result
+math.FMA	modelled	assumption	Float.lean:mathFMA	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Float32bits	havoc	havoc	Float.lean:mathFloat32bitsIO	Fresh observation for NaN sign or payload
+math.Float32frombits	modelled	assumption	Float.lean:mathFloat32frombits	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Float64bits	havoc	havoc	Float.lean:mathFloat64bitsIO	Fresh observation for NaN sign or payload
+math.Float64frombits	modelled	assumption	Float.lean:mathFloat64frombits	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Floor	modelled	assumption	Float.lean:mathFloor	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Frexp	modelled	assumption	Float.lean:mathFrexp	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Gamma	havoc	havoc	Float.lean:mathGamma	Opaque result
+math.Hypot	havoc	havoc	Float.lean:mathHypot	Opaque result
+math.Ilogb	modelled	assumption	Float.lean:mathIlogb	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Inf	modelled	exact	Float.lean:mathInf	IEEE 754 classification or signed infinity
+math.IsInf	modelled	exact	Float.lean:mathIsInf	IEEE 754 classification or signed infinity
+math.IsNaN	modelled	exact	Float.lean:mathIsNaN	IEEE 754 classification or signed infinity
+math.J0	havoc	havoc	Float.lean:mathJ0	Opaque result
+math.J1	havoc	havoc	Float.lean:mathJ1	Opaque result
+math.Jn	havoc	havoc	Float.lean:mathJn	Opaque result
+math.Ldexp	modelled	assumption	Float.lean:mathLdexp	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Lgamma	havoc	havoc	Float.lean:mathLgamma	Opaque result
+math.Log	havoc	havoc	Float.lean:mathLog	Opaque result
+math.Log10	havoc	havoc	Float.lean:mathLog10	Opaque result
+math.Log1p	havoc	havoc	Float.lean:mathLog1p	Opaque result
+math.Log2	havoc	havoc	Float.lean:mathLog2	Opaque result
+math.Logb	modelled	assumption	Float.lean:mathLogb	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Max	modelled	assumption	Float.lean:mathMax	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Min	modelled	assumption	Float.lean:mathMin	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Mod	modelled	assumption	Float.lean:mathMod	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Modf	modelled	assumption	Float.lean:mathModf	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.NaN	modelled	assumption	Float.lean:mathNaN	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Nextafter	modelled	assumption	Float.lean:mathNextafter	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Nextafter32	modelled	assumption	Float.lean:mathNextafter32	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Pow	havoc	havoc	Float.lean:mathPow	Opaque result
+math.Pow10	modelled	assumption	Float.lean:mathPow10	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Remainder	modelled	assumption	Float.lean:mathRemainder	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Round	modelled	assumption	Float.lean:mathRound	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.RoundToEven	modelled	assumption	Float.lean:mathRoundToEven	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Signbit	havoc	havoc	Float.lean:mathSignbitIO	Fresh observation for NaN sign or payload
+math.Sin	havoc	havoc	Float.lean:mathSin	Opaque result
+math.Sincos	havoc	havoc	Float.lean:mathSincos	Opaque result
+math.Sinh	havoc	havoc	Float.lean:mathSinh	Opaque result
+math.Sqrt	modelled	assumption	Float.lean:mathSqrt	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Tan	havoc	havoc	Float.lean:mathTan	Opaque result
+math.Tanh	havoc	havoc	Float.lean:mathTanh	Opaque result
+math.Trunc	modelled	assumption	Float.lean:mathTrunc	IEEE 754 result modulo NaN sign and payload, under the documented float restrictions
+math.Y0	havoc	havoc	Float.lean:mathY0	Opaque result
+math.Y1	havoc	havoc	Float.lean:mathY1	Opaque result
+math.Yn	havoc	havoc	Float.lean:mathYn	Opaque result
+math/bits.Add	translated	exact	Gen/Bits.lean:Add	Translated std/bits copy
+math/bits.Add32	translated	exact	Gen/Bits.lean:Add32	Translated std/bits copy
+math/bits.Add64	translated	exact	Gen/Bits.lean:Add64	Translated std/bits copy
+math/bits.LeadingZeros	translated	exact	Gen/Bits.lean:LeadingZeros	Translated std/bits copy
+math/bits.LeadingZeros16	translated	exact	Gen/Bits.lean:LeadingZeros16	Translated std/bits copy
+math/bits.LeadingZeros32	translated	exact	Gen/Bits.lean:LeadingZeros32	Translated std/bits copy
+math/bits.LeadingZeros64	translated	exact	Gen/Bits.lean:LeadingZeros64	Translated std/bits copy
+math/bits.LeadingZeros8	translated	exact	Gen/Bits.lean:LeadingZeros8	Translated std/bits copy
+math/bits.Len	translated	exact	Gen/Bits.lean:Len	Translated std/bits copy
+math/bits.Len16	translated	exact	Gen/Bits.lean:Len16	Translated std/bits copy
+math/bits.Len32	translated	exact	Gen/Bits.lean:Len32	Translated std/bits copy
+math/bits.Len64	translated	exact	Gen/Bits.lean:Len64	Translated std/bits copy
+math/bits.Len8	translated	exact	Gen/Bits.lean:Len8	Translated std/bits copy
+math/bits.Mul	translated	exact	Gen/Bits.lean:Mul	Translated std/bits copy
+math/bits.Mul32	translated	exact	Gen/Bits.lean:Mul32	Translated std/bits copy
+math/bits.Mul64	translated	exact	Gen/Bits.lean:Mul64	Translated std/bits copy
+math/bits.OnesCount	translated	exact	Gen/Bits.lean:OnesCount	Translated std/bits copy
+math/bits.OnesCount16	translated	exact	Gen/Bits.lean:OnesCount16	Translated std/bits copy
+math/bits.OnesCount32	translated	exact	Gen/Bits.lean:OnesCount32	Translated std/bits copy
+math/bits.OnesCount64	translated	exact	Gen/Bits.lean:OnesCount64	Translated std/bits copy
+math/bits.OnesCount8	translated	exact	Gen/Bits.lean:OnesCount8	Translated std/bits copy
+math/bits.Reverse	translated	exact	Gen/Bits.lean:Reverse	Translated std/bits copy
+math/bits.Reverse16	translated	exact	Gen/Bits.lean:Reverse16	Translated std/bits copy
+math/bits.Reverse32	translated	exact	Gen/Bits.lean:Reverse32	Translated std/bits copy
+math/bits.Reverse64	translated	exact	Gen/Bits.lean:Reverse64	Translated std/bits copy
+math/bits.Reverse8	translated	exact	Gen/Bits.lean:Reverse8	Translated std/bits copy
+math/bits.ReverseBytes	translated	exact	Gen/Bits.lean:ReverseBytes	Translated std/bits copy
+math/bits.ReverseBytes16	translated	exact	Gen/Bits.lean:ReverseBytes16	Translated std/bits copy
+math/bits.ReverseBytes32	translated	exact	Gen/Bits.lean:ReverseBytes32	Translated std/bits copy
+math/bits.ReverseBytes64	translated	exact	Gen/Bits.lean:ReverseBytes64	Translated std/bits copy
+math/bits.RotateLeft	translated	exact	Gen/Bits.lean:RotateLeft	Translated std/bits copy
+math/bits.RotateLeft16	translated	exact	Gen/Bits.lean:RotateLeft16	Translated std/bits copy
+math/bits.RotateLeft32	translated	exact	Gen/Bits.lean:RotateLeft32	Translated std/bits copy
+math/bits.RotateLeft64	translated	exact	Gen/Bits.lean:RotateLeft64	Translated std/bits copy
+math/bits.RotateLeft8	translated	exact	Gen/Bits.lean:RotateLeft8	Translated std/bits copy
+math/bits.Sub	translated	exact	Gen/Bits.lean:Sub	Translated std/bits copy
+math/bits.Sub32	translated	exact	Gen/Bits.lean:Sub32	Translated std/bits copy
+math/bits.Sub64	translated	exact	Gen/Bits.lean:Sub64	Translated std/bits copy
+math/bits.TrailingZeros	translated	exact	Gen/Bits.lean:TrailingZeros	Translated std/bits copy
+math/bits.TrailingZeros16	translated	exact	Gen/Bits.lean:TrailingZeros16	Translated std/bits copy
+math/bits.TrailingZeros32	translated	exact	Gen/Bits.lean:TrailingZeros32	Translated std/bits copy
+math/bits.TrailingZeros64	translated	exact	Gen/Bits.lean:TrailingZeros64	Translated std/bits copy
+math/bits.TrailingZeros8	translated	exact	Gen/Bits.lean:TrailingZeros8	Translated std/bits copy
+net.Interfaces	not yet	unreviewed	Net.lean:netInterfaces	Fresh interface table or error, pending dispatch (#439)
+net/url.Parse	modelled	assumption	Url.lean:urlParse	Go 1.24 parser port, error text uses Unicode 17, no concrete *url.Error
+net/url.ParseQuery	not yet	unreviewed	UrlValues.lean:urlParseQuery	Library helper only, dispatch pending (#475)
+net/url.PathEscape	modelled	exact	Url.lean:urlPathEscape	Path segment byte escapes including slash, uppercase hex
+net/url.PathUnescape	modelled	assumption	Url.lean:urlPathUnescape	Percent decoding preserves plus, errors carry text without EscapeError type
+net/url.QueryEscape	modelled	exact	Url.lean:urlQueryEscape	Query component byte escapes, space becomes plus
+net/url.QueryUnescape	modelled	assumption	Url.lean:urlQueryUnescape	Percent decoding maps plus to space, errors lack EscapeError type
+net/url.URL	modelled	exact	Url.lean:URL	URL fields as values, optional user information
+net/url.URL.EscapedPath	modelled	exact	Url.lean:urlEscapedPath	Uses valid matching RawPath or escapes decoded path, including star exception
+net/url.URL.Hostname	modelled	exact	Url.lean:urlHostname	Strips valid port and surrounding IPv6 brackets
+net/url.URL.IsAbs	modelled	exact	Url.lean:urlIsAbs	True exactly for nonempty scheme
+net/url.URL.JoinPath	not yet	unreviewed	Url.lean:urlJoinPath	Library helper only, dispatch pending (#462)
+net/url.URL.Port	modelled	exact	Url.lean:urlPort	Final colon suffix only for valid numeric port
+net/url.URL.Query	not yet	unreviewed	UrlValues.lean:urlQuery	Library helper only, dispatch pending (#475)
+net/url.URL.Redacted	modelled	exact	Url.lean:urlRedacted	Masks present passwords before rendering, empty for nil URL
+net/url.URL.ResolveReference	not yet	unreviewed	Url.lean:urlResolveReference	Library helper only, dispatch pending (#462)
+net/url.URL.String	modelled	exact	Url.lean:urlString	Go 1.24 URL rendering with escaped path, query flags and fragment
+net/url.User	modelled	exact	Url.lean:urlUser	Username with absent password
+net/url.UserPassword	modelled	exact	Url.lean:urlUserPassword	Explicit password including empty string
+net/url.Userinfo	modelled	exact	Url.lean:Userinfo	Username, password and password-present flag
+net/url.Userinfo.Password	modelled	exact	Url.lean:urlPassword	Password and presence flag, empty and false for nil
+net/url.Userinfo.String	modelled	exact	Url.lean:urlUserinfoString	Escaped credentials with optional password, empty for nil receiver
+net/url.Userinfo.Username	modelled	exact	Url.lean:urlUsername	Username or empty string for nil
+net/url.Values	not yet	unreviewed	UrlValues.lean:UrlValues	Library helper only, dispatch pending (#475)
+net/url.Values.Add	not yet	unreviewed	UrlValues.lean:urlValuesAdd	Library helper only, dispatch pending (#475)
+net/url.Values.Del	not yet	unreviewed	UrlValues.lean:urlValuesDel	Library helper only, dispatch pending (#475)
+net/url.Values.Encode	not yet	unreviewed	UrlValues.lean:urlValuesEncode	Library helper only, dispatch pending (#475)
+net/url.Values.Get	not yet	unreviewed	UrlValues.lean:urlValuesGet	Library helper only, dispatch pending (#475)
+net/url.Values.Has	not yet	unreviewed	UrlValues.lean:urlValuesHas	Library helper only, dispatch pending (#475)
+net/url.Values.Set	not yet	unreviewed	UrlValues.lean:urlValuesSet	Library helper only, dispatch pending (#475)
+os.Args	havoc	havoc	Os.lean:osArgs	Opaque initial command line, mutation unsupported
+os.Create	havoc	havoc	Os.lean:osCreate	External input or effect
+os.Environ	havoc	havoc	Os.lean:osEnviron	External input or effect
+os.ErrClosed	modelled	exact	Errors.lean:errClosed	Package sentinel identity for the supported error tree
+os.ErrExist	modelled	exact	Errors.lean:errExist	Package sentinel identity for the supported error tree
+os.ErrInvalid	modelled	exact	Errors.lean:errInvalid	Package sentinel identity for the supported error tree
+os.ErrNotExist	modelled	exact	Errors.lean:errNotExist	Package sentinel identity for the supported error tree
+os.ErrPermission	modelled	exact	Errors.lean:errPermission	Package sentinel identity for the supported error tree
+os.Exit	modelled	exact	Sys.lean:osExit	Terminal exit carrying the signed code, before OS truncation
+os.File	modelled	assumption	Sys.lean:File	Non-nil file handle carrying a name, including after failed Open
+os.File.Close	havoc	havoc	Os.lean:fileClose	External input
+os.File.Sync	havoc	havoc	Os.lean:fileSync	External input
+os.File.Write	modelled	assumption	Sys.lean:writerWrite	Statement form only, output ignored
+os.File.WriteString	modelled	assumption	Os.lean:writerWriteString	Statement form only, output ignored
+os.Getenv	havoc	havoc	Sys.lean:osGetenv	External input or effect
+os.Getgid	havoc	havoc	Os.lean:osGetgid	External input or effect
+os.Getuid	havoc	havoc	Os.lean:osGetuid	External input or effect
+os.Getwd	havoc	havoc	Os.lean:osGetwd	External input or effect
+os.LookupEnv	havoc	havoc	Os.lean:osLookupEnv	External input or effect
+os.Mkdir	havoc	havoc	Os.lean:osMkdir	External input or effect
+os.MkdirAll	havoc	havoc	Os.lean:osMkdirAll	External input or effect
+os.Open	havoc	havoc	Os.lean:osOpen	External input or effect
+os.OpenFile	havoc	havoc	Os.lean:osOpenFile	External input or effect
+os.ReadFile	havoc	havoc	Os.lean:osReadFile	External input or effect
+os.Remove	havoc	havoc	Os.lean:osRemove	External input or effect
+os.Setenv	havoc	havoc	Os.lean:osSetenv	External input or effect
+os.Stat	havoc	havoc	Os.lean:osStat	External input or effect
+os.Stderr	modelled	assumption	Sys.lean:File	Fixed non-nil File.stderr handle
+os.Stdin	modelled	assumption	Sys.lean:File	Fixed non-nil File.stdin handle
+os.Stdout	modelled	assumption	Sys.lean:File	Fixed non-nil File.stdout handle
+os.Unsetenv	havoc	havoc	Os.lean:osUnsetenv	External input or effect
+os.WriteFile	havoc	havoc	Os.lean:osWriteFile	External input or effect
+path.Base	modelled	exact	Path.lean:pathBase	last nonempty slash component with dot and root defaults
+path.Clean	modelled	exact	Path.lean:pathClean	lexical slash cleanup with rooted parent handling
+path.Dir	modelled	exact	Path.lean:pathDir	cleaned directory from final slash split
+path.Ext	modelled	exact	Path.lean:pathExt	last dot suffix in final component
+path.IsAbs	modelled	exact	Path.lean:pathIsAbs	leading slash test
+path.Join	modelled	exact	Path.lean:pathJoin	Checks wrapped zero sum before reserving capacity, panic category only
+path.Split	modelled	exact	Path.lean:pathSplit	splits after last slash, retaining directory separator
+path/filepath.Abs	not yet	unreviewed	FilepathAbs.lean:filepathAbs	Library helper only, dispatch pending (#475)
+path/filepath.Base	modelled	exact	Path.lean:pathBase	Unix only, last nonempty slash component with dot and root defaults
+path/filepath.Clean	modelled	exact	Path.lean:pathClean	Unix only, lexical slash cleanup with rooted parent handling
+path/filepath.Dir	modelled	exact	Path.lean:pathDir	Unix only, cleaned directory from final slash split
+path/filepath.Ext	modelled	exact	Path.lean:pathExt	Unix only, last dot suffix in final component
+path/filepath.FromSlash	modelled	exact	Path.lean:filepathSlash	Unix only, slash is already the native separator
+path/filepath.IsAbs	modelled	exact	Path.lean:pathIsAbs	Unix only, leading slash test
+path/filepath.Join	modelled	assumption	Path.lean:pathJoin	Unix only, bounded length sum and count until distinct overflow dispatch (#498)
+path/filepath.Split	modelled	exact	Path.lean:pathSplit	Unix only, splits after last slash, retaining directory separator
+path/filepath.ToSlash	modelled	exact	Path.lean:filepathSlash	Unix only, native separator is already slash
+regexp.Compile	modelled	assumption	Regexp.lean:regexpCompile	Supported syntax up to 1000 bytes, compile errors omit pattern fragment
+regexp.MatchString	modelled	assumption	Regexp.lean:regexpMatchStringPat	Supported syntax up to 1000 bytes, bounded matcher and abbreviated compile errors
+regexp.MustCompile	modelled	assumption	Regexp.lean:regexpMustCompile	Supported syntax up to 1000 bytes, additional patterns may be rejected
+regexp.QuoteMeta	modelled	exact	Regexp.lean:regexpQuoteMeta	Backslash escapes Go regexp metacharacters within string size limit
+regexp.Regexp	modelled	assumption	Regexp.lean:Regexp	Supported syntax up to 1000 bytes, additional patterns may be rejected
+regexp.Regexp.FindAllIndex	modelled	assumption	Regexp.lean:regexpFindAllIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
+regexp.Regexp.FindAllString	modelled	assumption	Regexp.lean:regexpFindAllString	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
+regexp.Regexp.FindAllStringIndex	modelled	assumption	Regexp.lean:regexpFindAllStringIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
+regexp.Regexp.FindAllStringSubmatch	modelled	assumption	Regexp.lean:regexpFindAllStringSubmatch	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
+regexp.Regexp.FindAllStringSubmatchIndex	modelled	assumption	Regexp.lean:regexpFindAllStringSubmatchIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
+regexp.Regexp.FindAllSubmatchIndex	modelled	assumption	Regexp.lean:regexpFindAllSubmatchIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
+regexp.Regexp.FindIndex	modelled	assumption	Regexp.lean:regexpFindIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
+regexp.Regexp.FindString	modelled	assumption	Regexp.lean:regexpFindString	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
+regexp.Regexp.FindStringIndex	modelled	assumption	Regexp.lean:regexpFindStringIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
+regexp.Regexp.FindStringSubmatch	modelled	assumption	Regexp.lean:regexpFindStringSubmatch	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
+regexp.Regexp.FindStringSubmatchIndex	modelled	assumption	Regexp.lean:regexpFindStringSubmatchIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
+regexp.Regexp.FindSubmatchIndex	modelled	assumption	Regexp.lean:regexpFindSubmatchIndex	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
+regexp.Regexp.Match	modelled	assumption	Regexp.lean:regexpMatch	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
+regexp.Regexp.MatchString	modelled	assumption	Regexp.lean:regexpMatchString	Leftmost-first search assumes sufficient matcher fuel, exhaustion can miss a match
+regexp.Regexp.NumSubexp	modelled	exact	Regexp.lean:regexpNumSubexp	Number of capturing groups in accepted pattern
+regexp.Regexp.ReplaceAll	modelled	assumption	Regexp.lean:regexpReplaceAll	Bounded matcher, replacement names use Unicode 17 letter and digit tables
+regexp.Regexp.ReplaceAllLiteral	modelled	assumption	Regexp.lean:regexpReplaceAllLiteral	Literal replacement assumes sufficient matcher fuel
+regexp.Regexp.ReplaceAllLiteralString	modelled	assumption	Regexp.lean:regexpReplaceAllLiteralString	Literal replacement assumes sufficient matcher fuel
+regexp.Regexp.ReplaceAllString	modelled	assumption	Regexp.lean:regexpReplaceAllString	Bounded matcher, replacement names use Unicode 17 letter and digit tables
+regexp.Regexp.ReplaceAllStringFunc	not yet	unreviewed	RegexpFunc.lean:regexpReplaceAllStringFunc	Library helper only, dispatch pending (#462)
+regexp.Regexp.Split	modelled	assumption	Regexp.lean:regexpSplit	Split limits and empty matches assume sufficient matcher fuel
+regexp.Regexp.String	modelled	exact	Regexp.lean:regexpString	Original compiled pattern bytes
+regexp.Regexp.SubexpIndex	modelled	exact	Regexp.lean:regexpSubexpIndex	First named capture index, empty or absent name gives -1
+regexp.Regexp.SubexpNames	modelled	exact	Regexp.lean:regexpSubexpNames	Capture names in order including unnamed groups and slot zero
+slices.BinarySearch	modelled	exact	SlicesOrd.lean:slicesBinarySearch	Supported element types in the slice value model, subject to the alias checks
+slices.BinarySearchFunc	modelled	assumption	SlicesFunc.lean:slicesBinarySearchFunc	Total effect-free callback satisfying the operation’s ordering or predicate contract
+slices.Clip	modelled	assumption	SlicesOrd.lean:slicesClip	Slice contents only, excluding capacity, nil identity and observable sharing
+slices.Clone	modelled	assumption	Slices.lean:slicesClone	Slice contents only, excluding capacity, nil identity and observable sharing
+slices.Collect	modelled	assumption	Slices.lean:slicesClone	Slice contents only, excluding capacity, nil identity and observable sharing
+slices.Compact	modelled	assumption	SlicesOrd.lean:slicesCompact	Requires value equality to agree with Go, excludes untracked pointer identity (#517)
+slices.CompactFunc	modelled	assumption	SlicesFunc.lean:slicesCompactFunc	Total effect-free callback satisfying the operation’s ordering or predicate contract
+slices.Compare	modelled	exact	SlicesOrd.lean:slicesCompare	Supported element types in the slice value model, subject to the alias checks
+slices.CompareFunc	modelled	assumption	SlicesFunc.lean:slicesCompareFunc	Total effect-free callback satisfying the operation’s ordering or predicate contract
+slices.Concat	modelled	exact	SlicesOrd.lean:slicesConcat	Supported element types in the slice value model, subject to the alias checks
+slices.Contains	modelled	assumption	Slices.lean:slicesContains	Requires value equality to agree with Go, excludes untracked pointer identity (#517)
+slices.ContainsFunc	modelled	assumption	Funcs.lean:slicesContainsFunc	Total effect-free callback satisfying the operation’s ordering or predicate contract
+slices.Delete	modelled	exact	Slices.lean:slicesDelete	Supported element types in the slice value model, subject to the alias checks
+slices.DeleteFunc	modelled	assumption	Funcs.lean:slicesDeleteFunc	Total effect-free callback satisfying the operation’s ordering or predicate contract
+slices.Equal	modelled	assumption	Slices.lean:slicesEqual	Requires value equality to agree with Go, excludes untracked pointer identity (#517)
+slices.EqualFunc	modelled	assumption	SlicesFunc.lean:slicesEqualFunc	Total effect-free callback satisfying the operation’s ordering or predicate contract
+slices.Grow	modelled	assumption	SlicesOrd.lean:slicesGrow	Slice contents only, excluding capacity, nil identity and observable sharing
+slices.Index	modelled	assumption	Slices.lean:slicesIndex	Requires value equality to agree with Go, excludes untracked pointer identity (#517)
+slices.IndexFunc	modelled	assumption	Funcs.lean:slicesIndexFunc	Total effect-free callback satisfying the operation’s ordering or predicate contract
+slices.Insert	modelled	exact	Slices.lean:slicesInsert	Supported element types in the slice value model, subject to the alias checks
+slices.IsSorted	modelled	exact	SlicesOrd.lean:slicesIsSorted	Supported element types in the slice value model, subject to the alias checks
+slices.IsSortedFunc	modelled	assumption	SlicesFunc.lean:slicesIsSortedFunc	Total effect-free callback satisfying the operation’s ordering or predicate contract
+slices.Max	modelled	exact	SlicesOrd.lean:slicesMax	Supported element types in the slice value model, subject to the alias checks
+slices.MaxFunc	modelled	assumption	SlicesFunc.lean:slicesMaxFunc	Total effect-free callback satisfying the operation’s ordering or predicate contract
+slices.Min	modelled	exact	SlicesOrd.lean:slicesMin	Supported element types in the slice value model, subject to the alias checks
+slices.MinFunc	modelled	assumption	SlicesFunc.lean:slicesMinFunc	Total effect-free callback satisfying the operation’s ordering or predicate contract
+slices.Repeat	modelled	exact	SlicesOrd.lean:slicesRepeat	Supported element types in the slice value model, subject to the alias checks
+slices.Replace	modelled	exact	SlicesOrd.lean:slicesReplace	Supported element types in the slice value model, subject to the alias checks
+slices.Reverse	modelled	exact	Slices.lean:slicesReverse	Supported element types in the slice value model, subject to the alias checks
+slices.Sort	modelled	exact	Slices.lean:slicesSort	Supported element types in the slice value model, subject to the alias checks
+slices.SortFunc	havoc	havoc	Funcs.lean:slicesSortFunc	Sorted permutation under a total strict weak ordering, unknown tie order
+slices.SortStableFunc	modelled	assumption	Funcs.lean:slicesSortStableFunc	Total effect-free callback satisfying the operation’s ordering or predicate contract
+slices.Sorted	modelled	assumption	Slices.lean:slicesSort	Slice contents only, excluding capacity, nil identity and observable sharing
+slices.SortedFunc	havoc	havoc	Funcs.lean:slicesSortFunc	Sorted permutation under a total strict weak ordering, unknown tie order
+slices.SortedStableFunc	modelled	assumption	Funcs.lean:slicesSortStableFunc	Stable on slice values, map iterators use a permutation with unknown tie order
+sort.Find	modelled	assumption	SlicesFunc.lean:sortFind	Total effect-free callback satisfying the operation’s ordering or predicate contract
+sort.Ints	modelled	exact	Std.lean:sortInts	In-place sorted permutation of 64-bit ints under slice sharing restrictions
+sort.IntsAreSorted	modelled	exact	SlicesOrd.lean:slicesIsSorted	Supported element types in the slice value model, subject to the alias checks
+sort.IsSorted	modelled	assumption	SlicesFunc.lean:sortSliceIsSorted	Total effect-free callback satisfying the operation’s ordering or predicate contract
+sort.Search	modelled	assumption	Funcs.lean:sortSearch	Total effect-free callback satisfying the operation’s ordering or predicate contract
+sort.SearchInts	modelled	exact	SlicesOrd.lean:sortSearchOrd	Supported element types in the slice value model, subject to the alias checks
+sort.SearchStrings	modelled	exact	SlicesOrd.lean:sortSearchOrd	Supported element types in the slice value model, subject to the alias checks
+sort.Slice	havoc	havoc	Funcs.lean:sortSlice	Sorted permutation under a total strict weak ordering, unknown tie order
+sort.SliceIsSorted	modelled	assumption	SlicesFunc.lean:sortSliceIsSorted	Total effect-free callback satisfying the operation’s ordering or predicate contract
+sort.SliceStable	modelled	assumption	Funcs.lean:sortSliceStable	Total effect-free callback satisfying the operation’s ordering or predicate contract
+sort.Sort	havoc	havoc	Funcs.lean:sortSlice	Sorted permutation under a total strict weak ordering, unknown tie order
+sort.Stable	modelled	assumption	Funcs.lean:sortSliceStable	Total effect-free callback satisfying the operation’s ordering or predicate contract
+sort.Strings	modelled	exact	Slices.lean:slicesSort	Supported element types in the slice value model, subject to the alias checks
+sort.StringsAreSorted	modelled	exact	SlicesOrd.lean:slicesIsSorted	Supported element types in the slice value model, subject to the alias checks
+strconv.AppendBool	modelled	exact	Runes.lean:strconvAppendBool	Append lowercase boolean, len(dst)+5 fits int under slice sharing restrictions
+strconv.AppendInt	modelled	exact	Runes.lean:strconvAppendInt	Append signed digits in bases 2 through 36, len(dst)+66 fits int under slice sharing restrictions
+strconv.AppendQuote	modelled	assumption	Quote.lean:strconvAppendQuote	Appends string literal with invalid bytes escaped, Unicode 17 printable tables differ from Go 1.24
+strconv.AppendQuoteRune	modelled	assumption	Quote.lean:strconvAppendQuoteRune	Appends rune literal, Unicode 17 printable tables differ from Go 1.24
+strconv.AppendQuoteRuneToASCII	modelled	exact	Quote.lean:strconvAppendQuoteRuneToASCII	Appends rune literal, ASCII only
+strconv.AppendQuoteRuneToGraphic	modelled	assumption	Quote.lean:strconvAppendQuoteRuneToGraphic	Appends rune literal, Unicode 17 graphic tables differ from Go 1.24
+strconv.AppendQuoteToASCII	modelled	exact	Quote.lean:strconvAppendQuoteToASCII	Appends string literal with invalid bytes escaped, ASCII only
+strconv.AppendQuoteToGraphic	modelled	assumption	Quote.lean:strconvAppendQuoteToGraphic	Appends string literal with invalid bytes escaped, Unicode 17 graphic tables differ from Go 1.24
+strconv.AppendUint	modelled	exact	Runes.lean:strconvAppendUint	Append unsigned digits in bases 2 through 36, len(dst)+66 fits int under slice sharing restrictions
+strconv.Atoi	modelled	assumption	Strings.lean:strconvAtoi	Signed decimal 64-bit int, NumError text uses Unicode 17 quoting within size bounds
+strconv.CanBackquote	modelled	exact	Unquote.lean:strconvCanBackquote	Rejects malformed UTF-8, BOM, backtick and disallowed controls
+strconv.ErrRange	modelled	exact	Strings.lean:errRange	Distinct range error sentinel
+strconv.ErrSyntax	modelled	exact	Strings.lean:errSyntax	Distinct syntax error sentinel
+strconv.FormatBool	modelled	exact	StringsMore.lean:strconvFormatBool	Lowercase true or false
+strconv.FormatFloat	havoc	havoc	Float.lean:strconvFormatFloat	Opaque text, checks precision and bit size with 64-bit Go allocation bounds
+strconv.FormatInt	modelled	exact	StringsMore.lean:strconvFormatInt	Signed 64-bit digits in bases 2 through 36
+strconv.FormatUint	modelled	exact	StringsMore.lean:strconvFormatUint	Unsigned 64-bit digits in bases 2 through 36
+strconv.IsGraphic	translated	assumption	Gen/Unicode.lean:IsGraphic	Unicode 17 tables differ from Go 1.24.11 at U+088F
+strconv.IsPrint	translated	assumption	Gen/Unicode.lean:IsPrint	Unicode 17 tables differ from Go 1.24.11 at U+088F
+strconv.Itoa	modelled	exact	Strings.lean:strconvItoa	Signed decimal 64-bit int
+strconv.ParseBool	modelled	assumption	StringsMore.lean:strconvParseBool	Go boolean spellings, NumError text uses Unicode 17 quoting within size bounds
+strconv.ParseFloat	havoc	havoc	Float.lean:strconvParseFloat	Opaque result
+strconv.ParseInt	modelled	assumption	Strings.lean:strconvParseInt	Signed parsing with 64-bit native int, NumError text uses Unicode 17 quoting within size bounds
+strconv.ParseUint	modelled	assumption	Strings.lean:strconvParseUint	Unsigned parsing with 64-bit native int, NumError text uses Unicode 17 quoting within size bounds
+strconv.Quote	modelled	assumption	Quote.lean:strconvQuote	Produces string literal with invalid bytes escaped, Unicode 17 printable tables differ from Go 1.24
+strconv.QuoteRune	modelled	assumption	Quote.lean:strconvQuoteRune	Produces rune literal, Unicode 17 printable tables differ from Go 1.24
+strconv.QuoteRuneToASCII	modelled	exact	Quote.lean:strconvQuoteRuneToASCII	Produces rune literal, ASCII only
+strconv.QuoteRuneToGraphic	modelled	assumption	Quote.lean:strconvQuoteRuneToGraphic	Produces rune literal, Unicode 17 graphic tables differ from Go 1.24
+strconv.QuoteToASCII	modelled	exact	Quote.lean:strconvQuoteToASCII	Produces string literal with invalid bytes escaped, ASCII only
+strconv.QuoteToGraphic	modelled	assumption	Quote.lean:strconvQuoteToGraphic	Produces string literal with invalid bytes escaped, Unicode 17 graphic tables differ from Go 1.24
+strconv.QuotedPrefix	modelled	exact	Quote.lean:strconvQuotedPrefix	Literal prefix through closing delimiter or ErrSyntax
+strconv.Unquote	modelled	exact	Unquote.lean:strconvUnquote	Interpreted and raw literals with escape decoding and ErrSyntax
+strconv.UnquoteChar	modelled	exact	Unquote.lean:strconvUnquoteChar	First character, multibyte flag and remaining bytes or ErrSyntax
+strings.Builder	modelled	assumption	State.lean:Builder	Single owner, no copies of a nonempty builder
+strings.Builder.Grow	modelled	assumption	State.lean:builderGrow	Checks size and sign without modeling allocator capacity
+strings.Builder.Len	modelled	exact	State.lean:builderLen	Length in bytes of the accumulated string
+strings.Builder.Reset	modelled	exact	State.lean:builderReset	Clears accumulated bytes
+strings.Builder.String	modelled	exact	State.lean:builderString	Returns all accumulated bytes
+strings.Builder.Write	modelled	assumption	State.lean:builderWrite	Appends input bytes under the model size limit, excluding allocation failure
+strings.Builder.WriteByte	modelled	assumption	State.lean:builderWriteByte	Appends one byte under the model size limit, excluding allocation failure
+strings.Builder.WriteRune	modelled	assumption	State.lean:builderWriteRune	Appends UTF-8 bytes under the model size limit, excluding allocation failure
+strings.Builder.WriteString	modelled	assumption	State.lean:builderWriteString	Appends string bytes under the model size limit, excluding allocation failure
+strings.Clone	modelled	exact	Runes.lean:stringsClone	Within model preconditions
+strings.Compare	modelled	exact	Runes.lean:stringsCompare	Within model preconditions
+strings.Contains	modelled	exact	Strings.lean:stringsContains	Within model preconditions
+strings.ContainsAny	modelled	exact	Runes.lean:stringsContainsAny	Within model preconditions
+strings.ContainsFunc	modelled	exact	Runes.lean:stringsContainsFunc	Existence on decoded runes for a total pure predicate
+strings.ContainsRune	modelled	exact	Runes.lean:stringsContainsRune	Within model preconditions
+strings.Count	modelled	exact	StringsMore.lean:stringsCount	Within model preconditions
+strings.Cut	modelled	exact	Strings.lean:stringsCut	Within model preconditions
+strings.CutPrefix	modelled	exact	Runes.lean:stringsCutPrefix	Within model preconditions
+strings.CutSuffix	modelled	exact	Runes.lean:stringsCutSuffix	Within model preconditions
+strings.EqualFold	modelled	assumption	StringsMore.lean:stringsEqualFold	Unicode 17 simple fold orbits differ from Go 1.24.11
+strings.Fields	modelled	exact	StringsMore.lean:stringsFields	Nonempty runs between Unicode white space runes, preserving original bytes
+strings.FieldsFunc	modelled	exact	StringsFunc.lean:stringsFieldsFunc	Nonempty runs between separators for a total pure rune predicate
+strings.HasPrefix	modelled	exact	Strings.lean:stringsHasPrefix	Within model preconditions
+strings.HasSuffix	modelled	exact	Strings.lean:stringsHasSuffix	Within model preconditions
+strings.Index	modelled	exact	Strings.lean:stringsIndex	Within model preconditions
+strings.IndexAny	modelled	exact	Runes.lean:stringsIndexAny	Within model preconditions
+strings.IndexByte	modelled	exact	StringsMore.lean:stringsIndexByte	Within model preconditions
+strings.IndexFunc	modelled	exact	StringsFunc.lean:stringsIndexFunc	First matching byte offset for a total pure rune predicate or -1
+strings.IndexRune	modelled	exact	Runes.lean:stringsIndexRune	Within model preconditions
+strings.Join	modelled	exact	Strings.lean:stringsJoin	Within model preconditions
+strings.LastIndex	modelled	exact	StringsMore.lean:stringsLastIndex	Within model preconditions
+strings.LastIndexAny	modelled	exact	Runes.lean:stringsLastIndexAny	Within model preconditions
+strings.LastIndexByte	modelled	exact	Runes.lean:stringsLastIndexByte	Within model preconditions
+strings.LastIndexFunc	modelled	exact	StringsFunc.lean:stringsLastIndexFunc	Last matching byte offset for a total pure rune predicate or -1
+strings.Map	modelled	exact	StringsFunc.lean:stringsMap	Total pure callback, negative results dropped, invalid runes become U+FFFD, 4*len fits int
+strings.NewReader	modelled	exact	State.lean:stringsNewReader	Starts at byte zero with the original string size
+strings.NewReplacer	modelled	exact	Replacer.lean:stringsNewReplacer	Ordered pairs, odd argument count panics
+strings.Reader	modelled	exact	State.lean:StrReader	Read position and previous rune retained for supported methods
+strings.Reader.Len	modelled	exact	State.lean:strReaderLen	Remaining length, zero past the end
+strings.Reader.Read	modelled	exact	State.lean:strReaderRead	Copies bytes and advances the cursor
+strings.Reader.ReadAt	modelled	exact	State.lean:strReaderReadAt	Offset read leaves the cursor unchanged
+strings.Reader.ReadByte	modelled	exact	State.lean:strReaderReadByte	Advances one byte or returns EOF
+strings.Reader.ReadRune	modelled	exact	State.lean:strReaderReadRune	Decodes UTF-8 and records the rune start
+strings.Reader.Reset	modelled	exact	State.lean:strReaderReset	Replaces input and clears read history
+strings.Reader.Seek	modelled	exact	State.lean:strReaderSeek	Signed offset from start, current position or end with error checks
+strings.Reader.Size	modelled	exact	State.lean:strReaderSize	Original byte length independent of the cursor
+strings.Reader.UnreadByte	modelled	exact	State.lean:strReaderUnreadByte	Moves back one byte unless already at the start
+strings.Reader.UnreadRune	modelled	exact	State.lean:strReaderUnreadRune	Restores the previous rune position after ReadRune
+strings.Reader.WriteTo	havoc	havoc	State.lean:strReaderWriteTo	External writer supplies count and error at a fresh input tick
+strings.Repeat	modelled	exact	StringsMore.lean:stringsRepeat	Nonnegative count with len*count fitting int
+strings.Replace	modelled	exact	StringsMore.lean:stringsReplace	Nonoverlapping replacements up to n, negative n means all, within size bounds
+strings.ReplaceAll	modelled	exact	StringsMore.lean:stringsReplaceAll	All nonoverlapping matches, empty old inserts at rune boundaries, within size bounds
+strings.Replacer	modelled	exact	Replacer.lean:Replacer	Optional ordered replacement pairs, no internal trie state
+strings.Replacer.Replace	modelled	exact	Replacer.lean:replacerReplace	First matching pair in order, empty patterns advance by byte, representable output
+strings.Split	modelled	exact	Strings.lean:stringsSplit	Within model preconditions
+strings.SplitAfter	modelled	exact	Runes.lean:stringsSplitAfter	Split retaining separators, empty separator uses rune boundaries, len+1 fits int
+strings.SplitAfterN	modelled	exact	Runes.lean:stringsSplitAfterN	Split retaining separators, empty separator uses rune boundaries, len+1 fits int, n=0 models zero length only
+strings.SplitN	modelled	exact	StringsMore.lean:stringsSplitN	Split dropping separators, empty separator uses rune boundaries, len+1 fits int, n=0 models zero length only
+strings.ToLower	modelled	assumption	Strings.lean:stringsToLower	Unicode 17 case mappings within output size bounds differ from Go 1.24.11
+strings.ToUpper	modelled	assumption	StringsMore.lean:stringsToUpper	Unicode 17 case mappings within output size bounds differ from Go 1.24.11
+strings.ToValidUTF8	modelled	exact	StringsMore.lean:stringsToValidUTF8	One replacement per invalid byte run within allocation and result size bounds
+strings.Trim	modelled	exact	StringsMore.lean:stringsTrim	Trim both ends by decoded rune cutset, preserving remaining bytes
+strings.TrimFunc	modelled	exact	StringsFunc.lean:stringsTrimFunc	Trim both ends by total pure rune predicate, preserving remaining bytes
+strings.TrimLeft	modelled	exact	StringsMore.lean:stringsTrimLeft	Trim left by decoded rune cutset, preserving remaining bytes
+strings.TrimLeftFunc	modelled	exact	StringsFunc.lean:stringsTrimLeftFunc	Trim left by total pure rune predicate, preserving remaining bytes
+strings.TrimPrefix	modelled	exact	Strings.lean:stringsTrimPrefix	Within model preconditions
+strings.TrimRight	modelled	exact	StringsMore.lean:stringsTrimRight	Trim right by decoded rune cutset, preserving remaining bytes
+strings.TrimRightFunc	modelled	exact	StringsFunc.lean:stringsTrimRightFunc	Trim right by total pure rune predicate, preserving remaining bytes
+strings.TrimSpace	modelled	exact	Strings.lean:stringsTrimSpace	Within model preconditions
+strings.TrimSuffix	modelled	exact	Strings.lean:stringsTrimSuffix	Within model preconditions
+sync.Map	modelled	assumption	Sync.lean:SyncMap	Restricted key and value forms, shared accesses can refresh state
+sync.Map.Clear	rejected	rejected		Unsupported sync.Map operation in internal/translate/missing.go
+sync.Map.CompareAndDelete	rejected	rejected		Unsupported sync.Map operation in internal/translate/missing.go
+sync.Map.CompareAndSwap	rejected	rejected		Unsupported sync.Map operation in internal/translate/missing.go
+sync.Map.Delete	havoc	havoc	Sync.lean:syncMapDelete	Shared state may change
+sync.Map.Load	havoc	havoc	Sync.lean:syncMapLoad	Shared state may change
+sync.Map.LoadAndDelete	havoc	havoc	Sync.lean:syncMapLoadAndDelete	Shared state may change
+sync.Map.LoadOrStore	havoc	havoc	Sync.lean:syncMapLoadOrStore	Shared state may change
+sync.Map.Range	rejected	rejected		Unsupported sync.Map operation in internal/translate/missing.go
+sync.Map.Store	havoc	havoc	Sync.lean:syncMapStore	Shared state may change
+sync.Map.Swap	rejected	rejected		Unsupported sync.Map operation in internal/translate/missing.go
+sync.Mutex	modelled	assumption	Sys.lean:Mutex	Sequential model omits lock scheduling and cross-call misuse checks
+sync.Mutex.Lock	modelled	assumption	Sys.lean:mutexLock	Sequential lock discipline, shared state can change
+sync.Mutex.Unlock	modelled	assumption	Sys.lean:mutexUnlock	Sequential lock discipline, shared state can change
+sync.Once	modelled	assumption	Os.lean:Once	Sequential done flag, no recovered panic or competing calls
+sync.Once.Do	modelled	assumption	Os.lean:onceDo	Sequential done flag, no recovered panic or competing calls
+sync.RWMutex	modelled	assumption	Sys.lean:RWMutex	Sequential model omits lock scheduling and cross-call misuse checks
+sync.RWMutex.Lock	modelled	assumption	Sys.lean:rwLock	Sequential lock discipline, shared state can change
+sync.RWMutex.RLock	modelled	assumption	Sys.lean:rwRLock	Sequential lock discipline, shared state can change
+sync.RWMutex.RUnlock	modelled	assumption	Sys.lean:rwRUnlock	Sequential lock discipline, shared state can change
+sync.RWMutex.Unlock	modelled	assumption	Sys.lean:rwUnlock	Sequential lock discipline, shared state can change
+sync/atomic.AddInt32	modelled	assumption	Sync.lean:atomicAdd	Sequential operation within synchronization model
+sync/atomic.AddInt64	modelled	assumption	Sync.lean:atomicAdd	Sequential operation within synchronization model
+sync/atomic.AddUint32	modelled	assumption	Sync.lean:atomicAdd	Sequential operation within synchronization model
+sync/atomic.AddUint64	modelled	assumption	Sync.lean:atomicAdd	Sequential operation within synchronization model
+sync/atomic.Bool.CompareAndSwap	modelled	assumption	Sync.lean:atomicCompareAndSwap	Sequential operation within synchronization model
+sync/atomic.Bool.Load	modelled	assumption	Sync.lean:atomicLoad	Sequential operation within synchronization model
+sync/atomic.Bool.Store	modelled	assumption	Sync.lean:atomicStore	Sequential operation within synchronization model
+sync/atomic.Bool.Swap	modelled	assumption	Sync.lean:atomicSwap	Sequential operation within synchronization model
+sync/atomic.CompareAndSwapInt32	modelled	assumption	Sync.lean:atomicCompareAndSwap	Sequential operation within synchronization model
+sync/atomic.CompareAndSwapInt64	modelled	assumption	Sync.lean:atomicCompareAndSwap	Sequential operation within synchronization model
+sync/atomic.CompareAndSwapUint32	modelled	assumption	Sync.lean:atomicCompareAndSwap	Sequential operation within synchronization model
+sync/atomic.CompareAndSwapUint64	modelled	assumption	Sync.lean:atomicCompareAndSwap	Sequential operation within synchronization model
+sync/atomic.Int32.Add	modelled	assumption	Sync.lean:atomicAdd	Sequential operation within synchronization model
+sync/atomic.Int32.CompareAndSwap	modelled	assumption	Sync.lean:atomicCompareAndSwap	Sequential operation within synchronization model
+sync/atomic.Int32.Load	modelled	assumption	Sync.lean:atomicLoad	Sequential operation within synchronization model
+sync/atomic.Int32.Store	modelled	assumption	Sync.lean:atomicStore	Sequential operation within synchronization model
+sync/atomic.Int32.Swap	modelled	assumption	Sync.lean:atomicSwap	Sequential operation within synchronization model
+sync/atomic.Int64.Add	modelled	assumption	Sync.lean:atomicAdd	Sequential operation within synchronization model
+sync/atomic.Int64.CompareAndSwap	modelled	assumption	Sync.lean:atomicCompareAndSwap	Sequential operation within synchronization model
+sync/atomic.Int64.Load	modelled	assumption	Sync.lean:atomicLoad	Sequential operation within synchronization model
+sync/atomic.Int64.Store	modelled	assumption	Sync.lean:atomicStore	Sequential operation within synchronization model
+sync/atomic.Int64.Swap	modelled	assumption	Sync.lean:atomicSwap	Sequential operation within synchronization model
+sync/atomic.LoadInt32	modelled	assumption	Sync.lean:atomicLoad	Sequential operation within synchronization model
+sync/atomic.LoadInt64	modelled	assumption	Sync.lean:atomicLoad	Sequential operation within synchronization model
+sync/atomic.LoadUint32	modelled	assumption	Sync.lean:atomicLoad	Sequential operation within synchronization model
+sync/atomic.LoadUint64	modelled	assumption	Sync.lean:atomicLoad	Sequential operation within synchronization model
+sync/atomic.StoreInt32	modelled	assumption	Sync.lean:atomicStore	Sequential operation within synchronization model
+sync/atomic.StoreInt64	modelled	assumption	Sync.lean:atomicStore	Sequential operation within synchronization model
+sync/atomic.StoreUint32	modelled	assumption	Sync.lean:atomicStore	Sequential operation within synchronization model
+sync/atomic.StoreUint64	modelled	assumption	Sync.lean:atomicStore	Sequential operation within synchronization model
+sync/atomic.SwapInt32	modelled	assumption	Sync.lean:atomicSwap	Sequential operation within synchronization model
+sync/atomic.SwapInt64	modelled	assumption	Sync.lean:atomicSwap	Sequential operation within synchronization model
+sync/atomic.SwapUint32	modelled	assumption	Sync.lean:atomicSwap	Sequential operation within synchronization model
+sync/atomic.SwapUint64	modelled	assumption	Sync.lean:atomicSwap	Sequential operation within synchronization model
+sync/atomic.Uint32.Add	modelled	assumption	Sync.lean:atomicAdd	Sequential operation within synchronization model
+sync/atomic.Uint32.CompareAndSwap	modelled	assumption	Sync.lean:atomicCompareAndSwap	Sequential operation within synchronization model
+sync/atomic.Uint32.Load	modelled	assumption	Sync.lean:atomicLoad	Sequential operation within synchronization model
+sync/atomic.Uint32.Store	modelled	assumption	Sync.lean:atomicStore	Sequential operation within synchronization model
+sync/atomic.Uint32.Swap	modelled	assumption	Sync.lean:atomicSwap	Sequential operation within synchronization model
+sync/atomic.Uint64.Add	modelled	assumption	Sync.lean:atomicAdd	Sequential operation within synchronization model
+sync/atomic.Uint64.CompareAndSwap	modelled	assumption	Sync.lean:atomicCompareAndSwap	Sequential operation within synchronization model
+sync/atomic.Uint64.Load	modelled	assumption	Sync.lean:atomicLoad	Sequential operation within synchronization model
+sync/atomic.Uint64.Store	modelled	assumption	Sync.lean:atomicStore	Sequential operation within synchronization model
+sync/atomic.Uint64.Swap	modelled	assumption	Sync.lean:atomicSwap	Sequential operation within synchronization model
+time.Date	havoc	havoc	Time.lean:timeDateNew	Normalizes UTC fields with opaque fallback for extreme dates and field values
+time.Duration	modelled	exact	Time.lean:Duration	Signed 64-bit nanoseconds
+time.Duration.Abs	modelled	exact	Time.lean:durationAbs	Saturates the minimum signed duration
+time.Duration.Hours	modelled	exact	Time.lean:durationHours	Float quotient and remainder combined in Go evaluation order
+time.Duration.Microseconds	modelled	exact	Time.lean:durationMicroseconds	Integer division by 1000 toward zero
+time.Duration.Milliseconds	modelled	exact	Time.lean:durationMilliseconds	Integer division by 1000000 toward zero
+time.Duration.Minutes	modelled	exact	Time.lean:durationMinutes	Float quotient and remainder combined in Go evaluation order
+time.Duration.Nanoseconds	modelled	exact	Time.lean:durationNanoseconds	Underlying signed duration
+time.Duration.Round	modelled	exact	Time.lean:durationRound	Nearest multiple with ties away from zero and saturation
+time.Duration.Seconds	modelled	exact	Time.lean:durationSeconds	Float quotient and remainder combined in Go evaluation order
+time.Duration.String	modelled	exact	Time.lean:durationString	Signed duration text with fractional units
+time.Duration.Truncate	modelled	exact	Time.lean:durationTruncate	Rounds toward zero for positive multiples
+time.Local	modelled	assumption	Time.lean:Location.localZone	Local tag with UTC offset
+time.Location	modelled	assumption	Time.lean:Location	UTC and Local interpreted as UTC
+time.Month	modelled	exact	Time.lean:Month	Signed integer calendar enumeration
+time.Month.String	modelled	exact	Time.lean:monthString	English names and unsigned numeric formatting outside the enumeration
+time.Now	havoc	havoc	Sys.lean:timeNow	External clock
+time.Parse	havoc	havoc	Time.lean:timeParse	Opaque parse components
+time.ParseDuration	havoc	havoc	Time.lean:timeParseDuration	Opaque parse components
+time.Since	havoc	havoc	Time.lean:timeSince	External clock
+time.Sleep	modelled	assumption	Time.lean:timeSleep	Returns without modelling elapsed time or scheduling
+time.Time	modelled	assumption	Sys.lean:Time	Unix nanoseconds without a location or monotonic reading
+time.Time.Add	modelled	assumption	Time.lean:timeAdd	Wall time with signed internal-second overflow rules, no monotonic reading
+time.Time.AddDate	havoc	havoc	Time.lean:timeAddDate	Normalizes UTC fields with opaque fallback for extreme dates and field values
+time.Time.After	modelled	assumption	Time.lean:timeAfter	Compares wall-clock instants without monotonic readings
+time.Time.Before	modelled	assumption	Time.lean:timeBefore	Compares wall-clock instants without monotonic readings
+time.Time.Clock	modelled	assumption	Time.lean:timeClock	Calendar fields computed in UTC regardless of location
+time.Time.Compare	modelled	assumption	Time.lean:timeCompare	Compares wall-clock instants without monotonic readings
+time.Time.Date	modelled	assumption	Time.lean:timeDate	Calendar fields computed in UTC regardless of location
+time.Time.Day	modelled	assumption	Time.lean:timeDay	Calendar fields computed in UTC regardless of location
+time.Time.Equal	modelled	assumption	Time.lean:timeEqual	Compares wall-clock instants without monotonic readings
+time.Time.Format	modelled	assumption	Time.lean:timeFormat	Layout scanner uses UTC and a zero zone offset
+time.Time.Hour	modelled	assumption	Time.lean:timeHour	Calendar fields computed in UTC regardless of location
+time.Time.In	modelled	assumption	Time.lean:timeIn	Preserves the instant and treats the requested location as UTC
+time.Time.IsZero	modelled	exact	Time.lean:timeIsZero	Checks the instant at the start of year one in UTC
+time.Time.Local	modelled	assumption	Time.lean:timeLocal	Preserves the instant and treats the requested location as UTC
+time.Time.Minute	modelled	assumption	Time.lean:timeMinute	Calendar fields computed in UTC regardless of location
+time.Time.Month	modelled	assumption	Time.lean:timeMonth	Calendar fields computed in UTC regardless of location
+time.Time.Nanosecond	modelled	exact	Time.lean:timeNanosecond	Subsecond nanoseconds of the instant
+time.Time.Round	modelled	exact	Time.lean:timeRound	Rounds from year one via Go wall-clock addition after stripping the monotonic reading
+time.Time.Second	modelled	assumption	Time.lean:timeSecond	Calendar fields computed in UTC regardless of location
+time.Time.String	modelled	exact	Time.lean:timeString	Restricted to UTC without a monotonic reading
+time.Time.Sub	modelled	assumption	Time.lean:timeSub	Wall-clock subtraction with duration saturation, ignoring monotonic readings
+time.Time.Truncate	modelled	exact	Time.lean:timeTruncate	Rounds from year one via Go wall-clock addition after stripping the monotonic reading
+time.Time.UTC	modelled	exact	Time.lean:timeUTC	Instant unchanged in the UTC representation
+time.Time.Unix	modelled	exact	Time.lean:timeUnix	Signed epoch count for representable results
+time.Time.UnixMicro	modelled	exact	Time.lean:timeUnixMicro	Signed epoch count for representable results
+time.Time.UnixMilli	modelled	exact	Time.lean:timeUnixMilli	Signed epoch count for representable results
+time.Time.UnixNano	modelled	exact	Time.lean:timeUnixNano	Signed epoch count for representable results
+time.Time.Weekday	modelled	assumption	Time.lean:timeWeekday	Calendar fields computed in UTC regardless of location
+time.Time.Year	modelled	assumption	Time.lean:timeYear	Calendar fields computed in UTC regardless of location
+time.Time.YearDay	modelled	assumption	Time.lean:timeYearDay	Calendar fields computed in UTC regardless of location
+time.UTC	modelled	exact	Time.lean:Location.utc	UTC location tag
+time.Unix	modelled	assumption	Time.lean:timeFromUnix	Only instants strictly within 2^62 seconds of the epoch, UTC location
+time.UnixMicro	modelled	assumption	Time.lean:timeFromUnixMicro	Converts the epoch count to nanoseconds with Local interpreted as UTC
+time.UnixMilli	modelled	assumption	Time.lean:timeFromUnixMilli	Converts the epoch count to nanoseconds with Local interpreted as UTC
+time.Until	havoc	havoc	Time.lean:timeUntil	External clock
+time.Weekday	modelled	exact	Time.lean:Weekday	Signed integer calendar enumeration
+time.Weekday.String	modelled	exact	Time.lean:weekdayString	English names and unsigned numeric formatting outside the enumeration
+unicode.IsControl	translated	exact	Gen/Unicode.lean:IsControl	std/unicode agrees with Go 1.24.11 for every rune from -1 through MaxRune+1
+unicode.IsDigit	translated	assumption	Gen/Unicode.lean:IsDigit	Unicode 17 tables differ from Go 1.24.11 at U+10D40
+unicode.IsGraphic	translated	assumption	Gen/Unicode.lean:IsGraphic	Unicode 17 tables differ from Go 1.24.11 at U+088F
+unicode.IsLetter	translated	assumption	Gen/Unicode.lean:IsLetter	Unicode 17 tables differ from Go 1.24.11 at U+088F
+unicode.IsLower	translated	assumption	Gen/Unicode.lean:IsLower	Unicode 17 tables differ from Go 1.24.11 at U+0295
+unicode.IsMark	translated	assumption	Gen/Unicode.lean:IsMark	Unicode 17 tables differ from Go 1.24.11 at U+0897
+unicode.IsNumber	translated	assumption	Gen/Unicode.lean:IsNumber	Unicode 17 tables differ from Go 1.24.11 at U+10D40
+unicode.IsPrint	translated	assumption	Gen/Unicode.lean:IsPrint	Unicode 17 tables differ from Go 1.24.11 at U+088F
+unicode.IsPunct	translated	assumption	Gen/Unicode.lean:IsPunct	Unicode 17 tables differ from Go 1.24.11 at U+1B4E
+unicode.IsSpace	translated	exact	Gen/Unicode.lean:IsSpace	std/unicode agrees with Go 1.24.11 for every rune from -1 through MaxRune+1
+unicode.IsSymbol	translated	assumption	Gen/Unicode.lean:IsSymbol	Unicode 17 tables differ from Go 1.24.11 at U+20C1
+unicode.IsTitle	translated	exact	Gen/Unicode.lean:IsTitle	std/unicode agrees with Go 1.24.11 for every rune from -1 through MaxRune+1
+unicode.IsUpper	translated	assumption	Gen/Unicode.lean:IsUpper	Unicode 17 tables differ from Go 1.24.11 at U+1C89
+unicode.To	translated	assumption	Gen/Unicode.lean:To	Unicode 17 tables differ from Go 1.24.11 at U+1C89 for LowerCase
+unicode.ToLower	translated	assumption	Gen/Unicode.lean:ToLower	Unicode 17 tables differ from Go 1.24.11 at U+1C89
+unicode.ToTitle	translated	assumption	Gen/Unicode.lean:ToTitle	Unicode 17 tables differ from Go 1.24.11 at U+019B
+unicode.ToUpper	translated	assumption	Gen/Unicode.lean:ToUpper	Unicode 17 tables differ from Go 1.24.11 at U+019B
+unicode/utf8.AppendRune	translated	exact	Gen/Utf8.lean:AppendRune	Translated std/utf8 copy
+unicode/utf8.DecodeLastRune	translated	exact	Gen/Utf8.lean:DecodeLastRune	Translated std/utf8 copy
+unicode/utf8.DecodeLastRuneInString	translated	exact	Gen/Utf8.lean:DecodeLastRuneInString	Translated std/utf8 copy
+unicode/utf8.DecodeRune	translated	exact	Gen/Utf8.lean:DecodeRune	Translated std/utf8 copy
+unicode/utf8.DecodeRuneInString	translated	exact	Gen/Utf8.lean:DecodeRuneInString	Translated std/utf8 copy
+unicode/utf8.EncodeRune	translated	exact	Gen/Utf8.lean:EncodeRune	Translated std/utf8 copy
+unicode/utf8.FullRune	translated	exact	Gen/Utf8.lean:FullRune	Translated std/utf8 copy
+unicode/utf8.FullRuneInString	translated	exact	Gen/Utf8.lean:FullRuneInString	Translated std/utf8 copy
+unicode/utf8.RuneCount	translated	exact	Gen/Utf8.lean:RuneCount	Translated std/utf8 copy
+unicode/utf8.RuneCountInString	translated	exact	Gen/Utf8.lean:RuneCountInString	Translated std/utf8 copy
+unicode/utf8.RuneLen	translated	exact	Gen/Utf8.lean:RuneLen	Translated std/utf8 copy
+unicode/utf8.RuneStart	translated	exact	Gen/Utf8.lean:RuneStart	Translated std/utf8 copy
+unicode/utf8.Valid	translated	exact	Gen/Utf8.lean:Valid	Translated std/utf8 copy
+unicode/utf8.ValidRune	translated	exact	Gen/Utf8.lean:ValidRune	Translated std/utf8 copy
+unicode/utf8.ValidString	translated	exact	Gen/Utf8.lean:ValidString	Translated std/utf8 copy

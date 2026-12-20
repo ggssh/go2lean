@@ -8,6 +8,7 @@ Models of `strconv.Unquote`, `strconv.UnquoteChar` and
 | `strconv.UnquoteChar(s, quote)` | `Std.strconvUnquoteChar` (`Strconv.unquoteChar`) |
 | `strconv.CanBackquote(s)` | `Std.strconvCanBackquote` (`Strconv.canBackquote`) |
 
+The shared parser follows [Go 1.27.4 unquote](https://github.com/golang/go/blob/go1.27.4/src/strconv/quote.go#L391-L491).
 The models follow Go's code byte by byte, on the list of the bytes of the
 string: the quote forms, the escapes, the check of UTF-8 in a literal
 without escapes, and the bytes that a rune that is not valid UTF-8 gives
@@ -113,10 +114,6 @@ def hexValue : List UInt8 → Nat → Option Nat
 def octValue : List UInt8 → Nat → Option Nat
   | [], v => some v
   | c :: cs, v => if 48 ≤ c.toNat ∧ c.toNat ≤ 55 then octValue cs (v * 8 + (c.toNat - 48)) else none
-
-/-- Go `utf8.ValidRune` on a value of up to 32 bits: a value of 2^31 or more is
-a negative `rune` in Go, which is not valid either. -/
-def validRuneNat (v : Nat) : Bool := v ≤ 0x10FFFF && !(0xD800 ≤ v && v ≤ 0xDFFF)
 
 /-- The number of hex digits of `\x`, `\u` and `\U`. -/
 def hexLen (e : UInt8) : Nat := if e = 120 then 2 else if e = 117 then 4 else 8
@@ -435,11 +432,32 @@ end Strconv
 
 namespace Std
 
-/-- Go `strconv.Unquote(s)`. -/
+/-- Go `strconv.Unquote(s)`.
+[Go 1.27.4, quote.go:379–385](https://github.com/golang/go/blob/go1.27.4/src/strconv/quote.go#L379-L385).
+Status: exact. -/
 def strconvUnquote (s : GoString) : GoM (GoString × Option Err) :=
   pure (match Strconv.unquote s.data.toList with
     | some o => (GoString.ofBytes o, none)
     | none => (GoString.ofBytes [], Strconv.errSyntax))
+
+/-- Exact parser contract, including the rejection of trailing input. As in
+GoString.ofBytes, the decoded byte equality requires a representable size.
+The registered spec below keeps the projections used by textmore proofs. -/
+theorem strconvUnquote_exact (s : GoString) :
+    ⦃ True ⦄ strconvUnquote s
+    ⦃ fun r => match Strconv.unquoteRem s.data.toList with
+        | some (out, []) => r = (GoString.ofBytes out, none) ∧
+            (out.length < 2 ^ 63 → r.1.data.toList = out)
+        | _ => r = (GoString.ofBytes [], Strconv.errSyntax) ⦄ := by
+  refine triple_pure ?_
+  unfold Strconv.unquote
+  cases Strconv.unquoteRem s.data.toList with
+  | none => rfl
+  | some p =>
+    obtain ⟨out, rest⟩ := p
+    cases rest with
+    | nil => exact ⟨rfl, fun h => GoString.ofBytes_data h⟩
+    | cons => rfl
 
 /-- `strconv.Unquote`: the value of the literal, or `ErrSyntax` and "". -/
 @[spec] theorem strconvUnquote_spec (s : GoString) :
@@ -467,11 +485,30 @@ def strconvUnquote (s : GoString) : GoM (GoString × Option Err) :=
     simp only [ht, Strconv.unquote_ascii t h1 h2 h3 h4]
     exact ⟨trivial, GoString.ofBytes_data (hlen t (Or.inr ht))⟩
 
-/-- Go `strconv.UnquoteChar(s, quote)`. -/
+/-- Go `strconv.UnquoteChar(s, quote)`.
+[Go 1.27.4, quote.go:255–364](https://github.com/golang/go/blob/go1.27.4/src/strconv/quote.go#L255-L364).
+Status: exact. -/
 def strconvUnquoteChar (s : GoString) (quote : UInt8) : GoM (Int32 × Bool × GoString × Option Err) :=
   pure (match Strconv.unquoteChar s.data.toList quote with
     | some (r, mb, t) => (r, mb, GoString.ofBytes t, none)
     | none => (0, false, GoString.ofBytes [], Strconv.errSyntax))
+
+/-- Full decoded rune, multibyte flag, unconsumed bytes and syntax error.
+The registered spec below provides the progress disjunction for loops. -/
+theorem strconvUnquoteChar_exact (s : GoString) (quote : UInt8) :
+    ⦃ True ⦄ strconvUnquoteChar s quote
+    ⦃ fun r => match Strconv.unquoteChar s.data.toList quote with
+        | some (v, mb, t) =>
+          r.1 = v ∧ r.2.1 = mb ∧ r.2.2.1.data.toList = t ∧ r.2.2.2 = none
+        | none => r = (0, false, GoString.ofBytes [], Strconv.errSyntax) ⦄ := by
+  refine triple_pure ?_
+  cases h : Strconv.unquoteChar s.data.toList quote with
+  | none => rfl
+  | some p =>
+    obtain ⟨v, mb, t⟩ := p
+    have ht := Strconv.unquoteChar_tail _ _ _ _ _ h
+    rw [Array.length_toList] at ht
+    exact ⟨rfl, rfl, GoString.ofBytes_data (Nat.lt_trans ht s.size_lt), rfl⟩
 
 /-- `strconv.UnquoteChar`: the tail is shorter than `s`; an error gives 0,
 false, "" and `ErrSyntax`. -/
@@ -495,7 +532,9 @@ false, "" and `ErrSyntax`. -/
     omega
   · right; rfl
 
-/-- Go `strconv.CanBackquote(s)`. -/
+/-- Go `strconv.CanBackquote(s)`.
+[Go 1.27.4, quote.go:208–226](https://github.com/golang/go/blob/go1.27.4/src/strconv/quote.go#L208-L226).
+Status: exact. -/
 def strconvCanBackquote (s : GoString) : GoM Bool := pure (Strconv.canBackquote s.data)
 
 /-- `strconv.CanBackquote`: if true, each ASCII byte is printable or a tab,

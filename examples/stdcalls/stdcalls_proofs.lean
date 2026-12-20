@@ -120,9 +120,38 @@ theorem CleanPath.correct : CleanPath.spec := by
   go_verify [CleanPath]
 go_spec CleanPath.correct
 
+private theorem totalBound (xs : List GoString)
+    (h : ∀ i (hi : i < xs.length), xs[i].size < 1073741824) :
+    Strings.sizes xs ≤ 1073741824 * xs.length := by
+  induction xs with
+  | nil => simp [Strings.sizes]
+  | cons a xs ih =>
+    have head : a.size < 1073741824 := h 0 (by simp)
+    have tail := ih fun i hi => h (i+1) (by simpa)
+    simp only [Strings.sizes, List.map_cons, List.sum_cons, List.length_cons] at *
+    omega
+
+private theorem joinBound (parts : Slice GoString)
+    (h : (parts.size : Int) < 1073741824 ∧
+      ∀ i : Int, 0 ≤ i ∧ i < (parts.size : Int) → ((parts.at! i.toNat).size : Int) < 1073741824) :
+    2 * parts.size + Strings.sizes parts.data.toList < 2 ^ 63 := by
+  have bound := totalBound parts.data.toList (by
+    intro i hi
+    have hi' : i < parts.data.size := by simpa using hi
+    have hs := h.2 i ⟨by omega, by exact_mod_cast hi'⟩
+    simp [Slice.at!, getElem!_pos, hi'] at hs
+    rw [Array.getElem_toList]
+    omega)
+  rw [Array.length_toList] at bound
+  simp only [Slice.size] at *
+  omega
+
 theorem JoinTwo.correct : JoinTwo.spec := by
   intro a b
   vcgen [JoinTwo]
+  case vc1 =>
+    simp [Slice.ofList, Strings.sizes, GoString.size, Go2Lean.natCast_eq_cast] at *
+    omega
   go_norm
   have := Path.join_size [a, b]
   simp [Slice.ofList, GoString.size] at this ⊢
@@ -131,7 +160,9 @@ go_spec JoinTwo.correct
 
 theorem JoinAll.correct : JoinAll.spec := by
   intro parts
-  go_verify [JoinAll]
+  vcgen [JoinAll]
+  case vc1 h => exact joinBound parts h
+  all_goals trivial
 go_spec JoinAll.correct
 
 theorem SplitPath.correct : SplitPath.spec := by
@@ -223,6 +254,9 @@ go_spec FileClean.correct
 theorem FileJoin.correct : FileJoin.spec := by
   intro dir name
   vcgen [FileJoin]
+  case vc1 =>
+    simp [Slice.ofList, Strings.sizes, GoString.size, Go2Lean.natCast_eq_cast] at *
+    omega
   go_norm
   have := Path.join_size [dir, name]
   simp [Slice.ofList, GoString.size] at this ⊢
@@ -231,7 +265,9 @@ go_spec FileJoin.correct
 
 theorem FileJoinAll.correct : FileJoinAll.spec := by
   intro parts
-  go_verify [FileJoinAll]
+  vcgen [FileJoinAll]
+  case vc1 h => exact joinBound parts h
+  all_goals trivial
 go_spec FileJoinAll.correct
 
 theorem FileSplit.correct : FileSplit.spec := by

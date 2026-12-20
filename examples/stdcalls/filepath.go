@@ -13,12 +13,17 @@ func FileClean(p string) string {
 
 // FileJoin joins dir and name with a '/'.
 //
+//lean:requires len(dir) < 1<<61 && len(name) < 1<<61
 //lean:ensures (len(result) == 0) == (len(dir) == 0 && len(name) == 0)
 func FileJoin(dir, name string) string {
 	return filepath.Join(dir, name)
 }
 
-// FileJoinAll joins the elements of parts.
+// FileJoinAll joins the elements of parts. Bound both dimensions
+// so that adding all byte lengths and separators cannot overflow.
+//
+//lean:requires len(parts) < 1<<30
+//lean:requires forall i int :: 0 <= i && i < len(parts) ==> len(parts[i]) < 1<<30
 func FileJoinAll(parts []string) string {
 	return filepath.Join(parts...)
 }

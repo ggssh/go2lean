@@ -5,9 +5,13 @@ Models of the files, the environment, the flags, the logger and `sync.Once`
 Files, the environment and the flags are inputs and outputs that the model does
 not know. A value that the program reads (the bytes of a file, the value of an
 environment variable, `os.Args`) is an `opaque` value; an error of a call that
-touches the system is an `opaque` error. The spec of such a function says
-nothing of the value, only that the call does not panic. What the program
-writes is not in the model, as for `fmt.Fprintf`.
+touches the system is an `opaque` error. The run equations specify which
+input each call consumes and the resulting tick. The specs for automatic
+verification give observable facts such as whether a FileInfo is nil.
+Writes assume non-panicking sinks. Their effects are outside the model.
+Global flags assume fresh registrations and a single parsed snapshot.
+Invalid names panic even when the flag is fresh. The status table in
+`cmd/stdinventory/status.tsv` lists the assumptions for each registration.
 
 The calls on files and readers are inputs (issue #138): they run in `GoIO`
 (`Monad.lean`), and their values are `opaque` functions of a new tick
@@ -63,12 +67,16 @@ set_option linter.unusedVariables false
 namespace Go2Lean
 
 /-- A `*log.Logger` that is not nil. It does not know its pfx, its flags or its output:
-a method that writes does nothing, as `fmt.Fprintf` does. -/
+a method that writes does nothing, as `fmt.Fprintf` does.
+[Go 1.24.11, log/log.go:58–64](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L58-L64) -/
 structure Logger where
   deriving DecidableEq, Repr, Inhabited
 
-/-- An `os.FileInfo` that `os.Stat` gave. The model does not know its fields (see `statInfo`). -/
+/-- A FileInfo interface. The zero value is nil. Only a successful Stat
+makes its opaque fields accessible (see `statInfo`).
+[Go 1.24.11, io/fs/fs.go:158–165](https://github.com/golang/go/blob/go1.24.11/src/io/fs/fs.go#L158-L165) -/
 structure FileInfo where
+  present : Bool := false
   name : GoString := default
   size : Int64 := 0
   isDir : Bool := false
@@ -88,10 +96,11 @@ result in Go and in the model, which the differential test uses. -/
 opaque ioError : Nat → GoString → GoString → Option Err :=
   fun _ _ _ => placeholder "ioError" fun _ => errorsNew (GoString.ofString "input/output error")
 
-/-- The error of `os.Setenv` or `os.Unsetenv` for a key. Go gives it for a key that is
-not valid (empty, or with `=`), so it is the same for each call with the key. -/
-opaque envError : GoString → GoString → Option Err :=
-  fun _ _ => placeholder "envError" fun _ => errorsNew (GoString.ofString "input/output error")
+/-- The operation, key and value all affect the result. In particular,
+Unix rejects a NUL in the value independently of the validity of the key.
+[Go 1.24.11, syscall/env_unix.go:91–124](https://github.com/golang/go/blob/go1.24.11/src/syscall/env_unix.go#L91-L124) -/
+opaque envError : GoString → GoString → GoString → Option Err :=
+  fun _ _ _ => placeholder "envError" fun _ => errorsNew (GoString.ofString "input/output error")
 
 /-- The bytes of the file `name` at a tick. -/
 opaque fileBytes : Nat → GoString → Slice UInt8 := fun _ _ => placeholder "fileBytes" fun _ => default
@@ -128,7 +137,8 @@ opaque envSet : GoString → Bool := fun _ => placeholder "envSet" fun _ => fals
 /-- The variables of the environment, as `os.Environ()` gives them. -/
 opaque environList : Slice GoString := placeholder "environList" fun _ => default
 
-/-- `os.Args`. -/
+/-- `os.Args`.
+[Go 1.24.11, os/proc.go:16](https://github.com/golang/go/blob/go1.24.11/src/os/proc.go#L16) -/
 opaque osArgs : Slice GoString := placeholder "osArgs" fun _ => default
 
 /-- `flag.Args()`: the arguments that are not flags, after `flag.Parse()`. -/
@@ -145,46 +155,73 @@ namespace Std
 
 /-! ## Files -/
 
-/-- Go `os.Open(name)`. The file is not nil in the model; in Go it is nil if the error is not. -/
+/-- Go `os.Open(name)`. The file is not nil in the model; in Go it is nil if the error is not.
+[Go 1.24.11, os/file.go:369–371](https://github.com/golang/go/blob/go1.24.11/src/os/file.go#L369-L371) -/
 def osOpen (name : GoString) : GoIO (File × Option Err) := do
   return (.opened name, ioError (← World.fresh) (GoString.ofString "open") name)
+
+theorem osOpen_run (w : World) (name : GoString) :
+    (osOpen name).run w =
+      .ok ((.opened name, ioError w.tick (GoString.ofString "open") name), { tick := w.tick + 1 }) := rfl
 
 @[spec] theorem osOpen_spec (name : GoString) : ⦃ fun _ => True ⦄ osOpen name ⦃ fun _ _ => True ⦄ := by
   vcgen [osOpen, World.fresh]
 
-/-- Go `os.Create(name)`. -/
+/-- Go `os.Create(name)`.
+[Go 1.24.11, os/file.go:379–381](https://github.com/golang/go/blob/go1.24.11/src/os/file.go#L379-L381) -/
 def osCreate (name : GoString) : GoIO (File × Option Err) := do
   return (.opened name, ioError (← World.fresh) (GoString.ofString "create") name)
+
+theorem osCreate_run (w : World) (name : GoString) :
+    (osCreate name).run w =
+      .ok ((.opened name, ioError w.tick (GoString.ofString "create") name), { tick := w.tick + 1 }) := rfl
 
 @[spec] theorem osCreate_spec (name : GoString) : ⦃ fun _ => True ⦄ osCreate name ⦃ fun _ _ => True ⦄ := by
   vcgen [osCreate, World.fresh]
 
-/-- Go `os.OpenFile(name, flag, perm)`. The flag and the permissions do not change the model. -/
+/-- Go `os.OpenFile(name, flag, perm)`. The flag and the permissions do not change the model.
+[Go 1.24.11, os/file.go:390–399](https://github.com/golang/go/blob/go1.24.11/src/os/file.go#L390-L399) -/
 def osOpenFile (name : GoString) : GoIO (File × Option Err) := do
   return (.opened name, ioError (← World.fresh) (GoString.ofString "openfile") name)
+
+theorem osOpenFile_run (w : World) (name : GoString) :
+    (osOpenFile name).run w =
+      .ok ((.opened name, ioError w.tick (GoString.ofString "openfile") name), { tick := w.tick + 1 }) := rfl
 
 @[spec] theorem osOpenFile_spec (name : GoString) : ⦃ fun _ => True ⦄ osOpenFile name ⦃ fun _ _ => True ⦄ := by
   vcgen [osOpenFile, World.fresh]
 
-/-- Go `f.Close()`. -/
+/-- Go `f.Close()`.
+[Go 1.24.11, os/file_posix.go:19–24](https://github.com/golang/go/blob/go1.24.11/src/os/file_posix.go#L19-L24) -/
 def fileClose (f : File) : GoIO (Option Err) := do
   return ioError (← World.fresh) (GoString.ofString "close") f.name
+
+theorem fileClose_run (w : World) (f : File) :
+    (fileClose f).run w =
+      .ok (ioError w.tick (GoString.ofString "close") f.name, { tick := w.tick + 1 }) := rfl
 
 @[spec] theorem fileClose_spec (f : File) : ⦃ fun _ => True ⦄ fileClose f ⦃ fun _ _ => True ⦄ := by
   vcgen [fileClose, World.fresh]
 
-/-- Go `f.Sync()`. -/
+/-- Go `f.Sync()`.
+[Go 1.24.11, os/file_posix.go:162–170](https://github.com/golang/go/blob/go1.24.11/src/os/file_posix.go#L162-L170) -/
 def fileSync (f : File) : GoIO (Option Err) := do
   return ioError (← World.fresh) (GoString.ofString "sync") f.name
+
+theorem fileSync_run (w : World) (f : File) :
+    (fileSync f).run w =
+      .ok (ioError w.tick (GoString.ofString "sync") f.name, { tick := w.tick + 1 }) := rfl
 
 @[spec] theorem fileSync_spec (f : File) : ⦃ fun _ => True ⦄ fileSync f ⦃ fun _ _ => True ⦄ := by
   vcgen [fileSync, World.fresh]
 
-/-- Go `f.WriteString(s)` and `io.WriteString(w, s)`. The count and the error are not available. -/
+/-- Go `f.WriteString(s)` and `io.WriteString(w, s)`. The count and the error are not available.
+[Go 1.24.11, os/file.go:299–301](https://github.com/golang/go/blob/go1.24.11/src/os/file.go#L299-L301)
+[Go 1.24.11, io/io.go:314–319](https://github.com/golang/go/blob/go1.24.11/src/io/io.go#L314-L319) -/
 def writerWriteString (_w : Writer) (_s : GoString) : GoM Unit := pure ()
 
 @[spec] theorem writerWriteString_spec (w : Writer) (s : GoString) :
-    ⦃ True ⦄ writerWriteString w s ⦃ fun _ => True ⦄ := by
+    ⦃ True ⦄ writerWriteString w s ⦃ fun r => r = () ⦄ := by
   vcgen [writerWriteString]
 
 /-- Each byte of the returned buffer is an input, even on a short read. -/
@@ -210,6 +247,9 @@ def readerRead (r : Reader) (p : Slice UInt8) : GoIO (Int64 × Option Err × Sli
 theorem toInt_ofNat_small (n : Nat) (h : n < 2 ^ 63) : (Int64.ofNat n).toInt = n := by
   simp only [Int64.toInt_ofNat', Int64.size]
   exact Int.bmod_eq_of_le (by omega) (by omega)
+
+theorem readerRead_run (w : World) (r : Reader) (p : Slice UInt8) :
+    (readerRead r p).run w = .ok (readAt w.tick r p, { tick := w.tick + 1 }) := rfl
 
 @[spec] theorem readerRead_spec (r : Reader) (p : Slice UInt8) :
     ⦃ fun _ => True ⦄ readerRead r p
@@ -252,6 +292,16 @@ def readerReadFull (r : Reader) (p : Slice UInt8) : GoIO (Int64 × Option Err ×
   let n := min (readerCount k r) p.data.size
   return (Int64.ofNat n, readFullError n p.data.size (readerStop k r), readBuffer k r p)
 
+theorem readerReadFull_run (w : World) (r : Reader) (p : Slice UInt8) :
+    (readerReadFull r p).run w =
+      if p.data.size = 0 then .ok ((0, none, p), w)
+      else
+        let n := min (readerCount w.tick r) p.data.size
+        .ok ((Int64.ofNat n, readFullError n p.data.size (readerStop w.tick r), readBuffer w.tick r p),
+          { tick := w.tick + 1 }) := by
+  unfold readerReadFull
+  split <;> rfl
+
 @[spec] theorem readerReadFull_spec (r : Reader) (p : Slice UInt8) :
     ⦃ fun _ => True ⦄ readerReadFull r p
     ⦃ fun (n, err, p') _ => 0 ≤ n.toInt ∧ n.toInt ≤ p.data.size ∧ p'.data.size = p.data.size ∧
@@ -267,82 +317,144 @@ def readerReadFull (r : Reader) (p : Slice UInt8) : GoIO (Int64 × Option Err ×
     exact ⟨by omega, by exact_mod_cast hn, Array.size_mapIdx ..,
       by exact_mod_cast he.1, fun h => by exact_mod_cast he.2 h⟩
 
-/-- Go `io.ReadAll(r)`. -/
+/-- Go `io.ReadAll(r)`.
+[Go 1.24.11, io/io.go:709–726](https://github.com/golang/go/blob/go1.24.11/src/io/io.go#L709-L726) -/
 def ioReadAll (r : Reader) : GoIO (Slice UInt8 × Option Err) := do
   let k ← World.fresh
   return (readerBytes k r, ioError k (GoString.ofString "readall") default)
 
+theorem ioReadAll_run (w : World) (r : Reader) :
+    (ioReadAll r).run w =
+      .ok ((readerBytes w.tick r, ioError w.tick (GoString.ofString "readall") default), { tick := w.tick + 1 }) := rfl
+
 @[spec] theorem ioReadAll_spec (r : Reader) : ⦃ fun _ => True ⦄ ioReadAll r ⦃ fun _ _ => True ⦄ := by
   vcgen [ioReadAll, World.fresh]
 
-/-- Go `os.ReadFile(name)`. -/
+/-- Go `os.ReadFile(name)`.
+[Go 1.24.11, os/file.go:799–806](https://github.com/golang/go/blob/go1.24.11/src/os/file.go#L799-L806) -/
 def osReadFile (name : GoString) : GoIO (Slice UInt8 × Option Err) := do
   let k ← World.fresh
   return (fileBytes k name, ioError k (GoString.ofString "readfile") name)
+
+theorem osReadFile_run (w : World) (name : GoString) :
+    (osReadFile name).run w =
+      .ok ((fileBytes w.tick name, ioError w.tick (GoString.ofString "readfile") name), { tick := w.tick + 1 }) := rfl
 
 @[spec] theorem osReadFile_spec (name : GoString) :
     ⦃ fun _ => True ⦄ osReadFile name ⦃ fun _ _ => True ⦄ := by
   vcgen [osReadFile, World.fresh]
 
-/-- Go `os.WriteFile(name, data, perm)`: the data is output. -/
+/-- Go `os.WriteFile(name, data, perm)`: the data is output.
+[Go 1.24.11, os/file.go:849–859](https://github.com/golang/go/blob/go1.24.11/src/os/file.go#L849-L859) -/
 def osWriteFile (name : GoString) (_data : Slice UInt8) : GoIO (Option Err) := do
   return ioError (← World.fresh) (GoString.ofString "writefile") name
+
+theorem osWriteFile_run (w : World) (name : GoString) (data : Slice UInt8) :
+    (osWriteFile name data).run w =
+      .ok (ioError w.tick (GoString.ofString "writefile") name, { tick := w.tick + 1 }) := rfl
 
 @[spec] theorem osWriteFile_spec (name : GoString) (data : Slice UInt8) :
     ⦃ fun _ => True ⦄ osWriteFile name data ⦃ fun _ _ => True ⦄ := by
   vcgen [osWriteFile, World.fresh]
 
-/-- Go `os.Stat(name)`. -/
+/-- Go `os.Stat(name)`. The returned interface is nil on failure.
+[Go 1.24.11, os/stat_unix.go:29–39](https://github.com/golang/go/blob/go1.24.11/src/os/stat_unix.go#L29-L39)
+[Go 1.24.11, os/stat.go:11–14](https://github.com/golang/go/blob/go1.24.11/src/os/stat.go#L11-L14) -/
 def osStat (name : GoString) : GoIO (FileInfo × Option Err) := do
   let k ← World.fresh
-  return (statInfo k name, ioError k (GoString.ofString "stat") name)
+  let err := ioError k (GoString.ofString "stat") name
+  return ({ statInfo k name with present := err.isNone }, err)
 
-@[spec] theorem osStat_spec (name : GoString) : ⦃ fun _ => True ⦄ osStat name ⦃ fun _ _ => True ⦄ := by
+theorem osStat_run (w : World) (name : GoString) :
+    (osStat name).run w =
+      let err := ioError w.tick (GoString.ofString "stat") name
+      .ok (({ statInfo w.tick name with present := err.isNone }, err), { tick := w.tick + 1 }) := rfl
+
+@[spec] theorem osStat_spec (name : GoString) :
+    ⦃ fun _ => True ⦄ osStat name ⦃ fun (fi, err) _ => fi.present = err.isNone ⦄ := by
   vcgen [osStat, World.fresh]
 
-/-- Go `fi.Name()`. -/
-def fileInfoName (fi : FileInfo) : GoM GoString := pure fi.name
+/-- Go `fi.Name()`.
+[Go 1.24.11, io/fs/fs.go:158–165](https://github.com/golang/go/blob/go1.24.11/src/io/fs/fs.go#L158-L165) -/
+def fileInfoName (fi : FileInfo) : GoM GoString :=
+  if fi.present then pure fi.name
+  else throw (.panic "invalid memory address or nil pointer dereference")
 
-@[spec] theorem fileInfoName_spec (fi : FileInfo) : ⦃ True ⦄ fileInfoName fi ⦃ fun r => r = fi.name ⦄ := by
-  vcgen [fileInfoName]
+@[spec] theorem fileInfoName_spec (fi : FileInfo) : ⦃ fi.present = true ⦄ fileInfoName fi ⦃ fun r => r = fi.name ⦄ := by
+  vcgen [fileInfoName] <;> simp_all
 
-/-- Go `fi.Size()`. -/
-def fileInfoSize (fi : FileInfo) : GoM Int64 := pure fi.size
+/-- Go `fi.Size()`.
+[Go 1.24.11, io/fs/fs.go:158–165](https://github.com/golang/go/blob/go1.24.11/src/io/fs/fs.go#L158-L165) -/
+def fileInfoSize (fi : FileInfo) : GoM Int64 :=
+  if fi.present then pure fi.size
+  else throw (.panic "invalid memory address or nil pointer dereference")
 
-@[spec] theorem fileInfoSize_spec (fi : FileInfo) : ⦃ True ⦄ fileInfoSize fi ⦃ fun r => r = fi.size ⦄ := by
-  vcgen [fileInfoSize]
+@[spec] theorem fileInfoSize_spec (fi : FileInfo) : ⦃ fi.present = true ⦄ fileInfoSize fi ⦃ fun r => r = fi.size ⦄ := by
+  vcgen [fileInfoSize] <;> simp_all
 
-/-- Go `fi.IsDir()`. -/
-def fileInfoIsDir (fi : FileInfo) : GoM Bool := pure fi.isDir
+/-- Go `fi.IsDir()`.
+[Go 1.24.11, io/fs/fs.go:158–165](https://github.com/golang/go/blob/go1.24.11/src/io/fs/fs.go#L158-L165) -/
+def fileInfoIsDir (fi : FileInfo) : GoM Bool :=
+  if fi.present then pure fi.isDir
+  else throw (.panic "invalid memory address or nil pointer dereference")
 
-@[spec] theorem fileInfoIsDir_spec (fi : FileInfo) : ⦃ True ⦄ fileInfoIsDir fi ⦃ fun r => r = fi.isDir ⦄ := by
-  vcgen [fileInfoIsDir]
+@[spec] theorem fileInfoIsDir_spec (fi : FileInfo) : ⦃ fi.present = true ⦄ fileInfoIsDir fi ⦃ fun r => r = fi.isDir ⦄ := by
+  vcgen [fileInfoIsDir] <;> simp_all
 
-/-- Go `os.Remove(name)`. -/
+/-- None of the projections is safe on the nil interface from a failed Stat.
+This holds even if the opaque snapshot happened to contain nonzero fields. -/
+theorem fileInfo_nil (fi : FileInfo) (h : fi.present = false) :
+    fileInfoName fi = .error (.panic "invalid memory address or nil pointer dereference") ∧
+    fileInfoSize fi = .error (.panic "invalid memory address or nil pointer dereference") ∧
+    fileInfoIsDir fi = .error (.panic "invalid memory address or nil pointer dereference") := by
+  simp [fileInfoName, fileInfoSize, fileInfoIsDir, h]
+  exact ⟨rfl, rfl, rfl⟩
+
+/-- Go `os.Remove(name)`.
+[Go 1.24.11, os/file_unix.go:375–406](https://github.com/golang/go/blob/go1.24.11/src/os/file_unix.go#L375-L406) -/
 def osRemove (name : GoString) : GoIO (Option Err) := do
   return ioError (← World.fresh) (GoString.ofString "remove") name
+
+theorem osRemove_run (w : World) (name : GoString) :
+    (osRemove name).run w =
+      .ok (ioError w.tick (GoString.ofString "remove") name, { tick := w.tick + 1 }) := rfl
 
 @[spec] theorem osRemove_spec (name : GoString) : ⦃ fun _ => True ⦄ osRemove name ⦃ fun _ _ => True ⦄ := by
   vcgen [osRemove, World.fresh]
 
-/-- Go `os.Mkdir(name, perm)`. -/
+/-- Go `os.Mkdir(name, perm)`.
+[Go 1.24.11, os/file.go:307–328](https://github.com/golang/go/blob/go1.24.11/src/os/file.go#L307-L328) -/
 def osMkdir (name : GoString) : GoIO (Option Err) := do
   return ioError (← World.fresh) (GoString.ofString "mkdir") name
+
+theorem osMkdir_run (w : World) (name : GoString) :
+    (osMkdir name).run w =
+      .ok (ioError w.tick (GoString.ofString "mkdir") name, { tick := w.tick + 1 }) := rfl
 
 @[spec] theorem osMkdir_spec (name : GoString) : ⦃ fun _ => True ⦄ osMkdir name ⦃ fun _ _ => True ⦄ := by
   vcgen [osMkdir, World.fresh]
 
-/-- Go `os.MkdirAll(name, perm)`. -/
+/-- Go `os.MkdirAll(name, perm)`.
+[Go 1.24.11, os/path.go:19–66](https://github.com/golang/go/blob/go1.24.11/src/os/path.go#L19-L66) -/
 def osMkdirAll (name : GoString) : GoIO (Option Err) := do
   return ioError (← World.fresh) (GoString.ofString "mkdirall") name
+
+theorem osMkdirAll_run (w : World) (name : GoString) :
+    (osMkdirAll name).run w =
+      .ok (ioError w.tick (GoString.ofString "mkdirall") name, { tick := w.tick + 1 }) := rfl
 
 @[spec] theorem osMkdirAll_spec (name : GoString) : ⦃ fun _ => True ⦄ osMkdirAll name ⦃ fun _ _ => True ⦄ := by
   vcgen [osMkdirAll, World.fresh]
 
-/-- Go `os.Getwd()`. -/
+/-- Go `os.Getwd()`.
+[Go 1.24.11, os/getwd.go:26–149](https://github.com/golang/go/blob/go1.24.11/src/os/getwd.go#L26-L149) -/
 def osGetwd : GoIO (GoString × Option Err) := do
   let k ← World.fresh
   return (getwdText k, ioError k (GoString.ofString "getwd") default)
+
+theorem osGetwd_run (w : World) :
+    osGetwd.run w = .ok ((getwdText w.tick, ioError w.tick (GoString.ofString "getwd") default),
+      { tick := w.tick + 1 }) := rfl
 
 @[spec] theorem osGetwd_spec : ⦃ fun _ => True ⦄ osGetwd ⦃ fun _ _ => True ⦄ := by
   vcgen [osGetwd, World.fresh]
@@ -377,41 +489,49 @@ theorem osGetgid_run (w : World) :
 
 /-! ## The environment -/
 
-/-- Go `os.LookupEnv(key)`. The model does not know the value (see `osGetenv`). -/
+/-- Go `os.LookupEnv(key)`. The model does not know the value (see `osGetenv`).
+[Go 1.24.11, os/env.go:112–115](https://github.com/golang/go/blob/go1.24.11/src/os/env.go#L112-L115) -/
 def osLookupEnv (key : GoString) : GoM (GoString × Bool) := pure (envText key, envSet key)
 
 @[spec] theorem osLookupEnv_spec (key : GoString) :
     ⦃ True ⦄ osLookupEnv key ⦃ fun (v, ok) => v = envText key ∧ ok = envSet key ⦄ := by
   vcgen [osLookupEnv]
 
-/-- Go `os.Setenv(key, value)`. The environment has no state: see the file comment. -/
-def osSetenv (key : GoString) (_value : GoString) : GoM (Option Err) :=
-  pure (envError (GoString.ofString "setenv") key)
+/-- Go `os.Setenv(key, value)`. The environment has no state: see the file comment.
+[Go 1.24.11, os/env.go:119–125](https://github.com/golang/go/blob/go1.24.11/src/os/env.go#L119-L125) -/
+def osSetenv (key value : GoString) : GoM (Option Err) :=
+  pure (envError (GoString.ofString "setenv") key value)
 
-@[spec] theorem osSetenv_spec (key value : GoString) : ⦃ True ⦄ osSetenv key value ⦃ fun _ => True ⦄ := by
+@[spec] theorem osSetenv_spec (key value : GoString) : ⦃ True ⦄ osSetenv key value
+    ⦃ fun e => e = envError (GoString.ofString "setenv") key value ⦄ := by
   vcgen [osSetenv]
 
-/-- Go `os.Unsetenv(key)`. -/
-def osUnsetenv (key : GoString) : GoM (Option Err) := pure (envError (GoString.ofString "unsetenv") key)
+/-- Go `os.Unsetenv(key)`.
+[Go 1.24.11, os/env.go:128–130](https://github.com/golang/go/blob/go1.24.11/src/os/env.go#L128-L130) -/
+def osUnsetenv (key : GoString) : GoM (Option Err) := pure (envError (GoString.ofString "unsetenv") key default)
 
-@[spec] theorem osUnsetenv_spec (key : GoString) : ⦃ True ⦄ osUnsetenv key ⦃ fun _ => True ⦄ := by
+@[spec] theorem osUnsetenv_spec (key : GoString) : ⦃ True ⦄ osUnsetenv key
+    ⦃ fun e => e = envError (GoString.ofString "unsetenv") key default ⦄ := by
   vcgen [osUnsetenv]
 
-/-- Go `os.Environ()`. -/
+/-- Go `os.Environ()`.
+[Go 1.24.11, os/env.go:139–141](https://github.com/golang/go/blob/go1.24.11/src/os/env.go#L139-L141) -/
 def osEnviron : GoM (Slice GoString) := pure environList
 
-@[spec] theorem osEnviron_spec : ⦃ True ⦄ osEnviron ⦃ fun _ => True ⦄ := by
+@[spec] theorem osEnviron_spec : ⦃ True ⦄ osEnviron ⦃ fun r => r = environList ⦄ := by
   vcgen [osEnviron]
 
 /-! ## Flags -/
 
-/-- Go `flag.Args()`. -/
+/-- Go `flag.Args()`.
+[Go 1.24.11, flag/flag.go:744](https://github.com/golang/go/blob/go1.24.11/src/flag/flag.go#L744) -/
 def flagArgs : GoM (Slice GoString) := pure flagArgList
 
 @[spec] theorem flagArgs_spec : ⦃ True ⦄ flagArgs ⦃ fun r => r = flagArgList ⦄ := by
   vcgen [flagArgs]
 
-/-- Go `flag.NArg()`. -/
+/-- Go `flag.NArg()`.
+[Go 1.24.11, flag/flag.go:738](https://github.com/golang/go/blob/go1.24.11/src/flag/flag.go#L738) -/
 def flagNArg : GoM Int64 := pure (Int64.ofNat flagArgList.data.size)
 
 @[spec] theorem flagNArg_spec :
@@ -420,11 +540,18 @@ def flagNArg : GoM Int64 := pure (Int64.ofNat flagArgList.data.size)
   have hs := flagArgList.size_lt
   exact toInt_ofNat_small _ (by omega)
 
-/-- Go `flag.Arg(i)`: the empty string if `i` is out of range. -/
+/-- Go `flag.Arg(i)`: the empty string if `i` is out of range.
+[Go 1.24.11, flag/flag.go:720–725](https://github.com/golang/go/blob/go1.24.11/src/flag/flag.go#L720-L725) -/
 def flagArg (i : Int64) : GoM GoString :=
   if h : 0 ≤ i.toInt ∧ i.toInt < flagArgList.data.size then
     pure (flagArgList.data[i.toInt.toNat]'(by omega))
   else pure default
+
+theorem flagArg_eq (i : Int64) :
+    flagArg i = .ok (if h : 0 ≤ i.toInt ∧ i.toInt < flagArgList.data.size then
+      flagArgList.data[i.toInt.toNat]'(by omega) else default) := by
+  unfold flagArg
+  split <;> rfl
 
 @[spec] theorem flagArg_spec (i : Int64) :
     ⦃ True ⦄ flagArg i
@@ -433,122 +560,139 @@ def flagArg (i : Int64) : GoM GoString :=
   vcgen [flagArg]
   all_goals simp_all
 
-/-- Go `flag.Duration(name, value, usage)`. -/
+/-- Go `flag.Duration(name, value, usage)`.
+[Go 1.24.11, flag/flag.go:954–956](https://github.com/golang/go/blob/go1.24.11/src/flag/flag.go#L954-L956) -/
 def flagDuration (name : GoString) (_value : Duration) (_usage : GoString) : GoM (Option Duration) :=
-  pure (some (flagNumber name))
+  registerFlag name (fun _ => some (flagNumber name))
 
 @[spec] theorem flagDuration_spec (name : GoString) (value : Duration) (usage : GoString) :
-    ⦃ True ⦄ flagDuration name value usage ⦃ fun r => r = some (flagNumber name) ⦄ := by
-  vcgen [flagDuration]
+    ⦃ validFlagName name = true ⦄ flagDuration name value usage ⦃ fun r => r = some (flagNumber name) ⦄ := by
+  vcgen [flagDuration] <;> assumption
 
-/-- Go `flag.StringVar(&x, name, value, usage)`: the new value of `x`. -/
+/-- Go `flag.StringVar(&x, name, value, usage)`: the new value of `x`.
+[Go 1.24.11, flag/flag.go:884–886](https://github.com/golang/go/blob/go1.24.11/src/flag/flag.go#L884-L886) -/
 def flagStringVar (_x : GoString) (name : GoString) (_value _usage : GoString) : GoM GoString :=
-  pure (flagText name)
+  registerFlag name (fun _ => flagText name)
 
 @[spec] theorem flagStringVar_spec (x name value usage : GoString) :
-    ⦃ True ⦄ flagStringVar x name value usage ⦃ fun r => r = flagText name ⦄ := by
-  vcgen [flagStringVar]
+    ⦃ validFlagName name = true ⦄ flagStringVar x name value usage ⦃ fun r => r = flagText name ⦄ := by
+  vcgen [flagStringVar] <;> assumption
 
-/-- Go `flag.IntVar(&x, name, value, usage)`. -/
+/-- Go `flag.IntVar(&x, name, value, usage)`.
+[Go 1.24.11, flag/flag.go:780–782](https://github.com/golang/go/blob/go1.24.11/src/flag/flag.go#L780-L782) -/
 def flagIntVar (_x : Int64) (name : GoString) (_value : Int64) (_usage : GoString) : GoM Int64 :=
-  pure (flagNumber name)
+  registerFlag name (fun _ => flagNumber name)
 
 @[spec] theorem flagIntVar_spec (x : Int64) (name : GoString) (value : Int64) (usage : GoString) :
-    ⦃ True ⦄ flagIntVar x name value usage ⦃ fun r => r = flagNumber name ⦄ := by
-  vcgen [flagIntVar]
+    ⦃ validFlagName name = true ⦄ flagIntVar x name value usage ⦃ fun r => r = flagNumber name ⦄ := by
+  vcgen [flagIntVar] <;> assumption
 
-/-- Go `flag.BoolVar(&x, name, value, usage)`. -/
+/-- Go `flag.BoolVar(&x, name, value, usage)`.
+[Go 1.24.11, flag/flag.go:754–756](https://github.com/golang/go/blob/go1.24.11/src/flag/flag.go#L754-L756) -/
 def flagBoolVar (_x : Bool) (name : GoString) (_value : Bool) (_usage : GoString) : GoM Bool :=
-  pure (flagSwitch name)
+  registerFlag name (fun _ => flagSwitch name)
 
 @[spec] theorem flagBoolVar_spec (x : Bool) (name : GoString) (value : Bool) (usage : GoString) :
-    ⦃ True ⦄ flagBoolVar x name value usage ⦃ fun r => r = flagSwitch name ⦄ := by
-  vcgen [flagBoolVar]
+    ⦃ validFlagName name = true ⦄ flagBoolVar x name value usage ⦃ fun r => r = flagSwitch name ⦄ := by
+  vcgen [flagBoolVar] <;> assumption
 
-/-- Go `flag.DurationVar(&x, name, value, usage)`. -/
+/-- Go `flag.DurationVar(&x, name, value, usage)`.
+[Go 1.24.11, flag/flag.go:938–940](https://github.com/golang/go/blob/go1.24.11/src/flag/flag.go#L938-L940) -/
 def flagDurationVar (_x : Duration) (name : GoString) (_value : Duration) (_usage : GoString) : GoM Duration :=
-  pure (flagNumber name)
+  registerFlag name (fun _ => flagNumber name)
 
 @[spec] theorem flagDurationVar_spec (x : Duration) (name : GoString) (value : Duration) (usage : GoString) :
-    ⦃ True ⦄ flagDurationVar x name value usage ⦃ fun r => r = flagNumber name ⦄ := by
-  vcgen [flagDurationVar]
+    ⦃ validFlagName name = true ⦄ flagDurationVar x name value usage ⦃ fun r => r = flagNumber name ⦄ := by
+  vcgen [flagDurationVar] <;> assumption
 
 /-! ## log -/
 
-/-- Go `log.New(w, pfx, flags)`. -/
+/-- Go `log.New(w, pfx, flags)`.
+[Go 1.24.11, log/log.go:71–77](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L71-L77) -/
 def logNew (_w : Writer) (_prefix : GoString) (_flags : Int64) : GoM Logger := pure {}
 
 @[spec] theorem logNew_spec (w : Writer) (pfx : GoString) (flags : Int64) :
-    ⦃ True ⦄ logNew w pfx flags ⦃ fun _ => True ⦄ := by
+    ⦃ True ⦄ logNew w pfx flags ⦃ fun r => r = {} ⦄ := by
   vcgen [logNew]
 
-/-- Go `log.Default()`. -/
+/-- Go `log.Default()`.
+[Go 1.24.11, log/log.go:90](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L90) -/
 def logDefault : GoM Logger := pure {}
 
-@[spec] theorem logDefault_spec : ⦃ True ⦄ logDefault ⦃ fun _ => True ⦄ := by
+@[spec] theorem logDefault_spec : ⦃ True ⦄ logDefault ⦃ fun r => r = {} ⦄ := by
   vcgen [logDefault]
 
-/-- Go `log.SetFlags(flags)`. -/
+/-- Go `log.SetFlags(flags)`.
+[Go 1.24.11, log/log.go:365–367](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L365-L367) -/
 def logSetFlags (_flags : Int64) : GoM Unit := pure ()
 
-@[spec] theorem logSetFlags_spec (flags : Int64) : ⦃ True ⦄ logSetFlags flags ⦃ fun _ => True ⦄ := by
+@[spec] theorem logSetFlags_spec (flags : Int64) : ⦃ True ⦄ logSetFlags flags ⦃ fun r => r = () ⦄ := by
   vcgen [logSetFlags]
 
-/-- Go `log.SetPrefix(pfx)`. -/
+/-- Go `log.SetPrefix(pfx)`.
+[Go 1.24.11, log/log.go:375–377](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L375-L377) -/
 def logSetPrefix (_prefix : GoString) : GoM Unit := pure ()
 
-@[spec] theorem logSetPrefix_spec (pfx : GoString) : ⦃ True ⦄ logSetPrefix pfx ⦃ fun _ => True ⦄ := by
+@[spec] theorem logSetPrefix_spec (pfx : GoString) : ⦃ True ⦄ logSetPrefix pfx ⦃ fun r => r = () ⦄ := by
   vcgen [logSetPrefix]
 
-/-- Go `log.SetOutput(w)`. -/
+/-- Go `log.SetOutput(w)`.
+[Go 1.24.11, log/log.go:353–355](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L353-L355) -/
 def logSetOutput (_w : Writer) : GoM Unit := pure ()
 
-@[spec] theorem logSetOutput_spec (w : Writer) : ⦃ True ⦄ logSetOutput w ⦃ fun _ => True ⦄ := by
+@[spec] theorem logSetOutput_spec (w : Writer) : ⦃ True ⦄ logSetOutput w ⦃ fun r => r = () ⦄ := by
   vcgen [logSetOutput]
 
-/-- Go `l.SetFlags(flags)`. -/
+/-- Go `l.SetFlags(flags)`.
+[Go 1.24.11, log/log.go:328–330](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L328-L330) -/
 def loggerSetFlags (_l : Logger) (_flags : Int64) : GoM Unit := pure ()
 
 @[spec] theorem loggerSetFlags_spec (l : Logger) (flags : Int64) :
-    ⦃ True ⦄ loggerSetFlags l flags ⦃ fun _ => True ⦄ := by
+    ⦃ True ⦄ loggerSetFlags l flags ⦃ fun r => r = () ⦄ := by
   vcgen [loggerSetFlags]
 
-/-- Go `l.SetPrefix(pfx)`. -/
+/-- Go `l.SetPrefix(pfx)`.
+[Go 1.24.11, log/log.go:341–343](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L341-L343) -/
 def loggerSetPrefix (_l : Logger) (_prefix : GoString) : GoM Unit := pure ()
 
 @[spec] theorem loggerSetPrefix_spec (l : Logger) (pfx : GoString) :
-    ⦃ True ⦄ loggerSetPrefix l pfx ⦃ fun _ => True ⦄ := by
+    ⦃ True ⦄ loggerSetPrefix l pfx ⦃ fun r => r = () ⦄ := by
   vcgen [loggerSetPrefix]
 
-/-- Go `l.SetOutput(w)`. -/
+/-- Go `l.SetOutput(w)`.
+[Go 1.24.11, log/log.go:80–85](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L80-L85) -/
 def loggerSetOutput (_l : Logger) (_w : Writer) : GoM Unit := pure ()
 
 @[spec] theorem loggerSetOutput_spec (l : Logger) (w : Writer) :
-    ⦃ True ⦄ loggerSetOutput l w ⦃ fun _ => True ⦄ := by
+    ⦃ True ⦄ loggerSetOutput l w ⦃ fun r => r = () ⦄ := by
   vcgen [loggerSetOutput]
 
-/-- Go `l.Print(args...)`. -/
+/-- Go `l.Print(args...)`.
+[Go 1.24.11, log/log.go:259–263](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L259-L263) -/
 def loggerPrint (_l : Logger) (_args : List FmtArg) : GoM Unit := pure ()
 
 @[spec] theorem loggerPrint_spec (l : Logger) (args : List FmtArg) :
-    ⦃ True ⦄ loggerPrint l args ⦃ fun _ => True ⦄ := by
+    ⦃ True ⦄ loggerPrint l args ⦃ fun r => r = () ⦄ := by
   vcgen [loggerPrint]
 
-/-- Go `l.Println(args...)`. -/
+/-- Go `l.Println(args...)`.
+[Go 1.24.11, log/log.go:275–279](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L275-L279) -/
 def loggerPrintln (_l : Logger) (_args : List FmtArg) : GoM Unit := pure ()
 
 @[spec] theorem loggerPrintln_spec (l : Logger) (args : List FmtArg) :
-    ⦃ True ⦄ loggerPrintln l args ⦃ fun _ => True ⦄ := by
+    ⦃ True ⦄ loggerPrintln l args ⦃ fun r => r = () ⦄ := by
   vcgen [loggerPrintln]
 
-/-- Go `l.Printf(format, args...)`. -/
+/-- Go `l.Printf(format, args...)`.
+[Go 1.24.11, log/log.go:267–271](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L267-L271) -/
 def loggerPrintf (_l : Logger) (_format : GoString) (_args : List FmtArg) : GoM Unit := pure ()
 
 @[spec] theorem loggerPrintf_spec (l : Logger) (format : GoString) (args : List FmtArg) :
-    ⦃ True ⦄ loggerPrintf l format args ⦃ fun _ => True ⦄ := by
+    ⦃ True ⦄ loggerPrintf l format args ⦃ fun r => r = () ⦄ := by
   vcgen [loggerPrintf]
 
-/-- Go `l.Fatal(args...)`: writes, then `os.Exit(1)`. -/
+/-- Go `l.Fatal(args...)`: writes, then `os.Exit(1)`.
+[Go 1.24.11, log/log.go:282–285](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L282-L285) -/
 def loggerFatal (_l : Logger) (_args : List FmtArg) : GoM Unit := osExit 1
 
 @[spec] theorem loggerFatal_spec (l : Logger) (args : List FmtArg) :
@@ -556,7 +700,8 @@ def loggerFatal (_l : Logger) (_args : List FmtArg) : GoM Unit := osExit 1
   vcgen [loggerFatal, osExit]
   all_goals first | rfl | decide
 
-/-- Go `l.Fatalln(args...)`. -/
+/-- Go `l.Fatalln(args...)`.
+[Go 1.24.11, log/log.go:294–297](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L294-L297) -/
 def loggerFatalln (_l : Logger) (_args : List FmtArg) : GoM Unit := osExit 1
 
 @[spec] theorem loggerFatalln_spec (l : Logger) (args : List FmtArg) :
@@ -564,7 +709,8 @@ def loggerFatalln (_l : Logger) (_args : List FmtArg) : GoM Unit := osExit 1
   vcgen [loggerFatalln, osExit]
   all_goals first | rfl | decide
 
-/-- Go `l.Fatalf(format, args...)`. -/
+/-- Go `l.Fatalf(format, args...)`.
+[Go 1.24.11, log/log.go:288–291](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L288-L291) -/
 def loggerFatalf (_l : Logger) (_format : GoString) (_args : List FmtArg) : GoM Unit := osExit 1
 
 @[spec] theorem loggerFatalf_spec (l : Logger) (format : GoString) (args : List FmtArg) :
@@ -575,7 +721,8 @@ def loggerFatalf (_l : Logger) (_format : GoString) (_args : List FmtArg) : GoM 
 /-- The message of the panic of `log.Panic`: the model does not know the text. -/
 def logPanicMessage : String := "log.Panic"
 
-/-- Go `log.Panic(args...)`: writes, then `panic(s)`. -/
+/-- Go `log.Panic(args...)`: writes, then `panic(s)`.
+[Go 1.24.11, log/log.go:429–433](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L429-L433) -/
 def logPanic (_args : List FmtArg) : GoM Unit := throw (.panic logPanicMessage)
 
 @[spec] theorem logPanic_spec (args : List FmtArg) :
@@ -583,7 +730,8 @@ def logPanic (_args : List FmtArg) : GoM Unit := throw (.panic logPanicMessage)
   vcgen [logPanic]
   all_goals first | exact ⟨_, rfl⟩ | simp
 
-/-- Go `log.Panicln(args...)`. -/
+/-- Go `log.Panicln(args...)`.
+[Go 1.24.11, log/log.go:443–447](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L443-L447) -/
 def logPanicln (_args : List FmtArg) : GoM Unit := throw (.panic logPanicMessage)
 
 @[spec] theorem logPanicln_spec (args : List FmtArg) :
@@ -591,7 +739,8 @@ def logPanicln (_args : List FmtArg) : GoM Unit := throw (.panic logPanicMessage
   vcgen [logPanicln]
   all_goals first | exact ⟨_, rfl⟩ | simp
 
-/-- Go `log.Panicf(format, args...)`. -/
+/-- Go `log.Panicf(format, args...)`.
+[Go 1.24.11, log/log.go:436–440](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L436-L440) -/
 def logPanicf (_format : GoString) (_args : List FmtArg) : GoM Unit := throw (.panic logPanicMessage)
 
 @[spec] theorem logPanicf_spec (format : GoString) (args : List FmtArg) :
@@ -599,7 +748,8 @@ def logPanicf (_format : GoString) (_args : List FmtArg) : GoM Unit := throw (.p
   vcgen [logPanicf]
   all_goals first | exact ⟨_, rfl⟩ | simp
 
-/-- Go `l.Panic(args...)`. -/
+/-- Go `l.Panic(args...)`.
+[Go 1.24.11, log/log.go:300–304](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L300-L304) -/
 def loggerPanic (_l : Logger) (_args : List FmtArg) : GoM Unit := throw (.panic logPanicMessage)
 
 @[spec] theorem loggerPanic_spec (l : Logger) (args : List FmtArg) :
@@ -607,7 +757,8 @@ def loggerPanic (_l : Logger) (_args : List FmtArg) : GoM Unit := throw (.panic 
   vcgen [loggerPanic]
   all_goals first | exact ⟨_, rfl⟩ | simp
 
-/-- Go `l.Panicln(args...)`. -/
+/-- Go `l.Panicln(args...)`.
+[Go 1.24.11, log/log.go:314–318](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L314-L318) -/
 def loggerPanicln (_l : Logger) (_args : List FmtArg) : GoM Unit := throw (.panic logPanicMessage)
 
 @[spec] theorem loggerPanicln_spec (l : Logger) (args : List FmtArg) :
@@ -615,7 +766,8 @@ def loggerPanicln (_l : Logger) (_args : List FmtArg) : GoM Unit := throw (.pani
   vcgen [loggerPanicln]
   all_goals first | exact ⟨_, rfl⟩ | simp
 
-/-- Go `l.Panicf(format, args...)`. -/
+/-- Go `l.Panicf(format, args...)`.
+[Go 1.24.11, log/log.go:307–311](https://github.com/golang/go/blob/go1.24.11/src/log/log.go#L307-L311) -/
 def loggerPanicf (_l : Logger) (_format : GoString) (_args : List FmtArg) : GoM Unit :=
   throw (.panic logPanicMessage)
 

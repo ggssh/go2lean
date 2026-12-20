@@ -29,7 +29,9 @@ open Std.WP
 namespace Go2Lean
 
 /-- A `strings.Replacer`: the old and new strings, in the order of the
-arguments of `strings.NewReplacer`. The zero value has no pairs. -/
+arguments of `strings.NewReplacer`. The zero value has no pairs.
+[Go 1.24.11 strings.Replacer](https://github.com/golang/go/blob/go1.24.11/src/strings/replace.go#L12-L18).
+Status: exact for replacement, omitting the private cache. -/
 structure Replacer where
   pairs : List (GoString × GoString) := []
   deriving Inhabited
@@ -59,7 +61,8 @@ def firstMatch (ps : List (List UInt8 × List UInt8)) (l : List UInt8) (noEmpty 
 
 /-- `Replace` on the bytes `l`. `skip` is the number of bytes of a match
 that are still to skip. The recursion is on `l`, so the kernel can compute
-it. -/
+it. See the Go 1.24.11 [priority lookup](https://github.com/golang/go/blob/go1.24.11/src/strings/replace.go#L221-L255)
+and [empty match handling](https://github.com/golang/go/blob/go1.24.11/src/strings/replace.go#L336-L376). -/
 def replacerAux (ps : List (List UInt8 × List UInt8)) : List UInt8 → Nat → List UInt8
   | [], 0 =>
     match firstMatch ps [] false with
@@ -206,6 +209,46 @@ theorem replacerText_data (x : Replacer) (s : GoString) (h : replacerFits (some 
     (replacerText (some x) s).data.toList = replacerBytes x s :=
   GoString.ofBytes_data (Nat.lt_of_le_of_lt (length_replacerBytes x s) (replacerFits_bound x s h))
 
+private theorem replacerAux_skip (ps : List (List UInt8 × List UInt8)) (old rest : List UInt8) :
+    replacerAux ps (old ++ rest) old.length = replacerAux ps rest 0 := by
+  induction old with
+  | nil => rfl
+  | cons c tail ih => exact ih
+
+/-- A matching nonempty first key wins even over longer keys. The next
+search starts after that key in the input, never in the replacement. -/
+theorem replacerBytes_first (old new s : GoString) (pairs : List (GoString × GoString))
+    (tail : List UInt8) (ho : old.size ≠ 0) (hs : s.data.toList = old.data.toList ++ tail) :
+    replacerBytes ⟨(old, new) :: pairs⟩ s =
+      new.data.toList ++ replacerAux (bytePairs ⟨(old, new) :: pairs⟩) tail 0 := by
+  have hn : old.data.toList ≠ [] := by
+    intro h
+    apply ho
+    simpa [GoString.size] using congrArg List.length h
+  obtain ⟨c, cs, hc⟩ := List.exists_cons_of_ne_nil hn
+  have hm : firstMatch (bytePairs ⟨(old, new) :: pairs⟩) (c :: (cs ++ tail)) false =
+      some (c :: cs, new.data.toList) := by
+    have hp : (c :: cs).isPrefixOf (c :: (cs ++ tail)) = true :=
+      List.isPrefixOf_iff_prefix.2 (List.prefix_append (c :: cs) tail)
+    simp [firstMatch, bytePairs, hc, hp]
+  simp only [replacerBytes, hs, hc, List.cons_append, replacerAux, hm, List.isEmpty_cons,
+    Bool.false_eq_true, ite_false, List.length_cons, Nat.add_sub_cancel, replacerAux_skip]
+
+private theorem replacerAux_empty (n l : List UInt8) :
+    replacerAux [([], n)] l 0 = (l.flatMap fun b => n ++ [b]) ++ n := by
+  induction l with
+  | nil => rfl
+  | cons c rest ih => simp [replacerAux, firstMatch, ih]
+
+/-- A single empty key inserts the replacement before every byte and at
+the end, including inside a UTF-8 sequence. -/
+theorem replacerBytes_single_empty (old new s : GoString) (ho : old.size = 0) :
+    replacerBytes (replacerOf [old, new]) s =
+      (s.data.toList.flatMap fun b => new.data.toList ++ [b]) ++ new.data.toList := by
+  have he : old.data.toList = [] := List.eq_nil_of_length_eq_zero (by simpa [GoString.size] using ho)
+  simp only [replacerBytes, bytePairs, replacerOf, replPairs, List.map_cons, List.map_nil,
+    he, replacerAux_empty]
+
 theorem firstMatch_none (ps : List (List UInt8 × List UInt8)) (l : List UInt8)
     (h : ∀ p ∈ ps, ∀ a b, l ≠ a ++ p.1 ++ b) (b : Bool) : firstMatch ps l b = none := by
   simp only [firstMatch, List.find?_eq_none, Bool.and_eq_true, not_and]
@@ -330,11 +373,18 @@ end Strings
 
 namespace Std
 
-/-- Go `strings.NewReplacer(oldnew...)`. It panics on an odd number of
-arguments, as Go does. -/
+/-- [Go 1.24.11 strings.NewReplacer](https://github.com/golang/go/blob/go1.24.11/src/strings/replace.go#L26-L37).
+Status: exact, including the odd argument count panic. -/
 def stringsNewReplacer (oldnew : Slice GoString) : GoM (Option Replacer) :=
   if oldnew.size % 2 = 1 then throw (.panic "strings.NewReplacer: odd argument count")
   else pure (some (Strings.replacerOf oldnew.data.toList))
+
+@[go_simp] theorem stringsNewReplacer_odd (oldnew : Slice GoString) (h : ¬ Strings.evenArgs oldnew) :
+    stringsNewReplacer oldnew = .error (.panic "strings.NewReplacer: odd argument count") := by
+  unfold Strings.evenArgs at h
+  have ho : oldnew.size % 2 = 1 := by omega
+  simp [stringsNewReplacer, ho]
+  rfl
 
 @[spec] theorem stringsNewReplacer_spec (oldnew : Slice GoString) :
     ⦃ Strings.evenArgs oldnew ⦄ stringsNewReplacer oldnew
@@ -342,8 +392,9 @@ def stringsNewReplacer (oldnew : Slice GoString) : GoM (Option Replacer) :=
   vcgen [stringsNewReplacer]
   all_goals simp_all [Strings.evenArgs]
 
-/-- Go `r.Replace(s)`. It panics if `r` is nil, and when the length of the
-result gets to 2^63, where Go runs out of memory. -/
+/-- [Go 1.24.11 Replacer.Replace](https://github.com/golang/go/blob/go1.24.11/src/strings/replace.go#L94-L98).
+Status: exact for representable output. Nil receivers panic. The model
+also panics at 2^63 output bytes, outside the allocation assumption. -/
 def replacerReplace (r : Option Replacer) (s : GoString) : GoM GoString :=
   match r with
   | none => throw (.panic "invalid memory address or nil pointer dereference")
@@ -355,6 +406,35 @@ theorem replacer_mk (x : Replacer) (s : GoString) (h : (Strings.replacerBytes x 
     (⟨(Strings.replacerBytes x s).toArray, by simpa using h⟩ : GoString) = Strings.replacerText (some x) s := by
   apply GoString.ext'
   simp only [Strings.replacerText, GoString.ofBytes_data h]
+
+@[go_simp] theorem replacerReplace_nil (s : GoString) :
+    replacerReplace none s = .error (.panic "invalid memory address or nil pointer dereference") := rfl
+
+/-- The exact success condition depends on the actual output length.
+This also covers inputs where the longest replacement is never used and
+the conservative `replacerFits` bound is too large. -/
+theorem replacerReplace_ok_iff (x : Replacer) (s out : GoString) :
+    replacerReplace (some x) s = .ok out ↔ out.data.toList = Strings.replacerBytes x s := by
+  unfold replacerReplace
+  dsimp only
+  split
+  · constructor
+    · intro h
+      cases h
+      simp
+    · intro h
+      apply congrArg Except.ok
+      apply GoString.ext'
+      simp [h]
+  · rename_i h
+    constructor
+    · intro he
+      cases he
+    · intro he
+      apply False.elim
+      apply h
+      rw [← he, Array.length_toList]
+      exact out.size_lt
 
 @[spec] theorem replacerReplace_spec (r : Option Replacer) (s : GoString) :
     ⦃ Strings.replacerFits r s ⦄ replacerReplace r s ⦃ fun out => out = Strings.replacerText r s ⦄ := by

@@ -118,6 +118,7 @@ func All(pattern, s string, n int) []string {
 
 // Replace gives the text with the matches replaced by the first group in angle brackets.
 //
+//lean:requires len(s) < 536870912
 //lean:ensures true
 func Replace(pattern, s string) string {
 	re, err := regexp.Compile(pattern)
@@ -129,6 +130,7 @@ func Replace(pattern, s string) string {
 
 // ReplaceBraces uses the form ${1} and $$.
 //
+//lean:requires len(s) < 536870912
 //lean:ensures true
 func ReplaceBraces(pattern, s string) string {
 	re, err := regexp.Compile(pattern)
@@ -140,6 +142,7 @@ func ReplaceBraces(pattern, s string) string {
 
 // ReplaceLiteral replaces the matches with text that has a dollar.
 //
+//lean:requires len(s) < 1073741824
 //lean:ensures true
 func ReplaceLiteral(pattern, s string) string {
 	re, err := regexp.Compile(pattern)
@@ -195,6 +198,7 @@ func Version(s string) (string, string, string, bool) {
 
 // Named uses a named group.
 //
+//lean:requires len(s) < 536870912
 //lean:ensures true
 func Named(s string) string {
 	re, err := regexp.Compile(`(?P<key>[a-z]+)=(?P<val>[0-9]*)`)
@@ -253,7 +257,7 @@ func pattern(i int) string {
 
 // text gives the text number j of the table of Battery.
 //
-//lean:ensures true
+//lean:ensures len(result) <= 10
 func text(j int) string {
 	switch j {
 	case 0:
@@ -281,10 +285,11 @@ func text(j int) string {
 // Battery runs a table of patterns on a table of texts and on s, and gives what each one finds.
 //
 //lean:may_panic
+//lean:requires len(s) < 536870912
 //lean:ensures true
 func Battery(s string) []string {
 	var out []string
-	//lean:invariant 0 <= k && k <= 308 && len(out) <= 8*k
+	//lean:invariant 0 <= k && k <= 308 && len(out) <= 8*k && len(s) < 536870912
 	//lean:decreases 308 - k
 	for k := 0; k < 308; k++ {
 		re, err := regexp.Compile(pattern(k / 11))
@@ -317,6 +322,7 @@ func Battery(s string) []string {
 
 // Octal uses the octal escapes of Go: \12 is a newline, and \0 is the byte 0.
 //
+//lean:requires len(s) < 536870912
 //lean:ensures true
 func Octal(s string) string {
 	re := regexp.MustCompile(`a\12?b|[\0-\07]+|\101`)
@@ -326,6 +332,7 @@ func Octal(s string) string {
 // SameName has two groups with one name: ${n} is the first of them that
 // took part in the match.
 //
+//lean:requires len(s) < 536870912
 //lean:ensures true
 func SameName(s string) string {
 	re := regexp.MustCompile(`(?P<n>a+)|(?P<n>b+)`)

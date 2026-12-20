@@ -110,7 +110,10 @@ variable {K V V1 V2 : Type} [DecidableEq K]
 
 /-! ## Equal -/
 
-/-- Go `maps.Equal(m1, m2)`: the same length, and each entry of `m1` is in
+/-- [Go 1.24.11, src/maps/maps.go:17–27](https://github.com/golang/go/blob/go1.24.11/src/maps/maps.go#L17-L27)
+Exact when equality on keys and values agrees with Go.
+
+Go `maps.Equal(m1, m2)`: the same length, and each entry of `m1` is in
 `m2`. A nil map and an empty map are equal. -/
 def mapsEqual [DecidableEq V] (m1 m2 : GoMap K V) : GoM Bool :=
   pure (decide (m1.size = m2.size ∧ ∀ e ∈ m1.entries, m2.get? e.1 = some e.2))
@@ -229,7 +232,10 @@ theorem eqFuncM_ok (m2 : GoMap K V2) (eq : V1 → V2 → GoM Bool) (l : List (K 
         rw [hv] at hw; cases hw
         rw [hbv] at hwv; cases hwv
 
-/-- Go `maps.EqualFunc(m1, m2, eq)`: the same length, and for each entry
+/-- [Go 1.24.11, src/maps/maps.go:31–41](https://github.com/golang/go/blob/go1.24.11/src/maps/maps.go#L31-L41)
+Assumes a pure total comparison independent of traversal order.
+
+Go `maps.EqualFunc(m1, m2, eq)`: the same length, and for each entry
 `(k, v1)` of `m1` in the order of `range`, `m2[k]` is there and
 `eq(v1, m2[k])` is true. -/
 def mapsEqualFunc (m1 : GoMap K V1) (m2 : GoMap K V2) (eq : V1 → V2 → GoM Bool) : GoM Bool :=
@@ -289,7 +295,10 @@ theorem delKeysM_ok (del : K → V → GoM Bool) (l : List (K × V)) (h : ∀ e 
       pure, Except.pure, List.filter_cons]
     cases b <;> rfl
 
-/-- Go `maps.DeleteFunc(m, del)`: deletes each entry where `del` is true. It
+/-- [Go 1.24.11, src/maps/maps.go:69–75](https://github.com/golang/go/blob/go1.24.11/src/maps/maps.go#L69-L75)
+Assumes a pure total predicate independent of traversal order.
+
+Go `maps.DeleteFunc(m, del)`: deletes each entry where `del` is true. It
 calls `del` on each entry, in the order of `range`. The map is in-out. -/
 def mapsDeleteFunc (m : GoMap K V) (del : K → V → GoM Bool) : GoM (GoMap K V) := do
   let ks ← delKeysM del m.order

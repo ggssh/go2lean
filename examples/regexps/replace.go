@@ -4,6 +4,7 @@ import "regexp"
 
 // LiteralBytes compares literal replacement on bytes and strings.
 //
+//lean:requires len(src) < 1073741824 && len(repl) < 1073741824
 //lean:ensures result0 == result1
 func LiteralBytes(pattern string, src, repl []byte) (string, string) {
 	re, err := regexp.Compile(pattern)
@@ -15,6 +16,7 @@ func LiteralBytes(pattern string, src, repl []byte) (string, string) {
 
 // ExpandBytes compares capture expansion on bytes and strings.
 //
+//lean:requires len(src) < 1048576 && len(repl) < 1048576
 //lean:ensures result0 == result1
 func ExpandBytes(pattern string, src, repl []byte) (string, string) {
 	re, err := regexp.Compile(pattern)

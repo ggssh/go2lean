@@ -12,12 +12,17 @@ func CleanPath(p string) string {
 
 // JoinTwo joins a and b with a '/'.
 //
+//lean:requires len(a) < 1<<61 && len(b) < 1<<61
 //lean:ensures (len(result) == 0) == (len(a) == 0 && len(b) == 0)
 func JoinTwo(a, b string) string {
 	return path.Join(a, b)
 }
 
-// JoinAll joins the elements of parts.
+// JoinAll joins the elements of parts. Bound both dimensions
+// so that adding all byte lengths and separators cannot overflow.
+//
+//lean:requires len(parts) < 1<<30
+//lean:requires forall i int :: 0 <= i && i < len(parts) ==> len(parts[i]) < 1<<30
 func JoinAll(parts []string) string {
 	return path.Join(parts...)
 }

@@ -114,17 +114,33 @@ theorem foldl_minOf [GoOrdered α] (xs : List α) (x : α) :
     · exact Or.inr (Or.inr h)
 
 /-- Go `slices.Max(s)`: `m := s[0]`, then `m = max(m, v)` for each next
-element. It panics for an empty slice. -/
+element. It panics for an empty slice.
+[Go 1.24.11 slices.Max](https://github.com/golang/go/blob/go1.24.11/src/slices/sort.go#L95-L104).
+Status: exact for GoOrdered elements. -/
 def slicesMax [GoOrdered α] (s : Slice α) : GoM α :=
   match s.data.toList with
   | [] => throw (.panic "slices.Max: empty list")
   | x :: xs => pure (xs.foldl maxOf x)
 
-/-- Go `slices.Min(s)`, as `slices.Max` with `min`. -/
+/-- Go `slices.Min(s)`, as `slices.Max` with `min`.
+[Go 1.24.11 slices.Min](https://github.com/golang/go/blob/go1.24.11/src/slices/sort.go#L65-L74).
+Status: exact for GoOrdered elements. -/
 def slicesMin [GoOrdered α] (s : Slice α) : GoM α :=
   match s.data.toList with
   | [] => throw (.panic "slices.Min: empty list")
   | x :: xs => pure (xs.foldl minOf x)
+
+@[go_simp] theorem slicesMax_empty [GoOrdered α] (s : Slice α) (h : s.size = 0) :
+    slicesMax s = .error (.panic "slices.Max: empty list") := by
+  have hn : s.data.toList = [] := List.eq_nil_of_length_eq_zero (by simpa [Slice.size] using h)
+  rw [slicesMax, hn]
+  rfl
+
+@[go_simp] theorem slicesMin_empty [GoOrdered α] (s : Slice α) (h : s.size = 0) :
+    slicesMin s = .error (.panic "slices.Min: empty list") := by
+  have hn : s.data.toList = [] := List.eq_nil_of_length_eq_zero (by simpa [Slice.size] using h)
+  rw [slicesMin, hn]
+  rfl
 
 theorem at_mem [Inhabited α] (s : Slice α) (i : Int) (h : 0 ≤ i ∧ i < s.size) :
     s.at! i.toNat ∈ s.data.toList := (mem_iff_at s _).2 ⟨i, h, rfl⟩
@@ -181,7 +197,10 @@ abbrev Sorted [GoOrdered α] [Inhabited α] (s : Slice α) : Prop :=
 
 /-- Go `slices.IsSorted(s)`, `sort.IntsAreSorted(s)` and
 `sort.StringsAreSorted(s)`. Go compares each element with the one before
-it; with a total order that is the same as each pair in order. -/
+it; with a total order that is the same as each pair in order.
+[Go 1.24.11 slices.IsSorted](https://github.com/golang/go/blob/go1.24.11/src/slices/sort.go#L42-L49).
+Status: exact for GoOrdered elements, including the
+[sort wrappers](https://github.com/golang/go/blob/go1.24.11/src/sort/sort.go#L184-L195). -/
 def slicesIsSorted [GoOrdered α] (s : Slice α) : GoM Bool :=
   pure (decide (s.data.toList.Pairwise (fun a b => a ≤ b)))
 
@@ -242,21 +261,41 @@ theorem compareList_spec [GoOrdered α] (a b : List α) :
         simp only [List.cons.injEq] at e
         exact absurd e.1 hne
 
-/-- Go `slices.Compare(a, b)`. -/
+/-- Discard the shared prefix. If one remaining list is empty, the
+length comparison in compareList determines the result. -/
+@[go_simp] theorem compareList_prefix [GoOrdered α] (pre xs ys : List α) :
+    compareList (pre ++ xs) (pre ++ ys) = compareList xs ys := by
+  induction pre with
+  | nil => rfl
+  | cons a pre ih => simp [compareList, compare, GoOrdered.lt_irrefl, ih]
+
+/-- When the first difference is at x and y, the tails have no effect. -/
+theorem compareList_first_diff [GoOrdered α] (pre xs ys : List α) (x y : α) (h : x ≠ y) :
+    compareList (pre ++ x :: xs) (pre ++ y :: ys) = compare x y := by
+  rw [compareList_prefix, compareList]
+  have hn : compare x y ≠ 0 := fun e => h ((compare_spec x y).2.2.1.mp (by rw [e]; rfl))
+  simp [hn]
+
+/-- Go `slices.Compare(a, b)`.
+[Go 1.24.11 slices.Compare](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L57-L75).
+Status: exact for GoOrdered elements. -/
 def slicesCompare [GoOrdered α] (a b : Slice α) : GoM GoInt := pure (compareList a.data.toList b.data.toList)
 
 @[spec] theorem slicesCompare_spec [GoOrdered α] (a b : Slice α) :
     ⦃ True ⦄ slicesCompare a b
-    ⦃ fun r => (-1 ≤ r.toInt ∧ r.toInt ≤ 1) ∧ (r.toInt = 0 ↔ a.data = b.data) ⦄ := by
+    ⦃ fun r => r = compareList a.data.toList b.data.toList ∧
+      (-1 ≤ r.toInt ∧ r.toInt ≤ 1) ∧ (r.toInt = 0 ↔ a.data = b.data) ⦄ := by
   have ⟨h1, h2⟩ := compareList_spec a.data.toList b.data.toList
-  refine triple_pure ⟨h1, ?_⟩
+  refine triple_pure ⟨rfl, h1, ?_⟩
   rw [h2]
   exact ⟨fun h => Array.ext' h, fun h => by rw [h]⟩
 
 /-! ## Concat, Repeat -/
 
 /-- Go `slices.Concat(ss...)`: the elements of each slice in order, in new
-memory. It panics if the length is more than the largest `int`. -/
+memory. It panics if the length is more than the largest `int`.
+[Go 1.24.11 slices.Concat](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L479-L495).
+Status: exact for contents in the slice value model. -/
 def slicesConcat (ss : Slice (Slice α)) : GoM (Slice α) :=
   let l := (ss.data.toList.map (fun s => s.data.toList)).flatten
   if h : l.length < 2 ^ 63 then pure ⟨l.toArray, by simpa using h⟩
@@ -295,13 +334,30 @@ theorem flatten_replicate_get? (l : List α) (n k : Nat) (hk : k < l.length * n)
 
 /-- Go `slices.Repeat(s, count)`: `count` copies of `s`, in new memory. It
 panics if `count` is negative or the length is more than the largest
-`int`. -/
+`int`.
+[Go 1.24.11 slices.Repeat](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L502-L519).
+Status: exact for contents in the slice value model. -/
 def slicesRepeat (s : Slice α) (count : GoInt) : GoM (Slice α) :=
   if count.toInt < 0 then throw (.panic "cannot be negative")
   else if h : s.size * count.toInt.toNat < 2 ^ 63 then
     pure ⟨((List.replicate count.toInt.toNat s.data.toList).flatten).toArray, by
       rw [List.size_toArray, length_flatten_replicate]; simpa [Slice.size] using h⟩
   else throw (.panic "the result of (len(x) * count) overflows")
+
+@[go_simp] theorem slicesRepeat_negative (s : Slice α) (count : GoInt) (h : count.toInt < 0) :
+    slicesRepeat s count = .error (.panic "cannot be negative") := by
+  simp only [slicesRepeat, h, ite_true]
+  rfl
+
+theorem slicesRepeat_overflow (s : Slice α) (count : GoInt)
+    (h : 2 ^ 63 ≤ s.size * count.toInt.toNat) :
+    slicesRepeat s count = .error (.panic "the result of (len(x) * count) overflows") := by
+  have hn : ¬ count.toInt < 0 := by
+    intro hc
+    rw [Int.toNat_of_nonpos (by omega), Nat.mul_zero] at h
+    omega
+  simp only [slicesRepeat, hn, ite_false, Nat.not_lt.mpr h, dite_false]
+  rfl
 
 @[spec] theorem slicesRepeat_spec [Inhabited α] (s : Slice α) (count : GoInt) :
     ⦃ 0 ≤ count.toInt ∧ s.size * count.toInt.toNat < 2 ^ 63 ⦄ slicesRepeat s count
@@ -356,7 +412,9 @@ theorem compactList_spec [DecidableEq α] (l : List α) :
 
 /-- Go `slices.Compact(s)`: the first element of each run of equal
 elements. Go writes the result into `s` and gives `s[:k]`, so the
-translator treats it as `slices.Delete`: the result replaces `s`. -/
+translator treats it as `slices.Delete`: the result replaces `s`.
+[Go 1.24.11 slices.Compact](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L363-L382).
+Status: exact under the slice alias checks and supported equality. -/
 def slicesCompact [DecidableEq α] (s : Slice α) : GoM (Slice α) :=
   pure ⟨(compactList s.data.toList).toArray, by
     have := (compactList_spec s.data.toList).1
@@ -425,15 +483,23 @@ theorem bsearch_spec [GoOrdered α] [Inhabited α] (s : Slice α) (v : α) :
     (fun k hk hk' => absurd hk' (by simp only [Slice.size] at *; omega))
 
 /-- Go `slices.BinarySearch(s, v)`: the index of the loop, and whether the
-element there is `v`. -/
+element there is `v`.
+[Go 1.24.11 slices.BinarySearch](https://github.com/golang/go/blob/go1.24.11/src/slices/sort.go#L126-L143).
+Status: exact for GoOrdered elements. -/
 def slicesBinarySearch [GoOrdered α] [Inhabited α] (s : Slice α) (v : α) : GoM (GoInt × Bool) :=
   let i := bsearch s v 0 s.data.size
   pure (Int64.ofNat i, decide (i < s.data.size) && !decide (s.at! i < v) && !decide (v < s.at! i))
 
 /-- Go `sort.SearchInts(a, x)` and `sort.SearchStrings(a, x)`: the loop of
-`sort.Search` with `a[i] >= x`, which is the loop of `BinarySearch`. -/
+`sort.Search` with `a[i] >= x`, which is the loop of `BinarySearch`.
+[Go 1.24.11 sort.SearchInts and SearchStrings](https://github.com/golang/go/blob/go1.24.11/src/sort/search.go#L123-L141).
+Status: exact for integers and byte strings. -/
 def sortSearchOrd [GoOrdered α] [Inhabited α] (s : Slice α) (v : α) : GoM GoInt :=
   pure (Int64.ofNat (bsearch s v 0 s.data.size))
+
+/-- The two Go loops return the same index even before assuming sortedness. -/
+theorem slicesBinarySearch_index [GoOrdered α] [Inhabited α] (s : Slice α) (v : α) :
+    Prod.fst <$> slicesBinarySearch s v = sortSearchOrd s v := rfl
 
 theorem eq_iff_not_lt [GoOrdered α] (a b : α) : (¬ a < b ∧ ¬ b < a) ↔ a = b := by
   constructor
@@ -484,10 +550,18 @@ theorem eq_iff_not_lt [GoOrdered α] (a b : α) : (¬ a < b ∧ ¬ b < a) ↔ a 
 /-- Go `slices.Replace(s, i, j, vs...)`: `s[:i]`, then `vs`, then `s[j:]`. It
 panics unless `0 <= i <= j <= len(s)`. Go writes the result into `s` when it
 fits, so the translator treats it as `slices.Insert`: the result replaces
-`s`. -/
+`s`.
+[Go 1.24.11 slices.Replace](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L256-L310).
+Status: exact for representable results under the slice alias checks. -/
 def slicesReplace (s : Slice α) (i j : GoInt) (vs : Slice α) : GoM (Slice α) := do
   let d ← slicesDelete s i j
   slicesInsert d i vs
+
+theorem slicesReplace_invalid (s : Slice α) (i j : GoInt) (vs : Slice α)
+    (h : ¬ (0 ≤ i.toInt ∧ i.toInt ≤ j.toInt ∧ j.toInt ≤ s.size)) :
+    slicesReplace s i j vs = .error (.panic "slice bounds out of range") := by
+  simp only [slicesReplace, slicesDelete, h, dite_false]
+  rfl
 
 @[spec] theorem slicesReplace_spec [Inhabited α] (s : Slice α) (i j : GoInt) (vs : Slice α) :
     ⦃ (0 ≤ i.toInt ∧ i.toInt ≤ j.toInt ∧ j.toInt ≤ s.size) ∧
@@ -511,7 +585,9 @@ def slicesReplace (s : Slice α) (i j : GoInt) (vs : Slice α) : GoM (Slice α) 
       simp only [this, ↓reduceIte]
 
 /-- Go `slices.Clip(s)`: `s[:len(s):len(s)]`. The model has no capacity, so
-it is `s`; the result shares the memory of `s`. -/
+it is `s`; the result shares the memory of `s`.
+[Go 1.24.11 slices.Clip](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L424-L426).
+Status: assumption. Only contents are observed, excluding capacity, nil identity and sharing. -/
 def slicesClip (s : Slice α) : GoM (Slice α) := pure s
 
 @[spec] theorem slicesClip_spec (s : Slice α) : ⦃ True ⦄ slicesClip s ⦃ fun r => r = s ⦄ :=
@@ -521,18 +597,27 @@ def slicesClip (s : Slice α) : GoM (Slice α) := pure s
 has no capacity, so it is `s`. It panics if `n` is negative, and if the
 length would be more than the largest `int` (Go runs out of memory first).
 Go gives new memory or the memory of `s`, so the translator treats it as
-`slices.Insert`: the result replaces `s`. -/
+`slices.Insert`: the result replaces `s`.
+[Go 1.24.11 slices.Grow](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L412-L421).
+Status: assumption. Only contents are observed, excluding capacity, nil identity and sharing. -/
 def slicesGrow (s : Slice α) (n : GoInt) : GoM (Slice α) :=
   if n.toInt < 0 then throw (.panic "cannot be negative")
   else if s.size + n.toInt < 2 ^ 63 then pure s
   else throw (.panic "growslice: len out of range")
+
+@[go_simp] theorem slicesGrow_negative (s : Slice α) (n : GoInt) (h : n.toInt < 0) :
+    slicesGrow s n = .error (.panic "cannot be negative") := by
+  simp only [slicesGrow, h, ite_true]
+  rfl
 
 @[spec] theorem slicesGrow_spec (s : Slice α) (n : GoInt) :
     ⦃ 0 ≤ n.toInt ∧ s.size + n.toInt < 2 ^ 63 ⦄ slicesGrow s n ⦃ fun r => r = s ⦄ := by
   refine triple_of fun ⟨h1, h2⟩ => ⟨s, ?_, rfl⟩
   simp only [slicesGrow, show ¬ n.toInt < 0 by omega, h2, ↓reduceIte]; try rfl
 
-/-- Go `cmp.Less(x, y)` on a type that is not a float. -/
+/-- Go `cmp.Less(x, y)` on a type that is not a float.
+[Go 1.24.11 cmp.Less](https://github.com/golang/go/blob/go1.24.11/src/cmp/cmp.go#L28-L31).
+Status: exact for GoOrdered elements. -/
 def cmpLess [GoOrdered α] (x y : α) : GoM Bool := pure (decide (x < y))
 
 @[simp, go_simp] theorem cmpLess_eq [GoOrdered α] (x y : α) : cmpLess x y = pure (decide (x < y)) := rfl

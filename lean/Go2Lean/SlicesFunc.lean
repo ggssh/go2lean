@@ -137,23 +137,57 @@ theorem selFoldM_ok (cmp : α → α → GoM GoInt) (keep : Int → Bool) (S : L
     rw [ih (fun z hz => hl z (List.mem_cons_of_mem _ hz)) _ hm']
     simp only [selFold, List.foldl_cons, hv]; rfl
 
-/-- Go `slices.MaxFunc(s, cmp)`. It panics for an empty slice. -/
+/-- Go `slices.MaxFunc(s, cmp)`. It panics for an empty slice.
+[Go 1.24.11, src/slices/sort.go:109–120](https://github.com/golang/go/blob/go1.24.11/src/slices/sort.go#L109-L120).
+Status: assumption (total, effect-free callback). -/
 def slicesMaxFunc (s : Slice α) (cmp : α → α → GoM GoInt) : GoM α :=
   match s.data.toList with
   | [] => throw (.panic "slices.MaxFunc: empty list")
   | x :: xs => selFoldM cmp (fun c => decide (0 < c)) x xs
 
-/-- Go `slices.MinFunc(s, cmp)`. It panics for an empty slice. -/
+/-- Go `slices.MinFunc(s, cmp)`. It panics for an empty slice.
+[Go 1.24.11, src/slices/sort.go:79–90](https://github.com/golang/go/blob/go1.24.11/src/slices/sort.go#L79-L90).
+Status: assumption (total, effect-free callback). -/
 def slicesMinFunc (s : Slice α) (cmp : α → α → GoM GoInt) : GoM α :=
   match s.data.toList with
   | [] => throw (.panic "slices.MinFunc: empty list")
   | x :: xs => selFoldM cmp (fun c => decide (c < 0)) x xs
+
+@[go_simp] theorem slicesMaxFunc_empty (s : Slice α) (cmp : α → α → GoM GoInt) (h : s.size = 0) :
+    slicesMaxFunc s cmp = .error (.panic "slices.MaxFunc: empty list") := by
+  have hn : s.data.toList = [] := List.eq_nil_of_length_eq_zero (by simpa [Slice.size] using h)
+  rw [slicesMaxFunc, hn]
+  rfl
+
+@[go_simp] theorem slicesMinFunc_empty (s : Slice α) (cmp : α → α → GoM GoInt) (h : s.size = 0) :
+    slicesMinFunc s cmp = .error (.panic "slices.MinFunc: empty list") := by
+  have hn : s.data.toList = [] := List.eq_nil_of_length_eq_zero (by simpa [Slice.size] using h)
+  rw [slicesMinFunc, hn]
+  rfl
+
+/-- Left-to-right selection from a nonempty list. A tie keeps the earlier
+element because the update tests a strict comparison. -/
+def selectFirst [Inhabited α] (sel : α → α → Bool) : List α → α
+  | [] => default
+  | x :: xs => selFold sel x xs
+
+/-- If no later element improves on the first, that exact element wins,
+including when distinct values have the same comparison key. -/
+theorem selectFirst_of_best [Inhabited α] (sel : α → α → Bool) (x : α) (xs : List α)
+    (h : ∀ y ∈ xs, sel y x = false) : selectFirst sel (x :: xs) = x := by
+  induction xs with
+  | nil => rfl
+  | cons y ys ih =>
+    have hy := h y List.mem_cons_self
+    simp only [selectFirst, selFold, List.foldl_cons, hy, Bool.false_eq_true, ↓reduceIte]
+    exact ih (fun z hz => h z (List.mem_cons_of_mem _ hz))
 
 theorem selFunc_spec [Inhabited α] (s : Slice α) (cmp : α → α → GoM GoInt) (keep : Int → Bool) (msg : String)
     (hp : s.size ≠ 0 ∧ ∀ x ∈ s.data.toList, ∀ y ∈ s.data.toList, (cmp x y).Returns) :
     ∃ r, (match s.data.toList with
       | [] => (throw (GoError.panic msg) : GoM α)
       | x :: xs => selFoldM cmp keep x xs) = pure r ∧
+      r = selectFirst (fun y m => keep (GoM.valueD (cmp y m) 0).toInt) s.data.toList ∧
       (∃ i : Int, (0 ≤ i ∧ i < s.size) ∧ s.at! i.toNat = r) ∧
       (IsSWO (fun x y => keep (GoM.valueD (cmp x y) 0).toInt = true) →
         ∀ i : Int, 0 ≤ i ∧ i < s.size → keep (GoM.valueD (cmp (s.at! i.toNat) r) 0).toInt = false) := by
@@ -165,7 +199,7 @@ theorem selFunc_spec [Inhabited α] (s : Slice α) (cmp : α → α → GoM GoIn
   · rename_i x xs h
     have hS : ∀ y ∈ xs, y ∈ s.data.toList := fun y hy => by rw [h]; exact List.mem_cons_of_mem _ hy
     have hx : x ∈ s.data.toList := by rw [h]; exact List.mem_cons_self
-    refine ⟨_, selFoldM_ok cmp keep _ hret xs hS x hx, (hm _).1 ?_, fun hswo i hi => ?_⟩
+    refine ⟨_, selFoldM_ok cmp keep _ hret xs hS x hx, by rw [h]; rfl, (hm _).1 ?_, fun hswo i hi => ?_⟩
     · rcases selFold_mem (fun y m => keep (GoM.valueD (cmp y m) 0).toInt) x xs with e | e
       · rw [e]; exact hx
       · exact hS _ e
@@ -177,23 +211,25 @@ theorem selFunc_spec [Inhabited α] (s : Slice α) (cmp : α → α → GoM GoIn
 a strict weak order ("`x` is more than `y`"), no element is more than it. -/
 @[spec] theorem slicesMaxFunc_spec [Inhabited α] (s : Slice α) (cmp : α → α → GoM GoInt) :
     ⦃ s.size ≠ 0 ∧ ∀ x ∈ s.data.toList, ∀ y ∈ s.data.toList, (cmp x y).Returns ⦄ slicesMaxFunc s cmp
-    ⦃ fun r => (∃ i : Int, (0 ≤ i ∧ i < s.size) ∧ s.at! i.toNat = r) ∧
+    ⦃ fun r => r = selectFirst (fun y m => decide (0 < (GoM.valueD (cmp y m) 0).toInt)) s.data.toList ∧
+        (∃ i : Int, (0 ≤ i ∧ i < s.size) ∧ s.at! i.toNat = r) ∧
         (IsSWO (fun x y => 0 < (GoM.valueD (cmp x y) 0).toInt) →
           ∀ i : Int, 0 ≤ i ∧ i < s.size → ¬ 0 < (GoM.valueD (cmp (s.at! i.toNat) r) 0).toInt) ⦄ := by
   refine triple_of fun hp => ?_
-  obtain ⟨r, hr, h1, h2⟩ := selFunc_spec s cmp (fun c => decide (0 < c)) "slices.MaxFunc: empty list" hp
-  exact ⟨r, hr, h1, fun hswo i hi => by simpa using h2 (by simpa using hswo) i hi⟩
+  obtain ⟨r, hr, heq, h1, h2⟩ := selFunc_spec s cmp (fun c => decide (0 < c)) "slices.MaxFunc: empty list" hp
+  exact ⟨r, hr, heq, h1, fun hswo i hi => by simpa using h2 (by simpa using hswo) i hi⟩
 
 /-- `slices.MinFunc`: the result is an element of `s`, and if `c x y < 0` is
 a strict weak order, no element is less than it. -/
 @[spec] theorem slicesMinFunc_spec [Inhabited α] (s : Slice α) (cmp : α → α → GoM GoInt) :
     ⦃ s.size ≠ 0 ∧ ∀ x ∈ s.data.toList, ∀ y ∈ s.data.toList, (cmp x y).Returns ⦄ slicesMinFunc s cmp
-    ⦃ fun r => (∃ i : Int, (0 ≤ i ∧ i < s.size) ∧ s.at! i.toNat = r) ∧
+    ⦃ fun r => r = selectFirst (fun y m => decide ((GoM.valueD (cmp y m) 0).toInt < 0)) s.data.toList ∧
+        (∃ i : Int, (0 ≤ i ∧ i < s.size) ∧ s.at! i.toNat = r) ∧
         (IsSWO (fun x y => (GoM.valueD (cmp x y) 0).toInt < 0) →
           ∀ i : Int, 0 ≤ i ∧ i < s.size → ¬ (GoM.valueD (cmp (s.at! i.toNat) r) 0).toInt < 0) ⦄ := by
   refine triple_of fun hp => ?_
-  obtain ⟨r, hr, h1, h2⟩ := selFunc_spec s cmp (fun c => decide (c < 0)) "slices.MinFunc: empty list" hp
-  exact ⟨r, hr, h1, fun hswo i hi => by simpa using h2 (by simpa using hswo) i hi⟩
+  obtain ⟨r, hr, heq, h1, h2⟩ := selFunc_spec s cmp (fun c => decide (c < 0)) "slices.MinFunc: empty list" hp
+  exact ⟨r, hr, heq, h1, fun hswo i hi => by simpa using h2 (by simpa using hswo) i hi⟩
 
 /-! ## IsSortedFunc -/
 
@@ -237,7 +273,9 @@ theorem sortedFuncM_ok [Inhabited α] (s : Slice α) (cmp : α → α → GoM Go
         · exact hall i hi0 (by omega)
       · intro hall i hi0 hik; exact hall i hi0 (by omega)
 
-/-- Go `slices.IsSortedFunc(s, cmp)`. -/
+/-- Go `slices.IsSortedFunc(s, cmp)`.
+[Go 1.24.11, src/slices/sort.go:53–60](https://github.com/golang/go/blob/go1.24.11/src/slices/sort.go#L53-L60).
+Status: assumption (total, effect-free callback). -/
 def slicesIsSortedFunc [Inhabited α] (s : Slice α) (cmp : α → α → GoM GoInt) : GoM Bool :=
   sortedFuncM s cmp (s.size - 1)
 
@@ -325,7 +363,9 @@ theorem allPairsM_ok [Inhabited α] [Inhabited β] (eq : α → β → GoM Bool)
         symm; simp only [decide_eq_false_iff_not, Classical.not_forall]
         exact ⟨0, by simp, by simp [hv]⟩
 
-/-- Go `slices.EqualFunc(s1, s2, eq)`. -/
+/-- Go `slices.EqualFunc(s1, s2, eq)`.
+[Go 1.24.11, src/slices/slices.go:37–48](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L37-L48).
+Status: assumption (total, effect-free callback). -/
 def slicesEqualFunc (s1 : Slice α) (s2 : Slice β) (eq : α → β → GoM Bool) : GoM Bool :=
   if s1.size = s2.size then allPairsM eq s1.data.toList s2.data.toList else pure false
 
@@ -403,7 +443,9 @@ theorem compareFuncList_zero [Inhabited α] [Inhabited β] (c : α → β → Go
         · intro e; exact absurd e hxy
         · rintro ⟨_, hall⟩; exact absurd (by simpa using hall 0 (by omega)) hxy
 
-/-- Go `slices.CompareFunc(s1, s2, cmp)`. -/
+/-- Go `slices.CompareFunc(s1, s2, cmp)`.
+[Go 1.24.11, src/slices/slices.go:78–92](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L78-L92).
+Status: assumption (total, effect-free callback). -/
 def slicesCompareFunc (s1 : Slice α) (s2 : Slice β) (cmp : α → β → GoM GoInt) : GoM GoInt :=
   compareFuncM cmp s1.data.toList s2.data.toList
 
@@ -509,7 +551,9 @@ theorem compactFuncList_keep (e : α → α → Bool) (p : α) (l : List α) (i 
 /-- Go `slices.CompactFunc(s, eq)`: the first element, and each element
 where `eq` with the element before it is false. Go writes the result into
 `s` and gives `s[:k]`, so the translator treats it as `slices.Delete`: the
-result replaces `s`. -/
+result replaces `s`.
+[Go 1.24.11, src/slices/slices.go:387–406](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L387-L406).
+Status: assumption (total, effect-free callback). -/
 def slicesCompactFunc (s : Slice α) (eq : α → α → GoM Bool) : GoM (Slice α) :=
   match s.data.toList with
   | [] => pure s
@@ -520,7 +564,10 @@ def slicesCompactFunc (s : Slice α) (eq : α → α → GoM Bool) : GoM (Slice 
 
 @[spec] theorem slicesCompactFunc_spec [Inhabited α] (s : Slice α) (eq : α → α → GoM Bool) :
     ⦃ ∀ x ∈ s.data.toList, ∀ y ∈ s.data.toList, (eq x y).Returns ⦄ slicesCompactFunc s eq
-    ⦃ fun r => r.data.toList.Sublist s.data.toList ∧ r.size ≤ s.size ∧
+    ⦃ fun r => (r.data.toList = match s.data.toList with
+        | [] => []
+        | x :: xs => x :: compactFuncList (fun a b => GoM.valueD (eq a b) false) x xs) ∧
+        r.data.toList.Sublist s.data.toList ∧ r.size ≤ s.size ∧
         (∀ v, v ∈ r.data.toList → v ∈ s.data.toList) ∧
         (s.size ≠ 0 → r.size ≠ 0 ∧ r.at! 0 = s.at! 0) ∧
         (∀ i : Int, 0 < i ∧ i < s.size →
@@ -531,7 +578,7 @@ def slicesCompactFunc (s : Slice α) (eq : α → α → GoM Bool) : GoM (Slice 
   unfold slicesCompactFunc
   split
   · rename_i h
-    refine ⟨s, rfl, List.Sublist.refl _, Nat.le_refl _, fun v hv => hv, fun hs => ⟨hs, rfl⟩, fun i hi => ?_⟩
+    refine ⟨s, rfl, by rw [h], List.Sublist.refl _, Nat.le_refl _, fun v hv => hv, fun hs => ⟨hs, rfl⟩, fun i hi => ?_⟩
     have : s.size = 0 := by simpa [Slice.size] using congrArg List.length h
     omega
   · rename_i x xs h
@@ -550,8 +597,9 @@ def slicesCompactFunc (s : Slice α) (eq : α → α → GoM Bool) : GoM (Slice 
     have hsz : s.size = xs.length + 1 := by simpa [Slice.size] using congrArg List.length h
     have rd : ∀ k : Nat, s.at! k = (x :: xs)[k]! := fun k => by
       simp only [Slice.at!, getElem!_arr]; rw [h]; simp
-    refine ⟨by simpa using hsub, ?_, fun v hv => hsub.subset (by simpa using hv), fun _ => ⟨by simp [Slice.size], ?_⟩,
-      fun i hi hne => ?_⟩
+    refine ⟨?_, by simpa using hsub, ?_, fun v hv => hsub.subset (by simpa using hv),
+      fun _ => ⟨by simp [Slice.size], ?_⟩, fun i hi hne => ?_⟩
+    · simp [e]
     · simpa [Slice.size_eq] using hsub.length_le
     · simp [Slice.at!, rd]
     · obtain ⟨j, hj⟩ : ∃ j, i.toNat = j + 1 := ⟨i.toNat - 1, by omega⟩
@@ -570,7 +618,9 @@ def slicesCompactFunc (s : Slice α) (eq : α → α → GoM Bool) : GoM (Slice 
 /-! ## BinarySearchFunc -/
 
 /-- Go `slices.BinarySearchFunc(s, t, cmp)`: the loop of `sort.Search` with
-`cmp(s[h], t) >= 0`, and whether `cmp` of the element there is 0. -/
+`cmp(s[h], t) >= 0`, and whether `cmp` of the element there is 0.
+[Go 1.24.11, src/slices/sort.go:152–168](https://github.com/golang/go/blob/go1.24.11/src/slices/sort.go#L152-L168).
+Status: assumption (total, effect-free callback). -/
 def slicesBinarySearchFunc [Inhabited α] (s : Slice α) (t : β) (cmp : α → β → GoM GoInt) :
     GoM (GoInt × Bool) := do
   let i ← sortSearch s.len (fun h => do
@@ -583,10 +633,14 @@ def slicesBinarySearchFunc [Inhabited α] (s : Slice α) (t : β) (cmp : α → 
 
 /-- `slices.BinarySearchFunc`: the index is from 0 to the length; the flag
 says if `cmp` there is 0; and if the elements where `cmp` is less than 0 are
-first, the elements before the index are those. -/
+first, the elements before the index are those. For any total callback,
+the sortSearch equation fixes the exact index even without monotonicity. -/
 @[spec] theorem slicesBinarySearchFunc_spec [Inhabited α] (s : Slice α) (t : β) (cmp : α → β → GoM GoInt) :
     ⦃ ∀ x ∈ s.data.toList, (cmp x t).Returns ⦄ slicesBinarySearchFunc s t cmp
     ⦃ fun r => (0 ≤ r.1.toInt ∧ r.1.toInt ≤ (s.size : Int)) ∧
+        sortSearch s.len (fun h => do
+          let c ← cmp (s.at! h.toInt.toNat) t
+          pure (decide (0 ≤ c.toInt))) = pure r.1 ∧
         (r.2 = true ↔ r.1.toInt < (s.size : Int) ∧ (GoM.valueD (cmp (s.at! r.1.toInt.toNat) t) 0).toInt = 0) ∧
         ((∀ p q : Int, (0 ≤ p ∧ p ≤ q) ∧ q < s.size →
             ¬ (GoM.valueD (cmp (s.at! p.toNat) t) 0).toInt < 0 →
@@ -641,12 +695,12 @@ first, the elements before the index are those. -/
   by_cases hin : i.toInt < s.size
   · obtain ⟨c, hc⟩ := hp _ (at_mem s i.toInt ⟨h1, hin⟩)
     have hv : GoM.valueD (cmp (s.at! i.toInt.toNat) t) 0 = c := GoM.valueD_eq_of hc
-    refine ⟨(i, decide (c.toInt = 0)), ?_, ⟨h1, hile⟩, ?_, hmonoPart⟩
+    refine ⟨(i, decide (c.toInt = 0)), ?_, ⟨h1, hile⟩, hi, ?_, hmonoPart⟩
     · simp only [slicesBinarySearchFunc]
       show (do let i ← sortSearch s.len f; _) = _
       simp only [hi, hin, hc, bind, Except.bind, ↓reduceIte, pure, Except.pure]
     · simp only [hv, hin, decide_eq_true_eq, true_and]
-  · refine ⟨(i, false), ?_, ⟨h1, hile⟩, by simp [hin], hmonoPart⟩
+  · refine ⟨(i, false), ?_, ⟨h1, hile⟩, hi, by simp [hin], hmonoPart⟩
     simp only [slicesBinarySearchFunc]
     show (do let i ← sortSearch s.len f; _) = _
     simp only [hi, hin, bind, Except.bind, ↓reduceIte]; try rfl
@@ -673,7 +727,10 @@ theorem ltCmp_returns (lt : α → α → GoM Bool) (x y : α) (h : (lt x y).Ret
 
 /-- Go `sort.SliceIsSorted(a, less)`: `less(a[i], a[i-1])` for `i` from the
 end, as `slices.IsSortedFunc`. The translator permits a `less` that reads
-the slice only as `a[i]` and `a[j]`, as for `sort.Slice`. -/
+the slice only as `a[i]` and `a[j]`, as for `sort.Slice`.
+[Go 1.24.11, src/sort/slice.go:52–61](https://github.com/golang/go/blob/go1.24.11/src/sort/slice.go#L52-L61).
+Also models `sort.IsSorted` in [Go 1.24.11, src/sort/sort.go:108–116](https://github.com/golang/go/blob/go1.24.11/src/sort/sort.go#L108-L116).
+Status: assumption (total, effect-free callback). -/
 def sortSliceIsSorted [Inhabited α] (a : Slice α) (lt : α → α → GoM Bool) : GoM Bool :=
   slicesIsSortedFunc a (ltCmp lt)
 
@@ -693,7 +750,10 @@ def sortSliceIsSorted [Inhabited α] (a : Slice α) (lt : α → α → GoM Bool
 /-! ## sort.Reverse -/
 
 /-- The less function of `sort.Reverse(data)`: `data.Less(j, i)`. The
-translator uses it in `sort.Sort`, `sort.Stable` and `sort.IsSorted`. -/
+translator uses it in `sort.Sort`, `sort.Stable` and `sort.IsSorted`.
+[Go 1.24.11, src/sort/sort.go:95–97](https://github.com/golang/go/blob/go1.24.11/src/sort/sort.go#L95-L97).
+See `sort.Reverse` in [Go 1.24.11, src/sort/sort.go:100–102](https://github.com/golang/go/blob/go1.24.11/src/sort/sort.go#L100-L102).
+Status: exact argument reversal. -/
 def revLess (lt : α → α → GoM Bool) (x y : α) : GoM Bool := lt y x
 
 @[simp, go_simp] theorem revLess_eq (lt : α → α → GoM Bool) (x y : α) : revLess lt x y = lt y x := rfl
@@ -706,7 +766,9 @@ def revLess (lt : α → α → GoM Bool) (x y : α) : GoM Bool := lt y x
 /-! ## sort.Find -/
 
 /-- Go `sort.Find(n, cmp)`: the loop of `sort.Search` with `cmp(h) <= 0`,
-and whether `cmp` of the index is 0. -/
+and whether `cmp` of the index is 0.
+[Go 1.24.11, src/sort/search.go:99–115](https://github.com/golang/go/blob/go1.24.11/src/sort/search.go#L99-L115).
+Status: assumption (total, effect-free callback). -/
 def sortFind (n : GoInt) (cmp : GoInt → GoM GoInt) : GoM (GoInt × Bool) := do
   let i ← sortSearch n (fun h => do
     let c ← cmp h
@@ -718,10 +780,15 @@ def sortFind (n : GoInt) (cmp : GoInt → GoM GoInt) : GoM (GoInt × Bool) := do
 
 /-- `sort.Find`: the index is from 0 to `n`; the flag says if `cmp` there is
 0; and if `cmp` is more than 0 and then not, the index is the first where it
-is not more than 0. -/
+is not more than 0. The sortSearch equation also specifies the midpoint
+decisions without a monotonicity hypothesis. -/
 @[spec] theorem sortFind_spec (n : GoInt) (cmp : GoInt → GoM GoInt) :
     ⦃ ∀ k : Int, 0 ≤ k → k < n.toInt → (cmp (Int64.ofInt k)).Returns ⦄ sortFind n cmp
-    ⦃ fun r => 0 ≤ r.1.toInt ∧ (0 ≤ n.toInt → r.1.toInt ≤ n.toInt) ∧ (n.toInt ≤ 0 → r.1.toInt = 0) ∧
+    ⦃ fun r => 0 ≤ r.1.toInt ∧ (0 ≤ n.toInt → r.1.toInt ≤ n.toInt) ∧
+        ((n.toInt ≤ 0 → r.1.toInt = 0) ∧
+          sortSearch n (fun h => do
+            let c ← cmp h
+            pure (decide (c.toInt ≤ 0))) = pure r.1) ∧
         (r.2 = true ↔ r.1.toInt < n.toInt ∧ (GoM.valueD (cmp r.1) 0).toInt = 0) ∧
         ((∀ k1 k2 : Int, 0 ≤ k1 → k1 ≤ k2 → k2 < n.toInt →
             (GoM.valueD (cmp (Int64.ofInt k1)) 0).toInt ≤ 0 → (GoM.valueD (cmp (Int64.ofInt k2)) 0).toInt ≤ 0) →
@@ -769,12 +836,12 @@ is not more than 0. -/
   · obtain ⟨c, hc⟩ := hp i.toInt h1 hin
     rw [Int64.ofInt_toInt] at hc
     have hv : GoM.valueD (cmp i) 0 = c := GoM.valueD_eq_of hc
-    refine ⟨(i, decide (c.toInt = 0)), ?_, h1, h2, h3, ?_, hmonoPart⟩
+    refine ⟨(i, decide (c.toInt = 0)), ?_, h1, h2, ⟨h3, hi⟩, ?_, hmonoPart⟩
     · simp only [sortFind]
       show (do let i ← sortSearch n f; _) = _
       simp only [hi, hin, hc, bind, Except.bind, ↓reduceIte, pure, Except.pure]
     · simp only [hv, hin, decide_eq_true_eq, true_and]
-  · refine ⟨(i, false), ?_, h1, h2, h3, by simp [hin], hmonoPart⟩
+  · refine ⟨(i, false), ?_, h1, h2, ⟨h3, hi⟩, by simp [hin], hmonoPart⟩
     simp only [sortFind]
     show (do let i ← sortSearch n f; _) = _
     simp only [hi, hin, bind, Except.bind, ↓reduceIte]; try rfl

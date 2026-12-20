@@ -19,6 +19,11 @@ doubles, as Go does, so the differential test compares the float values bit
 for bit (all NaNs are "NaN"). The functions that give text or a value that the
 model does not know (`formatFloatText`, `parseFloatValue`, `parseFloatError`)
 are `opaque` functions of their arguments, as `sprintfText` is.
+Status: exact for conversions in range and havoc for machine-dependent
+integer conversions outside the range, including NaNs.
+[Go 1.24.11, doc/go_spec.html:5610–5643](https://github.com/golang/go/blob/go1.24.11/doc/go_spec.html#L5610-L5643)
+The math statuses below identify NaNs as a single float value. Reading
+their sign or payload requires a fresh opaque observation.
 
 | Go | Model |
 |---|---|
@@ -439,7 +444,8 @@ def floatRound (neg : Bool) (m : Nat) (e : Int) : Float :=
       else Float.ofBits (sgn ||| (UInt64.ofNat be.toNat <<< 52) ||| UInt64.ofNat (r - 2 ^ 52))
 
 /-- `math.FMA(x, y, z)`: `x*y + z` with one rounding. With a zero, an infinity or a NaN among
-`x` and `y`, or a zero `z`, the product is exact and this is `x*y + z`; with an infinite or
+`x` and `y`, use `x*y + z`. With a zero `z`, round the product once, retaining its sign
+even if the result underflows. With an infinite or
 NaN `z`, it is `z`. Otherwise the exact sum, rounded once (an exact zero is `+0`), which is
 what the FMA instruction that Go uses gives. -/
 def floatFMA (x y z : Float) : Float :=
@@ -530,31 +536,36 @@ def floatMin (x y : Float) : Float :=
 
 namespace Std
 
-/-- Go `math.Trunc(x)`. -/
+/-- Go `math.Trunc(x)`. Status: exact.
+[Go 1.24.11, src/math/floor.go:61–74](https://github.com/golang/go/blob/go1.24.11/src/math/floor.go#L61-L74) -/
 def mathTrunc (x : Float) : GoM Float := pure (floatTrunc x)
 
 @[spec] theorem mathTrunc_spec (x : Float) : ⦃ True ⦄ mathTrunc x ⦃ fun r => r = floatTrunc x ⦄ := by
   vcgen [mathTrunc]
 
-/-- Go `math.Round(x)`: half away from zero. -/
+/-- Go `math.Round(x)`: half away from zero. Status: exact.
+[Go 1.24.11, src/math/floor.go:83–112](https://github.com/golang/go/blob/go1.24.11/src/math/floor.go#L83-L112) -/
 def mathRound (x : Float) : GoM Float := pure (x.round)
 
 @[spec] theorem mathRound_spec (x : Float) : ⦃ True ⦄ mathRound x ⦃ fun r => r = x.round ⦄ := by
   vcgen [mathRound]
 
-/-- Go `math.Mod(x, y)`. -/
+/-- Go `math.Mod(x, y)`. Status: exact.
+[Go 1.24.11, src/math/mod.go:22–52](https://github.com/golang/go/blob/go1.24.11/src/math/mod.go#L22-L52) -/
 def mathMod (x y : Float) : GoM Float := pure (floatMod x y)
 
 @[spec] theorem mathMod_spec (x y : Float) : ⦃ True ⦄ mathMod x y ⦃ fun r => r = floatMod x y ⦄ := by
   vcgen [mathMod]
 
-/-- Go `math.Max(x, y)`. -/
+/-- Go `math.Max(x, y)`. Status: exact.
+[Go 1.24.11, src/math/dim.go:40–64](https://github.com/golang/go/blob/go1.24.11/src/math/dim.go#L40-L64) -/
 def mathMax (x y : Float) : GoM Float := pure (floatMax x y)
 
 @[spec] theorem mathMax_spec (x y : Float) : ⦃ True ⦄ mathMax x y ⦃ fun r => r = floatMax x y ⦄ := by
   vcgen [mathMax]
 
-/-- Go `math.Min(x, y)`. -/
+/-- Go `math.Min(x, y)`. Status: exact.
+[Go 1.24.11, src/math/dim.go:76–100](https://github.com/golang/go/blob/go1.24.11/src/math/dim.go#L76-L100) -/
 def mathMin (x y : Float) : GoM Float := pure (floatMin x y)
 
 @[spec] theorem mathMin_spec (x y : Float) : ⦃ True ⦄ mathMin x y ⦃ fun r => r = floatMin x y ⦄ := by
@@ -575,6 +586,8 @@ Exact for non-NaNs, opaque for a NaN. -/
 def bits64At (tick : Nat) (x : Float) : UInt64 :=
   if x.isNaN then nanBits64 tick else x.toBits
 
+/-- Go `math.Float64bits`. Status: exact outside NaN, havoc for the NaN sign or bits.
+[Go 1.24.11, src/math/unsafe.go:35](https://github.com/golang/go/blob/go1.24.11/src/math/unsafe.go#L35) -/
 def mathFloat64bits (x : Float) : GoM UInt64 := pure (bits64At 0 x)
 
 @[spec] theorem mathFloat64bits_spec (x : Float) :
@@ -582,6 +595,8 @@ def mathFloat64bits (x : Float) : GoM UInt64 := pure (bits64At 0 x)
   vcgen [mathFloat64bits]
   simp_all [bits64At]
 
+/-- Go `math.Float64bits`. Status: exact outside NaN, havoc for the NaN sign or bits.
+[Go 1.24.11, src/math/unsafe.go:35](https://github.com/golang/go/blob/go1.24.11/src/math/unsafe.go#L35) -/
 def mathFloat64bitsIO (x : Float) : GoIO UInt64 := do
   return bits64At (← World.fresh) x
 
@@ -593,7 +608,8 @@ theorem mathFloat64bitsIO_run (x : Float) (w : World) :
   vcgen [mathFloat64bitsIO, World.fresh]
   simp_all [bits64At]
 
-/-- Go `math.Float64frombits(b)`. -/
+/-- Go `math.Float64frombits(b)`. Status: exact.
+[Go 1.24.11, src/math/unsafe.go:41](https://github.com/golang/go/blob/go1.24.11/src/math/unsafe.go#L41) -/
 def mathFloat64frombits (b : UInt64) : GoM Float := pure (Float.ofBits b)
 
 @[spec] theorem mathFloat64frombits_spec (b : UInt64) : ⦃ True ⦄ mathFloat64frombits b ⦃ fun r => r = Float.ofBits b ⦄ := by
@@ -604,6 +620,8 @@ Exact for non-NaNs, opaque for a NaN. -/
 def bits32At (tick : Nat) (x : Float32) : UInt32 :=
   if x.isNaN then nanBits32 tick else x.toBits
 
+/-- Go `math.Float32bits`. Status: exact outside NaN, havoc for the NaN sign or bits.
+[Go 1.24.11, src/math/unsafe.go:24](https://github.com/golang/go/blob/go1.24.11/src/math/unsafe.go#L24) -/
 def mathFloat32bits (x : Float32) : GoM UInt32 := pure (bits32At 0 x)
 
 @[spec] theorem mathFloat32bits_spec (x : Float32) :
@@ -611,6 +629,8 @@ def mathFloat32bits (x : Float32) : GoM UInt32 := pure (bits32At 0 x)
   vcgen [mathFloat32bits]
   simp_all [bits32At]
 
+/-- Go `math.Float32bits`. Status: exact outside NaN, havoc for the NaN sign or bits.
+[Go 1.24.11, src/math/unsafe.go:24](https://github.com/golang/go/blob/go1.24.11/src/math/unsafe.go#L24) -/
 def mathFloat32bitsIO (x : Float32) : GoIO UInt32 := do
   return bits32At (← World.fresh) x
 
@@ -622,301 +642,351 @@ theorem mathFloat32bitsIO_run (x : Float32) (w : World) :
   vcgen [mathFloat32bitsIO, World.fresh]
   simp_all [bits32At]
 
-/-- Go `math.Float32frombits(b)`. -/
+/-- Go `math.Float32frombits(b)`. Status: exact.
+[Go 1.24.11, src/math/unsafe.go:30](https://github.com/golang/go/blob/go1.24.11/src/math/unsafe.go#L30) -/
 def mathFloat32frombits (b : UInt32) : GoM Float32 := pure (Float32.ofBits b)
 
 @[spec] theorem mathFloat32frombits_spec (b : UInt32) : ⦃ True ⦄ mathFloat32frombits b ⦃ fun r => r = Float32.ofBits b ⦄ := by
   vcgen [mathFloat32frombits]
 
-/-- Go `math.Pow(x, y)`. -/
+/-- Go `math.Pow(x, y)`. Status: havoc.
+[Go 1.24.11, src/math/pow.go:48–166](https://github.com/golang/go/blob/go1.24.11/src/math/pow.go#L48-L166) -/
 def mathPow (x y : Float) : GoM Float := pure (powValue x y)
 
 @[spec] theorem mathPow_spec (x y : Float) : ⦃ True ⦄ mathPow x y ⦃ fun r => r = powValue x y ⦄ := by
   vcgen [mathPow]
 
-/-- Go `math.Exp(x)`. -/
+/-- Go `math.Exp(x)`. Status: havoc.
+[Go 1.24.11, src/math/exp.go:16–21](https://github.com/golang/go/blob/go1.24.11/src/math/exp.go#L16-L21) -/
 def mathExp (x : Float) : GoM Float := pure (expValue x)
 
 @[spec] theorem mathExp_spec (x : Float) : ⦃ True ⦄ mathExp x ⦃ fun r => r = expValue x ⦄ := by
   vcgen [mathExp]
 
-/-- Go `math.Log(x)`. -/
+/-- Go `math.Log(x)`. Status: havoc.
+[Go 1.24.11, src/math/log.go:81–129](https://github.com/golang/go/blob/go1.24.11/src/math/log.go#L81-L129) -/
 def mathLog (x : Float) : GoM Float := pure (logValue x)
 
 @[spec] theorem mathLog_spec (x : Float) : ⦃ True ⦄ mathLog x ⦃ fun r => r = logValue x ⦄ := by
   vcgen [mathLog]
 
-/-- Go `math.Log2(x)`. -/
+/-- Go `math.Log2(x)`. Status: havoc.
+[Go 1.24.11, src/math/log10.go:22–37](https://github.com/golang/go/blob/go1.24.11/src/math/log10.go#L22-L37) -/
 def mathLog2 (x : Float) : GoM Float := pure (log2Value x)
 
 @[spec] theorem mathLog2_spec (x : Float) : ⦃ True ⦄ mathLog2 x ⦃ fun r => r = log2Value x ⦄ := by
   vcgen [mathLog2]
 
-/-- Go `math.Sin(x)`. -/
+/-- Go `math.Sin(x)`. Status: havoc.
+[Go 1.24.11, src/math/sin.go:185–244](https://github.com/golang/go/blob/go1.24.11/src/math/sin.go#L185-L244) -/
 def mathSin (x : Float) : GoM Float := pure (sinValue x)
 
 @[spec] theorem mathSin_spec (x : Float) : ⦃ True ⦄ mathSin x ⦃ fun r => r = sinValue x ⦄ := by
   vcgen [mathSin]
 
-/-- Go `math.Cos(x)`. -/
+/-- Go `math.Cos(x)`. Status: havoc.
+[Go 1.24.11, src/math/sin.go:118–176](https://github.com/golang/go/blob/go1.24.11/src/math/sin.go#L118-L176) -/
 def mathCos (x : Float) : GoM Float := pure (cosValue x)
 
 @[spec] theorem mathCos_spec (x : Float) : ⦃ True ⦄ mathCos x ⦃ fun r => r = cosValue x ⦄ := by
   vcgen [mathCos]
 
-/-- Go `math.Cbrt(x)`. -/
+/-- Go `math.Cbrt(x)`. Status: havoc.
+[Go 1.24.11, src/math/cbrt.go:26–85](https://github.com/golang/go/blob/go1.24.11/src/math/cbrt.go#L26-L85) -/
 def mathCbrt (x : Float) : GoM Float := pure (cbrtValue x)
 
 @[spec] theorem mathCbrt_spec (x : Float) : ⦃ True ⦄ mathCbrt x ⦃ fun r => r = cbrtValue x ⦄ := by
   vcgen [mathCbrt]
 
-/-- Go `math.Hypot(x, y)`. -/
+/-- Go `math.Hypot(x, y)`. Status: havoc.
+[Go 1.24.11, src/math/hypot.go:20–44](https://github.com/golang/go/blob/go1.24.11/src/math/hypot.go#L20-L44) -/
 def mathHypot (x y : Float) : GoM Float := pure (hypotValue x y)
 
 @[spec] theorem mathHypot_spec (x y : Float) : ⦃ True ⦄ mathHypot x y ⦃ fun r => r = hypotValue x y ⦄ := by
   vcgen [mathHypot]
 
-/-- Go `math.Log10(x)`. -/
+/-- Go `math.Log10(x)`. Status: havoc.
+[Go 1.24.11, src/math/log10.go:9–18](https://github.com/golang/go/blob/go1.24.11/src/math/log10.go#L9-L18) -/
 def mathLog10 (x : Float) : GoM Float := pure (log10Value x)
 
 @[spec] theorem mathLog10_spec (x : Float) : ⦃ True ⦄ mathLog10 x ⦃ fun r => r = log10Value x ⦄ := by
   vcgen [mathLog10]
 
-/-- Go `math.Tan(x)`. -/
+/-- Go `math.Tan(x)`. Status: havoc.
+[Go 1.24.11, src/math/tan.go:83–140](https://github.com/golang/go/blob/go1.24.11/src/math/tan.go#L83-L140) -/
 def mathTan (x : Float) : GoM Float := pure (tanValue x)
 
 @[spec] theorem mathTan_spec (x : Float) : ⦃ True ⦄ mathTan x ⦃ fun r => r = tanValue x ⦄ := by
   vcgen [mathTan]
 
-/-- Go `math.Asin(x)`. -/
+/-- Go `math.Asin(x)`. Status: havoc.
+[Go 1.24.11, src/math/asin.go:20–51](https://github.com/golang/go/blob/go1.24.11/src/math/asin.go#L20-L51) -/
 def mathAsin (x : Float) : GoM Float := pure (asinValue x)
 
 @[spec] theorem mathAsin_spec (x : Float) : ⦃ True ⦄ mathAsin x ⦃ fun r => r = asinValue x ⦄ := by
   vcgen [mathAsin]
 
-/-- Go `math.Acos(x)`. -/
+/-- Go `math.Acos(x)`. Status: havoc.
+[Go 1.24.11, src/math/asin.go:58–67](https://github.com/golang/go/blob/go1.24.11/src/math/asin.go#L58-L67) -/
 def mathAcos (x : Float) : GoM Float := pure (acosValue x)
 
 @[spec] theorem mathAcos_spec (x : Float) : ⦃ True ⦄ mathAcos x ⦃ fun r => r = acosValue x ⦄ := by
   vcgen [mathAcos]
 
-/-- Go `math.Atan(x)`. -/
+/-- Go `math.Atan(x)`. Status: havoc.
+[Go 1.24.11, src/math/atan.go:96–111](https://github.com/golang/go/blob/go1.24.11/src/math/atan.go#L96-L111) -/
 def mathAtan (x : Float) : GoM Float := pure (atanValue x)
 
 @[spec] theorem mathAtan_spec (x : Float) : ⦃ True ⦄ mathAtan x ⦃ fun r => r = atanValue x ⦄ := by
   vcgen [mathAtan]
 
-/-- Go `math.Sinh(x)`. -/
+/-- Go `math.Sinh(x)`. Status: havoc.
+[Go 1.24.11, src/math/sinh.go:26–70](https://github.com/golang/go/blob/go1.24.11/src/math/sinh.go#L26-L70) -/
 def mathSinh (x : Float) : GoM Float := pure (sinhValue x)
 
 @[spec] theorem mathSinh_spec (x : Float) : ⦃ True ⦄ mathSinh x ⦃ fun r => r = sinhValue x ⦄ := by
   vcgen [mathSinh]
 
-/-- Go `math.Cosh(x)`. -/
+/-- Go `math.Cosh(x)`. Status: havoc.
+[Go 1.24.11, src/math/sinh.go:79–93](https://github.com/golang/go/blob/go1.24.11/src/math/sinh.go#L79-L93) -/
 def mathCosh (x : Float) : GoM Float := pure (coshValue x)
 
 @[spec] theorem mathCosh_spec (x : Float) : ⦃ True ⦄ mathCosh x ⦃ fun r => r = coshValue x ⦄ := by
   vcgen [mathCosh]
 
-/-- Go `math.Tanh(x)`. -/
+/-- Go `math.Tanh(x)`. Status: havoc.
+[Go 1.24.11, src/math/tanh.go:75–105](https://github.com/golang/go/blob/go1.24.11/src/math/tanh.go#L75-L105) -/
 def mathTanh (x : Float) : GoM Float := pure (tanhValue x)
 
 @[spec] theorem mathTanh_spec (x : Float) : ⦃ True ⦄ mathTanh x ⦃ fun r => r = tanhValue x ⦄ := by
   vcgen [mathTanh]
 
-/-- Go `math.Exp2(x)`. -/
+/-- Go `math.Exp2(x)`. Status: havoc.
+[Go 1.24.11, src/math/exp.go:142–185](https://github.com/golang/go/blob/go1.24.11/src/math/exp.go#L142-L185) -/
 def mathExp2 (x : Float) : GoM Float := pure (exp2Value x)
 
 @[spec] theorem mathExp2_spec (x : Float) : ⦃ True ⦄ mathExp2 x ⦃ fun r => r = exp2Value x ⦄ := by
   vcgen [mathExp2]
 
-/-- Go `math.Expm1(x)`. -/
+/-- Go `math.Expm1(x)`. Status: havoc.
+[Go 1.24.11, src/math/expm1.go:126–244](https://github.com/golang/go/blob/go1.24.11/src/math/expm1.go#L126-L244) -/
 def mathExpm1 (x : Float) : GoM Float := pure (expm1Value x)
 
 @[spec] theorem mathExpm1_spec (x : Float) : ⦃ True ⦄ mathExpm1 x ⦃ fun r => r = expm1Value x ⦄ := by
   vcgen [mathExpm1]
 
-/-- Go `math.Log1p(x)`. -/
+/-- Go `math.Log1p(x)`. Status: havoc.
+[Go 1.24.11, src/math/log1p.go:96–203](https://github.com/golang/go/blob/go1.24.11/src/math/log1p.go#L96-L203) -/
 def mathLog1p (x : Float) : GoM Float := pure (log1pValue x)
 
 @[spec] theorem mathLog1p_spec (x : Float) : ⦃ True ⦄ mathLog1p x ⦃ fun r => r = log1pValue x ⦄ := by
   vcgen [mathLog1p]
 
-/-- Go `math.Atan2(y, x)`. -/
+/-- Go `math.Atan2(y, x)`. Status: havoc.
+[Go 1.24.11, src/math/atan2.go:30–77](https://github.com/golang/go/blob/go1.24.11/src/math/atan2.go#L30-L77) -/
 def mathAtan2 (y x : Float) : GoM Float := pure (atan2Value y x)
 
 @[spec] theorem mathAtan2_spec (y x : Float) : ⦃ True ⦄ mathAtan2 y x ⦃ fun r => r = atan2Value y x ⦄ := by
   vcgen [mathAtan2]
 
-/-- Go `math.Frexp(f)`. -/
+/-- Go `math.Frexp(f)`. Status: exact.
+[Go 1.24.11, src/math/frexp.go:17–39](https://github.com/golang/go/blob/go1.24.11/src/math/frexp.go#L17-L39) -/
 def mathFrexp (f : Float) : GoM (Float × Int64) := pure (floatFrexp f)
 
 @[spec] theorem mathFrexp_spec (f : Float) : ⦃ True ⦄ mathFrexp f ⦃ fun r => r = floatFrexp f ⦄ := by
   vcgen [mathFrexp]
 
-/-- Go `math.Ldexp(frac, exp)`. -/
+/-- Go `math.Ldexp(frac, exp)`. Status: exact.
+[Go 1.24.11, src/math/ldexp.go:15–51](https://github.com/golang/go/blob/go1.24.11/src/math/ldexp.go#L15-L51) -/
 def mathLdexp (frac : Float) (exp : Int64) : GoM Float := pure (floatLdexp frac exp)
 
 @[spec] theorem mathLdexp_spec (frac : Float) (exp : Int64) : ⦃ True ⦄ mathLdexp frac exp ⦃ fun r => r = floatLdexp frac exp ⦄ := by
   vcgen [mathLdexp]
 
-/-- Go `math.Modf(f)`. -/
+/-- Go `math.Modf(f)`. Status: exact.
+[Go 1.24.11, src/math/modf.go:14–43](https://github.com/golang/go/blob/go1.24.11/src/math/modf.go#L14-L43) -/
 def mathModf (f : Float) : GoM (Float × Float) := pure (floatModf f)
 
 @[spec] theorem mathModf_spec (f : Float) : ⦃ True ⦄ mathModf f ⦃ fun r => r = floatModf f ⦄ := by
   vcgen [mathModf]
 
-/-- Go `math.Erf(x)`. -/
+/-- Go `math.Erf(x)`. Status: havoc.
+[Go 1.24.11, src/math/erf.go:189–265](https://github.com/golang/go/blob/go1.24.11/src/math/erf.go#L189-L265) -/
 def mathErf (x : Float) : GoM Float := pure (erfValue x)
 
 @[spec] theorem mathErf_spec (x : Float) : ⦃ True ⦄ mathErf x ⦃ fun r => r = erfValue x ⦄ := by
   vcgen [mathErf]
 
-/-- Go `math.Erfc(x)`. -/
+/-- Go `math.Erfc(x)`. Status: havoc.
+[Go 1.24.11, src/math/erf.go:274–351](https://github.com/golang/go/blob/go1.24.11/src/math/erf.go#L274-L351) -/
 def mathErfc (x : Float) : GoM Float := pure (erfcValue x)
 
 @[spec] theorem mathErfc_spec (x : Float) : ⦃ True ⦄ mathErfc x ⦃ fun r => r = erfcValue x ⦄ := by
   vcgen [mathErfc]
 
-/-- Go `math.Gamma(x)`. -/
+/-- Go `math.Gamma(x)`. Status: havoc.
+[Go 1.24.11, src/math/gamma.go:131–214](https://github.com/golang/go/blob/go1.24.11/src/math/gamma.go#L131-L214) -/
 def mathGamma (x : Float) : GoM Float := pure (gammaValue x)
 
 @[spec] theorem mathGamma_spec (x : Float) : ⦃ True ⦄ mathGamma x ⦃ fun r => r = gammaValue x ⦄ := by
   vcgen [mathGamma]
 
-/-- Go `math.Logb(x)`. -/
+/-- Go `math.Logb(x)`. Status: exact.
+[Go 1.24.11, src/math/logb.go:14–25](https://github.com/golang/go/blob/go1.24.11/src/math/logb.go#L14-L25) -/
 def mathLogb (x : Float) : GoM Float := pure (floatLogb x)
 
 @[spec] theorem mathLogb_spec (x : Float) : ⦃ True ⦄ mathLogb x ⦃ fun r => r = floatLogb x ⦄ := by
   vcgen [mathLogb]
 
-/-- Go `math.Nextafter(x, y)`. -/
+/-- Go `math.Nextafter(x, y)`. Status: exact.
+[Go 1.24.11, src/math/nextafter.go:37–51](https://github.com/golang/go/blob/go1.24.11/src/math/nextafter.go#L37-L51) -/
 def mathNextafter (x y : Float) : GoM Float := pure (floatNextafter x y)
 
 @[spec] theorem mathNextafter_spec (x y : Float) : ⦃ True ⦄ mathNextafter x y ⦃ fun r => r = floatNextafter x y ⦄ := by
   vcgen [mathNextafter]
 
-/-- Go `math.Dim(x, y)`. -/
+/-- Go `math.Dim(x, y)`. Status: exact.
+[Go 1.24.11, src/math/dim.go:14–27](https://github.com/golang/go/blob/go1.24.11/src/math/dim.go#L14-L27) -/
 def mathDim (x y : Float) : GoM Float := pure (floatDim x y)
 
 @[spec] theorem mathDim_spec (x y : Float) : ⦃ True ⦄ mathDim x y ⦃ fun r => r = floatDim x y ⦄ := by
   vcgen [mathDim]
 
-/-- Go `math.Pow10(n)`. -/
+/-- Go `math.Pow10(n)`. Status: exact.
+[Go 1.24.11, src/math/pow10.go:7–47](https://github.com/golang/go/blob/go1.24.11/src/math/pow10.go#L7-L47) -/
 def mathPow10 (n : Int64) : GoM Float := pure (floatPow10 n)
 
 @[spec] theorem mathPow10_spec (n : Int64) : ⦃ True ⦄ mathPow10 n ⦃ fun r => r = floatPow10 n ⦄ := by
   vcgen [mathPow10]
 
-/-- Go `math.RoundToEven(x)`. -/
+/-- Go `math.RoundToEven(x)`. Status: exact.
+[Go 1.24.11, src/math/floor.go:121–151](https://github.com/golang/go/blob/go1.24.11/src/math/floor.go#L121-L151) -/
 def mathRoundToEven (x : Float) : GoM Float := pure (floatRoundToEven x)
 
 @[spec] theorem mathRoundToEven_spec (x : Float) : ⦃ True ⦄ mathRoundToEven x ⦃ fun r => r = floatRoundToEven x ⦄ := by
   vcgen [mathRoundToEven]
 
-/-- Go `math.Nextafter32(x, y)`. -/
+/-- Go `math.Nextafter32(x, y)`. Status: exact.
+[Go 1.24.11, src/math/nextafter.go:14–28](https://github.com/golang/go/blob/go1.24.11/src/math/nextafter.go#L14-L28) -/
 def mathNextafter32 (x y : Float32) : GoM Float32 := pure (float32Nextafter x y)
 
 @[spec] theorem mathNextafter32_spec (x y : Float32) : ⦃ True ⦄ mathNextafter32 x y ⦃ fun r => r = float32Nextafter x y ⦄ := by
   vcgen [mathNextafter32]
 
-/-- Go `math.Asinh(x)`. -/
+/-- Go `math.Asinh(x)`. Status: havoc.
+[Go 1.24.11, src/math/asinh.go:40–77](https://github.com/golang/go/blob/go1.24.11/src/math/asinh.go#L40-L77) -/
 def mathAsinh (x : Float) : GoM Float := pure (asinhValue x)
 
 @[spec] theorem mathAsinh_spec (x : Float) : ⦃ True ⦄ mathAsinh x ⦃ fun r => r = asinhValue x ⦄ := by
   vcgen [mathAsinh]
 
-/-- Go `math.Acosh(x)`. -/
+/-- Go `math.Acosh(x)`. Status: havoc.
+[Go 1.24.11, src/math/acosh.go:43–65](https://github.com/golang/go/blob/go1.24.11/src/math/acosh.go#L43-L65) -/
 def mathAcosh (x : Float) : GoM Float := pure (acoshValue x)
 
 @[spec] theorem mathAcosh_spec (x : Float) : ⦃ True ⦄ mathAcosh x ⦃ fun r => r = acoshValue x ⦄ := by
   vcgen [mathAcosh]
 
-/-- Go `math.Atanh(x)`. -/
+/-- Go `math.Atanh(x)`. Status: havoc.
+[Go 1.24.11, src/math/atanh.go:48–85](https://github.com/golang/go/blob/go1.24.11/src/math/atanh.go#L48-L85) -/
 def mathAtanh (x : Float) : GoM Float := pure (atanhValue x)
 
 @[spec] theorem mathAtanh_spec (x : Float) : ⦃ True ⦄ mathAtanh x ⦃ fun r => r = atanhValue x ⦄ := by
   vcgen [mathAtanh]
 
-/-- Go `math.Erfinv(x)`. -/
+/-- Go `math.Erfinv(x)`. Status: havoc.
+[Go 1.24.11, src/math/erfinv.go:77–117](https://github.com/golang/go/blob/go1.24.11/src/math/erfinv.go#L77-L117) -/
 def mathErfinv (x : Float) : GoM Float := pure (erfinvValue x)
 
 @[spec] theorem mathErfinv_spec (x : Float) : ⦃ True ⦄ mathErfinv x ⦃ fun r => r = erfinvValue x ⦄ := by
   vcgen [mathErfinv]
 
-/-- Go `math.Erfcinv(x)`. -/
+/-- Go `math.Erfcinv(x)`. Status: havoc.
+[Go 1.24.11, src/math/erfinv.go:127–129](https://github.com/golang/go/blob/go1.24.11/src/math/erfinv.go#L127-L129) -/
 def mathErfcinv (x : Float) : GoM Float := pure (erfcinvValue x)
 
 @[spec] theorem mathErfcinv_spec (x : Float) : ⦃ True ⦄ mathErfcinv x ⦃ fun r => r = erfcinvValue x ⦄ := by
   vcgen [mathErfcinv]
 
-/-- Go `math.J0(x)`. -/
+/-- Go `math.J0(x)`. Status: havoc.
+[Go 1.24.11, src/math/j0.go:77–146](https://github.com/golang/go/blob/go1.24.11/src/math/j0.go#L77-L146) -/
 def mathJ0 (x : Float) : GoM Float := pure (j0Value x)
 
 @[spec] theorem mathJ0_spec (x : Float) : ⦃ True ⦄ mathJ0 x ⦃ fun r => r = j0Value x ⦄ := by
   vcgen [mathJ0]
 
-/-- Go `math.J1(x)`. -/
+/-- Go `math.J1(x)`. Status: havoc.
+[Go 1.24.11, src/math/j1.go:75–146](https://github.com/golang/go/blob/go1.24.11/src/math/j1.go#L75-L146) -/
 def mathJ1 (x : Float) : GoM Float := pure (j1Value x)
 
 @[spec] theorem mathJ1_spec (x : Float) : ⦃ True ⦄ mathJ1 x ⦃ fun r => r = j1Value x ⦄ := by
   vcgen [mathJ1]
 
-/-- Go `math.Y0(x)`. -/
+/-- Go `math.Y0(x)`. Status: havoc.
+[Go 1.24.11, src/math/j0.go:156–228](https://github.com/golang/go/blob/go1.24.11/src/math/j0.go#L156-L228) -/
 def mathY0 (x : Float) : GoM Float := pure (y0Value x)
 
 @[spec] theorem mathY0_spec (x : Float) : ⦃ True ⦄ mathY0 x ⦃ fun r => r = y0Value x ⦄ := by
   vcgen [mathY0]
 
-/-- Go `math.Y1(x)`. -/
+/-- Go `math.Y1(x)`. Status: havoc.
+[Go 1.24.11, src/math/j1.go:156–223](https://github.com/golang/go/blob/go1.24.11/src/math/j1.go#L156-L223) -/
 def mathY1 (x : Float) : GoM Float := pure (y1Value x)
 
 @[spec] theorem mathY1_spec (x : Float) : ⦃ True ⦄ mathY1 x ⦃ fun r => r = y1Value x ⦄ := by
   vcgen [mathY1]
 
-/-- Go `math.Jn(n, x)`. -/
+/-- Go `math.Jn(n, x)`. Status: havoc.
+[Go 1.24.11, src/math/jn.go:54–224](https://github.com/golang/go/blob/go1.24.11/src/math/jn.go#L54-L224) -/
 def mathJn (n : Int64) (x : Float) : GoM Float := pure (jnValue n x)
 
 @[spec] theorem mathJn_spec (n : Int64) (x : Float) : ⦃ True ⦄ mathJn n x ⦃ fun r => r = jnValue n x ⦄ := by
   vcgen [mathJn]
 
-/-- Go `math.Yn(n, x)`. -/
+/-- Go `math.Yn(n, x)`. Status: havoc.
+[Go 1.24.11, src/math/jn.go:235–306](https://github.com/golang/go/blob/go1.24.11/src/math/jn.go#L235-L306) -/
 def mathYn (n : Int64) (x : Float) : GoM Float := pure (ynValue n x)
 
 @[spec] theorem mathYn_spec (n : Int64) (x : Float) : ⦃ True ⦄ mathYn n x ⦃ fun r => r = ynValue n x ⦄ := by
   vcgen [mathYn]
 
-/-- Go `math.Sincos(x)`. -/
+/-- Go `math.Sincos(x)`. Status: havoc.
+[Go 1.24.11, src/math/sincos.go:16–73](https://github.com/golang/go/blob/go1.24.11/src/math/sincos.go#L16-L73) -/
 def mathSincos (x : Float) : GoM (Float × Float) := pure (sincosValue x)
 
 @[spec] theorem mathSincos_spec (x : Float) : ⦃ True ⦄ mathSincos x ⦃ fun r => r = sincosValue x ⦄ := by
   vcgen [mathSincos]
 
-/-- Go `math.Lgamma(x)`. -/
+/-- Go `math.Lgamma(x)`. Status: havoc.
+[Go 1.24.11, src/math/lgamma.go:175–322](https://github.com/golang/go/blob/go1.24.11/src/math/lgamma.go#L175-L322) -/
 def mathLgamma (x : Float) : GoM (Float × Int64) := pure (lgammaValue x)
 
 @[spec] theorem mathLgamma_spec (x : Float) : ⦃ True ⦄ mathLgamma x ⦃ fun r => r = lgammaValue x ⦄ := by
   vcgen [mathLgamma]
 
-/-- Go `math.Remainder(x, y)`. -/
+/-- Go `math.Remainder(x, y)`. Status: exact.
+[Go 1.24.11, src/math/remainder.go:38–95](https://github.com/golang/go/blob/go1.24.11/src/math/remainder.go#L38-L95) -/
 def mathRemainder (x y : Float) : GoM Float := pure (floatRemainder x y)
 
 @[spec] theorem mathRemainder_spec (x y : Float) : ⦃ True ⦄ mathRemainder x y ⦃ fun r => r = floatRemainder x y ⦄ := by
   vcgen [mathRemainder]
 
-/-- Go `math.FMA(x, y, z)`. -/
+/-- Go `math.FMA(x, y, z)`. Status: exact for hardware FMA (see docs/trust.md for the software fallback).
+[Go 1.24.11, src/math/fma.go:95–175](https://github.com/golang/go/blob/go1.24.11/src/math/fma.go#L95-L175) -/
 def mathFMA (x y z : Float) : GoM Float := pure (floatFMA x y z)
 
 @[spec] theorem mathFMA_spec (x y z : Float) : ⦃ True ⦄ mathFMA x y z ⦃ fun r => r = floatFMA x y z ⦄ := by
   vcgen [mathFMA]
 
-/-- Go `math.Ilogb(x)`. -/
+/-- Go `math.Ilogb(x)`. Status: exact.
+[Go 1.24.11, src/math/logb.go:34–45](https://github.com/golang/go/blob/go1.24.11/src/math/logb.go#L34-L45) -/
 def mathIlogb (x : Float) : GoM Int64 := pure (floatIlogb x)
 
 @[spec] theorem mathIlogb_spec (x : Float) : ⦃ True ⦄ mathIlogb x ⦃ fun r => r = floatIlogb x ⦄ := by
   vcgen [mathIlogb]
 
-/-- Go `math.Signbit(x)`. -/
+/-- Go `math.Signbit(x)`. Status: exact outside NaN, havoc for the NaN sign or bits.
+[Go 1.24.11, src/math/signbit.go:8–10](https://github.com/golang/go/blob/go1.24.11/src/math/signbit.go#L8-L10) -/
 def mathSignbit (x : Float) : GoM Bool := pure ((bits64At 0 x >>> 63) != 0)
 
 @[spec] theorem mathSignbit_spec (x : Float) :
@@ -924,6 +994,8 @@ def mathSignbit (x : Float) : GoM Bool := pure ((bits64At 0 x >>> 63) != 0)
   vcgen [mathSignbit]
   simp_all [floatSignbit, bits64At]
 
+/-- Go `math.Signbit`. Status: exact outside NaN, havoc for the NaN sign or bits.
+[Go 1.24.11, src/math/signbit.go:8–10](https://github.com/golang/go/blob/go1.24.11/src/math/signbit.go#L8-L10) -/
 def mathSignbitIO (x : Float) : GoIO Bool := do
   return (bits64At (← World.fresh) x >>> 63) != 0
 
@@ -939,6 +1011,8 @@ theorem mathSignbitIO_run (x : Float) (w : World) :
 def copySignAt (tick : Nat) (x s : Float) : Float :=
   Float.ofBits ((x.toBits &&& 0x7FFFFFFFFFFFFFFF) ||| (bits64At tick s &&& 0x8000000000000000))
 
+/-- Go `math.Copysign`. Status: exact for a non-NaN sign source, havoc for a NaN sign source.
+[Go 1.24.11, src/math/copysign.go:9–12](https://github.com/golang/go/blob/go1.24.11/src/math/copysign.go#L9-L12) -/
 def mathCopysign (x s : Float) : GoM Float := pure (copySignAt 0 x s)
 
 @[spec] theorem mathCopysign_spec (x s : Float) :
@@ -946,6 +1020,8 @@ def mathCopysign (x s : Float) : GoM Float := pure (copySignAt 0 x s)
   vcgen [mathCopysign]
   simp_all [copySignAt, floatCopysign, bits64At]
 
+/-- Go `math.Copysign`. Status: exact for a non-NaN sign source, havoc for a NaN sign source.
+[Go 1.24.11, src/math/copysign.go:9–12](https://github.com/golang/go/blob/go1.24.11/src/math/copysign.go#L9-L12) -/
 def mathCopysignIO (x s : Float) : GoIO Float := do
   return copySignAt (← World.fresh) x s
 
@@ -957,37 +1033,43 @@ theorem mathCopysignIO_run (x s : Float) (w : World) :
   vcgen [mathCopysignIO, World.fresh]
   simp_all [copySignAt, floatCopysign, bits64At]
 
-/-- Go `math.Abs(x)`. -/
+/-- Go `math.Abs(x)`. Status: exact.
+[Go 1.24.11, src/math/abs.go:13–15](https://github.com/golang/go/blob/go1.24.11/src/math/abs.go#L13-L15) -/
 def mathAbs (x : Float) : GoM Float := pure x.abs
 
 @[spec] theorem mathAbs_spec (x : Float) : ⦃ True ⦄ mathAbs x ⦃ fun r => r = x.abs ⦄ := by
   vcgen [mathAbs]
 
-/-- Go `math.Floor(x)`. -/
+/-- Go `math.Floor(x)`. Status: exact.
+[Go 1.24.11, src/math/floor.go:14–34](https://github.com/golang/go/blob/go1.24.11/src/math/floor.go#L14-L34) -/
 def mathFloor (x : Float) : GoM Float := pure x.floor
 
 @[spec] theorem mathFloor_spec (x : Float) : ⦃ True ⦄ mathFloor x ⦃ fun r => r = x.floor ⦄ := by
   vcgen [mathFloor]
 
-/-- Go `math.Ceil(x)`. -/
+/-- Go `math.Ceil(x)`. Status: exact.
+[Go 1.24.11, src/math/floor.go:43–52](https://github.com/golang/go/blob/go1.24.11/src/math/floor.go#L43-L52) -/
 def mathCeil (x : Float) : GoM Float := pure x.ceil
 
 @[spec] theorem mathCeil_spec (x : Float) : ⦃ True ⦄ mathCeil x ⦃ fun r => r = x.ceil ⦄ := by
   vcgen [mathCeil]
 
-/-- Go `math.Sqrt(x)`. -/
+/-- Go `math.Sqrt(x)`. Status: exact.
+[Go 1.24.11, src/math/sqrt.go:93–95](https://github.com/golang/go/blob/go1.24.11/src/math/sqrt.go#L93-L95) -/
 def mathSqrt (x : Float) : GoM Float := pure x.sqrt
 
 @[spec] theorem mathSqrt_spec (x : Float) : ⦃ True ⦄ mathSqrt x ⦃ fun r => r = x.sqrt ⦄ := by
   vcgen [mathSqrt]
 
-/-- Go `math.IsNaN(x)`. -/
+/-- Go `math.IsNaN(x)`. Status: exact.
+[Go 1.24.11, src/math/bits.go:34–40](https://github.com/golang/go/blob/go1.24.11/src/math/bits.go#L34-L40) -/
 def mathIsNaN (x : Float) : GoM Bool := pure x.isNaN
 
 @[spec] theorem mathIsNaN_spec (x : Float) : ⦃ True ⦄ mathIsNaN x ⦃ fun r => r = x.isNaN ⦄ := by
   vcgen [mathIsNaN]
 
-/-- Go `math.IsInf(x, sign)`: `+Inf` if `sign > 0`, `-Inf` if `sign < 0`, either if `sign = 0`. -/
+/-- Go `math.IsInf(x, sign)`: `+Inf` if `sign > 0`, `-Inf` if `sign < 0`, either if `sign = 0`. Status: exact.
+[Go 1.24.11, src/math/bits.go:46–52](https://github.com/golang/go/blob/go1.24.11/src/math/bits.go#L46-L52) -/
 def mathIsInf (x : Float) (sign : Int64) : GoM Bool :=
   pure (if sign > 0 then x == (1.0 / 0.0) else if sign < 0 then x == (-1.0 / 0.0) else x.isInf)
 
@@ -996,36 +1078,103 @@ def mathIsInf (x : Float) (sign : Int64) : GoM Bool :=
     ⦃ fun r => r = (if sign > 0 then x == (1.0 / 0.0) else if sign < 0 then x == (-1.0 / 0.0) else x.isInf) ⦄ := by
   vcgen [mathIsInf]
 
-/-- Go `math.Inf(sign)`: `+Inf` if `sign >= 0`, else `-Inf`. -/
+/-- Go `math.Inf(sign)`: `+Inf` if `sign >= 0`, else `-Inf`. Status: exact.
+[Go 1.24.11, src/math/bits.go:20–28](https://github.com/golang/go/blob/go1.24.11/src/math/bits.go#L20-L28) -/
 def mathInf (sign : Int64) : GoM Float := pure (if sign >= 0 then 1.0 / 0.0 else -1.0 / 0.0)
 
 @[spec] theorem mathInf_spec (sign : Int64) :
     ⦃ True ⦄ mathInf sign ⦃ fun r => r = (if sign >= 0 then 1.0 / 0.0 else -1.0 / 0.0) ⦄ := by
   vcgen [mathInf]
 
-/-- Go `math.NaN()`. -/
+/-- Go `math.NaN()`. Status: exact.
+[Go 1.24.11, src/math/bits.go:31](https://github.com/golang/go/blob/go1.24.11/src/math/bits.go#L31) -/
 def mathNaN : GoM Float := pure (0.0 / 0.0)
 
 @[spec] theorem mathNaN_spec : ⦃ True ⦄ mathNaN ⦃ fun r => r = 0.0 / 0.0 ⦄ := by
   vcgen [mathNaN]
 
-/-- Go `strconv.FormatFloat(f, fmt, prec, bitSize)`. It panics if `bitSize` is not 32 or 64. -/
-def strconvFormatFloat (f : Float) (fmt : UInt8) (prec : Int64) (bitSize : Int64) : GoM GoString :=
-  if bitSize == 32 || bitSize == 64 then pure (formatFloatText f fmt prec bitSize)
-  else throw (.panic "strconv: illegal AppendFloat/FormatFloat bitSize")
+/-- Status: havoc. When the padded output exceeds all allocation limits
+we cannot promise even a normal return or a recoverable panic. -/
+opaque extremeFormatFloat : Float → UInt8 → Int64 → Int64 → GoM GoString :=
+  fun _ _ _ _ => placeholder "extremeFormatFloat" fun _ => .ok unknownText
 
-@[spec] theorem strconvFormatFloat_spec (f : Float) (fmt : UInt8) (prec : Int64) (bitSize : Int64) :
-    ⦃ bitSize.toInt = 32 ∨ bitSize.toInt = 64 ⦄ strconvFormatFloat f fmt prec bitSize
+/-- At the four largest precisions the signed addition `prec+4` wraps.
+The initial capacity then falls back to 24. Some formats can still
+succeed: e.g. `g` elides trailing zeros, and nonfinite inputs need no
+padding. In the padded formats a finite value would require more bytes
+than the runtime permits. Leave that entire outcome opaque. At MaxInt the
+requested digit count for `e` or `E` wraps first, causing a Ryu panic.
+[Go 1.24.11, src/strconv/ftoa.go:135–234](https://github.com/golang/go/blob/go1.24.11/src/strconv/ftoa.go#L135-L234)
+[Go 1.24.11, src/strconv/ftoaryu.go:20–121](https://github.com/golang/go/blob/go1.24.11/src/strconv/ftoaryu.go#L20-L121)
+[Go 1.24.11, src/strconv/ftoaryu.go:522–530](https://github.com/golang/go/blob/go1.24.11/src/strconv/ftoaryu.go#L522-L530) -/
+def formatFloatWrapped (f : Float) (fmt : UInt8) (prec bitSize : Int64) : GoM GoString :=
+  let x := if bitSize == 32 then f.toFloat32.toFloat else f
+  let scientific := fmt == 101 || fmt == 69 -- e, E
+  if x.isNaN || x.isInf then pure (formatFloatText f fmt prec bitSize)
+  else if scientific && prec == Int64.maxValue && bitSize == 32 then
+    throw (.panic "ryuFtoaFixed32 called with negative prec")
+  else if scientific && prec == Int64.maxValue && x != 0.0 then
+    throw (.panic "mult128bitPow10: power of 10 is out of range")
+  else if scientific || fmt == 102 || fmt == 120 || fmt == 88 then -- f, x, X
+    extremeFormatFloat f fmt prec bitSize
+  else pure (formatFloatText f fmt prec bitSize)
+
+/-- Go `strconv.FormatFloat(f, fmt, prec, bitSize)`. Status: havoc for
+text and unallocatable padded outputs. Go checks the initial byte
+capacity before checking bitSize. On amd64 and non-iOS arm64 Go
+1.24.11 has `maxAlloc = 1<<48`. The first test characterizes
+`max(prec+4, 24) > maxAlloc` including signed wrap. Ordinary resource
+exhaustion is outside the model.
+[Go 1.24.11, src/strconv/ftoa.go:49–163](https://github.com/golang/go/blob/go1.24.11/src/strconv/ftoa.go#L49-L163)
+[Go 1.24.11, src/runtime/malloc.go:210–217](https://github.com/golang/go/blob/go1.24.11/src/runtime/malloc.go#L210-L217)
+[Go 1.24.11, src/runtime/slice.go:101–117](https://github.com/golang/go/blob/go1.24.11/src/runtime/slice.go#L101-L117) -/
+def strconvFormatFloat (f : Float) (fmt : UInt8) (prec bitSize : Int64) : GoM GoString :=
+  if 2^48 - 4 < prec.toInt ∧ prec.toInt ≤ 2^63 - 5 then throw (.panic "makeslice: cap out of range")
+  else if bitSize.toInt ≠ 32 ∧ bitSize.toInt ≠ 64 then throw (.panic "strconv: illegal AppendFloat/FormatFloat bitSize")
+  else if 2^63 - 5 < prec.toInt then formatFloatWrapped f fmt prec bitSize
+  else pure (formatFloatText f fmt prec bitSize)
+
+theorem strconvFormatFloat_capacity_overflow (f : Float) (fmt : UInt8) (prec bitSize : Int64)
+    (h : 2^48 - 4 < prec.toInt ∧ prec.toInt ≤ 2^63 - 5) :
+    strconvFormatFloat f fmt prec bitSize = throw (.panic "makeslice: cap out of range") := by
+  rw [strconvFormatFloat, ite_eq_left h]
+
+theorem strconvFormatFloat_invalid_size (f : Float) (fmt : UInt8) (prec bitSize : Int64)
+    (hp : ¬ (2^48 - 4 < prec.toInt ∧ prec.toInt ≤ 2^63 - 5))
+    (hb : bitSize.toInt ≠ 32 ∧ bitSize.toInt ≠ 64) :
+    strconvFormatFloat f fmt prec bitSize = throw (.panic "strconv: illegal AppendFloat/FormatFloat bitSize") := by
+  rw [strconvFormatFloat, ite_eq_right hp, ite_eq_left hb]
+
+theorem strconvFormatFloat_wrapped (f : Float) (fmt : UInt8) (prec bitSize : Int64)
+    (hp : 2^63 - 5 < prec.toInt) (hb : bitSize.toInt = 32 ∨ bitSize.toInt = 64) :
+    strconvFormatFloat f fmt prec bitSize = formatFloatWrapped f fmt prec bitSize := by
+  rw [strconvFormatFloat, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left hp]
+
+@[spec] theorem strconvFormatFloat_spec (f : Float) (fmt : UInt8) (prec bitSize : Int64) :
+    ⦃ (bitSize.toInt = 32 ∨ bitSize.toInt = 64) ∧ prec.toInt ≤ 2^48 - 4 ⦄
+    strconvFormatFloat f fmt prec bitSize
     ⦃ fun r => r = formatFloatText f fmt prec bitSize ⦄ := by
-  vcgen [strconvFormatFloat]
-  all_goals first
-    | rfl
-    | (rename_i h h2
-       rcases h with h | h
-       · exact (h2 (by simp [Int64.toInt_inj.mp (by simpa using h : bitSize.toInt = (32 : Int64).toInt)])).elim
-       · exact (h2 (by simp [Int64.toInt_inj.mp (by simpa using h : bitSize.toInt = (64 : Int64).toInt)])).elim)
+  unfold strconvFormatFloat
+  split
+  · vcgen
+    omega
+  split
+  · vcgen
+    omega
+  split
+  · cases formatFloatWrapped f fmt prec bitSize with
+    | ok r =>
+      change ⦃ _ ⦄ (pure r : GoM GoString) ⦃ _ ⦄
+      vcgen
+      omega
+    | error e =>
+      change ⦃ _ ⦄ (throw e : GoM GoString) ⦃ _ ⦄
+      vcgen
+      omega
+  · vcgen
 
-/-- Go `strconv.ParseFloat(s, bitSize)`. -/
+/-- Go `strconv.ParseFloat(s, bitSize)`. Status: havoc.
+[Go 1.24.11, src/strconv/atof.go:695–701](https://github.com/golang/go/blob/go1.24.11/src/strconv/atof.go#L695-L701) -/
 def strconvParseFloat (s : GoString) (bitSize : Int64) : GoM (Float × Option Err) :=
   pure (parseFloatValue s bitSize, parseFloatError s bitSize)
 

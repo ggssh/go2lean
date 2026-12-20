@@ -58,6 +58,27 @@ def decodeList : List UInt8 → List UInt8 × Option Stop
 theorem length_decodeList (l : List UInt8) : 2 * (decodeList l).1.length ≤ l.length := by
   induction l using decodeList.induct <;> simp_all [decodeList] <;> omega
 
+/-- Find the first non-hexadecimal byte, even at an odd trailing position.
+Only an all-digit input can produce the length error. -/
+def firstError (src : List UInt8) : Option Stop :=
+  match src.find? (fun c => (value c).isNone) with
+  | some c => some (.invalid c)
+  | none => if src.length % 2 = 0 then none else some .length
+
+/-- Exactly the complete pairs of the maximal run of digits are written.
+In particular the error byte need not start a new pair. -/
+def written (src : List UInt8) : Nat :=
+  (src.takeWhile (fun c => (value c).isSome)).length / 2
+
+theorem decodeList_result (src : List UInt8) :
+    (decodeList src).1.length = written src ∧ (decodeList src).2 = firstError src := by
+  have parity (n : Nat) : (n + 1 + 1) % 2 = n % 2 := by omega
+  induction src using decodeList.induct <;>
+    simp_all [decodeList, firstError, written, List.find?, List.takeWhile]
+  · rename_i p
+    cases value p <;> simp
+  · omega
+
 /-- Each byte of the text is a lower case digit. -/
 theorem digit_isDigit (n : UInt8) : (48 ≤ digit n ∧ digit n ≤ 57) ∨ (97 ≤ digit n ∧ digit n ≤ 102) ∨ n ≥ 16 := by
   revert n; decide
@@ -86,7 +107,8 @@ def invalidPrefix : List UInt8 := [101, 110, 99, 111, 100, 105, 110, 103, 47, 10
 /-- The text of `InvalidByteError(c)`: `encoding/hex: invalid byte: %#U` of
 the rune `c`, which is `U+00XX` and then the rune in quotes if
 `strconv.IsPrint` is true for it (for a rune below 256: from ' ' to '~', and
-from U+00A1 to U+00FF but U+00AD). -/
+from U+00A1 to U+00FF but U+00AD). Status: exact on bytes.
+[Go 1.24.11, encoding/hex/hex.go:69–74](https://github.com/golang/go/blob/go1.24.11/src/encoding/hex/hex.go#L69-L74) -/
 def invalidText (c : UInt8) : List UInt8 :=
   invalidPrefix ++ [upperDigit (c >>> 4), upperDigit (c &&& 15)] ++
     (if (32 ≤ c ∧ c ≤ 126) then [32, 39, c, 39]
@@ -106,18 +128,45 @@ def stopErr : Option Stop → Option Err
 
 @[simp, go_simp] theorem stopErr_none : stopErr none = none := rfl
 
+/-- The two outcomes with no invalid digit are distinguished by parity. -/
+theorem decodeList_status (src : List UInt8) :
+    (stopErr (decodeList src).2 = none ↔
+      src.length % 2 = 0 ∧ ∀ c ∈ src, (value c).isSome) ∧
+    (stopErr (decodeList src).2 = stopErr (some .length) ↔
+      src.length % 2 = 1 ∧ ∀ c ∈ src, (value c).isSome) := by
+  rw [(decodeList_result src).2]
+  unfold firstError
+  cases h : src.find? (fun c => (value c).isNone) with
+  | none =>
+    have hv : ∀ c ∈ src, (value c).isSome := by
+      simpa [Option.isSome_iff_ne_none] using (List.find?_eq_none.mp h)
+    have := show src.length % 2 = 0 ∨ src.length % 2 = 1 by omega
+    rcases this with he | he <;> simp [he, stopErr, errorsSentinel] <;> exact hv
+  | some c =>
+    have hn := List.find?_some h
+    have hm := List.mem_of_find?_eq_some h
+    have hv : ¬ ∀ b ∈ src, (value b).isSome := by
+      intro hall
+      have := hall c hm
+      simp_all
+    simp [hv, stopErr, errorsSentinel]
+
 end Hex
 
 namespace Std
 
 open Hex
 
-/-- Go `hex.ErrLength`, a sentinel. -/
+/-- Go `hex.ErrLength`, a sentinel.
+Status: exact sentinel and message.
+[Go 1.24.11, encoding/hex/hex.go:64–67](https://github.com/golang/go/blob/go1.24.11/src/encoding/hex/hex.go#L64-L67) -/
 @[go_simp] def hexErrLength : Option Err :=
   errorsSentinel "encoding/hex.ErrLength" (GoString.ofString "encoding/hex: odd length hex string")
 
 /-- Go `hex.EncodeToString(src)`. A text of 2^63 bytes or more cannot be
-made: the model panics, where Go runs out of memory. -/
+represented. The model reports a panic on size overflow.
+Status: exact for output length below 2^63.
+[Go 1.24.11, encoding/hex/hex.go:126–130](https://github.com/golang/go/blob/go1.24.11/src/encoding/hex/hex.go#L126-L130) -/
 def hexEncodeToString (src : Slice UInt8) : GoM GoString :=
   if h : 2 * src.size < 2 ^ 63 then pure ⟨(encodeList src.data.toList).toArray, by simpa using h⟩
   else throw (.panic "out of memory")
@@ -131,7 +180,9 @@ def hexEncodeToString (src : Slice UInt8) : GoM GoString :=
   · vcgen; exfalso; simp_all
 
 /-- Go `hex.DecodeString(s)`: the bytes of the pairs before the first error,
-and the error. -/
+and the error.
+Status: exact bytes and error, including partial results.
+[Go 1.24.11, encoding/hex/hex.go:138–142](https://github.com/golang/go/blob/go1.24.11/src/encoding/hex/hex.go#L138-L142) -/
 def hexDecodeString (s : GoString) : GoM (Slice UInt8 × Option Err) :=
   pure (⟨(decodeList s.data.toList).1.toArray, by
     have := length_decodeList s.data.toList
@@ -146,14 +197,42 @@ def hexDecodeString (s : GoString) : GoM (Slice UInt8 × Option Err) :=
   have := length_decodeList s.data.toList
   vcgen [hexDecodeString] <;> simp_all
 
-/-- Go `hex.EncodedLen(n)`: `n * 2`, which wraps as Go's `int` does. -/
+/-- Public string API: exact number of bytes before failure, first error,
+and the success and odd-length tests without referring to the decoder. -/
+theorem hexDecodeString_status (s : GoString) :
+    ⦃ True ⦄ hexDecodeString s
+    ⦃ fun r => r.1.size = written s.data.toList ∧
+        r.2 = stopErr (firstError s.data.toList) ∧
+        (r.2 = none ↔ s.size % 2 = 0 ∧ ∀ c ∈ s.data.toList, (value c).isSome) ∧
+        (r.2 = hexErrLength ↔ s.size % 2 = 1 ∧ ∀ c ∈ s.data.toList, (value c).isSome) ⦄ := by
+  have hr := decodeList_result s.data.toList
+  have hs := decodeList_status s.data.toList
+  simp only [Array.length_toList] at hs
+  vcgen [hexDecodeString]
+  all_goals first
+    | simpa only [Slice.size, List.size_toArray] using hr.1
+    | exact congrArg stopErr hr.2
+    | exact hs.1
+    | exact hs.2
+
+/-- The public string functions are a left inverse when the text fits. -/
+theorem hex_roundTrip (src : Slice UInt8) (h : 2 * src.size < 2 ^ 63) :
+    (hexEncodeToString src >>= hexDecodeString) = pure (src, none) := by
+  cases src
+  simp [hexEncodeToString, h, hexDecodeString]
+
+/-- Go `hex.EncodedLen(n)`: `n * 2`, which wraps as Go's `int` does.
+Status: exact for signed 64-bit int, including overflow.
+[Go 1.24.11, encoding/hex/hex.go:39](https://github.com/golang/go/blob/go1.24.11/src/encoding/hex/hex.go#L39) -/
 def hexEncodedLen (n : GoInt) : GoM GoInt := pure (n * 2)
 
 @[spec] theorem hexEncodedLen_spec (n : GoInt) :
     ⦃ True ⦄ hexEncodedLen n ⦃ fun r => r = n * 2 ⦄ := by
   vcgen [hexEncodedLen]
 
-/-- Go `hex.DecodedLen(x)`: `x / 2`. -/
+/-- Go `hex.DecodedLen(x)`: `x / 2`.
+Status: exact for signed 64-bit int, truncating toward zero.
+[Go 1.24.11, encoding/hex/hex.go:76–78](https://github.com/golang/go/blob/go1.24.11/src/encoding/hex/hex.go#L76-L78) -/
 def hexDecodedLen (x : GoInt) : GoM GoInt := pure (x / 2)
 
 @[spec] theorem hexDecodedLen_spec (x : GoInt) :
@@ -176,7 +255,9 @@ theorem overwrite_data (dst : Slice UInt8) (l : List UInt8) (h : l.length ≤ ds
   omega
 
 /-- Go `hex.Encode(dst, src)`: it writes the text of `src` at the start of
-`dst`, and gives its length. It panics if `dst` is too short. -/
+`dst`, and gives its length. It panics if `dst` is too short.
+Status: exact count and destination for disjoint slices with enough space.
+[Go 1.24.11, encoding/hex/hex.go:45–53](https://github.com/golang/go/blob/go1.24.11/src/encoding/hex/hex.go#L45-L53) -/
 def hexEncode (dst src : Slice UInt8) : GoM (GoInt × Slice UInt8) :=
   if h : 2 * src.size ≤ dst.size then
     pure (Int64.ofNat (2 * src.size), overwrite dst (encodeList src.data.toList) (by simpa using h))
@@ -201,7 +282,9 @@ def hexEncode (dst src : Slice UInt8) : GoM (GoInt × Slice UInt8) :=
 
 /-- Go `hex.Decode(dst, src)`: it writes the bytes of the pairs before the
 first error at the start of `dst`, and gives their number and the error.
-It panics if `dst` is too short for them. -/
+It panics if `dst` is too short for them.
+Status: exact count, error and destination for disjoint slices with space for the decoded prefix.
+[Go 1.24.11, encoding/hex/hex.go:87–113](https://github.com/golang/go/blob/go1.24.11/src/encoding/hex/hex.go#L87-L113) -/
 def hexDecode (dst src : Slice UInt8) : GoM (GoInt × Option Err × Slice UInt8) :=
   if h : (decodeList src.data.toList).1.length ≤ dst.size then
     pure (Int64.ofNat (decodeList src.data.toList).1.length, stopErr (decodeList src.data.toList).2,
@@ -224,6 +307,28 @@ def hexDecode (dst src : Slice UInt8) : GoM (GoInt × Option Err × Slice UInt8)
       | (dsimp only; rw [Int64.toInt_ofNat']; simp only [Int64.size] at h ⊢
          exact Int.bmod_eq_of_le (by omega) (by omega))
   · vcgen; exfalso; simp_all
+
+/-- No precondition on the digits after the first malformed byte. The
+size requirement, count and unchanged tail use only the initial run. -/
+theorem hexDecode_prefix (dst src : Slice UInt8) :
+    ⦃ written src.data.toList ≤ dst.size ⦄ hexDecode dst src
+    ⦃ fun r => r.1.toInt = (written src.data.toList : Int) ∧
+        r.2.1 = stopErr (firstError src.data.toList) ∧ r.2.2.size = dst.size ∧
+        r.2.2.data.toList = (decodeList src.data.toList).1 ++
+          dst.data.toList.drop (written src.data.toList) ⦄ := by
+  have h := decodeList_result src.data.toList
+  simpa only [h.1, h.2] using hexDecode_spec dst src
+
+/-- A short encoding buffer always panics. -/
+theorem hexEncode_short (dst src : Slice UInt8) (h : dst.size < 2 * src.size) :
+    hexEncode dst src = throw (.panic "index out of range") := by
+  simp [hexEncode, Nat.not_le.mpr h]
+
+/-- Decoding only needs space for pairs before the first non-digit. -/
+theorem hexDecode_short (dst src : Slice UInt8) (h : dst.size < written src.data.toList) :
+    hexDecode dst src = throw (.panic "index out of range") := by
+  rw [← (decodeList_result src.data.toList).1] at h
+  simp [hexDecode, Nat.not_le.mpr h]
 
 end Std
 

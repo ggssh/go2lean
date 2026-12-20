@@ -4,8 +4,13 @@ Models of `encoding/binary`: the methods of `binary.BigEndian` and
 
 `Binary.beValue` is the value of bytes with the most significant first, and
 `Binary.beBytes n v` the `n` low bytes of `v` in that order. The little
-endian forms are the same on the reversed bytes. A read of `n` bytes from a
-slice with fewer panics, as in Go (`_ = b[n-1]`, an index out of range).
+endian forms are the same on the reversed bytes. Reads and writes check that all `n` bytes
+are present first (`_ = b[n-1]`). A short buffer causes an index panic
+before any write. The model records the panic category, omitting the
+runtime's index and length. Put returns the updated slice, and Append
+returns the extended slice. Both specify contents and length in the
+slice value model. Capacity, allocation limits and backing store
+identity are outside this model.
 -/
 import Go2Lean.Slice
 import Go2Lean.Funcs
@@ -85,7 +90,7 @@ theorem leValue_lt (l : List UInt8) : leValue l < 256 ^ l.length := by
   | succ n ih =>
     rw [beBytes, beValue_append_single, ih]
     have h8 : (UInt8.ofNat (v % 256)).toNat = v % 256 := by
-      simp [UInt8.toNat_ofNat]
+      simp
     rw [h8, Nat.pow_succ, Nat.mul_comm (256 ^ n) 256, Nat.mod_mul]
     omega
 
@@ -121,6 +126,22 @@ theorem valueOf_lt (big : Bool) (l : List UInt8) : valueOf big l < 256 ^ l.lengt
     valueOf big ((bytesOf big n v ++ rest).take n) = v % 256 ^ n := by
   cases big <;> simp [valueOf, bytesOf]
 
+/-- Decoding followed by encoding recovers every byte, including leading zeros. -/
+@[simp, go_simp] theorem bytesOf_valueOf (big : Bool) (l : List UInt8) :
+    bytesOf big l.length (valueOf big l) = l := by
+  have rev (xs : List UInt8) : beBytes xs.length (beValue xs.reverse) = xs.reverse := by
+    induction xs with
+    | nil => rfl
+    | cons b bs ih =>
+      rw [List.length_cons, List.reverse_cons, beValue_append_single, beBytes]
+      have hb : b.toNat < 256 := b.toNat_lt
+      rw [show (beValue bs.reverse * 256 + b.toNat) / 256 = beValue bs.reverse by omega,
+          show (beValue bs.reverse * 256 + b.toNat) % 256 = b.toNat by omega, ih]
+      simp
+  cases big
+  · simp [bytesOf, valueOf, leBytes, leValue, rev]
+  · simpa [bytesOf, valueOf] using rev l.reverse
+
 end Binary
 
 namespace Std
@@ -145,6 +166,25 @@ def binaryPut (big : Bool) (n : Nat) (b : Slice UInt8) (v : Nat) : GoM (Slice UI
 /-- `AppendUint16(b, v)` and the others: `b`, then the bytes of `v`. -/
 def binaryAppend (big : Bool) (n : Nat) (b : Slice UInt8) (v : Nat) (hn : n ≤ 8) : GoM (Slice UInt8) :=
   b.pushAll ⟨(bytesOf big n v).toArray, by simp; omega⟩
+
+/-- Failure cases shared by both byte orders and all three widths. -/
+theorem binaryUint_short (big : Bool) (n : Nat) (b : Slice UInt8) (h : b.size < n) :
+    binaryUint big n b = throw (.panic "index out of range") := by
+  rw [binaryUint, ite_eq_left h]
+
+theorem binaryPut_short (big : Bool) (n : Nat) (b : Slice UInt8) (v : Nat) (h : b.size < n) :
+    binaryPut big n b v = throw (.panic "index out of range") := by
+  rw [binaryPut, dite_eq_left h]
+
+theorem binaryAppend_overflow (big : Bool) (n : Nat) (b : Slice UInt8) (v : Nat)
+    (hn : n ≤ 8) (h : 2 ^ 63 ≤ b.size + n) :
+    binaryAppend big n b v hn = throw (.panic "out of memory") := by
+  unfold binaryAppend Slice.pushAll
+  split
+  · rename_i hsize
+    simp only [Slice.size, List.size_toArray, length_bytesOf] at hsize h
+    omega
+  · rfl
 
 @[spec] theorem binaryUint_spec (big : Bool) (n : Nat) (b : Slice UInt8) :
     ⦃ n ≤ b.size ⦄ binaryUint big n b
@@ -181,10 +221,42 @@ theorem binaryAppend_spec (big : Bool) (n : Nat) (b : Slice UInt8) (v : Nat) (hn
     simp at *
     omega
 
-/-- Go `binary.BigEndian.Uint16(b)`. -/
+/-- A read of the same width and byte order recovers the value just written.
+In particular, the original suffix cannot affect the read. -/
+theorem binaryUint_after_put (big : Bool) (n : Nat) (b : Slice UInt8) (v : Nat)
+    (hb : n ≤ b.size) (hv : v < 256 ^ n) :
+    (binaryPut big n b v >>= binaryUint big n) = .ok v := by
+  obtain ⟨r, hr, hs, hd⟩ := GoM.ok_of_triple (binaryPut_spec big n b v) hb
+  obtain ⟨u, hu, he, _⟩ := GoM.ok_of_triple (binaryUint_spec big n r) (hs.symm ▸ hb)
+  rw [hd, valueOf_take_bytesOf, Nat.mod_eq_of_lt hv] at he
+  rw [hr, ← he]
+  exact hu
+
+/-- An append preserves every original byte and the new suffix decodes
+to the input value. This holds even for a nonempty destination. -/
+theorem binaryAppend_roundtrip (big : Bool) (n : Nat) (b : Slice UInt8) (v : Nat)
+    (hn : n ≤ 8) (hv : v < 256 ^ n) :
+    ⦃ b.size + n < 2 ^ 63 ⦄ binaryAppend big n b v hn
+    ⦃ fun r => r.data.toList.take b.size = b.data.toList ∧
+        valueOf big (r.data.toList.drop b.size) = v ⦄ := by
+  apply triple_of
+  intro h
+  obtain ⟨r, hr, _, hd⟩ := GoM.ok_of_triple (binaryAppend_spec big n b v hn) h
+  refine ⟨r, hr, ?_⟩
+  have hl : b.size = b.data.toList.length := by simp
+  rw [hd, hl, List.take_left, List.drop_left]
+  cases big <;> simp [valueOf, bytesOf, Nat.mod_eq_of_lt hv]
+
+/-- Go `binary.BigEndian.Uint16(b)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:155–158](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L155-L158) -/
 def binaryBigUint16 (b : Slice UInt8) : GoM UInt16 := do
   let v ← binaryUint true 2 b
   pure (UInt16.ofNat v)
+
+theorem binaryBigUint16_short (b : Slice UInt8) (h : b.size < 2) :
+    binaryBigUint16 b = throw (.panic "index out of range") := by
+  rw [binaryBigUint16, binaryUint_short true 2 b h]
+  rfl
 
 @[spec] theorem binaryBigUint16_spec (b : Slice UInt8) :
     ⦃ 2 ≤ b.size ⦄ binaryBigUint16 b
@@ -195,7 +267,8 @@ def binaryBigUint16 (b : Slice UInt8) : GoM UInt16 := do
   simp
   omega
 
-/-- Go `binary.BigEndian.PutUint16(b, v)`. -/
+/-- Go `binary.BigEndian.PutUint16(b, v)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:161–165](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L161-L165) -/
 def binaryBigPutUint16 (b : Slice UInt8) (v : UInt16) : GoM (Slice UInt8) := binaryPut true 2 b v.toNat
 
 @[spec] theorem binaryBigPutUint16_spec (b : Slice UInt8) (v : UInt16) :
@@ -203,7 +276,8 @@ def binaryBigPutUint16 (b : Slice UInt8) (v : UInt16) : GoM (Slice UInt8) := bin
     ⦃ fun r => r.size = b.size ∧ r.data.toList = bytesOf true 2 v.toNat ++ b.data.toList.drop 2 ⦄ :=
   binaryPut_spec true 2 b v.toNat
 
-/-- Go `binary.BigEndian.AppendUint16(b, v)`. -/
+/-- Go `binary.BigEndian.AppendUint16(b, v)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:168–173](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L168-L173) -/
 def binaryBigAppendUint16 (b : Slice UInt8) (v : UInt16) : GoM (Slice UInt8) :=
   binaryAppend true 2 b v.toNat (by decide)
 
@@ -212,10 +286,16 @@ def binaryBigAppendUint16 (b : Slice UInt8) (v : UInt16) : GoM (Slice UInt8) :=
     ⦃ fun r => r.size = b.size + 2 ∧ r.data.toList = b.data.toList ++ bytesOf true 2 v.toNat ⦄ :=
   binaryAppend_spec true 2 b v.toNat (by decide)
 
-/-- Go `binary.BigEndian.Uint32(b)`. -/
+/-- Go `binary.BigEndian.Uint32(b)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:176–179](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L176-L179) -/
 def binaryBigUint32 (b : Slice UInt8) : GoM UInt32 := do
   let v ← binaryUint true 4 b
   pure (UInt32.ofNat v)
+
+theorem binaryBigUint32_short (b : Slice UInt8) (h : b.size < 4) :
+    binaryBigUint32 b = throw (.panic "index out of range") := by
+  rw [binaryBigUint32, binaryUint_short true 4 b h]
+  rfl
 
 @[spec] theorem binaryBigUint32_spec (b : Slice UInt8) :
     ⦃ 4 ≤ b.size ⦄ binaryBigUint32 b
@@ -226,7 +306,8 @@ def binaryBigUint32 (b : Slice UInt8) : GoM UInt32 := do
   simp
   omega
 
-/-- Go `binary.BigEndian.PutUint32(b, v)`. -/
+/-- Go `binary.BigEndian.PutUint32(b, v)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:182–188](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L182-L188) -/
 def binaryBigPutUint32 (b : Slice UInt8) (v : UInt32) : GoM (Slice UInt8) := binaryPut true 4 b v.toNat
 
 @[spec] theorem binaryBigPutUint32_spec (b : Slice UInt8) (v : UInt32) :
@@ -234,7 +315,8 @@ def binaryBigPutUint32 (b : Slice UInt8) (v : UInt32) : GoM (Slice UInt8) := bin
     ⦃ fun r => r.size = b.size ∧ r.data.toList = bytesOf true 4 v.toNat ++ b.data.toList.drop 4 ⦄ :=
   binaryPut_spec true 4 b v.toNat
 
-/-- Go `binary.BigEndian.AppendUint32(b, v)`. -/
+/-- Go `binary.BigEndian.AppendUint32(b, v)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:191–198](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L191-L198) -/
 def binaryBigAppendUint32 (b : Slice UInt8) (v : UInt32) : GoM (Slice UInt8) :=
   binaryAppend true 4 b v.toNat (by decide)
 
@@ -243,10 +325,16 @@ def binaryBigAppendUint32 (b : Slice UInt8) (v : UInt32) : GoM (Slice UInt8) :=
     ⦃ fun r => r.size = b.size + 4 ∧ r.data.toList = b.data.toList ++ bytesOf true 4 v.toNat ⦄ :=
   binaryAppend_spec true 4 b v.toNat (by decide)
 
-/-- Go `binary.BigEndian.Uint64(b)`. -/
+/-- Go `binary.BigEndian.Uint64(b)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:201–205](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L201-L205) -/
 def binaryBigUint64 (b : Slice UInt8) : GoM UInt64 := do
   let v ← binaryUint true 8 b
   pure (UInt64.ofNat v)
+
+theorem binaryBigUint64_short (b : Slice UInt8) (h : b.size < 8) :
+    binaryBigUint64 b = throw (.panic "index out of range") := by
+  rw [binaryBigUint64, binaryUint_short true 8 b h]
+  rfl
 
 @[spec] theorem binaryBigUint64_spec (b : Slice UInt8) :
     ⦃ 8 ≤ b.size ⦄ binaryBigUint64 b
@@ -257,7 +345,8 @@ def binaryBigUint64 (b : Slice UInt8) : GoM UInt64 := do
   simp
   omega
 
-/-- Go `binary.BigEndian.PutUint64(b, v)`. -/
+/-- Go `binary.BigEndian.PutUint64(b, v)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:208–218](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L208-L218) -/
 def binaryBigPutUint64 (b : Slice UInt8) (v : UInt64) : GoM (Slice UInt8) := binaryPut true 8 b v.toNat
 
 @[spec] theorem binaryBigPutUint64_spec (b : Slice UInt8) (v : UInt64) :
@@ -265,7 +354,8 @@ def binaryBigPutUint64 (b : Slice UInt8) (v : UInt64) : GoM (Slice UInt8) := bin
     ⦃ fun r => r.size = b.size ∧ r.data.toList = bytesOf true 8 v.toNat ++ b.data.toList.drop 8 ⦄ :=
   binaryPut_spec true 8 b v.toNat
 
-/-- Go `binary.BigEndian.AppendUint64(b, v)`. -/
+/-- Go `binary.BigEndian.AppendUint64(b, v)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:221–232](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L221-L232) -/
 def binaryBigAppendUint64 (b : Slice UInt8) (v : UInt64) : GoM (Slice UInt8) :=
   binaryAppend true 8 b v.toNat (by decide)
 
@@ -274,10 +364,16 @@ def binaryBigAppendUint64 (b : Slice UInt8) (v : UInt64) : GoM (Slice UInt8) :=
     ⦃ fun r => r.size = b.size + 8 ∧ r.data.toList = b.data.toList ++ bytesOf true 8 v.toNat ⦄ :=
   binaryAppend_spec true 8 b v.toNat (by decide)
 
-/-- Go `binary.LittleEndian.Uint16(b)`. -/
+/-- Go `binary.LittleEndian.Uint16(b)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:69–72](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L69-L72) -/
 def binaryLittleUint16 (b : Slice UInt8) : GoM UInt16 := do
   let v ← binaryUint false 2 b
   pure (UInt16.ofNat v)
+
+theorem binaryLittleUint16_short (b : Slice UInt8) (h : b.size < 2) :
+    binaryLittleUint16 b = throw (.panic "index out of range") := by
+  rw [binaryLittleUint16, binaryUint_short false 2 b h]
+  rfl
 
 @[spec] theorem binaryLittleUint16_spec (b : Slice UInt8) :
     ⦃ 2 ≤ b.size ⦄ binaryLittleUint16 b
@@ -288,7 +384,8 @@ def binaryLittleUint16 (b : Slice UInt8) : GoM UInt16 := do
   simp
   omega
 
-/-- Go `binary.LittleEndian.PutUint16(b, v)`. -/
+/-- Go `binary.LittleEndian.PutUint16(b, v)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:75–79](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L75-L79) -/
 def binaryLittlePutUint16 (b : Slice UInt8) (v : UInt16) : GoM (Slice UInt8) := binaryPut false 2 b v.toNat
 
 @[spec] theorem binaryLittlePutUint16_spec (b : Slice UInt8) (v : UInt16) :
@@ -296,7 +393,8 @@ def binaryLittlePutUint16 (b : Slice UInt8) (v : UInt16) : GoM (Slice UInt8) := 
     ⦃ fun r => r.size = b.size ∧ r.data.toList = bytesOf false 2 v.toNat ++ b.data.toList.drop 2 ⦄ :=
   binaryPut_spec false 2 b v.toNat
 
-/-- Go `binary.LittleEndian.AppendUint16(b, v)`. -/
+/-- Go `binary.LittleEndian.AppendUint16(b, v)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:82–87](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L82-L87) -/
 def binaryLittleAppendUint16 (b : Slice UInt8) (v : UInt16) : GoM (Slice UInt8) :=
   binaryAppend false 2 b v.toNat (by decide)
 
@@ -305,10 +403,16 @@ def binaryLittleAppendUint16 (b : Slice UInt8) (v : UInt16) : GoM (Slice UInt8) 
     ⦃ fun r => r.size = b.size + 2 ∧ r.data.toList = b.data.toList ++ bytesOf false 2 v.toNat ⦄ :=
   binaryAppend_spec false 2 b v.toNat (by decide)
 
-/-- Go `binary.LittleEndian.Uint32(b)`. -/
+/-- Go `binary.LittleEndian.Uint32(b)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:90–93](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L90-L93) -/
 def binaryLittleUint32 (b : Slice UInt8) : GoM UInt32 := do
   let v ← binaryUint false 4 b
   pure (UInt32.ofNat v)
+
+theorem binaryLittleUint32_short (b : Slice UInt8) (h : b.size < 4) :
+    binaryLittleUint32 b = throw (.panic "index out of range") := by
+  rw [binaryLittleUint32, binaryUint_short false 4 b h]
+  rfl
 
 @[spec] theorem binaryLittleUint32_spec (b : Slice UInt8) :
     ⦃ 4 ≤ b.size ⦄ binaryLittleUint32 b
@@ -319,7 +423,8 @@ def binaryLittleUint32 (b : Slice UInt8) : GoM UInt32 := do
   simp
   omega
 
-/-- Go `binary.LittleEndian.PutUint32(b, v)`. -/
+/-- Go `binary.LittleEndian.PutUint32(b, v)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:96–102](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L96-L102) -/
 def binaryLittlePutUint32 (b : Slice UInt8) (v : UInt32) : GoM (Slice UInt8) := binaryPut false 4 b v.toNat
 
 @[spec] theorem binaryLittlePutUint32_spec (b : Slice UInt8) (v : UInt32) :
@@ -327,7 +432,8 @@ def binaryLittlePutUint32 (b : Slice UInt8) (v : UInt32) : GoM (Slice UInt8) := 
     ⦃ fun r => r.size = b.size ∧ r.data.toList = bytesOf false 4 v.toNat ++ b.data.toList.drop 4 ⦄ :=
   binaryPut_spec false 4 b v.toNat
 
-/-- Go `binary.LittleEndian.AppendUint32(b, v)`. -/
+/-- Go `binary.LittleEndian.AppendUint32(b, v)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:105–112](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L105-L112) -/
 def binaryLittleAppendUint32 (b : Slice UInt8) (v : UInt32) : GoM (Slice UInt8) :=
   binaryAppend false 4 b v.toNat (by decide)
 
@@ -336,10 +442,16 @@ def binaryLittleAppendUint32 (b : Slice UInt8) (v : UInt32) : GoM (Slice UInt8) 
     ⦃ fun r => r.size = b.size + 4 ∧ r.data.toList = b.data.toList ++ bytesOf false 4 v.toNat ⦄ :=
   binaryAppend_spec false 4 b v.toNat (by decide)
 
-/-- Go `binary.LittleEndian.Uint64(b)`. -/
+/-- Go `binary.LittleEndian.Uint64(b)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:115–119](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L115-L119) -/
 def binaryLittleUint64 (b : Slice UInt8) : GoM UInt64 := do
   let v ← binaryUint false 8 b
   pure (UInt64.ofNat v)
+
+theorem binaryLittleUint64_short (b : Slice UInt8) (h : b.size < 8) :
+    binaryLittleUint64 b = throw (.panic "index out of range") := by
+  rw [binaryLittleUint64, binaryUint_short false 8 b h]
+  rfl
 
 @[spec] theorem binaryLittleUint64_spec (b : Slice UInt8) :
     ⦃ 8 ≤ b.size ⦄ binaryLittleUint64 b
@@ -350,7 +462,8 @@ def binaryLittleUint64 (b : Slice UInt8) : GoM UInt64 := do
   simp
   omega
 
-/-- Go `binary.LittleEndian.PutUint64(b, v)`. -/
+/-- Go `binary.LittleEndian.PutUint64(b, v)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:122–132](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L122-L132) -/
 def binaryLittlePutUint64 (b : Slice UInt8) (v : UInt64) : GoM (Slice UInt8) := binaryPut false 8 b v.toNat
 
 @[spec] theorem binaryLittlePutUint64_spec (b : Slice UInt8) (v : UInt64) :
@@ -358,7 +471,8 @@ def binaryLittlePutUint64 (b : Slice UInt8) (v : UInt64) : GoM (Slice UInt8) := 
     ⦃ fun r => r.size = b.size ∧ r.data.toList = bytesOf false 8 v.toNat ++ b.data.toList.drop 8 ⦄ :=
   binaryPut_spec false 8 b v.toNat
 
-/-- Go `binary.LittleEndian.AppendUint64(b, v)`. -/
+/-- Go `binary.LittleEndian.AppendUint64(b, v)`. Status: exact.
+[Go 1.24.11, src/encoding/binary/binary.go:135–146](https://github.com/golang/go/blob/go1.24.11/src/encoding/binary/binary.go#L135-L146) -/
 def binaryLittleAppendUint64 (b : Slice UInt8) (v : UInt64) : GoM (Slice UInt8) :=
   binaryAppend false 8 b v.toNat (by decide)
 

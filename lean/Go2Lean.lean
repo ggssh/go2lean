@@ -18,6 +18,7 @@ import Go2Lean.MapsFunc
 import Go2Lean.MapsSeq
 import Go2Lean.Unquote
 import Go2Lean.Quote
+import Go2Lean.Json
 import Go2Lean.StringsFunc
 import Go2Lean.Runes
 import Go2Lean.Binary
@@ -25,11 +26,17 @@ import Go2Lean.Hex
 import Go2Lean.Errors
 import Go2Lean.Sys
 import Go2Lean.Os
+import Go2Lean.FilepathAbs
+import Go2Lean.LogInputs
 import Go2Lean.FlagSet
+import Go2Lean.FlagMutation
 import Go2Lean.State
+import Go2Lean.WriterResults
 import Go2Lean.Sync
 import Go2Lean.Url
+import Go2Lean.UrlValues
 import Go2Lean.Regexp
+import Go2Lean.RegexpFunc
 import Go2Lean.Float
 import Go2Lean.Time
 import Go2Lean.Path

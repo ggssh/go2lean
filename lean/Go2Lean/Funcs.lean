@@ -6,8 +6,7 @@ panic. A call that returns a value is `GoM.Returns`. A contract that calls a
 function parameter `f(x)` reads `GoM.valueD (f x) d`, the value that the call
 returns (or the zero value `d` if it panics).
 
-Each model is a Lean function that computes what the Go function computes.
-Its spec is proved here, with the facts about the function value as
+Each model has a proved spec, with the facts about the function value as
 hypotheses: that each call returns a value (`GoM.Returns`), and for a sort
 that the order is a strict weak order (`Std.IsSWO`). The differential test
 (`go2lean run-diff`) compares each model with Go.
@@ -29,8 +28,10 @@ that is sorted. The translator permits only a `less` that reads its slice as
 of the two elements, and the model takes `α → α → GoM Bool`.
 
 A sort that is not stable (`sort.Slice`, `slices.SortFunc`) can put equal
-elements in any order, and its spec does not say which. The model gives the
-order of a stable sort; Go gives it for at most 12 elements (insertion sort).
+elements in any order. Its result is opaque, with a proved permutation
+and ordering guarantee. The compiled witness agrees with Go's insertion
+sort on at most 12 elements under a strict weak order. Larger inputs and
+invalid orders are marked as unknown when executing the witness.
 -/
 import Go2Lean.Slices
 import Go2Lean.Errors
@@ -248,8 +249,7 @@ theorem checkPairs_ok (lt : α → α → GoM Bool) (l : List α) (h : PairsRetu
   obtain ⟨b, hb⟩ := h x hx y hy
   simp [hb]
 
-/-- The sort of Go `sort.Slice` and `slices.SortFunc`, for `lt` that depends on
-the two elements. The merge sort is stable. -/
+/-- Model for stable sorts with a total comparator on the two elements. -/
 def sortBy (a : Slice α) (lt : α → α → GoM Bool) : GoM (Slice α) := do
   checkPairs lt a.data.toList
   pure ⟨(a.data.toList.mergeSort (leOf lt)).toArray, by
@@ -359,10 +359,47 @@ quantifier gives such an index (`Int64.ofInt k`). -/
 @[simp, go_simp] theorem compare_nonneg_iff [GoOrdered β] (x y : β) : 0 ≤ (compare x y).toInt ↔ ¬ x < y := by
   rw [← Int.not_lt, compare_lt_iff]
 
-/-- Go `sort.Slice(a, less)`. The slice is in-out. -/
-def sortSlice (a : Slice α) (lt : α → α → GoM Bool) : GoM (Slice α) := sortBy a lt
+/-- Check the strict weak order on the actual elements for the small
+insertion-sort case. The compiled witness must not count as exact when
+the callback breaks the order contract. -/
+private def smallSortKnown (xs : List α) (lt : α → α → GoM Bool) : Bool :=
+  xs.length ≤ 12 && xs.all fun x => xs.all fun y =>
+    !(ltb lt x y && ltb lt y x) &&
+      (ltb lt y x || xs.all fun z => ltb lt z y || !ltb lt z x)
 
-/-- Go `sort.SliceStable(a, less)`. The slice is in-out. -/
+/-- Go's unstable sorts do not promise a tie order. Even unfolding
+`sortSlice` must only expose a permutation, sorted under a strict weak
+order. The witness is for execution only. Above the insertion-sort cutoff,
+it may differ from Go, so refutations must see a placeholder (#521).
+[Go 1.24.11, sort/zsortfunc.go:61–75](https://github.com/golang/go/blob/go1.24.11/src/sort/zsortfunc.go#L61-L75) -/
+opaque unstableResult (a : Slice α) (lt : α → α → GoM Bool) :
+    { l : List α // l.Perm a.data.toList ∧
+        (IsSWO (fun x y => ltb lt x y = true) →
+          l.Pairwise (fun x y => leOf lt x y = true)) } :=
+  let result : { l : List α // l.Perm a.data.toList ∧
+        (IsSWO (fun x y => ltb lt x y = true) →
+          l.Pairwise (fun x y => leOf lt x y = true)) } :=
+    ⟨a.data.toList.mergeSort (leOf lt), List.mergeSort_perm _ _,
+      fun hs => sortBy_pairwise lt hs _⟩
+  if smallSortKnown a.data.toList lt then result else placeholder "unstableOrder" (fun _ => result)
+
+private def unstableSort (a : Slice α) (lt : α → α → GoM Bool) : GoM (Slice α) := do
+  checkPairs lt a.data.toList
+  let result := unstableResult a lt
+  pure ⟨result.val.toArray, by
+    rw [List.size_toArray, result.property.1.length_eq, Array.length_toList]
+    exact a.size_lt⟩
+
+/-- Go `sort.Slice(a, less)`. The slice is in-out.
+Status: opaque permutation, sorted under a total strict weak order.
+[Go 1.24.11, sort/slice.go:24–30](https://github.com/golang/go/blob/go1.24.11/src/sort/slice.go#L24-L30)
+[Go 1.24.11, sort/sort.go:48–55](https://github.com/golang/go/blob/go1.24.11/src/sort/sort.go#L48-L55) -/
+def sortSlice (a : Slice α) (lt : α → α → GoM Bool) : GoM (Slice α) := unstableSort a lt
+
+/-- Go `sort.SliceStable(a, less)`. The slice is in-out.
+Status: exact for an effect-free total strict weak order.
+[Go 1.24.11, sort/slice.go:41–45](https://github.com/golang/go/blob/go1.24.11/src/sort/slice.go#L41-L45)
+[Go 1.24.11, sort/sort.go:231–233](https://github.com/golang/go/blob/go1.24.11/src/sort/sort.go#L231-L233) -/
 def sortSliceStable (a : Slice α) (lt : α → α → GoM Bool) : GoM (Slice α) := sortBy a lt
 
 /-- `sort.Slice`: the result is a permutation of `a`, and if `less` is a strict
@@ -373,9 +410,28 @@ order of equal elements is not known. -/
     ⦃ fun r => r.size = a.size ∧ r.data.toList.Perm a.data.toList ∧
       (IsSWO (fun x y => ltb lt x y = true) →
         ∀ p q : Int, (0 ≤ p ∧ p ≤ q) ∧ q < r.size → ltb lt (r.at! q.toNat) (r.at! p.toNat) = false) ⦄ :=
-  triple_of fun hp =>
-    let ⟨r, hr, q⟩ := GoM.ok_of_triple (sortBy_spec a lt) hp
-    ⟨r, hr, q.1, q.2.1, q.2.2.1⟩
+  by
+    apply triple_of
+    intro hp
+    let result := unstableResult a lt
+    have len := result.property.1.length_eq
+    rw [Array.length_toList] at len
+    refine ⟨_, by simp only [sortSlice, unstableSort, checkPairs_ok lt _ hp]; rfl,
+      ?_, ?_, fun hs p q hpq => ?_⟩
+    · simpa only [Slice.size_eq, List.size_toArray] using len
+    · simpa using result.property.1
+    · change (0 ≤ p ∧ p ≤ q) ∧ q < (result.val.toArray.size : Int) at hpq
+      rw [List.size_toArray] at hpq
+      have hp : p.toNat < result.val.length := by omega
+      have hq : q.toNat < result.val.length := by omega
+      dsimp only [result] at hp hq
+      simp only [at!_get?, List.getElem?_eq_getElem hp, List.getElem?_eq_getElem hq, Option.getD_some]
+      by_cases he : p = q
+      · subst he
+        simpa using hs.irrefl result.val[p.toNat]
+      · have h := List.pairwise_iff_getElem.mp (result.property.2 hs)
+          p.toNat q.toNat hp hq (by omega)
+        simpa [leOf] using h
 
 /-- `sort.SliceStable`: also, an element `x` before `y` in `a` is before `y` in
 the result if `y` is not less than `x`. -/
@@ -416,10 +472,16 @@ theorem pairsReturn_cmpLt (cmp : α → α → GoM GoInt) (l : List α)
     (h : ∀ x ∈ l, ∀ y ∈ l, (cmp x y).Returns) : PairsReturn (cmpLt cmp) l :=
   fun x hx y hy => (cmpLt_returns cmp x y).2 (h x hx y hy)
 
-/-- Go `slices.SortFunc(a, cmp)`. The slice is in-out. -/
-def slicesSortFunc (a : Slice α) (cmp : α → α → GoM GoInt) : GoM (Slice α) := sortBy a (cmpLt cmp)
+/-- Go `slices.SortFunc(a, cmp)`. The slice is in-out.
+Status: opaque permutation, sorted under a total strict weak order. Also used for the corresponding iterator sort on `slices.Values`.
+[Go 1.24.11, slices/sort.go:30–33](https://github.com/golang/go/blob/go1.24.11/src/slices/sort.go#L30-L33)
+[Go 1.24.11, slices/iter.go:71–75](https://github.com/golang/go/blob/go1.24.11/src/slices/iter.go#L71-L75) -/
+def slicesSortFunc (a : Slice α) (cmp : α → α → GoM GoInt) : GoM (Slice α) := sortSlice a (cmpLt cmp)
 
-/-- Go `slices.SortStableFunc(a, cmp)`. The slice is in-out. -/
+/-- Go `slices.SortStableFunc(a, cmp)`. The slice is in-out.
+Status: exact for an effect-free total strict weak order. Also used for the corresponding iterator sort on `slices.Values`.
+[Go 1.24.11, slices/sort.go:37–39](https://github.com/golang/go/blob/go1.24.11/src/slices/sort.go#L37-L39)
+[Go 1.24.11, slices/iter.go:81–85](https://github.com/golang/go/blob/go1.24.11/src/slices/iter.go#L81-L85) -/
 def slicesSortStableFunc (a : Slice α) (cmp : α → α → GoM GoInt) : GoM (Slice α) :=
   sortBy a (cmpLt cmp)
 
@@ -433,9 +495,9 @@ it is not less than 0. -/
         ∀ p q : Int, (0 ≤ p ∧ p ≤ q) ∧ q < r.size →
           ¬ ((GoM.valueD (cmp (r.at! q.toNat) (r.at! p.toNat)) 0).toInt < 0)) ⦄ :=
   triple_of fun hp =>
-    let ⟨r, hr, q⟩ := GoM.ok_of_triple (sortBy_spec a (cmpLt cmp)) (pairsReturn_cmpLt cmp _ hp)
+    let ⟨r, hr, q⟩ := GoM.ok_of_triple (sortSlice_spec a (cmpLt cmp)) (pairsReturn_cmpLt cmp _ hp)
     ⟨r, hr, q.1, q.2.1, fun hswo p q' hpq => by
-      have := q.2.2.1 (by simpa [ltb_cmpLt] using hswo) p q' hpq
+      have := q.2.2 (by simpa [ltb_cmpLt] using hswo) p q' hpq
       simpa [ltb_cmpLt] using this⟩
 
 /-- `slices.SortStableFunc`: also, an element `x` before `y` in `a` is before `y`
@@ -456,6 +518,47 @@ in the result if `cmp(y, x)` is not less than 0. -/
       simpa [ltb_cmpLt] using this, fun hswo x y hxy hlt => by
       exact q.2.2.2 (by simpa [ltb_cmpLt] using hswo) x y hxy (by simpa [ltb_cmpLt] using hlt)⟩
 
+/-- A stable sort preserves the entire subsequence selected by any one
+equivalence class, including repeated elements. -/
+theorem sortSliceStable_result (a : Slice α) (lt : α → α → GoM Bool)
+    (hswo : IsSWO (fun x y => ltb lt x y = true)) :
+    ⦃ PairsReturn lt a.data.toList ⦄ sortSliceStable a lt
+    ⦃ fun r => r.data.toList = a.data.toList.mergeSort (leOf lt) ∧
+      ∀ keep : α → Bool, (∀ x y, keep x → keep y → ltb lt x y = false) →
+        r.data.toList.filter keep = a.data.toList.filter keep ⦄ := by
+  apply triple_of
+  intro hp
+  refine ⟨_, by simp only [sortSliceStable, sortBy, checkPairs_ok lt _ hp]; rfl,
+    by simp, ?_⟩
+  intro keep hk
+  simp only
+  have hs : (a.data.toList.filter keep).Pairwise (fun x y => leOf lt x y = true) := by
+    apply List.pairwise_of_forall_mem_list
+    intro x hx y hy
+    simp [leOf, hk y x (List.mem_filter.mp hy).2 (List.mem_filter.mp hx).2]
+  have sub := List.sublist_mergeSort (leOf_trans lt hswo) (leOf_total lt hswo)
+    hs List.filter_sublist
+  have sub' := sub.filter keep
+  rw [List.filter_eq_self.mpr (fun x hx => (List.mem_filter.mp hx).2)] at sub'
+  exact (sub'.eq_of_length (((List.mergeSort_perm _ _).filter keep).length_eq.symm)).symm
+
+/-- The same stability guarantee for a three-way comparison. -/
+theorem slicesSortStableFunc_result (a : Slice α) (cmp : α → α → GoM GoInt)
+    (hswo : IsSWO (fun x y => (GoM.valueD (cmp x y) 0).toInt < 0)) :
+    ⦃ ∀ x ∈ a.data.toList, ∀ y ∈ a.data.toList, (cmp x y).Returns ⦄
+    slicesSortStableFunc a cmp
+    ⦃ fun r => r.data.toList = a.data.toList.mergeSort (leOf (cmpLt cmp)) ∧
+      ∀ keep : α → Bool, (∀ x y, keep x → keep y → 0 ≤ (GoM.valueD (cmp x y) 0).toInt) →
+        r.data.toList.filter keep = a.data.toList.filter keep ⦄ := by
+  apply triple_of
+  intro hp
+  obtain ⟨r, hr, he, hstable⟩ := GoM.ok_of_triple
+    (sortSliceStable_result a (cmpLt cmp) (by simpa [ltb_cmpLt] using hswo))
+    (pairsReturn_cmpLt cmp _ hp)
+  refine ⟨r, hr, he, fun keep hk => hstable keep ?_⟩
+  intro x y hx hy
+  simp [ltb_cmpLt, Int.not_lt.mpr (hk x y hx hy)]
+
 /-! ## Search -/
 
 /-- The binary search of Go `sort.Search`, on the integers `i` to `j`. -/
@@ -469,7 +572,9 @@ decreasing_by all_goals omega
 
 /-- Go `sort.Search(n, f)`: the smallest `i` from 0 to `n` where `f(i)` is true,
 if `f` is false and then true. It is the loop of Go, so the result is the same
-for each `f`. -/
+for each `f`.
+Status: exact search loop, first match requires a monotone predicate.
+[Go 1.24.11, sort/search.go:58–73](https://github.com/golang/go/blob/go1.24.11/src/sort/search.go#L58-L73) -/
 def sortSearch (n : GoInt) (f : GoInt → GoM Bool) : GoM GoInt := do
   let r ← searchAux f 0 n.toInt
   pure (Int64.ofInt r)
@@ -587,6 +692,40 @@ if it is less than `n`. -/
     subst this
     exact ⟨h3, h4⟩
 
+/-- A monotone predicate determines the entire search partition. In
+particular the sentinel n is returned exactly when no index matches. -/
+theorem sortSearch_partition (n : GoInt) (f : GoInt → GoM Bool) (hn : 0 ≤ n.toInt)
+    (hmono : ∀ i j : Int, 0 ≤ i → i ≤ j → j < n.toInt →
+      GoM.valueD (f (Int64.ofInt i)) false = true →
+      GoM.valueD (f (Int64.ofInt j)) false = true) :
+    ⦃ ∀ i : Int, 0 ≤ i → i < n.toInt → (f (Int64.ofInt i)).Returns ⦄ sortSearch n f
+    ⦃ fun r => 0 ≤ r.toInt ∧ r.toInt ≤ n.toInt ∧
+        (∀ i : Int, 0 ≤ i → i < n.toInt →
+          (GoM.valueD (f (Int64.ofInt i)) false = true ↔ r.toInt ≤ i)) ∧
+        (r = n ↔ ∀ i : Int, 0 ≤ i → i < n.toInt →
+          GoM.valueD (f (Int64.ofInt i)) false = false) ⦄ := by
+  apply triple_of
+  intro hp
+  obtain ⟨r, hr, lo, hi, _, hs⟩ := GoM.ok_of_triple (sortSearch_spec n f) hp
+  obtain ⟨before, hit⟩ := hs hmono
+  specialize hi hn
+  refine ⟨r, hr, lo, hi, fun i hi0 hin => ⟨?_, ?_⟩, ⟨?_, ?_⟩⟩
+  · intro ht
+    by_cases h : r.toInt ≤ i
+    · exact h
+    · rw [before i hi0 (by omega)] at ht
+      contradiction
+  · intro h
+    exact hmono _ _ lo h hin (hit (by omega))
+  · rintro rfl
+    exact before
+  · intro h
+    by_cases hlt : r.toInt < n.toInt
+    · have := h _ lo hlt
+      rw [hit hlt] at this
+      contradiction
+    · exact Int64.toInt_inj.mp (by omega)
+
 /-! ## IndexFunc, ContainsFunc, DeleteFunc -/
 
 /-- The index of the first element of `l` where `p` is true, or `none`. -/
@@ -651,7 +790,9 @@ theorem indexFuncList_ok (f : α → GoM Bool) (l : List α) (h : ∀ x ∈ l, (
       rw [ih]; rfl
 
 /-- Go `slices.IndexFunc(s, f)`: the index of the first element where `f` is
-true, or -1. -/
+true, or -1.
+Status: exact for total effect-free predicates.
+[Go 1.24.11, slices/slices.go:107–114](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L107-L114) -/
 def slicesIndexFunc (s : Slice α) (f : α → GoM Bool) : GoM GoInt := do
   match ← indexFuncList f s.data.toList with
   | some i => pure (Int64.ofNat i)
@@ -698,7 +839,9 @@ theorem indexFunc_spec [Inhabited α] (s : Slice α) (p : α → Bool) :
   simp only [slicesIndexFunc, indexFuncList_ok f _ h]
   cases firstIdx (fun x => GoM.valueD (f x) false) s.data.toList <;> rfl
 
-/-- Go `slices.ContainsFunc(s, f)`: `IndexFunc(s, f) >= 0`. -/
+/-- Go `slices.ContainsFunc(s, f)`: `IndexFunc(s, f) >= 0`.
+Status: exact for total effect-free predicates.
+[Go 1.24.11, slices/slices.go:123–125](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L123-L125) -/
 def slicesContainsFunc (s : Slice α) (f : α → GoM Bool) : GoM Bool := do
   let i ← slicesIndexFunc s f
   pure (decide (0 ≤ i.toInt))
@@ -723,6 +866,38 @@ def slicesContainsFunc (s : Slice α) (f : α → GoM Bool) : GoM Bool := do
     rw [this] at hfi
     exact absurd hfi (by simp)
 
+/-- Evaluating the suffix after the first match is unnecessary, even if
+a later callback would panic. -/
+theorem indexFuncList_first (f : α → GoM Bool) (before : List α) (x : α)
+    (after : List α) (h : ∀ y ∈ before, f y = pure false) (hx : f x = pure true) :
+    indexFuncList f (before ++ x :: after) = pure (some before.length) := by
+  induction before with
+  | nil => simp [indexFuncList, hx]
+  | cons y ys ih =>
+    have hy := h y (by simp)
+    have hs := ih (fun z hz => h z (by simp [hz]))
+    simp [indexFuncList, hy, hs]
+
+theorem slicesIndexFunc_first (s : Slice α) (f : α → GoM Bool)
+    (before : List α) (x : α) (after : List α)
+    (hs : s.data.toList = before ++ x :: after)
+    (h : ∀ y ∈ before, f y = pure false) (hx : f x = pure true) :
+    slicesIndexFunc s f = pure (Int64.ofNat before.length) := by
+  simp [slicesIndexFunc, hs, indexFuncList_first f before x after h hx]
+
+theorem slicesContainsFunc_first (s : Slice α) (f : α → GoM Bool)
+    (before : List α) (x : α) (after : List α)
+    (hs : s.data.toList = before ++ x :: after)
+    (h : ∀ y ∈ before, f y = pure false) (hx : f x = pure true) :
+    slicesContainsFunc s f = pure true := by
+  have hb : before.length < 2 ^ 63 := by
+    have he := congrArg List.length hs
+    have := s.size_lt
+    simp only [Array.length_toList, List.length_append, List.length_cons] at he
+    omega
+  simp [slicesContainsFunc, slicesIndexFunc_first s f before x after hs h hx,
+    toInt_ofNat_lt before.length hb]
+
 /-- Remove the elements where `del` is true. It calls `del` on each element. -/
 def filterOutM (del : α → GoM Bool) : List α → GoM (List α)
   | [] => pure []
@@ -744,7 +919,9 @@ theorem filterOutM_ok (del : α → GoM Bool) (l : List α) (h : ∀ x ∈ l, (d
 
 /-- Go `slices.DeleteFunc(s, del)`: the elements where `del` is false, in
 order. The caller must write `v = slices.DeleteFunc(v, del)` (see
-`slices.Delete`). -/
+`slices.Delete`).
+Status: exact retained values under the slice sharing restrictions.
+[Go 1.24.11, slices/slices.go:236–250](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L236-L250) -/
 def slicesDeleteFunc (s : Slice α) (del : α → GoM Bool) : GoM (Slice α) := do
   let l ← filterOutM del s.data.toList
   if h : l.length < 2 ^ 63 then pure ⟨l.toArray, by simpa using h⟩ else throw (.panic "slice too long")

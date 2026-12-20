@@ -2,9 +2,14 @@
 Models of the Go `sort`, `slices`, `maps` and `cmp` functions that take no
 function value (issue #42).
 
-Each model is a Lean function that computes what the Go function computes.
-Its spec is proved here. The differential test (`go2lean run-diff`) compares
-each model with Go.
+Status: exact on owned values under docs/trust.md's length limits.
+Equality must agree with Go, and default must represent the Go zero value.
+These conditions exclude pointer identity comparisons on value-model
+pointers (#517/#518). A Go clone is shallow. Mutating a shared referent
+through a clone can be observed in the original (#519/#520), so a clone
+is exact here only when such sharing is unobservable. The translator
+must enforce both restrictions. The difference tests cover translated
+examples/collections and generated cases in internal/diff/slices_value_test.go.
 
 | Go | Model |
 |---|---|
@@ -25,10 +30,10 @@ A slice and a map are values in the model. So `slices.Clone` and
 `maps.Clone` give the same value, and a function that writes its argument
 (`Sort`, `Reverse`, `maps.Copy`) gives the new value, which the caller takes
 back. `slices.Insert` and `slices.Delete` give a new slice; the translator
-permits them only as `v = slices.Insert(v, …)`, as `append`, so the memory
-that Go shares cannot be seen. Go 1.22 and later write zero values to the
-elements after the new length in `slices.Delete`; no code that the translator
-permits can read them, so the model does not have them.
+applies its append ownership rules, so the old slice must no longer be
+observable through another name. Go 1.22 and later write zero values to the
+elements after the new length in `slices.Delete`. The model requires that
+these writes cannot be observed through any alias.
 
 `GoOrdered` is Go's `cmp.Ordered` for the types that the model has: the
 integer types and `string`. Its `<` is a strict total order.
@@ -43,7 +48,7 @@ set_option linter.unusedSectionVars false
 namespace Go2Lean
 
 /-- The types of Go's `cmp.Ordered` that the model has: `<` is a strict total
-order, and `a ≤ b` is `¬ b < a`. Floats are not in the model. -/
+order, and `a ≤ b` is `¬ b < a`. Floats have no such instance here. -/
 class GoOrdered (α : Type) extends LT α, LE α where
   decLt : DecidableRel (fun a b : α => a < b)
   lt_irrefl : ∀ a : α, ¬ a < a
@@ -203,7 +208,10 @@ theorem goLe_pairwise [GoOrdered α] (l : List α) :
     (fun x y => by
       simp only [goLe, Bool.or_eq_true, decide_eq_true_eq]; exact GoOrdered.le_total x y) _
 
-/-- Go `slices.Sort(a)` and `sort.Strings(a)`: sorts `a` in increasing
+/-- [Go 1.24.11, slices/sort.go:16–19](https://github.com/golang/go/blob/go1.24.11/src/slices/sort.go#L16-L19),
+[Go 1.24.11, sort/sort.go:179](https://github.com/golang/go/blob/go1.24.11/src/sort/sort.go#L179),
+[Go 1.24.11, slices/iter.go:63–67](https://github.com/golang/go/blob/go1.24.11/src/slices/iter.go#L63-L67) (Sorted of Values).
+Go `slices.Sort(a)` and `sort.Strings(a)`: sorts `a` in increasing
 order. The slice is in-out. The order is total, so the result is the only
 sorted permutation, also when Go's sort is not stable. -/
 def slicesSort [GoOrdered α] (a : Slice α) : GoM (Slice α) :=
@@ -227,9 +235,31 @@ def slicesSort [GoOrdered α] (a : Slice α) : GoM (Slice α) :=
   · have h := (List.pairwise_iff_getElem.mp hs) p.toNat q.toNat hp hq (by omega)
     simpa [goLe] using h
 
+/-- Any sorted permutation gives the same output as Go's unstable sort:
+equal keys are equal elements for this strict total order. -/
+theorem slicesSort_unique [GoOrdered α] (s : Slice α) (r : Slice α) :
+    slicesSort s = .ok r ↔
+      r.data.toList.Perm s.data.toList ∧ r.data.toList.Pairwise (· ≤ ·) := by
+  have ordered : (s.data.toList.mergeSort goLe).Pairwise (· ≤ ·) := by
+    simpa [goLe] using goLe_pairwise s.data.toList
+  have perm := List.mergeSort_perm s.data.toList goLe
+  unfold slicesSort
+  constructor
+  · intro h
+    cases h
+    simpa using And.intro perm ordered
+  · rintro ⟨hp, ho⟩
+    have he := List.Perm.eq_of_pairwise
+      (fun _ _ _ _ h₁ h₂ => GoOrdered.le_antisymm h₁ h₂) ordered ho (perm.trans hp.symm)
+    cases r with
+    | mk data h =>
+      simp only [he, Array.toArray_toList]
+      rfl
+
 /-! ## Contains, Index, Equal -/
 
-/-- Go `slices.Contains(s, v)`. -/
+/-- [Go 1.24.11, slices/slices.go:117–119](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L117-L119).
+Go `slices.Contains(s, v)`. -/
 def slicesContains [DecidableEq α] (s : Slice α) (v : α) : GoM Bool :=
   pure (decide (v ∈ s.data.toList))
 
@@ -291,7 +321,8 @@ def indexOf [DecidableEq α] (s : Slice α) (v : α) : GoInt :=
   | some i => Int64.ofNat i
   | none => -1
 
-/-- Go `slices.Index(s, v)`: the index of the first `v` in `s`, or -1. -/
+/-- [Go 1.24.11, slices/slices.go:96–103](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L96-L103).
+Go `slices.Index(s, v)`: the index of the first `v` in `s`, or -1. -/
 def slicesIndex [DecidableEq α] (s : Slice α) (v : α) : GoM GoInt := pure (indexOf s v)
 
 theorem toInt_ofNat_lt (n : Nat) (h : n < 2 ^ 63) : (Int64.ofNat n).toInt = n := by
@@ -331,7 +362,8 @@ theorem indexOf_spec [DecidableEq α] [Inhabited α] (s : Slice α) (v : α) :
         (r.toInt = -1 → ∀ i : Int, (0 ≤ i ∧ i < s.size) → s.at! i.toNat ≠ v) ⦄ :=
   triple_pure (indexOf_spec s v)
 
-/-- Go `slices.Equal(a, b)`: the same length and the same elements. -/
+/-- [Go 1.24.11, slices/slices.go:20–30](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L20-L30).
+Go `slices.Equal(a, b)`: the same length and the same elements. -/
 def slicesEqual [DecidableEq α] (a b : Slice α) : GoM Bool := pure (decide (a.data = b.data))
 
 theorem data_eq_iff [Inhabited α] (a b : Slice α) :
@@ -353,13 +385,16 @@ theorem data_eq_iff [Inhabited α] (a b : Slice α) :
 
 /-! ## Clone, Reverse, Insert, Delete -/
 
-/-- Go `slices.Clone(s)`: a copy. A slice is a value in the model. -/
+/-- [Go 1.24.11, slices/slices.go:348–356](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L348-L356),
+[Go 1.24.11, slices/iter.go:37–59](https://github.com/golang/go/blob/go1.24.11/src/slices/iter.go#L37-L59) (Collect of Values).
+Go `slices.Clone(s)`: a copy. A slice is a value in the model. -/
 def slicesClone (s : Slice α) : GoM (Slice α) := pure s
 
 @[spec] theorem slicesClone_spec (s : Slice α) :
     ⦃ True ⦄ slicesClone s ⦃ fun r => r = s ⦄ := triple_pure rfl
 
-/-- Go `slices.Reverse(s)`. The slice is in-out. -/
+/-- [Go 1.24.11, slices/slices.go:472–476](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L472-L476).
+Go `slices.Reverse(s)`. The slice is in-out. -/
 def slicesReverse (s : Slice α) : GoM (Slice α) :=
   pure ⟨s.data.reverse, by simp [s.size_lt]⟩
 
@@ -389,7 +424,8 @@ theorem insertList_get? (l vs : List α) (n k : Nat) (hn : n ≤ l.length) :
   split <;> split <;> (try split) <;> (try split) <;> (try split) <;>
     first | rfl | omega | (congr 1; omega) | skip
 
-/-- Go `slices.Insert(s, i, vs...)`: `s[:i]`, then `vs`, then `s[i:]`. It
+/-- [Go 1.24.11, slices/slices.go:134–213](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L134-L213).
+Go `slices.Insert(s, i, vs...)`: `s[:i]`, then `vs`, then `s[i:]`. It
 panics if `i` is not from 0 to `len(s)`. A real program runs out of memory
 before the length gets to 2^63; the model panics there. -/
 def slicesInsert (s : Slice α) (i : GoInt) (vs : Slice α) : GoM (Slice α) :=
@@ -401,6 +437,20 @@ def slicesInsert (s : Slice α) (i : GoInt) (vs : Slice α) : GoM (Slice α) :=
         simpa using h⟩
     else throw (.panic "out of memory")
   else throw (.panic "slice bounds out of range")
+
+private theorem throw_error_iff (err e : GoError) :
+    (throw err : GoM α) = .error e ↔ e = err := by
+  change (Except.error err : GoM α) = .error e ↔ _
+  simp [eq_comm]
+
+/-- The index check precedes both the empty insertion and the length check. -/
+theorem slicesInsert_error_iff (s : Slice α) (i : GoInt) (vs : Slice α) (err : GoError) :
+    slicesInsert s i vs = .error err ↔
+      ((i.toInt < 0 ∨ s.size < i.toInt) ∧ err = .panic "slice bounds out of range") ∨
+      (0 ≤ i.toInt ∧ i.toInt ≤ s.size ∧ 2 ^ 63 ≤ s.size + vs.size ∧ err = .panic "out of memory") := by
+  unfold slicesInsert
+  repeat' split
+  all_goals simp only [pure, Except.pure, throw_error_iff, reduceCtorEq] <;> grind only
 
 @[spec] theorem slicesInsert_spec [Inhabited α] (s : Slice α) (i : GoInt) (vs : Slice α) :
     ⦃ (0 ≤ i.toInt ∧ i.toInt ≤ s.size) ∧ s.size + vs.size < 2 ^ 63 ⦄ slicesInsert s i vs
@@ -429,7 +479,8 @@ theorem deleteList_get? (l : List α) (i j k : Nat) (h : i ≤ j) (hj : j ≤ l.
   simp only [deleteList, List.getElem?_append, List.length_take, List.getElem?_take, List.getElem?_drop]
   split <;> (try split) <;> first | rfl | omega | (congr 1; omega) | skip
 
-/-- Go `slices.Delete(s, i, j)`: `s[:i]`, then `s[j:]`. It panics if
+/-- [Go 1.24.11, slices/slices.go:220–231](https://github.com/golang/go/blob/go1.24.11/src/slices/slices.go#L220-L231).
+Go `slices.Delete(s, i, j)`: `s[:i]`, then `s[j:]`. It panics if
 `s[i:j]` is not a valid slice of `s`. -/
 def slicesDelete (s : Slice α) (i j : GoInt) : GoM (Slice α) :=
   if h : 0 ≤ i.toInt ∧ i.toInt ≤ j.toInt ∧ j.toInt ≤ s.size then
@@ -439,6 +490,15 @@ def slicesDelete (s : Slice α) (i j : GoInt) : GoM (Slice α) :=
       rw [List.size_toArray, length_deleteList _ _ _ (by omega) (by simp only [Array.length_toList]; omega)]
       simp only [Array.length_toList]; omega⟩
   else throw (.panic "slice bounds out of range")
+
+/-- Delete uses a full slice expression bounded by len(s), even when i = j. -/
+theorem slicesDelete_error_iff (s : Slice α) (i j : GoInt) (err : GoError) :
+    slicesDelete s i j = .error err ↔
+      (i.toInt < 0 ∨ j.toInt < i.toInt ∨ s.size < j.toInt) ∧
+        err = .panic "slice bounds out of range" := by
+  unfold slicesDelete
+  split
+  all_goals simp only [pure, Except.pure, throw_error_iff, reduceCtorEq] <;> grind only
 
 @[spec] theorem slicesDelete_spec [Inhabited α] (s : Slice α) (i j : GoInt) :
     ⦃ 0 ≤ i.toInt ∧ i.toInt ≤ j.toInt ∧ j.toInt ≤ s.size ⦄ slicesDelete s i j
@@ -464,7 +524,8 @@ section Maps
 
 variable {K V : Type} [DecidableEq K]
 
-/-- Go `maps.Clone(m)`: a copy, nil for a nil map. A map is a value in the
+/-- [Go 1.24.11, maps/maps.go:50–56](https://github.com/golang/go/blob/go1.24.11/src/maps/maps.go#L50-L56).
+Go `maps.Clone(m)`: a copy, nil for a nil map. A map is a value in the
 model. -/
 def mapsClone (m : GoMap K V) : GoM (GoMap K V) := pure m
 
@@ -474,7 +535,8 @@ def mapsClone (m : GoMap K V) : GoM (GoMap K V) := pure m
 /-- Put the entries of a list in a map. -/
 def putAll (m : GoMap K V) (l : List (K × V)) : GoMap K V := l.foldl (fun m e => m.put e.1 e.2) m
 
-/-- Go `maps.Copy(dst, src)`: puts each entry of `src` in `dst`. The map
+/-- [Go 1.24.11, maps/maps.go:62–66](https://github.com/golang/go/blob/go1.24.11/src/maps/maps.go#L62-L66).
+Go `maps.Copy(dst, src)`: puts each entry of `src` in `dst`. The map
 `dst` is in-out. It panics if `dst` is nil and `src` is not empty. A real
 program runs out of memory before the size gets to 2^63; the model panics
 there. -/
@@ -514,6 +576,65 @@ theorem putAll_spec (m : GoMap K V) (l : List (K × V)) (hnd : (l.map Prod.fst).
     · rw [GoMap.get?_cons]
       simp [hk, Ne.symm hk]
 
+/-- A source key increases the size exactly once if it was absent from the
+original destination. Overwriting an existing key leaves the size unchanged. -/
+theorem putAll_size (m : GoMap K V) (l : List (K × V)) (hnd : (l.map Prod.fst).Nodup)
+    (hlive : m.live = true ∨ l = []) (hsz : m.size + l.length < 2 ^ 63) :
+    (putAll m l).size = m.size + (l.filter (fun e => !m.has e.1)).length := by
+  induction l generalizing m with
+  | nil => simp [putAll]
+  | cons e l ih =>
+    have hlv : m.live = true := by simpa using hlive
+    have hcan : GoMap.canPut m e.1 := ⟨hlv, Or.inr (by simp at hsz; omega)⟩
+    simp only [List.map_cons, List.nodup_cons] at hnd
+    have hs := GoMap.size_put m e.1 e.2 hcan
+    have hsz' : (m.put e.1 e.2).size + l.length < 2 ^ 63 := by
+      simp only [List.length_cons] at hsz; split at hs <;> omega
+    have same : l.filter (fun x => !(m.put e.1 e.2).has x.1) =
+        l.filter (fun x => !m.has x.1) := by
+      apply List.filter_congr
+      intro x hx
+      have hne : x.1 ≠ e.1 := fun h => hnd.1 (h ▸ List.mem_map_of_mem hx)
+      simp [GoMap.has, GoMap.get?_put m e.1 x.1 e.2 hcan, hne]
+    change (putAll (m.put e.1 e.2) l).size = _
+    rw [ih _ hnd.2 (Or.inl (GoMap.live_put _ _ _ hcan)) hsz', same, hs]
+    cases he : m.has e.1 <;> simp [he] <;> omega
+
+/-- On a nil destination, copying an empty map is a no-op. The first
+assignment from a nonempty source panics. -/
+theorem mapsCopy_nil (src : GoMap K V) :
+    mapsCopy default src =
+      if src.size = 0 then .ok default else .error (.panic "assignment to entry in nil map") := by
+  by_cases h : src.entries = []
+  · simp [mapsCopy, GoMap.size, h, putAll]; rfl
+  · simp [mapsCopy, GoMap.size, h]; rfl
+
+/-- Copy can write to a live map. A nil map accepts only an empty source.
+The model checks the storage bound before applying the updates. -/
+theorem mapsCopy_error_iff (dst src : GoMap K V) (err : GoError) :
+    mapsCopy dst src = .error err ↔
+      (dst.live = false ∧ src.entries ≠ [] ∧ err = .panic "assignment to entry in nil map") ∨
+      ((dst.live = true ∨ src.entries = []) ∧ 2 ^ 63 ≤ dst.size + src.size ∧
+        err = .panic "out of memory") := by
+  unfold mapsCopy
+  repeat' split
+  all_goals simp only [pure, Except.pure, throw_error_iff, reduceCtorEq] <;> grind only
+
+/-- Exact number of keys after any successful copy, including a nil destination
+and an empty source. The vcgen rule retains its simpler size bounds. -/
+theorem mapsCopy_size (dst src r : GoMap K V) (h : mapsCopy dst src = .ok r) :
+    r.size = dst.size + (src.entries.filter (fun e => !dst.has e.1)).length := by
+  unfold mapsCopy at h
+  split at h
+  · contradiction
+  rename_i hdst
+  split at h
+  · rename_i hsz
+    cases h
+    apply putAll_size dst src.entries src.nodup _ hsz
+    cases hl : dst.live <;> simp_all
+  · contradiction
+
 @[spec] theorem mapsCopy_spec (dst src : GoMap K V) :
     ⦃ (dst.live = true ∨ src.size = 0) ∧ dst.size + src.size < 2 ^ 63 ⦄ mapsCopy dst src
     ⦃ fun r => r.live = dst.live ∧ (dst.size ≤ r.size ∧ r.size ≤ dst.size + src.size) ∧
@@ -537,7 +658,8 @@ end Maps
 /-- The value of Go `cmp.Compare(x, y)`. -/
 def compare [GoOrdered α] (x y : α) : GoInt := if x < y then -1 else if y < x then 1 else 0
 
-/-- Go `cmp.Compare(x, y)`: -1 if `x < y`, 0 if `x == y`, and +1 if `x > y`. -/
+/-- [Go 1.24.11, cmp/cmp.go:40–59](https://github.com/golang/go/blob/go1.24.11/src/cmp/cmp.go#L40-L59).
+Go `cmp.Compare(x, y)`: -1 if `x < y`, 0 if `x == y`, and +1 if `x > y`. -/
 def cmpCompare [GoOrdered α] (x y : α) : GoM GoInt := pure (compare x y)
 
 theorem compare_spec [GoOrdered α] (x y : α) :
@@ -578,7 +700,8 @@ def orList [DecidableEq α] [Inhabited α] : List α → α
 @[simp, go_simp] theorem orList_cons [DecidableEq α] [Inhabited α] (x : α) (l : List α) :
     orList (x :: l) = if x = default then orList l else x := rfl
 
-/-- Go `cmp.Or(vs...)`: the first argument that is not the zero value, or
+/-- [Go 1.24.11, cmp/cmp.go:69–77](https://github.com/golang/go/blob/go1.24.11/src/cmp/cmp.go#L69-L77).
+Go `cmp.Or(vs...)`: the first argument that is not the zero value, or
 the zero value. -/
 def cmpOr [DecidableEq α] [Inhabited α] (vs : Slice α) : GoM α := pure (orList vs.data.toList)
 

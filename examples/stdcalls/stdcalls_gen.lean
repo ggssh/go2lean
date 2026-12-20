@@ -203,25 +203,25 @@ abbrev FileClean.spec : Prop :=
   ∀ (p : GoString),
     ⦃ True ⦄ FileClean p ⦃ fun result => ((result.size : Int) > 0) ∧ (result = (Path.clean p)) ⦄
 
-/-- `func FileJoin(dir string, name string) string` (filepath.go:17) -/
+/-- `func FileJoin(dir string, name string) string` (filepath.go:18) -/
 def FileJoin (dir : GoString) (name : GoString) : GoM GoString := do
   return (← Std.pathJoin (Slice.ofList [dir, name] : (Slice GoString)))
 
 /-- The contract of `FileJoin`. -/
 abbrev FileJoin.spec : Prop :=
   ∀ (dir : GoString) (name : GoString),
-    ⦃ True ⦄ FileJoin dir name ⦃ fun result => ((result.size : Int) = 0) ↔ (((dir.size : Int) = 0) ∧ ((name.size : Int) = 0)) ⦄
+    ⦃ ((dir.size : Int) < 2305843009213693952) ∧ ((name.size : Int) < 2305843009213693952) ⦄ FileJoin dir name ⦃ fun result => ((result.size : Int) = 0) ↔ (((dir.size : Int) = 0) ∧ ((name.size : Int) = 0)) ⦄
 
-/-- `func FileJoinAll(parts []string) string` (filepath.go:22) -/
+/-- `func FileJoinAll(parts []string) string` (filepath.go:27) -/
 def FileJoinAll (parts : (Slice GoString)) : GoM GoString := do
   return (← Std.pathJoin parts)
 
 /-- The contract of `FileJoinAll`. -/
 abbrev FileJoinAll.spec : Prop :=
   ∀ (parts : (Slice GoString)),
-    ⦃ True ⦄ FileJoinAll parts ⦃ fun _ => True ⦄
+    ⦃ ((parts.size : Int) < 1073741824) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (parts.size : Int))) → (((parts.at! i.toNat).size : Int) < 1073741824)) ⦄ FileJoinAll parts ⦃ fun _ => True ⦄
 
-/-- `func FileSplit(p string) (dir string, file string)` (filepath.go:29) -/
+/-- `func FileSplit(p string) (dir string, file string)` (filepath.go:34) -/
 def FileSplit (p : GoString) : GoM (GoString × GoString) := do
   let mut dir : GoString := default
   let mut file : GoString := default
@@ -232,7 +232,7 @@ abbrev FileSplit.spec : Prop :=
   ∀ (p : GoString),
     ⦃ True ⦄ FileSplit p ⦃ fun (dir, file) => ((dir.size : Int) + (file.size : Int)) = (p.size : Int) ⦄
 
-/-- `func FileBaseDir(p string) (base string, dir string)` (filepath.go:37) -/
+/-- `func FileBaseDir(p string) (base string, dir string)` (filepath.go:42) -/
 def FileBaseDir (p : GoString) : GoM (GoString × GoString) := do
   let mut base : GoString := default
   let mut dir : GoString := default
@@ -243,7 +243,7 @@ abbrev FileBaseDir.spec : Prop :=
   ∀ (p : GoString),
     ⦃ True ⦄ FileBaseDir p ⦃ fun (base, dir) => (((base.size : Int) > 0) ∧ ((dir.size : Int) > 0)) ∧ (((base = (Path.base p)) ∧ (dir = (Path.dir p))) ∧ (((Path.isAbs p) = true) ↔ (((p.size : Int) > 0) ∧ (((p.at! (Int.toNat 0)).toNat : Int) = 47)))) ⦄
 
-/-- `func FileExt(p string) string` (filepath.go:44) -/
+/-- `func FileExt(p string) string` (filepath.go:49) -/
 def FileExt (p : GoString) : GoM GoString := do
   return (← Std.pathExt p)
 
@@ -252,7 +252,7 @@ abbrev FileExt.spec : Prop :=
   ∀ (p : GoString),
     ⦃ True ⦄ FileExt p ⦃ fun result => ((result.size : Int) = 0) ∨ (((result.at! (Int.toNat 0)).toNat : Int) = 46) ⦄
 
-/-- `func Slashes(p string) string` (filepath.go:52) -/
+/-- `func Slashes(p string) string` (filepath.go:57) -/
 def Slashes (p : GoString) : GoM GoString := do
   return (← Std.filepathSlash (← Std.filepathSlash p))
 
@@ -328,25 +328,25 @@ abbrev CleanPath.spec : Prop :=
   ∀ (p : GoString),
     ⦃ True ⦄ CleanPath p ⦃ fun result => ((result.size : Int) > 0) ∧ (result = (Path.clean p)) ⦄
 
-/-- `func JoinTwo(a string, b string) string` (path.go:16) -/
+/-- `func JoinTwo(a string, b string) string` (path.go:17) -/
 def JoinTwo (a : GoString) (b : GoString) : GoM GoString := do
   return (← Std.pathJoin (Slice.ofList [a, b] : (Slice GoString)))
 
 /-- The contract of `JoinTwo`. -/
 abbrev JoinTwo.spec : Prop :=
   ∀ (a : GoString) (b : GoString),
-    ⦃ True ⦄ JoinTwo a b ⦃ fun result => ((result.size : Int) = 0) ↔ (((a.size : Int) = 0) ∧ ((b.size : Int) = 0)) ⦄
+    ⦃ ((a.size : Int) < 2305843009213693952) ∧ ((b.size : Int) < 2305843009213693952) ⦄ JoinTwo a b ⦃ fun result => ((result.size : Int) = 0) ↔ (((a.size : Int) = 0) ∧ ((b.size : Int) = 0)) ⦄
 
-/-- `func JoinAll(parts []string) string` (path.go:21) -/
+/-- `func JoinAll(parts []string) string` (path.go:26) -/
 def JoinAll (parts : (Slice GoString)) : GoM GoString := do
   return (← Std.pathJoin parts)
 
 /-- The contract of `JoinAll`. -/
 abbrev JoinAll.spec : Prop :=
   ∀ (parts : (Slice GoString)),
-    ⦃ True ⦄ JoinAll parts ⦃ fun _ => True ⦄
+    ⦃ ((parts.size : Int) < 1073741824) ∧ (∀ (i : Int), ((0 ≤ i) ∧ (i < (parts.size : Int))) → (((parts.at! i.toNat).size : Int) < 1073741824)) ⦄ JoinAll parts ⦃ fun _ => True ⦄
 
-/-- `func SplitPath(p string) (dir string, file string)` (path.go:28) -/
+/-- `func SplitPath(p string) (dir string, file string)` (path.go:33) -/
 def SplitPath (p : GoString) : GoM (GoString × GoString) := do
   let mut dir : GoString := default
   let mut file : GoString := default
@@ -357,7 +357,7 @@ abbrev SplitPath.spec : Prop :=
   ∀ (p : GoString),
     ⦃ True ⦄ SplitPath p ⦃ fun (dir, file) => ((dir.size : Int) + (file.size : Int)) = (p.size : Int) ⦄
 
-/-- `func BaseDir(p string) (base string, dir string)` (path.go:36) -/
+/-- `func BaseDir(p string) (base string, dir string)` (path.go:41) -/
 def BaseDir (p : GoString) : GoM (GoString × GoString) := do
   let mut base : GoString := default
   let mut dir : GoString := default
@@ -368,7 +368,7 @@ abbrev BaseDir.spec : Prop :=
   ∀ (p : GoString),
     ⦃ True ⦄ BaseDir p ⦃ fun (base, dir) => (((base.size : Int) > 0) ∧ ((dir.size : Int) > 0)) ∧ (((base = (Path.base p)) ∧ (dir = (Path.dir p))) ∧ (((Path.isAbs p) = true) ↔ (((p.size : Int) > 0) ∧ (((p.at! (Int.toNat 0)).toNat : Int) = 47)))) ⦄
 
-/-- `func Extension(p string) string` (path.go:43) -/
+/-- `func Extension(p string) string` (path.go:48) -/
 def Extension (p : GoString) : GoM GoString := do
   return (← Std.pathExt p)
 
@@ -377,7 +377,7 @@ abbrev Extension.spec : Prop :=
   ∀ (p : GoString),
     ⦃ True ⦄ Extension p ⦃ fun result => ((result.size : Int) = 0) ∨ (((result.at! (Int.toNat 0)).toNat : Int) = 46) ⦄
 
-/-- `func Absolute(p string) bool` (path.go:50) -/
+/-- `func Absolute(p string) bool` (path.go:55) -/
 def Absolute (p : GoString) : GoM Bool := do
   return (← Std.pathIsAbs p)
 

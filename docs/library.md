@@ -82,8 +82,9 @@ describes the translator's boundaries.
 | Assumption | The model makes a choice Go permits, such as an iteration order for a map. Check that your argument holds for every permitted choice. Inspect the axiom report for any additional trusted contracts. |
 | Rejected | The translator declines this operation. Run `go tool go2lean needs -all ./...` in the Go project to locate unsupported uses. |
 
-[Status coverage](https://github.com/kitproj/go2lean/issues/304) is still
-being filled in. An unlabelled definition or a passing comparison test
+The [standard library inventory](../cmd/stdinventory/USAGE.md) lists registered
+models and the scope of their fidelity assessments. Integration of these
+statuses into proof reports is tracked in [#304](https://github.com/kitproj/go2lean/issues/304). An unlabelled definition or a passing comparison test
 alone gives no guarantee of exactness. In particular, a proof of a length
 bound need not establish the contents of the result.
 

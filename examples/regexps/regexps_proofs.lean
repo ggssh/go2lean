@@ -176,12 +176,14 @@ theorem LiteralBytes.correct : LiteralBytes.spec := by
   intro pattern_1 src repl
   vcgen [LiteralBytes]
   all_goals cases (‹Option Regexp›) <;> simp_all
+  all_goals simp only [Go2Lean.natCast_eq_cast] at * <;> omega
 go_spec LiteralBytes.correct
 
 theorem ExpandBytes.correct : ExpandBytes.spec := by
   intro pattern_1 src repl
   vcgen [ExpandBytes]
   all_goals cases (‹Option Regexp›) <;> simp_all
+  all_goals simp only [Go2Lean.natCast_eq_cast] at * <;> omega
 go_spec ExpandBytes.correct
 
 theorem AllGroups.correct : AllGroups.spec := by

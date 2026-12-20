@@ -4,24 +4,26 @@ Models of `net/url` (issue #70): `url.Parse`, `URL.String`, `URL.Redacted`, `URL
 `url.QueryUnescape`, `url.PathEscape` and `url.PathUnescape`.
 
 The models are a port of the algorithms of Go 1.24 (`net/url/url.go`) on the
-bytes of the strings, so the compiled model gives what Go gives, and the
-differential test checks it on many inputs (`examples/urls`). The functions are
-trusted: the proofs are shallow (see `docs/trust.md`). The text of an error
-puts `quoteText` in place of `strconv.Quote`, as the `strconv` errors do.
+bytes of the strings. The specs determine the results of the port. Agreement
+with Go still depends on the port, checked by differential tests in
+`examples/urls` and `internal/diff`. Parse errors preserve a single cause.
+The concrete Go error types remain outside the model. Error messages use
+the Unicode tables of `strconv.Quote` (see `docs/trust.md`).
 
 | Go | Model |
 |---|---|
 | `url.Parse(s)` | `Std.urlParse` (a `*url.URL`, which is an `Option URL`, and an error) |
+| `u.ResolveReference(ref)`, `u.JoinPath(elem...)` | `Std.urlResolveReference`, `Std.urlJoinPath` |
 | `u.String()`, `u.Redacted()` | `Std.urlString`, `Std.urlRedacted` |
 | `u.Hostname()`, `u.Port()`, `u.EscapedPath()` | `Std.urlHostname`, `urlPort`, `urlEscapedPath` |
-| `u.IsAbs()`, `u.RequestURI()` | `Std.urlIsAbs`, `urlRequestURI` |
+| `u.IsAbs()` | `Std.urlIsAbs` |
 | `url.QueryEscape(s)`, `url.PathEscape(s)` | `Std.urlQueryEscape`, `urlPathEscape` |
 | `url.QueryUnescape(s)`, `url.PathUnescape(s)` | `Std.urlQueryUnescape`, `urlPathUnescape` |
 | `url.User(name)`, `url.UserPassword(name, pw)` | `Std.urlUser`, `urlUserPassword` |
 | `ui.Username()`, `ui.Password()`, `ui.String()` | `Std.urlUsername`, `urlPassword`, `urlUserinfoString` |
 
-`url.Values` (`u.Query()`, `url.ParseQuery`) is not modelled: it is a
-`map[string][]string`, a map of slices, which the translator rejects.
+`Go2Lean.UrlValues` models the map of string slices for Query and ParseQuery.
+Translator dispatch requires exclusive writeback of both the map and its slices.
 -/
 import Go2Lean.Monad
 import Go2Lean.Int
@@ -29,19 +31,23 @@ import Go2Lean.Str
 import Go2Lean.Strings
 import Go2Lean.Errors
 import Go2Lean.Ptr
+import Go2Lean.Path
+import Go2Lean.Funcs
 
 open Std.WP
 
 namespace Go2Lean
 
-/-- The user name and the password of a URL (`*url.Userinfo`; the pointer is an `Option`). -/
+/-- The user name and the password of a URL (the pointer is an `Option`).
+[Go 1.24.11, net/url/url.go:408–412](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L408-L412) -/
 structure Userinfo where
   username : GoString := default
   password : GoString := default
   passwordSet : Bool := false
   deriving DecidableEq, Inhabited
 
-/-- A `url.URL`. -/
+/-- A `url.URL`.
+[Go 1.24.11, net/url/url.go:372–384](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L372-L384) -/
 structure URL where
   Scheme : GoString := default
   Opaque : GoString := default
@@ -79,7 +85,8 @@ def unhex (b : UInt8) : UInt8 :=
   if isDigit b then b - 48 else if 97 ≤ b && b ≤ 102 then b - 97 + 10 else b - 65 + 10
 def hexUpper (n : UInt8) : UInt8 := if n < 10 then 48 + n else 55 + n
 
-/-- Go `shouldEscape(c, mode)`. -/
+/-- Go `shouldEscape(c, mode)`.
+[Go 1.24.11, net/url/url.go:104–179](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L104-L179) -/
 def shouldEscape (c : UInt8) (m : Mode) : Bool :=
   if isAlpha c || isDigit c then false
   else if (m == .host || m == .zone) && inChars c "!$&'()*+,;=:[]<>\"" then false
@@ -95,7 +102,8 @@ def shouldEscape (c : UInt8) (m : Mode) : Bool :=
   else if m == .fragment && inChars c "!()*" then false
   else true
 
-/-- Go `escape(s, mode)`. -/
+/-- Go `escape(s, mode)`.
+[Go 1.24.11, net/url/url.go:288–342](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L288-L342) -/
 def escape (s : B) (m : Mode) : B :=
   s.flatMap fun c =>
     if c == 32 && m == .queryComponent then [43]
@@ -103,11 +111,12 @@ def escape (s : B) (m : Mode) : B :=
     else [c]
 
 def quoted (s : B) : B :=
-  (GoString.append (GoString.ofString "\"") (GoString.append (quoteText (GoString.ofBytes s)) (GoString.ofString "\""))).data.toList
+  Strconv.quote s.toArray 34 false false
 
 def msg (s : String) : B := s.toUTF8.toList
 
-/-- Go `unescape(s, mode)`: the bytes, or the text of the error. -/
+/-- Go `unescape(s, mode)`: the bytes, or the text of the error.
+[Go 1.24.11, net/url/url.go:203–274](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L203-L274) -/
 def unescape (m : Mode) : B → Except B B
   | [] => .ok []
   | c :: rest =>
@@ -172,7 +181,8 @@ def getScheme (s : B) : Except B (B × B) :=
       else .ok ([], s)
   go 0 s
 
-/-- Go `parseHost`. -/
+/-- Go `parseHost`.
+[Go 1.24.11, net/url/url.go:626–694](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L626-L694) -/
 def parseHost (host : B) : Except B B :=
   let checked : Except B B → Except B B := id
   if hasPrefix [byte '['] host then
@@ -202,7 +212,8 @@ def parseHost (host : B) : Except B B :=
       else unescape .host host
     | none => unescape .host host
 
-/-- Go `parseAuthority`. -/
+/-- Go `parseAuthority`.
+[Go 1.24.11, net/url/url.go:589–622](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L589-L622) -/
 def parseAuthority (authority : B) : Except B (Option Userinfo × B) :=
   match lastIndexOf (byte '@') authority with
   | none =>
@@ -234,7 +245,8 @@ def setPath (p : B) : Except B (B × B) :=
 
 def lower (b : UInt8) : UInt8 := if 65 ≤ b && b ≤ 90 then b + 32 else b
 
-/-- Go `parse(rawURL, false)`. -/
+/-- Go `parse(rawURL, false)`.
+[Go 1.24.11, net/url/url.go:509–587](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L509-L587) -/
 def parse (raw : B) : Except B URL :=
   if raw.any (fun c => c < 32 || c == 127) then .error (msg "net/url: invalid control character in URL")
   else if raw == [byte '*'] then .ok { Path := GoString.ofBytes [byte '*'] }
@@ -274,9 +286,17 @@ def parse (raw : B) : Except B URL :=
           | .error e => .error e
           | .ok (path, rawPath) => .ok { u with Path := GoString.ofBytes path, RawPath := GoString.ofBytes rawPath }
 
-/-- The `*url.Error` for `url` and the text of the inner error. -/
+/-- [Go 1.24.11, net/url/url.go:32–33](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L32-L33).
+A parse failure wraps one non-nil leaf error. Keep its own message
+separately from the operation and the quoted input. -/
 def urlError (u : B) (e : B) : Err :=
-  .new none (GoString.ofBytes (msg "parse " ++ quoted u ++ msg ": " ++ e))
+  .wrap (GoString.ofBytes (msg "parse " ++ quoted u ++ msg ": " ++ e))
+    (some (.new none (GoString.ofBytes e)))
+
+theorem urlError_unwrap (u e : B) :
+    errorsUnwrap (some (urlError u e)) = some (.new none (GoString.ofBytes e)) ∧
+    errorsUnwrap (errorsUnwrap (some (urlError u e))) = none :=
+  ⟨rfl, rfl⟩
 
 /-- Go `url.Parse(rawURL)`. -/
 def parseURL (raw : GoString) : Except Err URL :=
@@ -291,6 +311,29 @@ def parseURL (raw : GoString) : Except Err URL :=
       | .ok f =>
         .ok { url with Fragment := GoString.ofBytes f,
                        RawFragment := if frag == escape f .fragment then default else GoString.ofBytes frag }
+
+/-- Failure before the fragment quotes the prefix. A fragment failure
+quotes the entire input. Either way the cause can be unwrapped once. -/
+theorem parseURL_failure (s : GoString) (e : Err) (h : parseURL s = .error e) :
+    ∃ u cause, (u = (cut (byte '#') s.data.toList).1 ∨ u = s.data.toList) ∧
+      e = urlError u cause ∧
+      errorsUnwrap (some e) = some (.new none (GoString.ofBytes cause)) ∧
+      errorsUnwrap (errorsUnwrap (some e)) = none := by
+  unfold parseURL at h
+  generalize cut (byte '#') s.data.toList = c at *
+  rcases c with ⟨u, frag, b⟩
+  simp only at h
+  split at h
+  · rename_i cause _
+    cases h
+    exact ⟨u, cause, Or.inl rfl, rfl, urlError_unwrap _ _⟩
+  · split at h
+    · cases h
+    · split at h
+      · rename_i cause _
+        cases h
+        exact ⟨s.data.toList, cause, Or.inr rfl, rfl, urlError_unwrap _ _⟩
+      · cases h
 
 def validEncoded (s : B) (m : Mode) : Bool :=
   s.all fun c => if inChars c "!$&'()*+,;=:@[]%" then true else !shouldEscape c m
@@ -338,7 +381,8 @@ def toBytes (u : URL) : B :=
   let fr : B := if u.Fragment.data.toList != [] then byte '#' :: escapedFragment u else []
   a ++ rest ++ q ++ fr
 
-/-- Go `splitHostPort`. -/
+/-- Go `splitHostPort`.
+[Go 1.24.11, net/url/url.go:1221–1234](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L1221-L1234) -/
 def splitHostPort (hp : B) : B × B :=
   let (host, port) :=
     match lastIndexOf (byte ':') hp with
@@ -356,29 +400,115 @@ def redacted (u : URL) : URL :=
     else u
   | none => u
 
+/-- Remove dot segments on escaped bytes. Keep empty segments because
+`ResolveReference` preserves repeated slashes, unlike `JoinPath`.
+[Go 1.24.11, net/url/url.go:1047–1109](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L1047-L1109) -/
+def resolvePath (base ref : B) : B :=
+  let full := if ref.isEmpty then base else if ref.head? == some Path.slash then ref
+    else base.take (((lastIndexOf Path.slash base).map (· + 1)).getD 0) ++ ref
+  if full.isEmpty then [] else
+  let parts := Path.segs full
+  let rev := parts.foldl (fun (acc : List B) part =>
+    if part == [Path.dot] then (if acc.isEmpty then [[]] else acc)
+    else if part == [Path.dot, Path.dot] then acc.drop 1
+    else part :: acc) []
+  let last := parts.getLast?.getD []
+  let body := List.intercalate [Path.slash] rev.reverse ++
+    (if last == [Path.dot] || last == [Path.dot, Path.dot] then [Path.slash] else [])
+  if body.head? == some Path.slash then body else Path.slash :: body
+
+/-- Both methods ignore a setPath error, leaving the original path intact. -/
+def withPath (u : URL) (p : B) : URL :=
+  match setPath p with
+  | .error _ => u
+  | .ok (path, raw) => { u with Path := GoString.ofBytes path, RawPath := GoString.ofBytes raw }
+
+/-- Resolve a reference against a base, inheriting only the components
+selected by Go. A reference with its own scheme never reads the base.
+[Go 1.24.11, net/url/url.go:1134–1171](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L1134-L1171) -/
+def resolveReference (base ref : URL) : URL :=
+  let u := if ref.Scheme.size == 0 then { ref with Scheme := base.Scheme } else ref
+  if ref.Scheme.size != 0 || ref.Host.size != 0 || ref.User.isSome then
+    withPath u (resolvePath (escapedPath ref) [])
+  else if ref.Opaque.size != 0 then { u with User := none, Host := default, Path := default }
+  else
+    let u := if ref.Path.size == 0 && !ref.ForceQuery && ref.RawQuery.size == 0 then
+        let q := { u with RawQuery := base.RawQuery }
+        if ref.Fragment.size == 0 then
+          { q with Fragment := base.Fragment, RawFragment := base.RawFragment }
+        else q
+      else u
+    if ref.Path.size == 0 && base.Opaque.size != 0 then
+      { u with Opaque := base.Opaque, User := none, Host := default, Path := default }
+    else withPath { u with Host := base.Host, User := base.User }
+      (resolvePath (escapedPath base) (escapedPath ref))
+
+/-- Join escaped elements after temporarily rooting relative paths, so
+leading parent segments cannot escape the root. Restore a trailing slash.
+[Go 1.24.11, net/url/url.go:1259–1278](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L1259-L1278) -/
+def joinPath (u : URL) (elem : Slice GoString) : URL :=
+  let base := escapedPath u
+  let rooted := base.head? == some Path.slash
+  let parts := (if rooted then base else Path.slash :: base) :: elem.data.toList.map (·.data.toList)
+  let clean := Path.cleanBytes (List.intercalate [Path.slash] parts)
+  let p := if rooted then clean else clean.drop 1
+  let trailing := (parts.getLast?.getD []).getLast? == some Path.slash
+  withPath u (if trailing && p.getLast? != some Path.slash then p ++ [Path.slash] else p)
+
+/-- A repeated element takes one slot in the slice but contributes its
+full length every time. Count all separators and allow a leading and a
+trailing slash. Re-escaping a decoded path in setPath can triple its size.
+[Go 1.24.11, net/url/url.go:1259–1278](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L1259-L1278) -/
+def joinPathBound (baseLen count total : Nat) : Nat :=
+  3 * (baseLen + count + total + 2)
+
+def joinPathSize (u : URL) (elem : Slice GoString) : Nat :=
+  joinPathBound (escapedPath u).length elem.size (Strings.sizes elem.data.toList)
+
+/-- For extreme lengths the initial append, path.Join or re-escaping
+can panic. Retain the full inputs and the possibility of a panic. -/
+opaque extremeJoinPath : URL → Slice GoString → GoM (Option URL) :=
+  fun _ _ => placeholder "extremeJoinPath" fun _ => .ok none
+
+@[spec] theorem extremeJoinPath_spec (u : URL) (elem : Slice GoString) :
+    ⦃ True ⦄ extremeJoinPath u elem ⦃ fun _ => True; fun _ => True ⦄ :=
+  GoM.triple_true _
+
 end Url
 
 namespace Std
 
-/-- Go `url.Parse(rawURL)`. -/
+/-- Go `url.Parse(rawURL)`.
+[Go 1.24.11, net/url/url.go:476–490](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L476-L490) -/
 def urlParse (s : GoString) : GoM (Option URL × Option Err) :=
   match Url.parseURL s with
   | .ok u => pure (some u, none)
   | .error e => pure (none, some e)
+
+/-- The exact parsed fields or full error, in addition to the shape
+property used for automatic verification. -/
+theorem urlParse_eq (s : GoString) :
+    urlParse s = .ok (match Url.parseURL s with
+      | .ok u => (some u, none)
+      | .error e => (none, some e)) := by
+  unfold urlParse
+  cases Url.parseURL s <;> rfl
 
 @[spec] theorem urlParse_spec (s : GoString) :
     ⦃ True ⦄ urlParse s ⦃ fun (u, e) => (u = none ↔ e ≠ none) ∧ (u ≠ none ↔ e = none) ⦄ := by
   vcgen [urlParse]
   all_goals simp
 
-/-- Go `u.String()`. -/
+/-- Go `u.String()`.
+[Go 1.24.11, net/url/url.go:852–919](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L852-L919) -/
 def urlString (u : URL) : GoM GoString := pure (GoString.ofBytes (Url.toBytes u))
 
 @[spec] theorem urlString_spec (u : URL) :
     ⦃ True ⦄ urlString u ⦃ fun r => r = GoString.ofBytes (Url.toBytes u) ⦄ := by
   vcgen [urlString]
 
-/-- Go `u.Redacted()` returns the empty string for a nil receiver. -/
+/-- Go `u.Redacted()` returns the empty string for a nil receiver.
+[Go 1.24.11, net/url/url.go:923–933](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L923-L933) -/
 def urlRedacted (u : Option URL) : GoM GoString :=
   match u with
   | none => pure default
@@ -396,17 +526,20 @@ theorem urlRedacted_password (u : URL) (name p q : GoString) :
     urlRedacted (some { u with User := some ⟨name, q, true⟩ }) := by
   rfl
 
-/-- Go `u.EscapedPath()`. -/
+/-- Go `u.EscapedPath()`.
+[Go 1.24.11, net/url/url.go:741–752](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L741-L752) -/
 def urlEscapedPath (u : URL) : GoM GoString := pure (GoString.ofBytes (Url.escapedPath u))
 
 @[spec] theorem urlEscapedPath_spec (u : URL) :
     ⦃ True ⦄ urlEscapedPath u ⦃ fun r => r = GoString.ofBytes (Url.escapedPath u) ⦄ := by
   vcgen [urlEscapedPath]
 
-/-- Go `u.Hostname()`. -/
+/-- Go `u.Hostname()`.
+[Go 1.24.11, net/url/url.go:1205–1208](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L1205-L1208) -/
 def urlHostname (u : URL) : GoM GoString := pure (GoString.ofBytes (Url.splitHostPort u.Host.data.toList).1)
 
-/-- Go `u.Port()`. -/
+/-- Go `u.Port()`.
+[Go 1.24.11, net/url/url.go:1213–1216](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L1213-L1216) -/
 def urlPort (u : URL) : GoM GoString := pure (GoString.ofBytes (Url.splitHostPort u.Host.data.toList).2)
 
 @[spec] theorem urlHostname_spec (u : URL) :
@@ -417,7 +550,8 @@ def urlPort (u : URL) : GoM GoString := pure (GoString.ofBytes (Url.splitHostPor
     ⦃ True ⦄ urlPort u ⦃ fun r => r = GoString.ofBytes (Url.splitHostPort u.Host.data.toList).2 ⦄ := by
   vcgen [urlPort]
 
-/-- Go `u.IsAbs()`: the scheme is not empty. -/
+/-- Go `u.IsAbs()`: the scheme is not empty.
+[Go 1.24.11, net/url/url.go:1113–1115](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L1113-L1115) -/
 def urlIsAbs (u : URL) : GoM Bool := pure (u.Scheme.data.size != 0)
 
 @[spec] theorem urlIsAbs_spec (u : URL) :
@@ -425,10 +559,12 @@ def urlIsAbs (u : URL) : GoM Bool := pure (u.Scheme.data.size != 0)
   vcgen [urlIsAbs]
   simp
 
-/-- Go `url.QueryEscape(s)`. -/
+/-- Go `url.QueryEscape(s)`.
+[Go 1.24.11, net/url/url.go:278–280](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L278-L280) -/
 def urlQueryEscape (s : GoString) : GoM GoString := pure (GoString.ofBytes (Url.escape s.data.toList .queryComponent))
 
-/-- Go `url.PathEscape(s)`. -/
+/-- Go `url.PathEscape(s)`.
+[Go 1.24.11, net/url/url.go:284–286](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L284-L286) -/
 def urlPathEscape (s : GoString) : GoM GoString := pure (GoString.ofBytes (Url.escape s.data.toList .pathSegment))
 
 @[spec] theorem urlQueryEscape_spec (s : GoString) :
@@ -439,32 +575,50 @@ def urlPathEscape (s : GoString) : GoM GoString := pure (GoString.ofBytes (Url.e
     ⦃ True ⦄ urlPathEscape s ⦃ fun r => r = GoString.ofBytes (Url.escape s.data.toList .pathSegment) ⦄ := by
   vcgen [urlPathEscape]
 
-/-- Go `url.QueryUnescape(s)`. -/
+/-- Go `url.QueryUnescape(s)`.
+[Go 1.24.11, net/url/url.go:186–188](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L186-L188) -/
 def urlQueryUnescape (s : GoString) : GoM (GoString × Option Err) :=
   match Url.unescape .queryComponent s.data.toList with
   | .ok r => pure (GoString.ofBytes r, none)
   | .error e => pure (default, some (.new none (GoString.ofBytes e)))
 
-/-- Go `url.PathUnescape(s)`. -/
+/-- Go `url.PathUnescape(s)`.
+[Go 1.24.11, net/url/url.go:197–199](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L197-L199) -/
 def urlPathUnescape (s : GoString) : GoM (GoString × Option Err) :=
   match Url.unescape .pathSegment s.data.toList with
   | .ok r => pure (GoString.ofBytes r, none)
   | .error e => pure (default, some (.new none (GoString.ofBytes e)))
+
+theorem urlQueryUnescape_eq (s : GoString) :
+    urlQueryUnescape s = .ok (match Url.unescape .queryComponent s.data.toList with
+      | .ok bs => (GoString.ofBytes bs, none)
+      | .error msg => (default, some (.new none (GoString.ofBytes msg)))) := by
+  unfold urlQueryUnescape
+  cases Url.unescape .queryComponent s.data.toList <;> rfl
 
 @[spec] theorem urlQueryUnescape_spec (s : GoString) :
     ⦃ True ⦄ urlQueryUnescape s ⦃ fun (r, e) => (e = none ∨ r = default) ⦄ := by
   vcgen [urlQueryUnescape]
   all_goals simp
 
+theorem urlPathUnescape_eq (s : GoString) :
+    urlPathUnescape s = .ok (match Url.unescape .pathSegment s.data.toList with
+      | .ok bs => (GoString.ofBytes bs, none)
+      | .error msg => (default, some (.new none (GoString.ofBytes msg)))) := by
+  unfold urlPathUnescape
+  cases Url.unescape .pathSegment s.data.toList <;> rfl
+
 @[spec] theorem urlPathUnescape_spec (s : GoString) :
     ⦃ True ⦄ urlPathUnescape s ⦃ fun (r, e) => (e = none ∨ r = default) ⦄ := by
   vcgen [urlPathUnescape]
   all_goals simp
 
-/-- Go `url.User(name)`. -/
+/-- Go `url.User(name)`.
+[Go 1.24.11, net/url/url.go:388–390](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L388-L390) -/
 def urlUser (name : GoString) : GoM (Option Userinfo) := pure (some ⟨name, default, false⟩)
 
-/-- Go `url.UserPassword(name, password)`. -/
+/-- Go `url.UserPassword(name, password)`.
+[Go 1.24.11, net/url/url.go:400–402](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L400-L402) -/
 def urlUserPassword (name password : GoString) : GoM (Option Userinfo) := pure (some ⟨name, password, true⟩)
 
 @[spec] theorem urlUser_spec (name : GoString) :
@@ -475,18 +629,21 @@ def urlUserPassword (name password : GoString) : GoM (Option Userinfo) := pure (
     ⦃ True ⦄ urlUserPassword name password ⦃ fun r => r = some ⟨name, password, true⟩ ⦄ := by
   vcgen [urlUserPassword]
 
-/-- Go `ui.Username()`: "" for a nil `*Userinfo`. -/
+/-- Go `ui.Username()`: "" for a nil `*Userinfo`.
+[Go 1.24.11, net/url/url.go:415–420](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L415-L420) -/
 def urlUsername (ui : Option Userinfo) : GoM GoString := pure ((ui.map (·.username)).getD default)
 
-/-- Go `ui.Password()`: ("", false) for a nil `*Userinfo`. -/
+/-- Go `ui.Password()`: ("", false) for a nil `*Userinfo`.
+[Go 1.24.11, net/url/url.go:423–428](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L423-L428) -/
 def urlPassword (ui : Option Userinfo) : GoM (GoString × Bool) :=
   pure (match ui with | some u => (u.password, u.passwordSet) | none => (default, false))
 
-/-- Go `ui.String()`: it panics for a nil `*Userinfo`. -/
+/-- Go `ui.String()` returns the empty string for a nil receiver.
+[Go 1.24.11, net/url/url.go:432–441](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L432-L441) -/
 def urlUserinfoString (ui : Option Userinfo) : GoM GoString :=
-  match ui with
-  | some u => pure (GoString.ofBytes (Url.userinfoString u))
-  | none => throw (.panic "invalid memory address or nil pointer dereference")
+  pure (match ui with
+    | some u => GoString.ofBytes (Url.userinfoString u)
+    | none => default)
 
 @[spec] theorem urlUsername_spec (ui : Option Userinfo) :
     ⦃ True ⦄ urlUsername ui ⦃ fun r => (ui = none → r = default) ∧ ∀ u, ui = some u → r = u.username ⦄ := by
@@ -500,9 +657,44 @@ def urlUserinfoString (ui : Option Userinfo) : GoM GoString :=
   all_goals (intros; simp_all)
 
 @[spec] theorem urlUserinfoString_spec (ui : Option Userinfo) :
-    ⦃ ui ≠ none ⦄ urlUserinfoString ui ⦃ fun _ => True ⦄ := by
-  vcgen [urlUserinfoString]
-  all_goals simp_all
+    ⦃ True ⦄ urlUserinfoString ui ⦃ fun r => r = match ui with
+      | some u => GoString.ofBytes (Url.userinfoString u)
+      | none => default ⦄ := by
+  cases ui <;> vcgen [urlUserinfoString]
+
+/-- Go `u.ResolveReference(ref)`. A nil receiver panics only when the
+reference must inherit its scheme.
+[Go 1.24.11, net/url/url.go:1134–1171](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L1134-L1171) -/
+def urlResolveReference (u ref : Option URL) : GoM (Option URL) :=
+  match ref with
+  | none => throw (.panic "invalid memory address or nil pointer dereference")
+  | some r =>
+    if u = none ∧ r.Scheme.size = 0 then
+      throw (.panic "invalid memory address or nil pointer dereference")
+    else pure (some (Url.resolveReference (u.getD default) r))
+
+@[spec] theorem urlResolveReference_spec (u ref : Option URL) :
+    ⦃ ref ≠ none ∧ (u ≠ none ∨ (ref.getD default).Scheme.size ≠ 0) ⦄ urlResolveReference u ref
+    ⦃ fun r => r = some (Url.resolveReference (u.getD default) (ref.getD default)) ⦄ := by
+  cases ref <;> vcgen [urlResolveReference] <;> simp_all
+
+/-- Go `u.JoinPath(elem...)`, with a copied URL as the result.
+[Go 1.24.11, net/url/url.go:1259–1278](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L1259-L1278) -/
+def urlJoinPath (u : Option URL) (elem : Slice GoString) : GoM (Option URL) :=
+  match u with
+  | none => throw (.panic "invalid memory address or nil pointer dereference")
+  | some v =>
+    if Url.joinPathSize v elem < 2^63 then pure (some (Url.joinPath v elem))
+    else Url.extremeJoinPath v elem
+
+theorem urlJoinPath_extreme (u : URL) (elem : Slice GoString) (h : 2^63 ≤ Url.joinPathSize u elem) :
+    urlJoinPath (some u) elem = Url.extremeJoinPath u elem := by
+  simp [urlJoinPath, Nat.not_lt.mpr h]
+
+@[spec] theorem urlJoinPath_spec (u : Option URL) (elem : Slice GoString) :
+    ⦃ u ≠ none ∧ Url.joinPathSize (u.getD default) elem < 2^63 ⦄ urlJoinPath u elem
+    ⦃ fun r => r = some (Url.joinPath (u.getD default) elem) ⦄ := by
+  cases u <;> vcgen [urlJoinPath] <;> simp_all
 
 end Std
 
