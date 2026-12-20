@@ -806,6 +806,7 @@ func (f *funcCtx) callTerm(c *ast.CallExpr) string {
 		return t.unsupported(c, "a call of a generic function with a float type argument (NaN is not equal to itself, so the model has no equality or order of floats)")
 	}
 	t.checkCallTypeArgs(c)
+	t.checkLibElems(c, fn)
 	s := t.funcLeanName(fn)
 	if it, m := t.ifaceCall(c); it != nil && m == fn {
 		// A method that the interface embeds (issue #342): the dispatcher
