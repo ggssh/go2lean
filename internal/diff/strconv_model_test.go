@@ -100,3 +100,28 @@ def main : IO Unit := do
 		}
 	}
 }
+
+// TestStrconvLiterals checks kernel reduction on the byte literals emitted
+// by the translator, including the saturated value alongside ErrRange.
+func TestStrconvLiterals(t *testing.T) {
+	t.Parallel()
+	lean, err := filepath.Abs(needLean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lit := func(s string) string { return stringValue(s).leanLit }
+	src := fmt.Sprintf(`import Go2Lean.ParseLiteral
+open Go2Lean Go2Lean.Strconv
+
+example : parseInt %s 10 64 = (-42, none) := by simp only [go_simp]
+example : parseUint %s 10 64 = (18446744073709551615, none) := by simp only [go_simp]
+example : errorsAsF NumError true (atoi default).2 =
+    some ⟨.ofString "Atoi", default, errSyntax⟩ := by simp only [go_simp]
+example : (parseUint %s 10 8).1 = 255 := by simp only [go_simp]
+example : errorsAsF NumError true (parseUint %s 10 8).2 =
+    some ⟨.ofString "ParseUint", %s, errRange⟩ := by simp only [go_simp]
+`, lit("-42"), lit("18446744073709551615"), lit("256"), lit("256"), lit("256"))
+	if out, err := runLeanFile(lean, src, false); err != nil {
+		t.Fatalf("literal conversions: %v\n%s", err, out)
+	}
+}

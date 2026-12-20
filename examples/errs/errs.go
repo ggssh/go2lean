@@ -507,7 +507,9 @@ func MissingWrapped(name string) bool {
 
 // NumErrFunc gives the function name of the *strconv.NumError of Atoi(s).
 //
-//lean:weak the model of strconv.Atoi gives no error for a literal: a contract cannot say the Func of the error; the example is a test of the models with run-diff
+//lean:ensures result == "" || result == "Atoi"
+//lean:ensures s == "x" ==> result == "Atoi"
+//lean:ensures s == "42" ==> result == ""
 func NumErrFunc(s string) string {
 	_, err := strconv.Atoi(s)
 	var ne *strconv.NumError
@@ -519,7 +521,9 @@ func NumErrFunc(s string) string {
 
 // NumErrNum gives the input in the *strconv.NumError of Atoi(s).
 //
-//lean:weak the model of strconv.Atoi gives no error for a literal: a contract cannot say the Num of the error; the example is a test of the models with run-diff
+//lean:ensures result == "" || result == s
+//lean:ensures s == "x" ==> result == s
+//lean:ensures s == "42" ==> result == ""
 func NumErrNum(s string) string {
 	_, err := strconv.Atoi(s)
 	var ne *strconv.NumError
@@ -532,7 +536,9 @@ func NumErrNum(s string) string {
 // NumErrIsSyntax tells if the *strconv.NumError of ParseUint(s, 10, 8) wraps
 // ErrSyntax.
 //
-//lean:weak the model of strconv.ParseUint gives no error for a literal: a contract cannot say the Err of the error; the example is a test of the models with run-diff
+//lean:ensures s == "x" ==> result
+//lean:ensures s == "255" ==> !result
+//lean:ensures s == "256" ==> !result
 func NumErrIsSyntax(s string) bool {
 	_, err := strconv.ParseUint(s, 10, 8)
 	var ne *strconv.NumError
@@ -607,7 +613,11 @@ func Build(n int, s string) error {
 // SentinelBits has a bit for each sentinel that errors.Is and == find in err.
 //
 //lean:ensures err == nil ==> kind == 0
-//lean:weak the model of errors.Is does not say that an error that is one sentinel is not another, so a contract cannot give the bits of a sentinel: the example is a test of the models of errors with run-diff
+//lean:ensures err == io.EOF ==> kind == 17
+//lean:ensures err == os.ErrNotExist ==> kind == 2
+//lean:ensures err == io.ErrUnexpectedEOF ==> kind == 4
+//lean:ensures err == os.ErrExist ==> kind == 8
+//lean:ensures err == ErrEmpty ==> kind == 0
 func SentinelBits(err error) (kind int) {
 	if errors.Is(err, io.EOF) {
 		kind |= 1

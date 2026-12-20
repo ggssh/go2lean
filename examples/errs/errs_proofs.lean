@@ -273,9 +273,14 @@ go_spec MissingWrapped.correct
 
 theorem NumErrFunc.correct : NumErrFunc.spec := by
   intro s
+  have hfn : GoString.ofString "Atoi" = GoString.ofList [65, 116, 111, 105] := by decide +kernel
   vcgen [NumErrFunc]
   all_goals go_norm
-  all_goals simp_all [KeyError.Unwrap, PtrError.Unwrap]
+  all_goals simp_all
+  case vc2 =>
+    right
+    refine Eq.trans (Strconv.atoi_as s _ ?_).1 hfn
+    grind
   all_goals grind
 go_spec NumErrFunc.correct
 
@@ -283,7 +288,11 @@ theorem NumErrNum.correct : NumErrNum.spec := by
   intro s
   vcgen [NumErrNum]
   all_goals go_norm
-  all_goals simp_all [KeyError.Unwrap, PtrError.Unwrap]
+  all_goals simp_all
+  case vc2 =>
+    right
+    refine (Strconv.atoi_as s _ ?_).2
+    grind
   all_goals grind
 go_spec NumErrNum.correct
 
@@ -291,7 +300,7 @@ theorem NumErrIsSyntax.correct : NumErrIsSyntax.spec := by
   intro s
   vcgen [NumErrIsSyntax]
   all_goals go_norm
-  all_goals simp_all [KeyError.Unwrap, PtrError.Unwrap]
+  all_goals simp_all
   all_goals grind
 go_spec NumErrIsSyntax.correct
 
@@ -330,7 +339,21 @@ go_spec Build.correct
 
 theorem SentinelBits.correct : SentinelBits.spec := by
   intro err
-  go_verify [SentinelBits]
+  apply Std.triple_of
+  intro _
+  obtain ⟨kind, h⟩ : (SentinelBits err).Returns := by
+    simp [SentinelBits, Std.errorsIs]
+    repeat' first | exact ⟨_, rfl⟩ | split
+  refine ⟨kind, h, ?_⟩
+  simp only [Err.isSentinel_iff, forall_exists_index]
+  repeat' apply And.intro
+  all_goals
+    intros
+    subst err
+    simp [SentinelBits, Std.errorsIs, Io.eof, Io.errUnexpectedEOF,
+      Fs.errExist, Fs.errNotExist] at h
+    cases h
+    rfl
 go_spec SentinelBits.correct
 
 theorem TypeBits.correct : TypeBits.spec := by

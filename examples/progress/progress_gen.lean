@@ -11,7 +11,7 @@ namespace examples.progress
 /-- `type Progress string` -/
 abbrev Progress := GoString
 
-/-- `func parseInt64(s string) int64` (progress.go:79) -/
+/-- `func parseInt64(s string) int64` (progress.go:82) -/
 def parseInt64 (s : GoString) : GoM Int64 := do
   let r ← Std.strconvParseInt s 10 64
   let v : Int64 := r.1
@@ -31,16 +31,16 @@ abbrev Progress.parts'.spec : Prop :=
   ∀ («in» : Progress),
     ⦃ («in».size : Int) < 1000000000000 ⦄ Progress.parts' «in» ⦃ fun result => (result.size : Int) ≥ 1 ⦄
 
-/-- `func (in Progress) N() int64` (progress.go:45) -/
+/-- `func (in Progress) N() int64` (progress.go:46) -/
 def Progress.N («in» : Progress) : GoM Int64 := do
   return (← parseInt64 (← (← Progress.parts' «in»).get 0))
 
 /-- The contract of `N`. -/
 abbrev Progress.N.spec : Prop :=
   ∀ («in» : Progress),
-    ⦃ («in».size : Int) < 1000000000000 ⦄ Progress.N «in» ⦃ fun _ => True ⦄
+    ⦃ («in».size : Int) < 1000000000000 ⦄ Progress.N «in» ⦃ fun result => ((«in» = (GoString.ofList [50, 47, 51])) → (result.toInt = 2)) ∧ ((«in» = (GoString.ofList [52, 47, 51])) → (result.toInt = 4)) ⦄
 
-/-- `func (in Progress) M() int64` (progress.go:53) -/
+/-- `func (in Progress) M() int64` (progress.go:55) -/
 def Progress.M («in» : Progress) : GoM Int64 := do
   let p : (Slice GoString) := (← Progress.parts' «in»)
   if p.len < 2 then
@@ -50,16 +50,16 @@ def Progress.M («in» : Progress) : GoM Int64 := do
 /-- The contract of `M`. -/
 abbrev Progress.M.spec : Prop :=
   ∀ («in» : Progress),
-    ⦃ («in».size : Int) < 1000000000000 ⦄ Progress.M «in» ⦃ fun _ => True ⦄
+    ⦃ («in».size : Int) < 1000000000000 ⦄ Progress.M «in» ⦃ fun result => ((«in» = (GoString.ofList [50, 47, 51])) ∨ («in» = (GoString.ofList [52, 47, 51]))) → (result.toInt = 3) ⦄
 
-/-- `func (in Progress) IsValid() bool` (progress.go:64) -/
+/-- `func (in Progress) IsValid() bool` (progress.go:67) -/
 def Progress.IsValid («in» : Progress) : GoM Bool := do
   return (← if (← if (← if («in» ≠ (default : GoString)) then (do return decide ((← Progress.N «in») ≥ 0)) else pure false) then (do return decide ((← Progress.N «in») ≤ (← Progress.M «in»))) else pure false) then (do return decide ((← Progress.M «in») > 0)) else pure false)
 
 /-- The contract of `IsValid`. -/
 abbrev Progress.IsValid.spec : Prop :=
   ∀ («in» : Progress),
-    ⦃ («in».size : Int) < 1000000000000 ⦄ Progress.IsValid «in» ⦃ fun result => (result = true) → («in» ≠ (default : GoString)) ⦄
+    ⦃ («in».size : Int) < 1000000000000 ⦄ Progress.IsValid «in» ⦃ fun result => ((result = true) → («in» ≠ (default : GoString))) ∧ ((«in» = (GoString.ofList [50, 47, 51])) → (result = true)) ∧ ((«in» = (GoString.ofList [52, 47, 51])) → (¬ (result = true))) ⦄
 
 /-- `func ParseProgress(s string) (Progress, bool)` (progress.go:32) -/
 def ParseProgress (s : GoString) : GoM (Progress × Bool) := do
@@ -71,7 +71,7 @@ abbrev ParseProgress.spec : Prop :=
   ∀ (s : GoString),
     ⦃ (s.size : Int) < 1000000000000 ⦄ ParseProgress s ⦃ fun (result0, result1) => ((result0 = s) ∧ (result0 = s)) ∧ ((result1 = true) → (result0 ≠ (default : GoString))) ⦄
 
-/-- `func NewProgress(n int64, m int64) (Progress, bool)` (progress.go:75) -/
+/-- `func NewProgress(n int64, m int64) (Progress, bool)` (progress.go:78) -/
 def NewProgress (n : Int64) (m : Int64) : GoM (Progress × Bool) := do
   return (← ParseProgress (← Std.fmtSprintf (GoString.ofList [37, 118, 47, 37, 118]) [fmtArg "int64" n, fmtArg "int64" m]))
 
@@ -80,7 +80,7 @@ abbrev NewProgress.spec : Prop :=
   ∀ (n : Int64) (m : Int64),
     ⦃ True ⦄ NewProgress n m ⦃ fun (result0, result1) => ((result0.size : Int) ≤ 47) ∧ ((result1 = true) → (result0 ≠ (default : GoString))) ⦄
 
-/-- `func RecoverIndexFromNodeName(name string) int` (progress.go:90) -/
+/-- `func RecoverIndexFromNodeName(name string) int` (progress.go:93) -/
 def RecoverIndexFromNodeName (name : GoString) : GoM Int64 := do
   let startIndex : Int64 := (← Std.stringsIndex name (GoString.ofList [40]))
   let endIndex : Int64 := (← Std.stringsIndex name (GoString.ofList [58]))
@@ -98,7 +98,7 @@ abbrev RecoverIndexFromNodeName.spec : Prop :=
   ∀ (name : GoString),
     ⦃ ((((Strings.indexGo name (GoString.ofList [40])).toInt) < 0) ∨ (((Strings.indexGo name (GoString.ofList [58])).toInt) < 0)) ∨ (((Strings.indexGo name (GoString.ofList [40])).toInt) < ((Strings.indexGo name (GoString.ofList [58])).toInt)) ⦄ RecoverIndexFromNodeName name ⦃ fun result => ((((Strings.indexGo name (GoString.ofList [40])).toInt) < 0) ∨ (((Strings.indexGo name (GoString.ofList [58])).toInt) < 0)) → (result.toInt = (-1)) ⦄
 
-/-- `func GenerateNodeName(name string, index int, desc string) string` (progress.go:114) -/
+/-- `func GenerateNodeName(name string, index int, desc string) string` (progress.go:117) -/
 def GenerateNodeName (name : GoString) (index : Int64) (desc : GoString) : GoM GoString := do
   let cleanName : GoString := (← Std.replacerReplace (← Std.stringsNewReplacer (Slice.ofList [(GoString.ofList [40]), (default : GoString), (GoString.ofList [41]), (default : GoString)] : (Slice GoString))) (← Std.fmtSprint [fmtArg "string" desc]))
   let newName : GoString := (← Std.fmtSprintf (GoString.ofList [37, 115, 40, 37, 100, 58, 37, 118, 41]) [fmtArg "string" name, fmtArg "int" index, fmtArg "string" cleanName])

@@ -633,7 +633,7 @@ abbrev MissingWrapped.spec : Prop :=
   ∀ (name : GoString),
     ⦃ True ⦄ MissingWrapped name ⦃ fun result => result = true ⦄
 
-/-- `func NumErrFunc(s string) string` (errs.go:511) -/
+/-- `func NumErrFunc(s string) string` (errs.go:513) -/
 def NumErrFunc (s : GoString) : GoM GoString := do
   let r ← Std.strconvAtoi s
   let err : (Option Go2Lean.Err) := r.2
@@ -647,9 +647,9 @@ def NumErrFunc (s : GoString) : GoM GoString := do
 /-- The contract of `NumErrFunc`. -/
 abbrev NumErrFunc.spec : Prop :=
   ∀ (s : GoString),
-    ⦃ True ⦄ NumErrFunc s ⦃ fun _ => True ⦄
+    ⦃ True ⦄ NumErrFunc s ⦃ fun result => ((result = (default : GoString)) ∨ (result = (GoString.ofList [65, 116, 111, 105]))) ∧ ((s = (GoString.ofList [120])) → (result = (GoString.ofList [65, 116, 111, 105]))) ∧ ((s = (GoString.ofList [52, 50])) → (result = (default : GoString))) ⦄
 
-/-- `func NumErrNum(s string) string` (errs.go:523) -/
+/-- `func NumErrNum(s string) string` (errs.go:527) -/
 def NumErrNum (s : GoString) : GoM GoString := do
   let r ← Std.strconvAtoi s
   let err : (Option Go2Lean.Err) := r.2
@@ -663,9 +663,9 @@ def NumErrNum (s : GoString) : GoM GoString := do
 /-- The contract of `NumErrNum`. -/
 abbrev NumErrNum.spec : Prop :=
   ∀ (s : GoString),
-    ⦃ True ⦄ NumErrNum s ⦃ fun _ => True ⦄
+    ⦃ True ⦄ NumErrNum s ⦃ fun result => ((result = (default : GoString)) ∨ (result = s)) ∧ ((s = (GoString.ofList [120])) → (result = s)) ∧ ((s = (GoString.ofList [52, 50])) → (result = (default : GoString))) ⦄
 
-/-- `func NumErrIsSyntax(s string) bool` (errs.go:536) -/
+/-- `func NumErrIsSyntax(s string) bool` (errs.go:542) -/
 def NumErrIsSyntax (s : GoString) : GoM Bool := do
   let r ← Std.strconvParseUint s 10 8
   let err : (Option Go2Lean.Err) := r.2
@@ -679,9 +679,9 @@ def NumErrIsSyntax (s : GoString) : GoM Bool := do
 /-- The contract of `NumErrIsSyntax`. -/
 abbrev NumErrIsSyntax.spec : Prop :=
   ∀ (s : GoString),
-    ⦃ True ⦄ NumErrIsSyntax s ⦃ fun _ => True ⦄
+    ⦃ True ⦄ NumErrIsSyntax s ⦃ fun result => ((s = (GoString.ofList [120])) → (result = true)) ∧ ((s = (GoString.ofList [50, 53, 53])) → (¬ (result = true))) ∧ ((s = (GoString.ofList [50, 53, 54])) → (¬ (result = true))) ⦄
 
-/-- `func NumErrNone() bool` (errs.go:549) -/
+/-- `func NumErrNone() bool` (errs.go:555) -/
 def NumErrNone : GoM Bool := do
   let mut ne : (Option Strconv.NumError) := none
   let as ← Std.errorsAsPtr Strconv.NumError ErrEmpty ne
@@ -692,7 +692,7 @@ def NumErrNone : GoM Bool := do
 abbrev NumErrNone.spec : Prop :=
   ⦃ True ⦄ NumErrNone ⦃ fun result => ¬ (result = true) ⦄
 
-/-- `func NumErrWrapped(s string) bool` (errs.go:557) -/
+/-- `func NumErrWrapped(s string) bool` (errs.go:563) -/
 def NumErrWrapped (s : GoString) : GoM Bool := do
   let r ← Std.strconvAtoi s
   let err : (Option Go2Lean.Err) := r.2
@@ -706,7 +706,7 @@ abbrev NumErrWrapped.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ NumErrWrapped s ⦃ fun _ => True ⦄
 
-/-- `func Build(n int, s string) error` (errs.go:573) -/
+/-- `func Build(n int, s string) error` (errs.go:579) -/
 def Build (n : Int64) (s : GoString) : GoM (Option Go2Lean.Err) := do
   let tag := ((conv n : UInt64) % (14 : UInt64))
   if tag = 0 then
@@ -746,7 +746,7 @@ abbrev Build.spec : Prop :=
   ∀ (n : Int64) (s : GoString),
     ⦃ True ⦄ Build n s ⦃ fun result => (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 0)) → (result = none)) ∧ (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 1)) → (Err.isSentinel result "io.EOF" = true)) ∧ (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 3)) → (Err.isSentinel result "io/fs.ErrNotExist" = true)) ∧ (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 13)) → (Err.isSentinel result "examples.errs.ErrEmpty" = true)) ∧ (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 2)) → ((errorsIs result Io.eof = true) ∧ (¬ (Err.isSentinel result "io.EOF" = true)))) ∧ (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 4)) → ((errorsIs result Fs.errNotExist = true) ∧ (¬ (Err.isSentinel result "io/fs.ErrNotExist" = true)))) ∧ (((n.toInt ≥ 0) ∧ (((((((Int.tmod n.toInt 14) = 5) ∨ ((Int.tmod n.toInt 14) = 6)) ∨ ((Int.tmod n.toInt 14) = 7)) ∨ ((Int.tmod n.toInt 14) = 10)) ∨ ((Int.tmod n.toInt 14) = 11)) ∨ ((Int.tmod n.toInt 14) = 12))) → (result ≠ none)) ⦄
 
-/-- `func SentinelBits(err error) (kind int)` (errs.go:611) -/
+/-- `func SentinelBits(err error) (kind int)` (errs.go:621) -/
 def SentinelBits (err : (Option Go2Lean.Err)) : GoM Int64 := do
   let mut kind : Int64 := 0
   if (← Std.errorsIs err Io.eof) then
@@ -764,9 +764,9 @@ def SentinelBits (err : (Option Go2Lean.Err)) : GoM Int64 := do
 /-- The contract of `SentinelBits`. -/
 abbrev SentinelBits.spec : Prop :=
   ∀ (err : (Option Go2Lean.Err)),
-    ⦃ True ⦄ SentinelBits err ⦃ fun kind => (err = none) → (kind.toInt = 0) ⦄
+    ⦃ True ⦄ SentinelBits err ⦃ fun kind => ((err = none) → (kind.toInt = 0)) ∧ ((Err.isSentinel err "io.EOF" = true) → (kind.toInt = 17)) ∧ ((Err.isSentinel err "io/fs.ErrNotExist" = true) → (kind.toInt = 2)) ∧ ((Err.isSentinel err "io.ErrUnexpectedEOF" = true) → (kind.toInt = 4)) ∧ ((Err.isSentinel err "io/fs.ErrExist" = true) → (kind.toInt = 8)) ∧ ((Err.isSentinel err "examples.errs.ErrEmpty" = true) → (kind.toInt = 0)) ⦄
 
-/-- `func TypeBits(err error) (kind int, code int, num string)` (errs.go:634) -/
+/-- `func TypeBits(err error) (kind int, code int, num string)` (errs.go:644) -/
 def TypeBits (err : (Option Go2Lean.Err)) : GoM (Int64 × Int64 × GoString) := do
   let mut kind : Int64 := 0
   let mut code : Int64 := 0
@@ -792,7 +792,7 @@ abbrev TypeBits.spec : Prop :=
   ∀ (err : (Option Go2Lean.Err)),
     ⦃ True ⦄ TypeBits err ⦃ fun _ => True ⦄
 
-/-- `func ValueBits(err error) (kind int)` (errs.go:656) -/
+/-- `func ValueBits(err error) (kind int)` (errs.go:666) -/
 def ValueBits (err : (Option Go2Lean.Err)) : GoM Int64 := do
   let mut kind : Int64 := 0
   let mut kv : KeyError := {}
@@ -812,7 +812,7 @@ abbrev ValueBits.spec : Prop :=
   ∀ (err : (Option Go2Lean.Err)),
     ⦃ True ⦄ ValueBits err ⦃ fun kind => (err = none) → (kind.toInt = 0) ⦄
 
-/-- `func Classify(n int, s string) (sent int, types int, code int, num string, text string)` (errs.go:672) -/
+/-- `func Classify(n int, s string) (sent int, types int, code int, num string, text string)` (errs.go:682) -/
 def Classify (n : Int64) (s : GoString) : GoM (Int64 × Int64 × Int64 × GoString × GoString) := do
   let mut sent : Int64 := 0
   let mut types : Int64 := 0

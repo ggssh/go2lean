@@ -20,13 +20,27 @@ theorem Progress.parts'.correct : Progress.parts'.spec := by
   go_verify [Progress.parts']
 go_spec Progress.parts'.correct
 
+-- Evaluate the split and the conversion together on "2/3" and "4/3".
+-- Other inputs need only the bound on the number of parts.
 theorem Progress.N.correct : Progress.N.spec := by
-  intro «in»
+  intro s
+  by_cases h : s = GoString.ofList [50, 47, 51]
+  · subst s
+    exact Std.triple_of fun _ => ⟨2, rfl, by simp [go_simp]⟩
+  by_cases j : s = GoString.ofList [52, 47, 51]
+  · subst s
+    exact Std.triple_of fun _ => ⟨4, rfl, by simp [go_simp]⟩
   go_verify [Progress.N]
 go_spec Progress.N.correct
 
 theorem Progress.M.correct : Progress.M.spec := by
-  intro «in»
+  intro s
+  by_cases h : s = GoString.ofList [50, 47, 51]
+  · subst s
+    exact Std.triple_of fun _ => ⟨3, rfl, by simp [go_simp]⟩
+  by_cases j : s = GoString.ofList [52, 47, 51]
+  · subst s
+    exact Std.triple_of fun _ => ⟨3, rfl, by simp [go_simp]⟩
   go_verify [Progress.M]
 go_spec Progress.M.correct
 

@@ -41,7 +41,8 @@ func (in Progress) parts() []string {
 }
 
 //lean:requires len(string(in)) < 1000000000000
-//lean:weak a contract cannot call parseInt64 or in.parts(), and the model of strconv.ParseInt gives no value for a literal, so the contract cannot say the number that N reads
+//lean:ensures string(in) == "2/3" ==> result == 2
+//lean:ensures string(in) == "4/3" ==> result == 4
 func (in Progress) N() int64 {
 	return parseInt64(in.parts()[0])
 }
@@ -50,6 +51,7 @@ func (in Progress) N() int64 {
 // panics.
 //
 //lean:requires len(string(in)) < 1000000000000
+//lean:ensures string(in) == "2/3" || string(in) == "4/3" ==> result == 3
 func (in Progress) M() int64 {
 	p := in.parts()
 	if len(p) < 2 {
@@ -60,7 +62,8 @@ func (in Progress) M() int64 {
 
 //lean:requires len(string(in)) < 1000000000000
 //lean:ensures result ==> string(in) != ""
-//lean:weak a contract cannot call N and M, and the model of strconv.ParseInt gives no value for a literal, so the contract cannot say which strings are valid, only that "" is not
+//lean:ensures string(in) == "2/3" ==> result
+//lean:ensures string(in) == "4/3" ==> !result
 func (in Progress) IsValid() bool {
 	return in != "" && in.N() >= 0 && in.N() <= in.M() && in.M() > 0
 }

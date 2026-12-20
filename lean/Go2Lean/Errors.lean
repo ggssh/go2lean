@@ -195,14 +195,39 @@ def Err.isSentinel (e : Option Err) (sid : String) : Bool :=
 @[simp, go_simp] theorem Err.isSentinel_toErrPtr {α : Type} [ErrType α] (x : α) (sid : String) :
     Err.isSentinel (toErrPtr x) sid = false := rfl
 
+/-- Equality to a sentinel determines the outer error. The message is
+irrelevant to the identity test. This direction needs equality in Go:
+`errors.Is` alone may match multiple sentinels in a joined error. -/
+theorem Err.isSentinel_iff (e : Option Err) (sid : String) :
+    Err.isSentinel e sid = true ↔ ∃ msg, e = errorsSentinel sid msg := by
+  constructor
+  · intro h
+    match e, h with
+    | some (.new (some s) msg), h =>
+      simp only [Err.isSentinel, beq_iff_eq] at h
+      subst h
+      exact ⟨msg, rfl⟩
+  · rintro ⟨msg, rfl⟩
+    simp
+
+/-- A sentinel matches exactly its own identity, even when another
+sentinel has the same text. -/
+theorem Err.hasId_of_sentinel_eq {e : Option Err} {sid : String}
+    (h : Err.isSentinel e sid = true) (target : String) :
+    Err.hasId e target = (sid == target) := by
+  obtain ⟨msg, rfl⟩ := (Err.isSentinel_iff e sid).mp h
+  simp
+
 /-- An error that is the sentinel is also one for `errors.Is`. -/
 theorem Err.hasId_of_isSentinel (e : Option Err) (sid : String) (h : Err.isSentinel e sid = true) :
     Err.hasId e sid = true := by
-  match e, h with
-  | some (.new (some s) _), h =>
-    simp only [Err.isSentinel, beq_iff_eq] at h
-    subst h
-    simp [Err.hasId, Err.chain, Err.sentinel]
+  simp [Err.hasId_of_sentinel_eq h]
+
+/-- A single %w preserves the match with the wrapped sentinel. -/
+theorem errorsIs_errorfW_of_isSentinel {e : Option Err} {sid : String}
+    (h : Err.isSentinel e sid = true) (format : GoString) (args : List FmtArg) (msg : GoString) :
+    errorsIs (errorfW format args e) (errorsSentinel sid msg) = true := by
+  simp [Err.hasId_of_sentinel_eq h]
 
 /-! ## errors.As -/
 
