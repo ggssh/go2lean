@@ -36,6 +36,10 @@ type Options struct {
 	Cases   int    // inputs for each function
 	Seed    int64
 	Defect  string // passed to the translator; only for tests
+	// RequireTargetGo makes Run fail, before it runs anything, if the models
+	// of the package depend on the Unicode tables and the go command has
+	// another Unicode version than the models (translate.TargetUnicode).
+	RequireTargetGo bool
 }
 
 // Mismatch is a call where Go and Lean give different results.
@@ -62,6 +66,11 @@ type Report struct {
 	Failed []Mismatch
 	// Coverage is what the test did for each model of the library.
 	Coverage map[string]*Coverage
+	// Unicode are the models of the package that depend on the Unicode
+	// tables, and Toolchain is the Go that ran the real code. If the Unicode
+	// versions differ, a difference may come from that (#469, #470).
+	Unicode   []string
+	Toolchain translate.Toolchain
 }
 
 // Run tests the package in dir.
@@ -73,7 +82,14 @@ func Run(dir string, opts Options) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	rep := &Report{}
+	rep := &Report{Unicode: res.Unicode}
+	if len(res.Unicode) > 0 {
+		rep.Toolchain = translate.FindToolchain(dir)
+		if opts.RequireTargetGo && rep.UnicodeMismatch() {
+			return nil, fmt.Errorf("the models %s depend on the Unicode tables, which are Unicode %s (Go %s), and the go command is %s: run it with Go %s, or without -require-target-go to compare with this Go and read the warning",
+				strings.Join(res.Unicode, ", "), translate.TargetUnicode, translate.TargetGo, rep.Toolchain.Describe(), translate.TargetGo)
+		}
+	}
 	// The Go and the Lean sources name the types relative to testPkg:
 	// make them under testPkgMu, then run them both at once without it.
 	testPkgMu.Lock()
@@ -1354,6 +1370,7 @@ func (r *Report) Print(w io.Writer, dir string) {
 		fmt.Fprintf(w, ", %d with a result that the model does not know", len(r.Unknown))
 	}
 	fmt.Fprintln(w)
+	r.printToolchain(w)
 	sort.Strings(r.Skipped)
 	for _, s := range r.Skipped {
 		if why := r.SkipReasons[s]; why != "" {
@@ -1393,4 +1410,26 @@ func basicContainer(t types.Type) string {
 		return ""
 	}
 	return types.TypeString(t.Underlying(), nil)
+}
+
+// UnicodeMismatch says whether the models of the package depend on the
+// Unicode tables and the Go that ran the real code has other tables: then a
+// "differ" may be a difference of versions, and an "agree" says the model
+// agrees with this Go, which is not the target.
+func (r *Report) UnicodeMismatch() bool {
+	return len(r.Unicode) > 0 && !r.Toolchain.Matches()
+}
+
+// printToolchain says loudly that the comparison is with another Unicode.
+func (r *Report) printToolchain(w io.Writer) {
+	if !r.UnicodeMismatch() {
+		return
+	}
+	fmt.Fprintf(w, "  WARNING: the models %s depend on the Unicode tables: they are Unicode %s (Go %s), and the real code ran with %s.\n",
+		strings.Join(r.Unicode, ", "), translate.TargetUnicode, translate.TargetGo, r.Toolchain.Describe())
+	if len(r.Mismatches)+len(r.Failed) > 0 {
+		fmt.Fprintln(w, "  A difference below can come from the Unicode versions, not from the model: run it again with Go "+translate.TargetGo+" (go2lean run-diff -require-target-go refuses to run with another Unicode).")
+	} else {
+		fmt.Fprintln(w, "  No difference: the model agrees with this Go on these inputs, not with Go "+translate.TargetGo+".")
+	}
 }

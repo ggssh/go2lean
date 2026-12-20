@@ -233,6 +233,14 @@ func (p *project) genOne(pkg *goPackage, stdout io.Writer, imported bool) (*tran
 	}
 	p.roots = append(p.roots, res.GenModule, res.ProofModule)
 	fmt.Fprintf(stdout, "%s → %s\n", displayPath(pkg.Dir), displayPath(genPath))
+	if note := translate.AssumptionNote(res.Unicode); note != "" {
+		// The proof is about the Unicode tables of the target Go, whatever Go
+		// is installed (#469, #470).
+		fmt.Fprintf(stdout, "  note: this model %s.\n", note)
+		if tc := translate.FindToolchain(pkg.Dir); !tc.Matches() {
+			fmt.Fprintf(stdout, "  note: the go command here is %s, so Go's own results can differ from what the proofs say for such runes.\n", tc.Describe())
+		}
+	}
 	return res, nil
 }
 

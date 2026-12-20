@@ -23,6 +23,22 @@ jobs:
       - run: go vet ./...
       - run: go test -timeout 30m ./...
 
+  # The Unicode tables of the models are those of Go 1.27.4 (Unicode 17.0.0;
+  # internal/translate/toolchain.go, docs/trust.md). With the Go of go.mod
+  # (1.24, Unicode 15) the tests of std/ check Latin-1 only and skip the
+  # tables, so this job runs them with the target Go (#469, #470).
+  unicode-target:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+      - name: The Go is the target of the models
+        run: test "$(go env GOVERSION)" = go1.27.4 && grep -q 'const Version = "17.0.0"' "$(go env GOROOT)/src/unicode/tables.go"
+      - name: std/ against the standard library, every rune and every table
+        run: go test -count=1 ./std/... ./internal/translate/ -run 'TestSameAsStd|TestTables|TestTarget' -v
+
   lean:
     runs-on: ubuntu-latest
     steps:

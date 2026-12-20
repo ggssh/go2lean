@@ -173,6 +173,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		coverage := fs.Bool("coverage", false, "run-diff: print for each model of the library the calls that reached it and the calls that compared a result with Go")
 		baseline := fs.String("coverage-baseline", "", "run-diff: a file of models that must have a compared call; fail if one has none (see -coverage-write)")
 		write := fs.String("coverage-write", "", "run-diff: write the models that have a compared call to this file")
+		requireTarget := fs.Bool("require-target-go", false, "run-diff: fail, and do not run, if the models of the package depend on the Unicode tables and the go command has another Unicode version than the models ("+translate.TargetUnicode+", Go "+translate.TargetGo+")")
 		tsv := fs.String("coverage-tsv", "", "run-diff: write the counts of each model (reached, compared, unknown, differed) to this TSV file, for go2lean coverage")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
@@ -188,7 +189,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		code := 0
 		for _, dir := range dirs {
-			rep, err := diff.Run(dir, diff.Options{LeanDir: *leanDir, Cases: *cases, Seed: *seed})
+			rep, err := diff.Run(dir, diff.Options{LeanDir: *leanDir, Cases: *cases, Seed: *seed, RequireTargetGo: *requireTarget})
 			if err != nil {
 				fmt.Fprintf(stderr, "%s: %v\n", dir, err)
 				code = 1
