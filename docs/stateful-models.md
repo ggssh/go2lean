@@ -37,7 +37,9 @@ conditions on inputs and observable state are part of the model.
 
 | File in `lean/Go2Lean` | Scope and prerequisites |
 |---|---|
-| [WriterResults.lean](../lean/Go2Lean/WriterResults.lean) | Opaque writer, formatting and copy results use fresh inputs. Calls may stop, return a partial count or report an error. The translator uses this model for opaque writes, copy and `Fprintf`. The `Fprint` and `Fprintln` helpers still need dispatch (#462, #583). A concrete buffer or reader needs its own state transitions. |
+| [Os.lean](../lean/Go2Lean/Os.lean) | For opaque readers, `readerReadResult`, `readerReadFullResult` and `ioReadAllResult` allow panic or exit. Empty `ReadFull` skips the reader. Direct `Read` still calls it. Dispatch is pending (#595). |
+| [Heap.lean](../lean/Go2Lean/Heap.lean) | `Heap.liftPackage` projects a callee's state and writes it back on return. All views share one world. The caller must keep one copy of each store and global across import paths. Generating these views is pending (#598). |
+| [WriterResults.lean](../lean/Go2Lean/WriterResults.lean) | Opaque writer, formatting and copy results use fresh inputs. Calls may stop, return a partial count or report an error. The translator uses this model for opaque writes, copy, `Fprintf`, `Fprint` and `Fprintln` (#589). A concrete buffer or reader needs its own state transitions. |
 | [Json.lean](../lean/Go2Lean/Json.lean) | Marshal a plain string with default HTML escaping, or unmarshal into a non-nil, uniquely owned string. Observe only whether the error is nil. Structs and custom codecs need separate dispatch. |
 | [FlagMutation.lean](../lean/Go2Lean/FlagMutation.lean) | Register distinct local destinations on a fresh `ContinueOnError` set. Parsing retains partial assignments on failure. Diagnostics must be unobservable and the caller must write back each value. |
 | [UrlValues.lean](../lean/Go2Lean/UrlValues.lean) | Query parsing, ordered values and encoding under Go 1.24.11 rules. Mutations require exclusive access to the map and nested slices. |

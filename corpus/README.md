@@ -37,11 +37,11 @@ The rules are those of #255: the library's code is not changed; `//lean:trusted`
 
 | Module | Version | Headline theorems | Status |
 |---|---|---|---|
-| [`google/uuid`](google-uuid/README.md) | v1.6.0 | `Parse` never panics: **proved**. `Parse(u.String()) == u`: blocked on the model of `encoding/hex.Encode` | phase 1 |
+| [`google/uuid`](google-uuid/README.md) | v1.6.0 | `Parse` never panics: **proved**. `Parse(u.String()) == u`: **proved** with nil error | both proved |
 | `Masterminds/semver` | | `Compare` is a total order; `NewVersion` never panics | not started |
 | `hashicorp/go-version` | | the same order properties | not started |
 | `dustin/go-humanize` | | `ParseBytes` never panics; it round-trips on whole units | not started |
 | `spf13/pflag` | | parsing never panics; the last value of a flag wins | not started |
 | `tidwall/gjson` | | `Valid` never panics; `Get` on valid JSON stays in bounds | not started |
 
-Limits of the script: one package at the root of the module; the comment check reads the lines of the patch, so a `//` line inside a raw string literal would pass it (none of the patches has one). It is not a CI job yet.
+Limits of the script: one package at the root of the module; the comment check reads the lines of the patch, so a `//` line inside a raw string literal would pass it (none of the patches has one). The nightly corpus workflow runs this check.

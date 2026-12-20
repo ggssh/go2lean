@@ -464,6 +464,99 @@ change. -/
   intro ⟨a, w⟩ hq
   exact WPMonad.pure_le_wp_pure (m := GoM) _ _ _ hq
 
+/-! ## Calls between packages with separate Mem types (#90, #134)
+
+The caller owns one store for each reachable marked type, one copy of each
+package variable and a single world. A package projection selects the
+callee's fields and writes them back on success. In particular two imports
+of the same dependency must select the same fields, also via an indirect
+import. The caller supplies the projection explicitly at the call. -/
+namespace Heap
+
+/-- The view of the caller's state σ used by a callee with state τ.
+Writing back a view preserves all fields outside the view, as witnessed
+for each such field by the premise of `liftPackage_frame`. -/
+structure Package (σ τ : Type) [HasWorld σ] [HasWorld τ] where
+  get : σ → τ
+  put : σ → τ → σ
+  get_put : ∀ h t, get (put h t) = t
+  put_get : ∀ h, put h (get h) = h
+  put_put : ∀ h t u, put (put h t) u = put h u
+  world_get : ∀ h, HasWorld.world (get h) = HasWorld.world h
+
+variable {σ τ υ α β : Type} [HasWorld σ] [HasWorld τ] [HasWorld υ]
+
+/-- A callee that consumes inputs advances the caller's world. -/
+@[simp] theorem Package.world_put (p : Package σ τ) (h : σ) (t : τ) :
+    HasWorld.world (p.put h t) = HasWorld.world t := by
+  rw [← p.world_get (p.put h t), p.get_put]
+
+/-- Project through a direct import to one of its dependencies. -/
+def Package.comp (p : Package σ τ) (q : Package τ υ) : Package σ υ where
+  get h := q.get (p.get h)
+  put h u := p.put h (q.put (p.get h) u)
+  get_put h u := by rw [p.get_put, q.get_put]
+  put_get h := by rw [q.put_get, p.put_get]
+  put_put h u v := by rw [p.get_put, q.put_put, p.put_put]
+  world_get h := by rw [q.world_get, p.world_get]
+
+/-- Run a function of another package and write its state back. On panic
+or exit there is no final state in GoM. -/
+def liftPackage (p : Package σ τ) (x : HeapM τ α) : HeapM σ α := fun h => do
+  let (a, t) ← x.run (p.get h)
+  pure (a, p.put h t)
+
+theorem liftPackage_ok (p : Package σ τ) (x : HeapM τ α) (h : σ) (a : α) (t : τ)
+    (hx : x.run (p.get h) = .ok (a, t)) :
+    (liftPackage p x).run h = .ok (a, p.put h t) := by
+  rw [StateT.run, liftPackage, hx]
+  rfl
+
+theorem liftPackage_error (p : Package σ τ) (x : HeapM τ α) (h : σ) (e : GoError)
+    (hx : x.run (p.get h) = .error e) :
+    (liftPackage p x).run h = .error e := by
+  rw [StateT.run, liftPackage, hx]
+  rfl
+
+/-- A field outside the callee's view is unchanged by the call. -/
+theorem liftPackage_frame (p : Package σ τ) (x : HeapM τ α) (f : σ → β)
+    (hf : ∀ h t, f (p.put h t) = f h) {h h' : σ} {a : α}
+    (hr : (liftPackage p x).run h = .ok (a, h')) : f h' = f h := by
+  cases hx : x.run (p.get h) with
+  | error e => rw [liftPackage_error p x h e hx] at hr; contradiction
+  | ok r =>
+    rw [liftPackage_ok p x h r.1 r.2 hx] at hr
+    rw [← (Prod.mk.inj (Except.ok.inj hr)).2, hf]
+
+/-- Nested calls use the same state and world as the composed projection. -/
+theorem liftPackage_comp (p : Package σ τ) (q : Package τ υ) (x : HeapM υ α) :
+    liftPackage p (liftPackage q x) = liftPackage (p.comp q) x := by
+  funext h
+  cases hx : x.run (q.get (p.get h)) with
+  | error e =>
+    exact (liftPackage_error p _ h _ (liftPackage_error q x _ e hx)).trans
+      (liftPackage_error (p.comp q) x h e hx).symm
+  | ok r =>
+    exact (liftPackage_ok p _ h _ _ (liftPackage_ok q x _ r.1 r.2 hx)).trans
+      (liftPackage_ok (p.comp q) x h r.1 r.2 hx).symm
+
+/-- Use the callee's own specification with the caller's postcondition
+on the updated state. The error postcondition is shared. -/
+@[spec] theorem liftPackage_spec (p : Package σ τ) (x : HeapM τ α)
+    (post : α → σ → Prop) (eposts : GoError → Prop) :
+    Triple (liftPackage p x)
+      (fun h => wp x (fun a t => post a (p.put h t)) eposts (p.get h))
+      post eposts := by
+  constructor
+  intro h hp
+  simp only [StateT.wp_apply_eq] at *
+  refine WPMonad.bind_le_wp_bind (m := GoM) _ _ _ _ ?_
+  refine WP.wp_monotone_post (x := x.run (p.get h)) ?_ hp
+  intro ⟨a, t⟩ hq
+  exact WPMonad.pure_le_wp_pure (m := GoM) _ _ _ hq
+
+end Heap
+
 /-- Soundness for `HeapM`: if the triple is proved and the precondition is
 true, then the function returns a value from each heap, and the
 postcondition is true for it. A contract that does not read the heap has

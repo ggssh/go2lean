@@ -24,6 +24,7 @@ import Go2Lean.Quote
 import Go2Lean.Json
 import Go2Lean.StringsFunc
 import Go2Lean.Runes
+import Go2Lean.Utf16
 import Go2Lean.Binary
 import Go2Lean.Hex
 import Go2Lean.Errors

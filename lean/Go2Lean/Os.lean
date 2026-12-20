@@ -21,14 +21,19 @@ cannot equate: a second `os.Open` of a file can fail when the first did not,
 gives an error in Go. The environment, the flags and `os.Args` are not
 inputs: they have one value for the run (see below).
 
+The reader helpers without a `Result` suffix assume the reader returns
+normally. The `Result` variants cover opaque readers that can also panic
+or exit (#593). Both assume termination, a count within the supplied
+buffer and no observable mutations outside that buffer.
+
 | Go | Model |
 |---|---|
 | `os.Open(name)`, `os.Create(name)`, `os.OpenFile(name, flag, perm)` | `Std.osOpen`, `osCreate`, `osOpenFile` |
 | `f.Close()`, `f.Sync()` | `Std.fileClose`, `fileSync` |
 | `f.Write(p)` (Sys.lean), `f.WriteString(s)`, `io.WriteString(w, s)` | `Std.writerWrite`, `writerWriteString` |
-| `r.Read(p)` (an `*os.File` or an `io.Reader`; in-out for `p`) | `Std.readerRead` |
-| `io.ReadFull(r, p)` | `Std.readerReadFull` |
-| `io.ReadAll(r)`, `os.ReadFile(name)` | `Std.ioReadAll`, `osReadFile` |
+| `r.Read(p)` (an `*os.File` or an `io.Reader`; in-out for `p`) | `Std.readerRead`, `readerReadResult` |
+| `io.ReadFull(r, p)` | `Std.readerReadFull`, `readerReadFullResult` |
+| `io.ReadAll(r)`, `os.ReadFile(name)` | `Std.ioReadAll`, `ioReadAllResult`, `osReadFile` |
 | `os.WriteFile(name, data, perm)` | `Std.osWriteFile` |
 | `os.Stat(name)`, `fi.Name()`, `fi.Size()`, `fi.IsDir()` | `Std.osStat`, `fileInfoName`, `fileInfoSize`, `fileInfoIsDir` |
 | `os.Remove(name)`, `os.Mkdir(name, perm)`, `os.MkdirAll(name, perm)` | `Std.osRemove`, `osMkdir`, `osMkdirAll` |
@@ -329,6 +334,93 @@ theorem ioReadAll_run (w : World) (r : Reader) :
 
 @[spec] theorem ioReadAll_spec (r : Reader) : ⦃ fun _ => True ⦄ ioReadAll r ⦃ fun _ _ => True ⦄ := by
   vcgen [ioReadAll, World.fresh]
+
+/-- A reader can panic or exit instead of returning an ordinary error.
+The tick identifies the whole call, including any repeated reads. -/
+opaque readerAbort : Nat → Reader → Option GoError :=
+  fun _ _ => placeholder "readerAbort" fun _ => none
+
+/-- Inspect the same tick that the normal read consumes. The caller must
+only use this guard if a reader method will actually be invoked. -/
+private def checkReader (r : Reader) : GoIO Unit := do
+  match readerAbort (← get).tick r with
+  | some e => throw e
+  | none => pure ()
+
+private theorem checkReader_run {α : Type} (w : World) (r : Reader) (x : GoIO α) :
+    (do checkReader r; x : GoIO α).run w =
+      match readerAbort w.tick r with
+      | some e => .error e
+      | none => x.run w := by
+  change Except.bind ((match readerAbort w.tick r with
+    | some e => throw e
+    | none => pure () : GoIO Unit).run w) (fun a => x.run a.2) = _
+  cases readerAbort w.tick r <;> rfl
+
+/-- Go [Reader.Read](https://github.com/golang/go/blob/go1.24.11/src/io/io.go#L55-L88)
+on an opaque reader (#593). Even an empty slice is passed to Read.
+On return the reader may have used the whole buffer as scratch space. -/
+def readerReadResult (r : Reader) (p : Slice UInt8) : GoIO (Int64 × Option Err × Slice UInt8) := do
+  checkReader r
+  readerRead r p
+
+theorem readerReadResult_run (w : World) (r : Reader) (p : Slice UInt8) :
+    (readerReadResult r p).run w =
+      match readerAbort w.tick r with
+      | some e => .error e
+      | none => (readerRead r p).run w :=
+  checkReader_run w r (readerRead r p)
+
+@[spec] theorem readerReadResult_spec (r : Reader) (p : Slice UInt8) :
+    ⦃ fun _ => True ⦄ readerReadResult r p
+    ⦃ fun (n, _, p') _ => 0 ≤ n.toInt ∧ n.toInt ≤ p.data.size ∧ p'.data.size = p.data.size;
+      fun _ => True ⦄ := by
+  vcgen [readerReadResult, checkReader]
+
+/-- Go [io.ReadFull](https://github.com/golang/go/blob/go1.24.11/src/io/io.go#L321-L355)
+on an opaque reader. For an empty destination Go returns before calling
+Read, so neither a panic nor a fresh input is possible. -/
+def readerReadFullResult (r : Reader) (p : Slice UInt8) : GoIO (Int64 × Option Err × Slice UInt8) := do
+  if p.data.size = 0 then return (0, none, p)
+  checkReader r
+  readerReadFull r p
+
+theorem readerReadFullResult_run (w : World) (r : Reader) (p : Slice UInt8) :
+    (readerReadFullResult r p).run w =
+      if p.data.size = 0 then .ok ((0, none, p), w)
+      else
+        match readerAbort w.tick r with
+        | some e => .error e
+        | none => (readerReadFull r p).run w := by
+  unfold readerReadFullResult
+  split
+  · rfl
+  · exact checkReader_run w r (readerReadFull r p)
+
+@[spec] theorem readerReadFullResult_spec (r : Reader) (p : Slice UInt8) :
+    ⦃ fun _ => True ⦄ readerReadFullResult r p
+    ⦃ fun (n, err, p') _ => 0 ≤ n.toInt ∧ n.toInt ≤ p.data.size ∧ p'.data.size = p.data.size ∧
+        (err = none ↔ n.toInt = p.data.size) ∧
+        (Err.isSentinel err "io.EOF" = true → n.toInt = 0); fun _ => p.data.size ≠ 0 ⦄ := by
+  vcgen [readerReadFullResult, checkReader]
+  all_goals simp_all
+
+/-- Go [io.ReadAll](https://github.com/golang/go/blob/go1.24.11/src/io/io.go#L709-L726)
+on an opaque reader. Any Read in the loop may panic or exit. -/
+def ioReadAllResult (r : Reader) : GoIO (Slice UInt8 × Option Err) := do
+  checkReader r
+  ioReadAll r
+
+theorem ioReadAllResult_run (w : World) (r : Reader) :
+    (ioReadAllResult r).run w =
+      match readerAbort w.tick r with
+      | some e => .error e
+      | none => (ioReadAll r).run w :=
+  checkReader_run w r (ioReadAll r)
+
+@[spec] theorem ioReadAllResult_spec (r : Reader) :
+    ⦃ fun _ => True ⦄ ioReadAllResult r ⦃ fun _ _ => True; fun _ => True ⦄ := by
+  vcgen [ioReadAllResult, checkReader]
 
 /-- Go `os.ReadFile(name)`.
 [Go 1.24.11, os/file.go:799–806](https://github.com/golang/go/blob/go1.24.11/src/os/file.go#L799-L806) -/
