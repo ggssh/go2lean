@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/kitproj/go2lean/internal/translate"
@@ -47,7 +48,21 @@ roots = []
 // project uses: the tag of this release (such as v0.1.0), or main for a
 // build that is not a release.
 func libraryRev() string {
-	if v := buildVersion(); strings.HasPrefix(v, "v") {
+	return revOf(buildVersion())
+}
+
+// pseudoRE is a pseudo-version, such as v0.0.0-20261219225627-6454aa1574e9,
+// with the +dirty that go build adds to a tree with changes.
+var pseudoRE = regexp.MustCompile(`^v\d+\.\d+\.\d+-(?:[0-9A-Za-z.-]*\.)?\d{14}-([0-9a-f]{12})(?:\+dirty)?$`)
+
+// revOf gives the git revision of the library for a version: a release tag
+// is used as it is. A pseudo-version is not a tag (lake cannot fetch it),
+// so it gives the commit that it ends with.
+func revOf(v string) string {
+	if m := pseudoRE.FindStringSubmatch(v); m != nil {
+		return m[1]
+	}
+	if strings.HasPrefix(v, "v") {
 		return v
 	}
 	return "main"
@@ -107,9 +122,10 @@ func initProject(dir, modPath string, stdout io.Writer) error {
 		fmt.Fprintf(stdout, "%s: added .lake/\n", displayPath(ignore))
 	}
 	if _, err := os.Stat(filepath.Join(dir, "lean", "lakefile.toml")); err == nil {
-		fmt.Fprintf(stdout, "\n%s has a Lean project of an older go2lean. Move each proof file\n"+
-			"lean/<Root>/Proofs/<Pkg>.lean to <dir>/<pkg>_proofs.lean, change its imports and its\n"+
-			"namespace to the names in the <pkg>_gen.lean that go2lean gen writes, and remove lean/.\n\n",
+		fmt.Fprintf(stdout, "\n%s has a Lean project of an older go2lean. Before the first gen, run\n"+
+			"go2lean init -migrate: it moves each proof file to <dir>/<pkg>_proofs.lean and changes its\n"+
+			"imports and namespace. (gen makes a stub proof file for each package, and -migrate does not\n"+
+			"overwrite a file.)\n\n",
 			displayPath(filepath.Join(dir, "lean")))
 	}
 	fmt.Fprintln(stdout, "Next: add //lean: contracts to your Go functions, then go2lean check ./...")

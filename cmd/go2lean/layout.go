@@ -111,8 +111,9 @@ type project struct {
 func errOldLayout(dir string) error {
 	return fmt.Errorf("%s has a Lean project of an older go2lean, which kept all the Lean files in lean/.\n"+
 		"go2lean now puts the Lean files of each package next to its Go files, with one Lake project next to go.mod.\n"+
-		"Run go2lean init in %s, then move each proof file lean/<Root>/Proofs/<Pkg>.lean to <dir>/<pkg>_proofs.lean,\n"+
-		"change its imports and its namespace to the names in the new <pkg>_gen.lean, and remove lean/",
+		"Run go2lean init -migrate in %s: it makes the lakefile.toml, moves each proof file lean/<Root>/Proofs/<Pkg>.lean to\n"+
+		"<dir>/<pkg>_proofs.lean and changes its imports and its namespace (it overwrites and removes nothing).\n"+
+		"Then run go2lean gen ./... and go2lean check ./..., and remove lean/ (docs/tutorial.md, \"From an older go2lean\")",
 		filepath.Join(dir, "lean"), dir)
 }
 

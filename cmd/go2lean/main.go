@@ -21,7 +21,7 @@ import (
 const usage = `go2lean translates Go into Lean 4 for verification.
 
 Usage:
-  go2lean init [flags]           make a Lake project that uses the Go2Lean library
+  go2lean init [-migrate]        make a Lake project that uses the Go2Lean library
   go2lean gen [flags] dir...     translate the Go package in each dir
   go2lean check [flags] dir...   gen, then build the Lean project and check the proofs
   go2lean lock [flags] dir...    write contracts.lock, the contracts that check holds the code to
@@ -46,7 +46,10 @@ CODEOWNERS rule (docs/agents.md). check -no-lock turns the comparison off.
 Without a lock file, check says how to make one.
 
 init makes the Lake project of the Go module, next to go.mod: lakefile.toml
-and lean-toolchain. For a package "abs" in the directory abs, gen writes:
+and lean-toolchain. With -migrate, it also moves the proof files of the layout of
+go2lean v0.4.0 and earlier (lean/<Root>/Proofs/<Pkg>.lean) next to the Go files and
+changes their imports and namespaces; it does not overwrite a file or remove lean/.
+Run it before the first gen. For a package "abs" in the directory abs, gen writes:
   abs/abs_gen.lean      the model and the contracts (overwritten each time)
   abs/abs_proofs.lean   the proofs (made one time; new functions get a stub)
 and adds their Lean modules to the roots of lakefile.toml. check builds the
@@ -145,12 +148,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	case "init":
 		fs := flags(stderr)
+		migrate := fs.Bool("migrate", false, "init: move the proofs of the old layout (lean/<Root>/Proofs/<Pkg>.lean, go2lean v0.4.0 and earlier) to <dir>/<pkg>_proofs.lean; nothing is overwritten or removed")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
 		}
 		dir, modPath, err := moduleRoot(".")
 		if err == nil {
 			err = initProject(dir, modPath, stdout)
+		}
+		if err == nil && *migrate {
+			err = migrateProofs(dir, stdout)
 		}
 		if err != nil {
 			fmt.Fprintln(stderr, "go2lean init:", err)

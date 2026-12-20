@@ -84,7 +84,7 @@ func TestOldLayout(t *testing.T) {
 	if code := run([]string{"gen", "./p"}, &out, &errOut); code != 1 {
 		t.Fatalf("gen = %d, want 1", code)
 	}
-	for _, want := range []string{"an older go2lean", "go2lean init", "<dir>/<pkg>_proofs.lean"} {
+	for _, want := range []string{"an older go2lean", "go2lean init", "<dir>/<pkg>_proofs.lean", "init -migrate"} {
 		if !strings.Contains(errOut.String(), want) {
 			t.Errorf("the error has no %q:\n%s", want, errOut.String())
 		}

@@ -348,7 +348,17 @@ A proof file can import the proof files (and their lemmas) of the packages that 
 
 ## From an older go2lean
 
-An older go2lean kept all the Lean files in `lean/`. Now `gen` stops with an error in a module that has `lean/lakefile.toml` and no `lakefile.toml` next to `go.mod`. Run `go2lean init`, then for each package move the proof file `lean/Verify/Proofs/<Pkg>.lean` to `<dir>/<pkg>_proofs.lean`, change its imports and its namespace to the names in the new `<pkg>_gen.lean` (`git mv` keeps the history), run `go2lean check ./...`, and remove `lean/`.
+An older go2lean (v0.4.0 and earlier) kept all the Lean files in `lean/`: `lean/<Root>/Gen/<Pkg>.lean` (the model, such as `lean/Verify/Gen/Abs.lean`) and `lean/<Root>/Proofs/<Pkg>.lean` (your proofs), in the namespace `<Root>.<Pkg>`. Now `gen` stops with an error in a module that has `lean/lakefile.toml` and no `lakefile.toml` next to `go.mod`. To move your proofs:
+
+1. **Before the first `gen`**, run `go2lean init -migrate` at the root of the module (next to `go.mod`). It makes `lakefile.toml` and `lean-toolchain`, and for each old proof file it writes `<dir>/<pkg>_proofs.lean` next to the Go files of the package, with its imports (`Verify.Gen.Abs` is now `<dir>.<pkg>_gen`, `Verify.Proofs.Util` is `<dir>.<util>_proofs`) and its namespace (`Verify.Abs` is now the namespace in the new `<pkg>_gen.lean`, such as `examples.abs`) changed. It matches `Abs` to the package by its name (`abs`), or by its directory path (`examples/abs` is `ExamplesAbs`).
+2. It overwrites nothing and removes nothing. A proof file that is there already is not changed: `gen` writes a stub proof file for each package, so run `init -migrate` before `gen`; if `gen` ran first, delete the stub files (check them with `git diff`; a stub has `sorry` in each proof) and run `init -migrate` again. It is safe to run again. A file with an ambiguous name (two packages are named `abs`), a name that no package has, or one in a subdirectory of `Proofs/`, is listed as not migrated, and you move it by hand.
+3. Run `go2lean gen ./...`. It keeps your proofs and adds a stub for each function that has none.
+4. Run `go2lean check ./...`. Names that the new translation spells differently (a lemma that was about an old name of a definition) are fixed by hand, as in any proof that stops building.
+5. When `check` passes, `git rm -r lean`.
+
+## A go2lean that is not a release
+
+`go2lean init` writes the version of go2lean as the `rev` of the Go2Lean library in `lakefile.toml`: a tag such as `v0.13.0` for a release, `main` for a build with no version. For a build of an untagged commit (`go install ...@<commit>`, or `go build` in a clone), the Go version is a pseudo-version such as `v0.0.0-20261219225627-6454aa1574e9`, which is not a tag and which `lake` cannot fetch, so `init` writes the commit, `6454aa1574e9`, instead.
 
 ## Next
 
