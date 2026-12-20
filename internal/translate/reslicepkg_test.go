@@ -20,3 +20,15 @@ func TestResliceAcrossPackages(t *testing.T) {
 	}
 	golden.Check(t, dir, gen, err)
 }
+
+// TestBufferCapacityAcrossPackages translates testdata/bufcappkg/app, which
+// calls UnreadByte on a buffer that package lib grows (issue #482).
+func TestBufferCapacityAcrossPackages(t *testing.T) {
+	dir := filepath.Join("testdata", "bufcappkg", "app")
+	var gen string
+	res, err := Dir(dir, Options{})
+	if err == nil {
+		gen = res.Gen
+	}
+	golden.Check(t, dir, gen, err)
+}
