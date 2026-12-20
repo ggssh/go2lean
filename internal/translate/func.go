@@ -40,6 +40,10 @@ type funcCtx struct {
 	// a target of a multiple assignment, which Go evaluates before any
 	// assignment happens (hoistTargets).
 	pre map[ast.Expr]string
+	// bytesOK and scanInit are the calls of Scanner.Bytes that are used at
+	// once, and the calls of NewScanner that a local variable holds (scanner.go).
+	bytesOK  map[*ast.CallExpr]bool
+	scanInit map[*ast.CallExpr]bool
 	// havocked has each acquire on an atomic whose struct the statement made
 	// new before it (hoistAcquire).
 	havocked map[*ast.CallExpr]bool
@@ -654,6 +658,9 @@ func (f *funcCtx) findMutable() {
 			if place, _ := f.t.acquireHavoc(s); place != nil {
 				mark(place) // a Lock or an atomic acquire makes the struct new (issues #147, #152)
 			}
+			if name, sel, ok := f.t.scannerMethod(s); ok && name == "Scan" {
+				mark(sel.X) // sc.Scan() gives the new Scanner
+			}
 			if f.t.isRegexpLongest(s) {
 				mark(ast.Unparen(s.Fun).(*ast.SelectorExpr).X) // re.Longest() gives the new re
 			}
@@ -754,6 +761,13 @@ func (f *funcCtx) stmt(s ast.Stmt, ind int) {
 			}
 		}
 		if f.longestStmt(call, ind) {
+			return
+		}
+		if t.scanCallIn(call) != nil {
+			f.hoistScan(call, ind)
+			if _, ok := f.hoisted[t.scanCallIn(call)]; !ok {
+				f.scannerCall(call)
+			}
 			return
 		}
 		if n := len(f.t.inoutArgs(call)); n > 0 {
@@ -885,6 +899,7 @@ func (f *funcCtx) assignStmt(s *ast.AssignStmt, ind int) {
 	}
 	if len(s.Rhs) == 1 {
 		f.hoistAs(s.Rhs[0], ind)
+		f.hoistScan(s.Rhs[0], ind)
 		if call, ok := ast.Unparen(s.Rhs[0]).(*ast.CallExpr); ok && len(t.inoutArgs(call)) > 0 {
 			f.callWithWriteBack(call, s, ind)
 			return
@@ -1854,6 +1869,7 @@ func (f *funcCtx) returnStmt(s *ast.ReturnStmt, ind int) {
 	f.hoistAcquire(ind, nil, s.Results...)
 	if len(s.Results) == 1 {
 		f.hoistAs(s.Results[0], ind)
+		f.hoistScan(s.Results[0], ind)
 	}
 	// return g(p, …) where g writes p: the call and its write-back first,
 	// then the return of its results.
@@ -1957,6 +1973,7 @@ func (f *funcCtx) ifStmt(s *ast.IfStmt, ind int) {
 	}
 	f.hoistAcquire(ind, nil, s.Cond)
 	f.hoistAs(s.Cond, ind)
+	f.hoistScan(s.Cond, ind)
 	f.line(ind, "if "+f.cond(s.Cond)+" then")
 	f.block(s.Body.List, ind+1)
 	switch e := s.Else.(type) {
@@ -1976,6 +1993,12 @@ func (f *funcCtx) cond(e ast.Expr) string {
 }
 
 func (f *funcCtx) forStmt(s *ast.ForStmt, ind int) {
+	if s.Cond != nil {
+		if c := f.t.scanCallIn(s.Cond); c != nil && ast.Unparen(s.Cond) == ast.Expr(c) {
+			f.scanLoop(s, c, ind)
+			return
+		}
+	}
 	if s.Init != nil {
 		f.stmt(s.Init, ind)
 	}

@@ -267,6 +267,9 @@ func (t *translator) zero(ty types.Type, at ast.Node) string {
 	if _, isStruct := ty.Underlying().(*types.Struct); isStruct && !isBytesReader(ty) && holdsBytesReader(ty) {
 		return t.unsupported(at, "the zero value of "+types.TypeString(ty, t.qualifier)+" (it has a bytes.Reader value inside, whose zero value words its errors as bytes.Reader and the model of a struct does not keep that: use a *bytes.Reader from bytes.NewReader)")
 	}
+	if path, name, ptr := sysNamed(ty); path == "bufio" && name == "Scanner" && !ptr {
+		return t.unsupported(at, "the zero value of bufio.Scanner (it has no reader, and Scan panics: use bufio.NewScanner)")
+	}
 	if z, ok := syncZero(ty); ok {
 		if isSyncMap(ty) {
 			t.usesAny = true

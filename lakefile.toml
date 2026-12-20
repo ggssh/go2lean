@@ -94,14 +94,16 @@ roots = [
   "examples.regexps.regexps_proofs",
   "examples.replacer.replacer_gen",
   "examples.replacer.replacer_proofs",
+  "examples.replog.replog_gen",
+  "examples.replog.replog_proofs",
   "examples.ring.ring_gen",
   "examples.ring.ring_proofs",
+  "examples.scanners.scanners_gen",
+  "examples.scanners.scanners_proofs",
   "examples.semantics.semantics_gen",
   "examples.semantics.semantics_proofs",
   "examples.shapes.shapes_gen",
   "examples.shapes.shapes_proofs",
-  "examples.replog.replog_gen",
-  "examples.replog.replog_proofs",
   "examples.shared.shared_gen",
   "examples.shared.shared_proofs",
   "examples.sort.sort_gen",
@@ -140,10 +142,7 @@ roots = [
   "examples.variadic.variadic_proofs",
   "examples.wordcount.wordcount_gen",
   "examples.wordcount.wordcount_proofs",
-  # The spike of a heap for marked types (issue #89): the model that go2lean
-  # makes (#90), and the proofs of its contracts by hand. Not named _gen and
-  # _proofs, so that the axiom check of generated files does not take them.
+  "spike.heap.heap_diff",
   "spike.heap.heap_translated",
   "spike.heap.heap_verify",
-  "spike.heap.heap_diff",
 ]

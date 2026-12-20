@@ -14,12 +14,8 @@ input.go:36:2: bytes.Buffer.ReadFrom has no model in go2lean dev
 input.go:40:9: bytes.Buffer.Cap has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=bytes.Buffer.Cap, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+bytes.Buffer.Cap
-input.go:43:1: type bufio.Scanner has no model in go2lean dev
-    Until it has one, use the type only in functions with //lean:trusted, whose parameters and results have types that go2lean translates.
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=bufio.Scanner, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+bufio.Scanner
-input.go:44:9: bufio.NewScanner has no model in go2lean dev
-    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=bufio.NewScanner, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+bufio.NewScanner
+input.go:44:9: unsupported: bufio.NewScanner of a reader other than a new strings.NewReader(s) or bytes.NewReader(b) (the model knows the bytes of those only: no file, no os.Stdin, no reader that has a name or that a program supplies)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:49:21: unsupported: f(g()) with a multi-value g
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:55:20: unsupported: nil as an io.Reader (the model has no nil io.Reader)

@@ -746,6 +746,9 @@ func (f *funcCtx) call(c *ast.CallExpr) val {
 	if s, ok := f.errorsCall(c); ok {
 		return val{s: s}
 	}
+	if s, ok := f.scannerCall(c); ok {
+		return val{s: s}
+	}
 	if s, ok := f.fmtCall(c); ok {
 		return val{s: s}
 	}

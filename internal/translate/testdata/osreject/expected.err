@@ -18,9 +18,8 @@ input.go:38:39: unsupported: comparison of an *os.File (the model has no nil *os
 input.go:45:41: os.Rename has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=os.Rename, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+os.Rename
-input.go:49:10: os.IsNotExist has no model in go2lean dev
-    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=os.IsNotExist, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+os.IsNotExist
+input.go:49:10: unsupported: os.IsNotExist of an error that is not nil, a sentinel, the result of errors.New, fmt.Errorf or errors.Join, or a local variable that holds one and never changes: the error of a file or of another function can be a *fs.PathError or a syscall.Errno, which the model does not represent (use errors.Is(err, fs.ErrNotExist) for the sentinel)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:54:2: os.File.Fd has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=os.File.Fd, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+os.File.Fd

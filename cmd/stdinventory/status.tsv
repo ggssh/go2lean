@@ -1,15 +1,15 @@
 # Go declaration	registration	fidelity	Lean file:symbol	scope or evidence
-bufio.ErrTooLong	not yet	unreviewed	Scanner.lean:errTooLong	Library helper only, dispatch pending (#546)
-bufio.NewScanner	not yet	unreviewed	Scanner.lean:bufioNewScanner	Library helper only, dispatch pending (#546)
+bufio.ErrTooLong	modelled	exact	Scanner.lean:errTooLong	Sentinel identity and message; errors.Is and == work as for any sentinel
+bufio.NewScanner	modelled	assumption	Scanner.lean:bufioNewScanner	Only of a new strings.NewReader or bytes.NewReader (of a new slice) held by one local variable; the model reads the whole input at construction
 bufio.ScanBytes	modelled	assumption	Bufio.lean:bufioScanBytes	Requires data or EOF because the slice model drops spare capacity
 bufio.ScanLines	modelled	exact	Bufio.lean:bufioScanLines	LF and final-line splitting with one trailing CR removed
 bufio.ScanRunes	modelled	exact	Bufio.lean:bufioScanRunes	UTF-8 split with incomplete input deferred until EOF
 bufio.ScanWords	modelled	exact	Bufio.lean:bufioScanWords	Unicode whitespace boundaries and incomplete final words
-bufio.Scanner	not yet	unreviewed	Scanner.lean:Scanner	Library helper only, dispatch pending (#546)
-bufio.Scanner.Bytes	not yet	unreviewed	Scanner.lean:scannerBytes	Library helper only, dispatch pending (#546)
-bufio.Scanner.Err	not yet	unreviewed	Scanner.lean:scannerErr	Library helper only, dispatch pending (#546)
-bufio.Scanner.Scan	not yet	unreviewed	Scanner.lean:scannerScan	Library helper only, dispatch pending (#546)
-bufio.Scanner.Text	not yet	unreviewed	Scanner.lean:scannerText	Library helper only, dispatch pending (#546)
+bufio.Scanner	modelled	assumption	Scanner.lean:Scanner	Default ScanLines over known bytes; one local variable that is the only name of the pointer; no zero value, Buffer or Split
+bufio.Scanner.Bytes	modelled	assumption	Scanner.lean:scannerBytes	Only as string(sc.Bytes()), len, range or append(x, sc.Bytes()...); the next Scan can overwrite the bytes in Go
+bufio.Scanner.Err	modelled	exact	Scanner.lean:scannerErr	EOF hidden and ErrTooLong persists, for the Scanners that the translator accepts
+bufio.Scanner.Scan	modelled	exact	Scanner.lean:scannerScan	Only as the condition of a for or an if, a statement, the value of an assignment or a return; a Scanner variable that is the only name of its pointer
+bufio.Scanner.Text	modelled	exact	Scanner.lean:scannerText	A new string of the token, for the Scanners that the translator accepts
 bytes.Buffer	modelled	assumption	State.lean:Buffer	Owned unread bytes and read history, no observable capacity or aliasing
 bytes.Buffer.Bytes	modelled	assumption	State.lean:bufferBytes	Copies the unread view, requires unobservable aliasing
 bytes.Buffer.Grow	havoc	havoc	State.lean:bufferGrow	Opaque movement decision affects later UnreadByte
@@ -389,7 +389,7 @@ os.Getenv	havoc	havoc	Sys.lean:osGetenv	External input or effect
 os.Getgid	havoc	havoc	Os.lean:osGetgid	External input or effect
 os.Getuid	havoc	havoc	Os.lean:osGetuid	External input or effect
 os.Getwd	havoc	havoc	Os.lean:osGetwd	External input or effect
-os.IsNotExist	not yet	unreviewed	NotExist.lean:osIsNotExist	Library helper only, dispatch pending (#546)
+os.IsNotExist	modelled	assumption	NotExist.lean:osIsNotExist	Only of nil, a sentinel, errors.New, fmt.Errorf, errors.Join or a local variable that holds one and never changes; no file errors and no syscall.Errno until errors.Is has Errno.Is
 os.LookupEnv	havoc	havoc	Os.lean:osLookupEnv	External input or effect
 os.Mkdir	havoc	havoc	Os.lean:osMkdir	External input or effect
 os.MkdirAll	havoc	havoc	Os.lean:osMkdirAll	External input or effect

@@ -1,0 +1,47 @@
+input.go:12:8: unsupported: bufio.NewScanner of a reader other than a new strings.NewReader(s) or bytes.NewReader(b) (the model knows the bytes of those only: no file, no os.Stdin, no reader that has a name or that a program supplies)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:14:6: unsupported: a bufio.Scanner method on a Scanner that is given a pointer that is not new (another name of the pointer)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:21:8: unsupported: bufio.NewScanner of a reader other than a new strings.NewReader(s) or bytes.NewReader(b) (the model knows the bytes of those only: no file, no os.Stdin, no reader that has a name or that a program supplies)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:23:6: unsupported: a bufio.Scanner method on a Scanner that is given a pointer that is not new (another name of the pointer)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:31:8: unsupported: bufio.NewScanner of a reader other than a new strings.NewReader(s) or bytes.NewReader(b) (the model knows the bytes of those only: no file, no os.Stdin, no reader that has a name or that a program supplies)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:33:6: unsupported: a bufio.Scanner method on a Scanner that is given a pointer that is not new (another name of the pointer)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:40:8: unsupported: bufio.NewScanner of a bytes.NewReader of a slice that has another name (the Scanner reads the slice when it scans, and the model reads it now: use a new slice, such as []byte(s), a literal or make)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:42:6: unsupported: a bufio.Scanner method on a Scanner that is given a pointer that is not new (another name of the pointer)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:50:6: unsupported: a bufio.Scanner method on a Scanner that is a parameter or a result (the caller has the same pointer, and the model changes only this value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:71:2: unsupported: a bufio.Scanner method on a Scanner that is given a pointer that is not new (another name of the pointer)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:72:9: unsupported: a bufio.Scanner method on a Scanner that is copied to another variable (it would share the pointer)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:77:2: bufio.Scanner.Split has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/45
+input.go:79:6: unsupported: a bufio.Scanner method on a Scanner whose method value, field or method is not one that the model has (a copy of the pointer)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:87:2: bufio.Scanner.Buffer has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=bufio.Scanner.Buffer, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+bufio.Scanner.Buffer
+input.go:95:10: unsupported: Bytes other than as string(sc.Bytes()), len(sc.Bytes()), range sc.Bytes() or append(x, sc.Bytes()...) (the next Scan can overwrite the bytes that Go returns, and a write through them changes the token; the model has a copy)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:103:2: unsupported: assignment to this expression
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:110:2: a for loop needs a //lean:decreases comment, so that the proof shows that it terminates
+input.go:110:6: unsupported: Scan other than as the condition of an if or a for, a statement, the value of an assignment or a returned value (it changes the Scanner, and the model does that before the statement)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:117:6: unsupported: the zero value of bufio.Scanner (it has no reader, and Scan panics: use bufio.NewScanner)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:123:28: unsupported: a Scanner method in a function literal (the literal has the same pointer as the function around it)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:125:2: a for loop needs a //lean:decreases comment, so that the proof shows that it terminates
+input.go:133:32: unsupported: a bufio.Scanner method on a Scanner that is not a local variable (another name of the pointer, such as a field or an element, would see the change that the model gives only to this one)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:136:2: bufio.NewScanner has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=bufio.NewScanner, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+bufio.NewScanner

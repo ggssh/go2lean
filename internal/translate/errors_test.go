@@ -1,6 +1,7 @@
 package translate
 
 import (
+	"bufio"
 	"encoding/hex"
 	"io"
 	"io/fs"
@@ -33,6 +34,7 @@ var goSentinels = map[string]error{
 	"os.ErrNotExist":         os.ErrNotExist,
 	"os.ErrClosed":           os.ErrClosed,
 	"encoding/hex.ErrLength": hex.ErrLength,
+	"bufio.ErrTooLong":       bufio.ErrTooLong,
 }
 
 // TestStdSentinels checks the sentinels of the standard library against Go
@@ -41,7 +43,7 @@ var goSentinels = map[string]error{
 // definition with the identity and the text.
 func TestStdSentinels(t *testing.T) {
 	var lean strings.Builder
-	for _, f := range []string{"Errors.lean", "Strings.lean", "Hex.lean"} {
+	for _, f := range []string{"Errors.lean", "Strings.lean", "Hex.lean", "Scanner.lean"} {
 		b, err := os.ReadFile(filepath.Join("..", "..", "lean", "Go2Lean", f))
 		if err != nil {
 			t.Fatal(err)

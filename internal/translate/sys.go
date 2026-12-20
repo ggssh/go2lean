@@ -85,6 +85,10 @@ func sysType(ty types.Type) (string, bool) {
 		if !ptr {
 			return "Go2Lean.Regexp", true
 		}
+	case "bufio.Scanner":
+		if !ptr {
+			return "Go2Lean.Scanner", true
+		}
 	case "net/url.URL":
 		if !ptr {
 			return "Go2Lean.URL", true

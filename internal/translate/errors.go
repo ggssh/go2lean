@@ -37,6 +37,7 @@ var stdSentinels = map[string]stdSentinel{
 	"io.ErrShortBuffer":      {"Io.errShortBuffer", "io.ErrShortBuffer"},
 	"io.ErrNoProgress":       {"Io.errNoProgress", "io.ErrNoProgress"},
 	"io.ErrClosedPipe":       {"Io.errClosedPipe", "io.ErrClosedPipe"},
+	"bufio.ErrTooLong":       {"Bufio.errTooLong", "bufio.ErrTooLong"},
 	"io/fs.ErrInvalid":       {"Fs.errInvalid", "io/fs.ErrInvalid"},
 	"io/fs.ErrPermission":    {"Fs.errPermission", "io/fs.ErrPermission"},
 	"io/fs.ErrExist":         {"Fs.errExist", "io/fs.ErrExist"},

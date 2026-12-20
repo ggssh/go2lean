@@ -3,7 +3,6 @@ package translate
 import (
 	"go/ast"
 	"go/constant"
-	"go/token"
 	"go/types"
 	"regexp/syntax"
 	"strings"
@@ -110,119 +109,13 @@ func (t *translator) isCompileCall(e ast.Expr) bool {
 // a value, or "" if it can (issue #545). Go's Longest sets a flag on the
 // *Regexp that the pointer points to, so each other name of that pointer sees
 // it. The model has a regexp as a value that Longest returns changed, which
-// is the same only if the variable is the one name of its regexp: a local
-// variable of the function (not a parameter, a result, a package variable, a
-// field or an element), that holds a regexp.Compile or MustCompile result
-// (or nil), and whose each use is a method call, a comparison with nil or
-// such an assignment. A copy, an argument, a closure, a method value, a
-// return or an address would make a second name.
+// is the same only if the variable is the one name of its regexp.
 func (t *translator) longestReceiverError(body *ast.BlockStmt, e ast.Expr) string {
-	id, ok := ast.Unparen(e).(*ast.Ident)
-	if !ok {
-		return "Longest on a regexp that is not a local variable (another name of the pointer, such as a field or an element, would see the change that the model gives only to this one)"
-	}
-	obj, ok := t.info.Uses[id].(*types.Var)
-	if !ok || obj.IsField() || obj.Parent() == nil || obj.Parent() == t.pkg.Scope() {
-		return "Longest on a package-level regexp (other functions have the same pointer, and the model changes only this value)"
-	}
-	if body == nil || obj.Pos() < body.Pos() || obj.Pos() >= body.End() {
-		return "Longest on a parameter or a result (the caller has the same pointer, and the model changes only this value)"
-	}
-	reason := ""
-	bad := func(why string) {
-		if reason == "" {
-			reason = why
-		}
-	}
-	var walk func(n ast.Node, parents []ast.Node, inLit bool)
-	walk = func(n ast.Node, parents []ast.Node, inLit bool) {
-		ast.Inspect(n, func(x ast.Node) bool {
-			if x == nil {
-				return true
-			}
-			if lit, ok := x.(*ast.FuncLit); ok && x != n {
-				walk(lit.Body, nil, true)
-				return false
-			}
-			xid, ok := x.(*ast.Ident)
-			if !ok {
-				return true
-			}
-			if t.info.Uses[xid] != obj && t.info.Defs[xid] != obj {
-				return true
-			}
-			if inLit {
-				bad("Longest on a regexp that a function literal uses (the literal has the same pointer)")
-				return true
-			}
-			return true
-		})
-	}
-	walk(body, nil, false)
-	if reason != "" {
-		return reason
-	}
-	// The uses by parent.
-	var visit func(n ast.Node, stack []ast.Node)
-	visit = func(n ast.Node, stack []ast.Node) {
-		ast.Inspect(n, func(x ast.Node) bool {
-			if x == nil {
-				stack = stack[:len(stack)-1]
-				return true
-			}
-			defer func() { stack = append(stack, x) }()
-			xid, ok := x.(*ast.Ident)
-			if !ok || (t.info.Uses[xid] != obj && t.info.Defs[xid] != obj) {
-				return true
-			}
-			if len(stack) == 0 {
-				bad("Longest on a regexp whose use is not understood")
-				return true
-			}
-			p := stack[len(stack)-1]
-			switch p := p.(type) {
-			case *ast.SelectorExpr:
-				if p.X == x && len(stack) >= 2 {
-					if c, ok := stack[len(stack)-2].(*ast.CallExpr); ok && ast.Unparen(c.Fun) == p {
-						return true // re.M(...)
-					}
-				}
-				bad("Longest on a regexp that has a method value or a field use (a copy of the pointer)")
-			case *ast.BinaryExpr:
-				if (p.Op == token.EQL || p.Op == token.NEQ) && (isNil(t.info, p.X) || isNil(t.info, p.Y)) {
-					return true
-				}
-				bad("Longest on a regexp that is compared with another pointer")
-			case *ast.AssignStmt:
-				for _, l := range p.Lhs {
-					if l == x {
-						if len(p.Rhs) == 1 && t.isCompileCall(p.Rhs[0]) && (p.Tok == token.DEFINE || p.Tok == token.ASSIGN) {
-							return true
-						}
-						bad("Longest on a regexp that is assigned a pointer that is not the result of regexp.Compile or regexp.MustCompile (another name of the pointer)")
-						return true
-					}
-				}
-				bad("Longest on a regexp that is copied to another variable (it would share the pointer)")
-			case *ast.ValueSpec:
-				for i, nm := range p.Names {
-					if nm == x {
-						if len(p.Values) == 0 || (len(p.Values) == 1 && t.isCompileCall(p.Values[0])) || (len(p.Values) == len(p.Names) && t.isCompileCall(p.Values[i])) {
-							return true
-						}
-						bad("Longest on a regexp that is declared with a pointer that is not the result of regexp.Compile or regexp.MustCompile (another name of the pointer)")
-						return true
-					}
-				}
-				bad("Longest on a regexp that is copied to another variable (it would share the pointer)")
-			default:
-				bad("Longest on a regexp that is copied, passed, returned or has its address taken (another name of the pointer would not see the change that the model gives only to this one)")
-			}
-			return true
-		})
-	}
-	visit(body, nil)
-	return reason
+	return t.soleNameError(body, e, soleName{
+		what:   "Longest on a regexp",
+		method: func(string) bool { return true },
+		init:   t.isCompileCall,
+	})
 }
 
 // longestStmt translates the statement re.Longest(): the model returns the
