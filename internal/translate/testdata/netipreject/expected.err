@@ -1,0 +1,40 @@
+input.go:5:28: unsupported: a composite literal of net.IP (it would make an empty value that is not nil, or share a slice that the program can write)
+    The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
+input.go:7:37: unsupported: a conversion from []byte to net.IP (a conversion shares the slice, and the model has copies)
+    The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
+input.go:11:9: unsupported: a result of type net.IP for the type []byte (the two share the slice)
+    The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
+input.go:16:2: unsupported: a write to an element or a field of a net.IP, net.IPMask or net.IPNet
+    The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
+input.go:22:16: unsupported: a slice expression of a net.IP or net.IPMask (it shares the array)
+    The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
+input.go:25:37: unsupported: comparison of a net.IP with nil of a value that can be an empty IP that is not nil (net.IP{} and a nil IP differ in Go, and the model has one empty value)
+    Compare the result of net.ParseIP or To4 with nil, or test len(ip) == 0 (issue #608)
+input.go:30:7: unsupported: a composite literal of net.IP (it would make an empty value that is not nil, or share a slice that the program can write)
+    The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
+input.go:31:9: unsupported: comparison of a net.IP with nil of a value that can be an empty IP that is not nil (net.IP{} and a nil IP differ in Go, and the model has one empty value)
+    Compare the result of net.ParseIP or To4 with nil, or test len(ip) == 0 (issue #608)
+input.go:34:12: unsupported: a pointer to a net.IP or net.IPMask
+    The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
+input.go:34:23: unsupported: a write to an element or a field of a net.IP, net.IPMask or net.IPNet
+    The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
+input.go:34:24: unsupported: a pointer to a net.IP or net.IPMask
+    The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
+input.go:38:2: unsupported: a write to an element or a field of a net.IP, net.IPMask or net.IPNet
+    The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
+input.go:41:31: unsupported: make of net.IPMask
+    The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
+input.go:45:2: unsupported: copy into a net.IP or net.IPMask (a write to a slice that the result of To4 can share)
+    The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
+input.go:45:2: unsupported: this call of a function value (go2lean translates a call of a variable, of a function literal and of the result of a call)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:48:33: unsupported: the address of a net.IP, net.IPMask or net.IPNet
+    The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
+input.go:48:34: unsupported: a composite literal of net.IPNet (it would make an empty value that is not nil, or share a slice that the program can write)
+    The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
+input.go:50:21: unsupported: a pointer to a net.IP or net.IPMask
+    The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
+input.go:50:60: unsupported: the address of a net.IP, net.IPMask or net.IPNet
+    The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)
+input.go:50:60: unsupported: a pointer to a net.IP or net.IPMask
+    The model has a net.IP, a net.IPMask and a net.IPNet as bytes, and only reads them: make them with net.ParseIP, net.IPv4Mask or net.ParseCIDR, and read them (issue #608)

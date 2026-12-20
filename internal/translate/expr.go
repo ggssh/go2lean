@@ -429,6 +429,21 @@ func (f *funcCtx) binary(e *ast.BinaryExpr) val {
 			}
 			switch other.Underlying().(type) {
 			case *types.Slice:
+				if isNetBytes(other) && (e.Op == token.EQL || e.Op == token.NEQ) {
+					// An empty net.IP is nil where the program cannot make another (netip.go).
+					x := e.X
+					if isNil(t.info, e.X) {
+						x = e.Y
+					}
+					if f.netNilOK(x) {
+						op := " == 0)"
+						if e.Op == token.NEQ {
+							op = " != 0)"
+						}
+						return val{s: "(" + atom(f.value(x)) + ".size" + op}
+					}
+					return val{s: t.unsupportedFix(e, "comparison of a net.IP or net.IPMask with nil other than of the result of net.ParseIP or To4, or of a local variable that has only such values", "comparison of a net.IP with nil of a value that can be an empty IP that is not nil (net.IP{} and a nil IP differ in Go, and the model has one empty value)", "Compare the result of net.ParseIP or To4 with nil, or test len(ip) == 0 (issue #608)")}
+				}
 				return val{s: t.unsupportedIn(e, "comparison of a slice with nil (the model has no nil slice that is different from an empty slice)", issueLanguage)}
 			}
 		}

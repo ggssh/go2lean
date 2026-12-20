@@ -161,6 +161,15 @@ func sysType(ty types.Type) (string, bool) {
 		if !ptr {
 			return "Go2Lean.NetInterface", true
 		}
+	case "net.IP", "net.IPMask":
+		// The bytes only (netip.go).
+		if !ptr {
+			return "(Slice UInt8)", true
+		}
+	case "net.IPNet":
+		if !ptr {
+			return "Go2Lean.IPNet", true
+		}
 	}
 	return "", false
 }
@@ -374,6 +383,16 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 		case "os.WriteFile":
 			f.constArgs(c, 2)
 			return "Std.osWriteFile " + atom(f.valueAs(c.Args[0], types.Typ[types.String])) + " " + atom(f.valueAs(c.Args[1], sig.Params().At(1).Type())), sysValue, true
+		case "net.ParseIP":
+			return "Std.netParseIP " + atom(f.valueAs(c.Args[0], types.Typ[types.String])), sysValue, true
+		case "net.ParseCIDR":
+			return "Std.netParseCIDR " + atom(f.valueAs(c.Args[0], types.Typ[types.String])), sysValue, true
+		case "net.IPv4Mask":
+			s := "Std.netIPv4Mask"
+			for _, a := range c.Args {
+				s += " " + atom(f.valueAs(a, types.Typ[types.Uint8]))
+			}
+			return s, sysValue, true
 		case "net.Interfaces":
 			// An input (issue #439): each call has a new tick (Std.netInterfaces).
 			return "Std.netInterfaces", sysValue, true
@@ -496,6 +515,25 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 			return "Std.flagSetArg " + atom(x) + " " + atom(f.valueAs(c.Args[0], types.Typ[types.Int])), sysValue, true
 		}
 		return "Std.flagSet" + name + " " + atom(f.valueRecv(sel)), sysValue, true
+	case "net.IP.String", "net.IP.To4", "net.IPMask.String":
+		if s := t.info.Selections[sel]; s != nil && len(s.Index()) > 1 {
+			return t.unsupported(c, "a promoted "+name+" method"), sysValue, true
+		}
+		fn := name
+		if rname == "IPMask" {
+			fn = "MaskString"
+		}
+		return "Std.netIP" + fn + " " + atom(f.value(sel.X)), sysValue, true
+	case "net.IPNet.String":
+		if s := t.info.Selections[sel]; s != nil && len(s.Index()) > 1 {
+			return t.unsupported(c, "a promoted "+name+" method"), sysValue, true
+		}
+		// A nil *IPNet has the text <nil>. Go takes the address of a value.
+		recv := f.value(sel.X)
+		if !t.isPointer(sel.X) {
+			recv = "some " + atom(recv)
+		}
+		return "Std.netIPNetString " + atom(recv), sysValue, true
 	case "io.Writer.Write", "os.File.Write":
 		if s := t.info.Selections[sel]; s != nil && len(s.Index()) > 1 {
 			return t.unsupported(c, "a promoted Write method"), sysStmt, true

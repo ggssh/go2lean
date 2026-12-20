@@ -341,7 +341,17 @@ math/bits.TrailingZeros16	translated	exact	Gen/Bits.lean:TrailingZeros16	Transla
 math/bits.TrailingZeros32	translated	exact	Gen/Bits.lean:TrailingZeros32	Translated std/bits copy
 math/bits.TrailingZeros64	translated	exact	Gen/Bits.lean:TrailingZeros64	Translated std/bits copy
 math/bits.TrailingZeros8	translated	exact	Gen/Bits.lean:TrailingZeros8	Translated std/bits copy
+net.IP	modelled	assumption	NetIP.lean:netParseIP	A Slice UInt8 of the bytes: nil and empty are one value, read only (no literal, conversion, write, slice expression or pointer), nil tests only of ParseIP or To4 results (#608)
+net.IP.String	modelled	exact	NetIPText.lean:netIPString	Text of 4 and 16 byte addresses, the hex form of other lengths, <nil> for empty (#608)
+net.IP.To4	modelled	exact	NetIPText.lean:netIPTo4	The bytes of the IPv4 form or nil; the aliasing with the receiver is not observable because nothing writes an IP (#608)
+net.IPMask	modelled	assumption	NetIPText.lean:netIPv4Mask	A Slice UInt8 of the bytes with the same restrictions as net.IP (#608)
+net.IPMask.String	modelled	exact	NetIPText.lean:netIPMaskString	Lowercase hex of the bytes, <nil> for empty (#608)
+net.IPNet	modelled	assumption	NetCIDR.lean:IPNet	IP and Mask as bytes, made only by ParseCIDR, read only, no literal (#608)
+net.IPNet.String	modelled	exact	NetCIDR.lean:netIPNetString	CIDR text, hex mask for noncanonical masks, <nil> for a nil pointer (#608)
+net.IPv4Mask	modelled	exact	NetIPText.lean:netIPv4Mask	A fresh four byte mask (#608)
 net.Interfaces	havoc	havoc	Net.lean:netInterfaces	Fresh interface table or error for each call; dispatched as an input (#439)
+net.ParseCIDR	modelled	assumption	NetCIDR.lean:netParseCIDR	Exact bytes and nil results; the error is a *net.ParseError by text only: tested against nil, not by type or identity (#608)
+net.ParseIP	modelled	exact	NetIP.lean:netParseIP	IPv4 and IPv6 syntax of Go 1.24, nil for invalid text, 16 bytes otherwise (#608)
 net/url.Parse	modelled	assumption	Url.lean:urlParse	Go 1.24 parser port, error text uses Unicode 17, no concrete *url.Error
 net/url.ParseQuery	not yet	unreviewed	UrlValues.lean:urlParseQuery	Library helper only, dispatch pending (#475)
 net/url.PathEscape	modelled	exact	Url.lean:urlPathEscape	Path segment byte escapes including slash, uppercase hex
