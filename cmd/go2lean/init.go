@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"strings"
 
 	"github.com/kitproj/go2lean/internal/translate"
@@ -48,7 +49,36 @@ roots = []
 // project uses: the tag of this release (such as v0.1.0), or main for a
 // build that is not a release.
 func libraryRev() string {
-	return revOf(buildVersion())
+	v := buildVersion()
+	if m := pseudoRE.FindStringSubmatch(v); m != nil {
+		return commitRev(m[1], vcsRevision())
+	}
+	return revOf(v)
+}
+
+// vcsRevision is the commit that this go2lean was built from, when go build
+// recorded it (a build in a clone), or "".
+func vcsRevision() string {
+	if bi, ok := debug.ReadBuildInfo(); ok {
+		for _, s := range bi.Settings {
+			if s.Key == "vcs.revision" {
+				return s.Value
+			}
+		}
+	}
+	return ""
+}
+
+// commitRev gives the rev for a commit that only a pseudo-version names
+// (short is its first 12 characters). lake fetches a rev with git fetch,
+// which takes a tag, a branch or a full 40-character hash, and refuses an
+// abbreviated hash. So the rev is the full hash if the build recorded it,
+// and otherwise main.
+func commitRev(short, full string) string {
+	if len(full) == 40 && strings.HasPrefix(full, short) {
+		return full
+	}
+	return "main"
 }
 
 // pseudoRE is a pseudo-version, such as v0.0.0-20261219225627-6454aa1574e9,
@@ -56,11 +86,11 @@ func libraryRev() string {
 var pseudoRE = regexp.MustCompile(`^v\d+\.\d+\.\d+-(?:[0-9A-Za-z.-]*\.)?\d{14}-([0-9a-f]{12})(?:\+dirty)?$`)
 
 // revOf gives the git revision of the library for a version: a release tag
-// is used as it is. A pseudo-version is not a tag (lake cannot fetch it),
-// so it gives the commit that it ends with.
+// is used as it is. A pseudo-version is not a tag (lake cannot fetch it) and
+// has only an abbreviated hash (lake cannot fetch that either): see libraryRev.
 func revOf(v string) string {
-	if m := pseudoRE.FindStringSubmatch(v); m != nil {
-		return m[1]
+	if pseudoRE.MatchString(v) {
+		return "main"
 	}
 	if strings.HasPrefix(v, "v") {
 		return v

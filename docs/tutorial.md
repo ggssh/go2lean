@@ -358,7 +358,7 @@ An older go2lean (v0.4.0 and earlier) kept all the Lean files in `lean/`: `lean/
 
 ## A go2lean that is not a release
 
-`go2lean init` writes the version of go2lean as the `rev` of the Go2Lean library in `lakefile.toml`: a tag such as `v0.13.0` for a release, `main` for a build with no version. For a build of an untagged commit (`go install ...@<commit>`, or `go build` in a clone), the Go version is a pseudo-version such as `v0.0.0-20261219225627-6454aa1574e9`, which is not a tag and which `lake` cannot fetch, so `init` writes the commit, `6454aa1574e9`, instead.
+`go2lean init` writes the version of go2lean as the `rev` of the Go2Lean library in `lakefile.toml`: a tag such as `v0.13.0` for a release, `main` for a build with no version. For a build of an untagged commit (`go install ...@<commit>`, or `go build` in a clone), the Go version is a pseudo-version such as `v0.0.0-20261219225627-6454aa1574e9`, which is not a tag and which `lake` cannot fetch (nor can it fetch the abbreviated hash `6454aa1574e9`: it needs the full 40-character hash). So `init` writes the full hash of the commit when `go build` recorded it (a build in a clone), and `main` otherwise.
 
 ## Next
 

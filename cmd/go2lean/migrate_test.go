@@ -14,15 +14,28 @@ func TestRevOf(t *testing.T) {
 		"dev":     "main",
 		"":        "main",
 		// A pseudo-version is not a tag: lake needs the commit (issue #359).
-		"v0.0.0-20261219225627-6454aa1574e9":       "6454aa1574e9",
-		"v0.0.0-20261219225627-6454aa1574e9+dirty": "6454aa1574e9",
-		"v0.13.1-0.20261219225627-6454aa1574e9":    "6454aa1574e9",
-		"v1.2.3-pre.0.20261219225627-6454aa1574e9": "6454aa1574e9",
+		"v0.0.0-20261219225627-6454aa1574e9":       "main",
+		"v0.0.0-20261219225627-6454aa1574e9+dirty": "main",
+		"v0.13.1-0.20261219225627-6454aa1574e9":    "main",
+		"v1.2.3-pre.0.20261219225627-6454aa1574e9": "main",
 		"v0.13.0-rc.1":         "v0.13.0-rc.1",
 		"v0.13.0+incompatible": "v0.13.0+incompatible",
 	} {
 		if got := revOf(in); got != want {
 			t.Errorf("revOf(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestCommitRev(t *testing.T) {
+	full := "6454aa1574e9" + strings.Repeat("0", 28)
+	for _, c := range []struct{ short, full, want string }{
+		{"6454aa1574e9", full, full},                         // lake accepts the 40-character hash
+		{"6454aa1574e9", "", "main"},                         // not built in a clone: no full hash
+		{"6454aa1574e9", "ffffffffffff" + full[12:], "main"}, // another commit
+	} {
+		if got := commitRev(c.short, c.full); got != c.want {
+			t.Errorf("commitRev(%q, %q) = %q, want %q", c.short, c.full, got, c.want)
 		}
 	}
 }
