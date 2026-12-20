@@ -1656,6 +1656,7 @@ func (t *translator) run() (*Result, error) {
 	names := t.names()
 	ns := names.Namespace
 	t.scope = t.newScope()
+	t.checkImportedFlagInits()
 
 	var structs, ifaces []*ast.TypeSpec
 	var funcs []*ast.FuncDecl

@@ -1,0 +1,2 @@
+app.go:15:14: unsupported: libinit.Id is in package example.org/flags/libinit, which does not translate (libinit.go:1:9: unsupported: the registration at libinit.go:7 runs in each program that imports the package, so a registration of the same name in another package (or in the importer) panics in Go (flag redefined); the translator sees one package at a time, and the model does not panic)
+    Make it translate in package libinit, or use it only in the bodies of functions with //lean:trusted, whose parameters and results have types that go2lean translates

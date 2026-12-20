@@ -88,3 +88,58 @@ func Field(c *Config) {
 	flag.StringVar(&c.name, "field", "", "a")
 	flag.Parse()
 }
+
+// Issue #602: the same registration reached by other routes.
+
+type Registrar interface{ Reg() }
+
+type R struct{}
+
+// Reg is called twice through the interface, which is not a use of R.Reg.
+func (R) Reg() int {
+	n := flag.Int("viaiface", 1, "a")
+	flag.Parse()
+	return *n
+}
+
+func ViaIface(r Registrar) { r.Reg(); r.Reg() }
+
+type G[T any] struct{}
+
+// The call of an instance of a generic method is not a use of this method.
+func (G[T]) Reg() int {
+	n := flag.Int("viagen", 1, "a")
+	flag.Parse()
+	return *n
+}
+
+func ViaGeneric() int { var g G[int]; return g.Reg() + g.Reg() }
+
+func RegValue() int {
+	n := flag.Int("viavalue", 1, "a")
+	flag.Parse()
+	return *n
+}
+
+func ViaValue() int { f := RegValue; return f() + f() }
+
+func RegGo() int {
+	n := flag.Int("viago", 1, "a")
+	flag.Parse()
+	return *n
+}
+
+func ViaGo() {
+	go RegGo()
+	go RegGo()
+}
+
+func init() {
+	var x int
+	flag.IntVar(&x, "initdup", 0, "")
+}
+
+func init() {
+	var x int
+	flag.IntVar(&x, "initdup", 0, "")
+}

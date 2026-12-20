@@ -183,6 +183,7 @@ func (t *translator) initFunc(fd *ast.FuncDecl, name string, objs []types.Object
 
 	f.findMutable()
 	f.checkAliasing()
+	f.checkFlags()
 	f.t.stateCopies(fd.Body)
 	f.checkAppendRet()
 

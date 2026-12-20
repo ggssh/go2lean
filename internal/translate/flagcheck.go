@@ -1,10 +1,12 @@
 package translate
 
 import (
+	"fmt"
 	"go/ast"
 	"go/constant"
 	"go/token"
 	"go/types"
+	"path/filepath"
 )
 
 // Flag registration and flag.Parse (issue #527).
@@ -26,6 +28,11 @@ import (
 //     registration, and is never written or given away (the pointer of
 //     flag.String is not returned, stored or passed; &x of a Var form is a
 //     local variable).
+//     A package that another package of the program imports (Options.Imported)
+//     cannot register at all: its callers, in other packages, can run the
+//     function twice or register the same name, and the translator sees one
+//     package at a time (issue #602). A method is not known to run once: an
+//     interface call or an instance of a generic type is not a use of it.
 //  3. flag.Parse exits the program on a bad argument (and on -h). That is the
 //     model Std.flagParse in lean/Go2Lean/Sys.lean, not a check here.
 
@@ -198,6 +205,12 @@ func (t *translator) flagRunsOnce(fd *ast.FuncDecl, seen map[*ast.FuncDecl]bool)
 	if fd.Recv == nil && (fd.Name.Name == "init" || (fd.Name.Name == "main" && t.pkg.Name() == "main")) {
 		return len(uses) == 0
 	}
+	if fd.Recv != nil {
+		// A method can be called through an interface or as a method of an
+		// instance of a generic type, and neither is a use of this
+		// declaration, so its uses are not all known (issue #602).
+		return false
+	}
 	switch len(uses) {
 	case 0:
 		return true // an entry point: the contract assumes a fresh set of flags
@@ -206,6 +219,42 @@ func (t *translator) flagRunsOnce(fd *ast.FuncDecl, seen map[*ast.FuncDecl]bool)
 		return u.call && !u.repeated && t.flagRunsOnce(u.enclosing, seen)
 	}
 	return false
+}
+
+// checkImportedFlagInits rejects the registrations that run when another
+// package imports this one: those in an init function and in the initializer
+// of a package variable. They run once for each program that imports the
+// package, whatever the importer does, so the importer's own registration of
+// the name, or another package's, panics in Go (issue #602). The scope of an
+// imported package leaves out an init function that nothing reachable uses,
+// so this error is not tied to a declaration: the package has no model.
+func (t *translator) checkImportedFlagInits() {
+	if !t.opts.Imported {
+		return
+	}
+	for _, file := range t.files {
+		for _, d := range file.Decls {
+			if fd, ok := d.(*ast.FuncDecl); ok && (fd.Recv != nil || fd.Name.Name != "init" || fd.Body == nil) {
+				continue
+			}
+			ast.Inspect(d, func(n ast.Node) bool {
+				if fd, ok := n.(*ast.FuncDecl); ok && fd.Doc != nil && docHas(fd.Doc, "//lean:trusted") {
+					return false
+				}
+				if c, ok := n.(*ast.CallExpr); ok {
+					if kind, _, ok := t.flagRegistration(c); ok {
+						// At the package clause: an error at the call would be
+						// dropped with an init function that nothing uses.
+						at := t.fset.Position(c.Pos())
+						t.unsupportedFix(file.Name, "flag."+kind+" in an init function or a package variable of a package that another package of the program imports",
+							fmt.Sprintf("the registration at %s:%d runs in each program that imports the package, so a registration of the same name in another package (or in the importer) panics in Go (flag redefined); the translator sees one package at a time, and the model does not panic", filepath.Base(at.Filename), at.Line),
+							"Register the flags in package main (in main, init or a function that main calls once), and give the value to the other packages as an argument (issue #602)")
+					}
+				}
+				return true
+			})
+		}
+	}
 }
 
 // checkFlags applies the rules above to the function.
@@ -341,7 +390,11 @@ func (f *funcCtx) checkFlags() {
 				break
 			}
 		}
-		if !t.flagRunsOnce(f.fd, map[*ast.FuncDecl]bool{}) {
+		if t.opts.Imported {
+			t.unsupportedFix(r.call, "a flag registration in a package that another package of the program imports",
+				"the flags are one set for the whole program: a caller in another package can call "+f.fd.Name.Name+" twice, or register the same name itself or through another package, and Go panics when a name is registered twice (flag redefined); the translator sees one package at a time, and the model does not panic",
+				"Register the flags in package main (in main, init or a function that main calls once), and give the value to the other packages as an argument (issue #602)")
+		} else if !t.flagRunsOnce(f.fd, map[*ast.FuncDecl]bool{}) {
 			t.unsupportedFix(r.call, "a flag registration in a function that can run more than once",
 				f.fd.Name.Name+" is called more than once, or in a loop, or as a function value, or by a function that can run more than once; the second registration of the name panics in Go (flag redefined), and the model does not",
 				fix)

@@ -20,3 +20,17 @@ input.go:83:2: unsupported: a write, a & or a copy of the pointer of a flag lets
     Register each flag once, with a constant name, in main, init or a function that main calls once; call flag.Parse() in the same function, after the registrations, before the first use of the flag values; and use the value only by reading it (issue #527)
 input.go:88:17: unsupported: flag.Parse changes the variable, also after the function returns or through a copy of the pointer, and the model does not know that
     Register each flag once, with a constant name, in main, init or a function that main calls once; call flag.Parse() in the same function, after the registrations, before the first use of the flag values; and use the value only by reading it (issue #527)
+input.go:100:7: unsupported: Reg is called more than once, or in a loop, or as a function value, or by a function that can run more than once; the second registration of the name panics in Go (flag redefined), and the model does not
+    Register each flag once, with a constant name, in main, init or a function that main calls once; call flag.Parse() in the same function, after the registrations, before the first use of the flag values; and use the value only by reading it (issue #527)
+input.go:111:7: unsupported: Reg is called more than once, or in a loop, or as a function value, or by a function that can run more than once; the second registration of the name panics in Go (flag redefined), and the model does not
+    Register each flag once, with a constant name, in main, init or a function that main calls once; call flag.Parse() in the same function, after the registrations, before the first use of the flag values; and use the value only by reading it (issue #527)
+input.go:119:7: unsupported: RegValue is called more than once, or in a loop, or as a function value, or by a function that can run more than once; the second registration of the name panics in Go (flag redefined), and the model does not
+    Register each flag once, with a constant name, in main, init or a function that main calls once; call flag.Parse() in the same function, after the registrations, before the first use of the flag values; and use the value only by reading it (issue #527)
+input.go:127:7: unsupported: RegGo is called more than once, or in a loop, or as a function value, or by a function that can run more than once; the second registration of the name panics in Go (flag redefined), and the model does not
+    Register each flag once, with a constant name, in main, init or a function that main calls once; call flag.Parse() in the same function, after the registrations, before the first use of the flag values; and use the value only by reading it (issue #527)
+input.go:133:2: unsupported: go statements
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:134:2: unsupported: go statements
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:144:18: unsupported: Go panics when a name is registered twice (flag redefined); the model does not
+    Register each flag once, with a constant name, in main, init or a function that main calls once; call flag.Parse() in the same function, after the registrations, before the first use of the flag values; and use the value only by reading it (issue #527)
