@@ -28,10 +28,10 @@ are `opaque` functions of their arguments, as `sprintfText` is.
 | `math.IsNaN(f)`, `math.IsInf(f, sign)`, `math.Inf(sign)`, `math.NaN()` | `Std.mathIsNaN`, `Std.mathIsInf`, `Std.mathInf`, `Std.mathNaN` |
 | `math.Abs(f)`, `math.Floor(f)`, `math.Ceil(f)`, `math.Sqrt(f)` | `Std.mathAbs`, `Std.mathFloor`, `Std.mathCeil`, `Std.mathSqrt` |
 | `math.Trunc(f)`, `math.Round(f)`, `math.Mod(x, y)`, `math.Max(x, y)`, `math.Min(x, y)` | `Std.mathTrunc`, `Std.mathRound`, `Std.mathMod`, `Std.mathMax`, `Std.mathMin` (exact: the same value as Go) |
-| `math.Float64bits(f)`, `math.Float64frombits(b)`, `math.Float32bits(f)`, `math.Float32frombits(b)` | `Std.mathFloat64bits`, `Std.mathFloat64frombits`, `Std.mathFloat32bits`, `Std.mathFloat32frombits` (exact: the IEEE 754 bits) |
+| `math.Float64bits(f)`, `math.Float64frombits(b)`, `math.Float32bits(f)`, `math.Float32frombits(b)` | `Std.mathFloat64bits`, `Std.mathFloat64frombits`, `Std.mathFloat32bits`, `Std.mathFloat32frombits` (exact outside NaN, see #337) |
 | `math.Sin(x)`, `math.Cos(x)`, `math.Cbrt(x)`, `math.Hypot(x, y)` | `Std.mathSin`, `Std.mathCos`, `Std.mathCbrt`, `Std.mathHypot` (opaque values) |
 | `math.Tan`, `Asin`, `Acos`, `Atan`, `Atan2`, `Sinh`, `Cosh`, `Tanh`, `Exp2`, `Expm1`, `Log1p` | `Std.mathTan` and the others (opaque values) |
-| `math.Signbit(x)`, `math.Copysign(x, s)` | `Std.mathSignbit`, `Std.mathCopysign` (exact, from the bit patterns) |
+| `math.Signbit(x)`, `math.Copysign(x, s)` | `Std.mathSignbit`, `Std.mathCopysign` (exact for a non-NaN sign source) |
 | `math.Frexp(f)`, `math.Ldexp(frac, exp)`, `math.Modf(f)` | `Std.mathFrexp`, `Std.mathLdexp`, `Std.mathModf` (exact: ports of the Go code with the bit patterns) |
 | `math.Nextafter(x, y)`, `math.Dim(x, y)`, `math.Logb(x)`, `math.Ilogb(x)` | `Std.mathNextafter`, `Std.mathDim`, `Std.mathLogb`, `Std.mathIlogb` (exact: ports of the Go code) |
 | `math.Remainder(x, y)`, `math.FMA(x, y, z)` | `Std.mathRemainder` (exact: a port of the Go code), `Std.mathFMA` (exact: the sum, rounded once) |
@@ -560,11 +560,38 @@ def mathMin (x y : Float) : GoM Float := pure (floatMin x y)
 @[spec] theorem mathMin_spec (x y : Float) : ⦃ True ⦄ mathMin x y ⦃ fun r => r = floatMin x y ⦄ := by
   vcgen [mathMin]
 
-/-- Go `math.Float64bits(x)`: the IEEE 754 bit pattern of `x`. -/
-def mathFloat64bits (x : Float) : GoM UInt64 := pure x.toBits
+/-! Lean 4.36 canonicalizes NaNs, so a proof cannot recover their Go
+sign and payload from a Float. Each observation needs a fresh input (#337).
+The pure entry points remain for older generated code and use tick zero.
+Only the GoIO entry points distinguish multiple observations. -/
 
-@[spec] theorem mathFloat64bits_spec (x : Float) : ⦃ True ⦄ mathFloat64bits x ⦃ fun r => r = x.toBits ⦄ := by
+opaque nanBits64 : Nat → UInt64 := fun _ =>
+  placeholder "nanBits64" fun _ => 0x7ff8000000000000
+opaque nanBits32 : Nat → UInt32 := fun _ =>
+  placeholder "nanBits32" fun _ => 0x7fc00000
+
+/-- [Go Float64bits](https://github.com/golang/go/blob/go1.24.11/src/math/unsafe.go#L35).
+Exact for non-NaNs, opaque for a NaN. -/
+def bits64At (tick : Nat) (x : Float) : UInt64 :=
+  if x.isNaN then nanBits64 tick else x.toBits
+
+def mathFloat64bits (x : Float) : GoM UInt64 := pure (bits64At 0 x)
+
+@[spec] theorem mathFloat64bits_spec (x : Float) :
+    ⦃ True ⦄ mathFloat64bits x ⦃ fun r => x.isNaN = false → r = x.toBits ⦄ := by
   vcgen [mathFloat64bits]
+  simp_all [bits64At]
+
+def mathFloat64bitsIO (x : Float) : GoIO UInt64 := do
+  return bits64At (← World.fresh) x
+
+theorem mathFloat64bitsIO_run (x : Float) (w : World) :
+    (mathFloat64bitsIO x).run w = .ok (bits64At w.tick x, { tick := w.tick + 1 }) := rfl
+
+@[spec] theorem mathFloat64bitsIO_spec (x : Float) :
+    ⦃ fun _ => True ⦄ mathFloat64bitsIO x ⦃ fun r _ => x.isNaN = false → r = x.toBits ⦄ := by
+  vcgen [mathFloat64bitsIO, World.fresh]
+  simp_all [bits64At]
 
 /-- Go `math.Float64frombits(b)`. -/
 def mathFloat64frombits (b : UInt64) : GoM Float := pure (Float.ofBits b)
@@ -572,11 +599,28 @@ def mathFloat64frombits (b : UInt64) : GoM Float := pure (Float.ofBits b)
 @[spec] theorem mathFloat64frombits_spec (b : UInt64) : ⦃ True ⦄ mathFloat64frombits b ⦃ fun r => r = Float.ofBits b ⦄ := by
   vcgen [mathFloat64frombits]
 
-/-- Go `math.Float32bits(x)`. -/
-def mathFloat32bits (x : Float32) : GoM UInt32 := pure x.toBits
+/-- [Go Float32bits](https://github.com/golang/go/blob/go1.24.11/src/math/unsafe.go#L24).
+Exact for non-NaNs, opaque for a NaN. -/
+def bits32At (tick : Nat) (x : Float32) : UInt32 :=
+  if x.isNaN then nanBits32 tick else x.toBits
 
-@[spec] theorem mathFloat32bits_spec (x : Float32) : ⦃ True ⦄ mathFloat32bits x ⦃ fun r => r = x.toBits ⦄ := by
+def mathFloat32bits (x : Float32) : GoM UInt32 := pure (bits32At 0 x)
+
+@[spec] theorem mathFloat32bits_spec (x : Float32) :
+    ⦃ True ⦄ mathFloat32bits x ⦃ fun r => x.isNaN = false → r = x.toBits ⦄ := by
   vcgen [mathFloat32bits]
+  simp_all [bits32At]
+
+def mathFloat32bitsIO (x : Float32) : GoIO UInt32 := do
+  return bits32At (← World.fresh) x
+
+theorem mathFloat32bitsIO_run (x : Float32) (w : World) :
+    (mathFloat32bitsIO x).run w = .ok (bits32At w.tick x, { tick := w.tick + 1 }) := rfl
+
+@[spec] theorem mathFloat32bitsIO_spec (x : Float32) :
+    ⦃ fun _ => True ⦄ mathFloat32bitsIO x ⦃ fun r _ => x.isNaN = false → r = x.toBits ⦄ := by
+  vcgen [mathFloat32bitsIO, World.fresh]
+  simp_all [bits32At]
 
 /-- Go `math.Float32frombits(b)`. -/
 def mathFloat32frombits (b : UInt32) : GoM Float32 := pure (Float32.ofBits b)
@@ -873,16 +917,39 @@ def mathIlogb (x : Float) : GoM Int64 := pure (floatIlogb x)
   vcgen [mathIlogb]
 
 /-- Go `math.Signbit(x)`. -/
-def mathSignbit (x : Float) : GoM Bool := pure (floatSignbit x)
+def mathSignbit (x : Float) : GoM Bool := pure ((bits64At 0 x >>> 63) != 0)
 
-@[spec] theorem mathSignbit_spec (x : Float) : ⦃ True ⦄ mathSignbit x ⦃ fun r => r = floatSignbit x ⦄ := by
+@[spec] theorem mathSignbit_spec (x : Float) :
+    ⦃ True ⦄ mathSignbit x ⦃ fun r => x.isNaN = false → r = floatSignbit x ⦄ := by
   vcgen [mathSignbit]
+  simp_all [floatSignbit, bits64At]
 
-/-- Go `math.Copysign(x, s)`. -/
-def mathCopysign (x s : Float) : GoM Float := pure (floatCopysign x s)
+def mathSignbitIO (x : Float) : GoIO Bool := do
+  return (bits64At (← World.fresh) x >>> 63) != 0
 
-@[spec] theorem mathCopysign_spec (x s : Float) : ⦃ True ⦄ mathCopysign x s ⦃ fun r => r = floatCopysign x s ⦄ := by
+@[spec] theorem mathSignbitIO_spec (x : Float) :
+    ⦃ fun _ => True ⦄ mathSignbitIO x ⦃ fun r _ => x.isNaN = false → r = floatSignbit x ⦄ := by
+  vcgen [mathSignbitIO, World.fresh]
+  simp_all [floatSignbit, bits64At]
+
+/-- Go Copysign observes the sign even when s is NaN. -/
+def copySignAt (tick : Nat) (x s : Float) : Float :=
+  Float.ofBits ((x.toBits &&& 0x7FFFFFFFFFFFFFFF) ||| (bits64At tick s &&& 0x8000000000000000))
+
+def mathCopysign (x s : Float) : GoM Float := pure (copySignAt 0 x s)
+
+@[spec] theorem mathCopysign_spec (x s : Float) :
+    ⦃ True ⦄ mathCopysign x s ⦃ fun r => s.isNaN = false → r = floatCopysign x s ⦄ := by
   vcgen [mathCopysign]
+  simp_all [copySignAt, floatCopysign, bits64At]
+
+def mathCopysignIO (x s : Float) : GoIO Float := do
+  return copySignAt (← World.fresh) x s
+
+@[spec] theorem mathCopysignIO_spec (x s : Float) :
+    ⦃ fun _ => True ⦄ mathCopysignIO x s ⦃ fun r _ => s.isNaN = false → r = floatCopysign x s ⦄ := by
+  vcgen [mathCopysignIO, World.fresh]
+  simp_all [copySignAt, floatCopysign, bits64At]
 
 /-- Go `math.Abs(x)`. -/
 def mathAbs (x : Float) : GoM Float := pure x.abs

@@ -23,6 +23,7 @@ inputs: they have one value for the run (see below).
 | `f.Close()`, `f.Sync()` | `Std.fileClose`, `fileSync` |
 | `f.Write(p)` (Sys.lean), `f.WriteString(s)`, `io.WriteString(w, s)` | `Std.writerWrite`, `writerWriteString` |
 | `r.Read(p)` (an `*os.File` or an `io.Reader`; in-out for `p`) | `Std.readerRead` |
+| `io.ReadFull(r, p)` | `Std.readerReadFull` |
 | `io.ReadAll(r)`, `os.ReadFile(name)` | `Std.ioReadAll`, `osReadFile` |
 | `os.WriteFile(name, data, perm)` | `Std.osWriteFile` |
 | `os.Stat(name)`, `fi.Name()`, `fi.Size()`, `fi.IsDir()` | `Std.osStat`, `fileInfoName`, `fileInfoSize`, `fileInfoIsDir` |
@@ -51,6 +52,7 @@ when `f` panics, which a proof sees only if the program recovers the panic
 and calls `Do` again.
 -/
 import Go2Lean.Sys
+import Go2Lean.Errors
 import Go2Lean.Time
 import Go2Lean.Funcs
 
@@ -101,8 +103,12 @@ opaque readerBytes : Nat → Reader → Slice UInt8 := fun _ _ => placeholder "r
 the buffer. -/
 opaque readerCount : Nat → Reader → Nat := fun _ _ => placeholder "readerCount" fun _ => 0
 
-/-- The byte `i` of the data of one `Read` at a tick. -/
+/-- Byte `i` of the buffer after a read, including any scratch space. -/
 opaque readerByte : Nat → Reader → Nat → UInt8 := fun _ _ _ => placeholder "readerByte" fun _ => 0
+
+/-- The non-nil error that ends a short read. -/
+opaque readerStop : Nat → Reader → Err :=
+  fun _ _ => placeholder "readerStop" fun _ => .new (some "io.EOF") (GoString.ofString "EOF")
 
 /-- The file information that `os.Stat(name)` gives at a tick. -/
 opaque statInfo : Nat → GoString → FileInfo := fun _ _ => placeholder "statInfo" fun _ => default
@@ -181,16 +187,23 @@ def writerWriteString (_w : Writer) (_s : GoString) : GoM Unit := pure ()
     ⦃ True ⦄ writerWriteString w s ⦃ fun _ => True ⦄ := by
   vcgen [writerWriteString]
 
+/-- Each byte of the returned buffer is an input, even on a short read. -/
+def readBuffer (k : Nat) (r : Reader) (p : Slice UInt8) : Slice UInt8 :=
+  ⟨p.data.mapIdx (fun i _ => readerByte k r i), by rw [Array.size_mapIdx]; exact p.size_lt⟩
+
 /-- The result of one `Read` of `r` into `p` at the tick `k`. -/
 def readAt (k : Nat) (r : Reader) (p : Slice UInt8) : Int64 × Option Err × Slice UInt8 :=
   let n := min (readerCount k r) p.data.size
-  (Int64.ofNat n, ioError k (GoString.ofString "read") default,
-    ⟨p.data.mapIdx (fun i b => if i < n then readerByte k r i else b),
-      by rw [Array.size_mapIdx]; exact p.size_lt⟩)
+  (Int64.ofNat n, ioError k (GoString.ofString "read") default, readBuffer k r p)
 
-/-- Go `r.Read(p)`: the count, the error, and the new `p`. The model does not know the
-count (at most `len(p)`), the error or the bytes; the bytes after the count do not change.
-Each call has a new tick. -/
+/-- Even past the returned count, each byte comes from the reader (#378). -/
+theorem readAt_byte (k : Nat) (r : Reader) (p : Slice UInt8) (i : Nat) (h : i < p.data.size) :
+    (readAt k r p).2.2.data[i]? = some (readerByte k r i) := by
+  simp [readAt, readBuffer, h]
+
+/-- Go [`io.Reader.Read`](https://github.com/golang/go/blob/go1.24.11/src/io/io.go#L55-L88).
+Status: havoc. A reader may use all of `p` as scratch space even when it
+returns zero bytes (#378). Each call gets a new tick. -/
 def readerRead (r : Reader) (p : Slice UInt8) : GoIO (Int64 × Option Err × Slice UInt8) := do
   return readAt (← World.fresh) r p
 
@@ -200,26 +213,59 @@ theorem toInt_ofNat_small (n : Nat) (h : n < 2 ^ 63) : (Int64.ofNat n).toInt = n
 
 @[spec] theorem readerRead_spec (r : Reader) (p : Slice UInt8) :
     ⦃ fun _ => True ⦄ readerRead r p
-    ⦃ fun (n, _, p') _ => 0 ≤ n.toInt ∧ n.toInt ≤ p.data.size ∧ p'.data.size = p.data.size ∧
-        ∀ i, i < p.data.size → n.toInt ≤ i → p'.data[i]? = p.data[i]? ⦄ := by
+    ⦃ fun (n, _, p') _ => 0 ≤ n.toInt ∧ n.toInt ≤ p.data.size ∧ p'.data.size = p.data.size ⦄ := by
   vcgen [readerRead, World.fresh]
   rename_i w
-  simp only [readAt]
+  simp only [readAt, readBuffer]
   have hs := p.size_lt
   have hn : (Int64.ofNat (min (readerCount w.tick r) p.data.size)).toInt =
       (min (readerCount w.tick r) p.data.size : Nat) :=
     toInt_ofNat_small _ (by omega)
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · rw [hn]; omega
-  · rw [hn]; exact_mod_cast Nat.min_le_right _ _
-  · simp
-  · intro i h hi
-    rw [hn] at hi
-    have hle := Nat.min_le_left (readerCount w.tick r) p.data.size
-    simp [h]
-    intro hlt
-    have hi' : min (readerCount w.tick r) p.data.size ≤ i := by exact_mod_cast hi
-    exact absurd hlt (Nat.not_lt.mpr hi')
+  rw [hn, Array.size_mapIdx]
+  exact ⟨by omega, by exact_mod_cast Nat.min_le_right _ _, rfl⟩
+
+/-- Final error of a terminating ReadFull. The input is the error at which
+the reader stopped. A full buffer takes precedence over any error. -/
+def readFullError (n size : Nat) (e : Err) : Option Err :=
+  if n = size then none
+  else if n > 0 ∧ Err.isSentinel (some e) "io.EOF" then Io.errUnexpectedEOF
+  else some e
+
+theorem readFullError_spec (n size : Nat) (e : Err) :
+    (readFullError n size e = none ↔ n = size) ∧
+    (Err.isSentinel (readFullError n size e) "io.EOF" = true → n = 0) := by
+  unfold readFullError
+  split
+  · simp_all
+  · split
+    · simp_all [Io.errUnexpectedEOF, errorsSentinel, Err.isSentinel]
+    · rename_i _ h
+      refine ⟨by simp_all, fun he => ?_⟩
+      exact Nat.eq_zero_of_not_pos fun hn => h ⟨hn, he⟩
+
+/-- Go [`io.ReadFull`](https://github.com/golang/go/blob/go1.24.11/src/io/io.go#L321-L355).
+Status: havoc. One tick represents all reads of the call, assuming it returns.
+A short read can change the entire buffer. A zero-length buffer needs no input. -/
+def readerReadFull (r : Reader) (p : Slice UInt8) : GoIO (Int64 × Option Err × Slice UInt8) := do
+  if p.data.size = 0 then return (0, none, p)
+  let k ← World.fresh
+  let n := min (readerCount k r) p.data.size
+  return (Int64.ofNat n, readFullError n p.data.size (readerStop k r), readBuffer k r p)
+
+@[spec] theorem readerReadFull_spec (r : Reader) (p : Slice UInt8) :
+    ⦃ fun _ => True ⦄ readerReadFull r p
+    ⦃ fun (n, err, p') _ => 0 ≤ n.toInt ∧ n.toInt ≤ p.data.size ∧ p'.data.size = p.data.size ∧
+        (err = none ↔ n.toInt = p.data.size) ∧
+        (Err.isSentinel err "io.EOF" = true → n.toInt = 0) ⦄ := by
+  vcgen [readerReadFull, World.fresh]
+  · simp_all
+  · rename_i w _
+    let n := min (readerCount w.tick r) p.data.size
+    have hn : n ≤ p.data.size := Nat.min_le_right _ _
+    rw [toInt_ofNat_small n (Nat.lt_of_le_of_lt hn p.size_lt)]
+    have he := readFullError_spec n p.data.size (readerStop w.tick r)
+    exact ⟨by omega, by exact_mod_cast hn, Array.size_mapIdx ..,
+      by exact_mod_cast he.1, fun h => by exact_mod_cast he.2 h⟩
 
 /-- Go `io.ReadAll(r)`. -/
 def ioReadAll (r : Reader) : GoIO (Slice UInt8 × Option Err) := do
