@@ -81,10 +81,8 @@ func TooLong(s string) (bool, string) {
 	return false, ""
 }
 
-// Pairs reads two lines at a time and counts the pairs that are equal. It stops
-// at a line with no partner: after a Scan that gives false the model has not
-// shown that the next Scan gives false too, so a loop that scans again would
-// have no measure (see the note on Scanner.lean in the pull request of #546).
+// Pairs counts equal pairs of consecutive lines. It stops if the second
+// scan fails, since there is then no partner to compare.
 //
 //lean:ensures true
 func Pairs(s string) int {
@@ -144,4 +142,19 @@ func NotExist(i int) bool {
 		return os.IsNotExist(os.ErrExist)
 	}
 	return os.IsNotExist(errors.Join(os.ErrNotExist, os.ErrExist))
+}
+
+// EveryOther counts successful scans in odd positions. It ignores the second
+// scan's result, so the next iteration may retry after ErrTooLong. The first
+// scan consumes input and the second cannot increase the remaining length.
+//
+//lean:ensures true
+func EveryOther(s string) int {
+	sc := bufio.NewScanner(strings.NewReader(s))
+	n := 0
+	for sc.Scan() {
+		n++
+		sc.Scan()
+	}
+	return n
 }

@@ -278,6 +278,36 @@ theorem LongestTable.correct : LongestTable.spec := by
   go_verify [LongestTable]
 go_spec LongestTable.correct
 
+theorem MarkRuns.correct : MarkRuns.spec := by
+  intro s
+  have bound (r : Regexp) :
+      (Re.callbackBytes r s fun m =>
+        if m.len = 0 then pure (GoString.ofList [124])
+        else pure (GoString.ofList [36, 49])).length ≤ s.size + (s.size + 1) * 2 := by
+    apply Re.callbackBytes_length
+    intro m
+    split <;> decide
+  vcgen [MarkRuns]
+  · go_norm
+  · rename_i _ _ hr
+    exact hr.1
+  · split <;> exact ⟨_, rfl⟩
+  · rename_i hs _ _ r _
+    refine Nat.lt_of_le_of_lt (bound r) ?_
+    change s.data.size ≤ (3074457345618258601 : Int) at hs
+    change s.data.size + (s.data.size + 1) * 2 < 2 ^ 63
+    omega
+  · rename_i _ re hr out hout
+    cases re with
+    | none => exact (hr.1 rfl).elim
+    | some r =>
+      have h := bound r
+      rw [← hout r rfl, Array.length_toList] at h
+      change out.data.size ≤ s.data.size + (s.data.size + 1) * 2 at h
+      change (out.data.size : Int) ≤ 3 * (s.data.size : Int) + 2
+      omega
+go_spec MarkRuns.correct
+
 end examples.regexps
 
 -- Go consumes the entire unbraced reference before deciding whether it is numeric.

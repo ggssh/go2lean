@@ -50,3 +50,15 @@ func TestResolve(t *testing.T) {
 		t.Errorf("Resolve %q", got)
 	}
 }
+
+func TestJoin(t *testing.T) {
+	if got, ok := Join("https://h/a/b?q=1#frag", "../c", "x%2Fy/"); !ok || got != "https://h/a/c/x%2Fy/?q=1#frag" {
+		t.Errorf("Join returned %q, %t", got, ok)
+	}
+	if got, ok := Join("https://h/%zz", "a", "b"); ok || got != "" {
+		t.Errorf("Join with invalid base returned %q, %t", got, ok)
+	}
+	if got, host := JoinLiteral("example.org", "/a b", "x%2Fy"); host != "example.org" || got != "https://example.org/a%20b/x%2Fy" {
+		t.Errorf("JoinLiteral returned %q, %q", got, host)
+	}
+}

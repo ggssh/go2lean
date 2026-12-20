@@ -64,6 +64,65 @@ def fmtFprintfResult (w : Writer) (format : GoString) (args : List FmtArg) :
   rw [toInt_ofNat_lt _ (Nat.lt_of_le_of_lt hm p.size_lt)]
   omega
 
+/-- Nonempty argument lists can invoke user formatting methods. Keep the
+two spacing rules distinct, and give each call a fresh formatting result.
+A variadic slice is represented by one opaque argument, even when empty. -/
+opaque printedOperands : Nat → Bool → List FmtArg → Slice UInt8 :=
+  fun _ _ _ => placeholder "printedOperands" fun _ => default
+
+/-- With no operands, Fprint still calls Write on an empty buffer, and
+Fprintln calls it on a single newline.
+[Go 1.24.11, src/fmt/print.go:1200–1223](https://github.com/golang/go/blob/go1.24.11/src/fmt/print.go#L1200-L1223) -/
+def printedBytes (k : Nat) (newline : Bool) (args : List FmtArg) : Slice UInt8 :=
+  match args with
+  | [] => if newline then Slice.ofList [10] else default
+  | _ :: _ => printedOperands k newline args
+
+/-- Go fmt.Fprint. Status: havoc for formatting and the writer, with
+exact buffer length for a call without operands.
+[Go 1.24.11, src/fmt/print.go:257–266](https://github.com/golang/go/blob/go1.24.11/src/fmt/print.go#L257-L266) -/
+def fmtFprintResult (w : Writer) (args : List FmtArg) : GoIO (Int64 × Option Err) := do
+  let k ← World.fresh
+  writeAt k w (printedBytes k false args).size
+
+/-- Go fmt.Fprintln. Status: havoc for formatting and the writer, with
+exact buffer length for a call without operands.
+[Go 1.24.11, src/fmt/print.go:299–308](https://github.com/golang/go/blob/go1.24.11/src/fmt/print.go#L299-L308) -/
+def fmtFprintlnResult (w : Writer) (args : List FmtArg) : GoIO (Int64 × Option Err) := do
+  let k ← World.fresh
+  writeAt k w (printedBytes k true args).size
+
+private theorem printedCount (k : Nat) (w : Writer) (newline : Bool) (args : List FmtArg) :
+    let p := printedBytes k newline args
+    let n := Int64.ofNat (min (writerCount k w p.size) p.size)
+    0 ≤ n.toInt ∧ (args = [] → n.toInt ≤ if newline then 1 else 0) := by
+  intro p n
+  have hm := Nat.min_le_right (writerCount k w p.size) p.size
+  unfold n
+  rw [toInt_ofNat_lt _ (Nat.lt_of_le_of_lt hm p.size_lt)]
+  refine ⟨Int.natCast_nonneg _, ?_⟩
+  intro h
+  have hp : (p.size : Int) = if newline then 1 else 0 := by
+    subst args
+    cases newline <;> rfl
+  rw [← hp]
+  exact Int.ofNat_le.mpr hm
+
+@[spec] theorem fmtFprintResult_spec (w : Writer) (args : List FmtArg) :
+    ⦃ fun _ => True ⦄ fmtFprintResult w args
+    ⦃ fun (n, _) _ => 0 ≤ n.toInt ∧ (args = [] → n.toInt = 0); fun _ => True ⦄ := by
+  vcgen [fmtFprintResult, World.fresh, writeAt]
+  rename_i world _
+  have ⟨lo, hi⟩ := printedCount world.tick w false args
+  exact ⟨lo, fun h => Int.le_antisymm (hi h) lo⟩
+
+@[spec] theorem fmtFprintlnResult_spec (w : Writer) (args : List FmtArg) :
+    ⦃ fun _ => True ⦄ fmtFprintlnResult w args
+    ⦃ fun (n, _) _ => 0 ≤ n.toInt ∧ (args = [] → n.toInt ≤ 1); fun _ => True ⦄ := by
+  vcgen [fmtFprintlnResult, World.fresh, writeAt]
+  rename_i world _
+  exact printedCount world.tick w true args
+
 /-- Go io.Copy may delegate to WriterTo or ReaderFrom. Even in the
 fallback loop, written += int64(nw) can wrap. Keep the full signed range,
 the error (including after a partial transfer), and exceptional exits.
@@ -120,6 +179,18 @@ theorem fmtFprintfResult_run (w : Writer) (format : GoString) (args : List FmtAr
       finishOutput k (writeAt k w (formattedBytes k format args).size) := by
   change (do let a ← writeAt k w (formattedBytes k format args).size; pure (a, ({ tick := k + 1 } : World))) = _
   cases writeAt k w (formattedBytes k format args).size <;> rfl
+
+theorem fmtFprintResult_run (w : Writer) (args : List FmtArg) (k : Nat) :
+    (fmtFprintResult w args).run { tick := k } =
+      finishOutput k (writeAt k w (printedBytes k false args).size) := by
+  change (do let a ← writeAt k w (printedBytes k false args).size; pure (a, ({ tick := k + 1 } : World))) = _
+  cases writeAt k w (printedBytes k false args).size <;> rfl
+
+theorem fmtFprintlnResult_run (w : Writer) (args : List FmtArg) (k : Nat) :
+    (fmtFprintlnResult w args).run { tick := k } =
+      finishOutput k (writeAt k w (printedBytes k true args).size) := by
+  change (do let a ← writeAt k w (printedBytes k true args).size; pure (a, ({ tick := k + 1 } : World))) = _
+  cases writeAt k w (printedBytes k true args).size <;> rfl
 
 theorem ioCopyResult_run (w : Writer) (r : Reader) (k : Nat) :
     (ioCopyResult w r).run { tick := k } = finishOutput k (copyOutcome k w r) := by

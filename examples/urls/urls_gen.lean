@@ -297,4 +297,29 @@ abbrev Resolve.spec : Prop :=
   ∀ (base : GoString) (ref : GoString),
     ⦃ True ⦄ Resolve base ref ⦃ fun _ => True ⦄
 
+/-- `func Join(base string, dir string, file string) (string, bool)` (urls.go:243) -/
+def Join (base : GoString) (dir : GoString) (file : GoString) : GoM (GoString × Bool) := do
+  let r ← Std.urlParse base
+  let u : (Option Go2Lean.URL) := r.1
+  let err : (Option Go2Lean.Err) := r.2
+  if err.isSome then
+    return ((default : GoString), false)
+  return ((← Std.urlString (← Ptr.get (← Std.urlJoinPath u (Slice.ofList [dir, file] : (Slice GoString))))), true)
+
+/-- The contract of `Join`. -/
+abbrev Join.spec : Prop :=
+  ∀ (base : GoString) (dir : GoString) (file : GoString),
+    ⦃ (((base.size : Int) ≤ 1048576) ∧ ((dir.size : Int) ≤ 1048576)) ∧ ((file.size : Int) ≤ 1048576) ⦄ Join base dir file ⦃ fun (result0, result1) => (¬ (result1 = true)) → (result0 = (default : GoString)) ⦄
+
+/-- `func JoinLiteral(host string, path string, elem string) (string, string)` (urls.go:256) -/
+def JoinLiteral (host : GoString) (path : GoString) (elem : GoString) : GoM (GoString × GoString) := do
+  let u : Go2Lean.URL := ({ Scheme := (GoString.ofList [104, 116, 116, 112, 115]), Host := host, Path := path } : Go2Lean.URL)
+  let v : (Option Go2Lean.URL) := (← Std.urlJoinPath (some u) (Slice.ofList [elem] : (Slice GoString)))
+  return ((← Std.urlString (← Ptr.get v)), (← Ptr.get v).Host)
+
+/-- The contract of `JoinLiteral`. -/
+abbrev JoinLiteral.spec : Prop :=
+  ∀ (host : GoString) (path : GoString) (elem : GoString),
+    ⦃ (((host.size : Int) ≤ 1048576) ∧ ((path.size : Int) ≤ 1048576)) ∧ ((elem.size : Int) ≤ 1048576) ⦄ JoinLiteral host path elem ⦃ fun (result0, result1) => result1 = host ⦄
+
 end examples.urls

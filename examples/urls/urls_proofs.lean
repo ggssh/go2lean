@@ -115,4 +115,37 @@ theorem Resolve.correct : Resolve.spec := by
   go_verify [Resolve]
 go_spec Resolve.correct
 
+theorem Join.correct : Join.spec := by
+  intro base dir file
+  vcgen [Join]
+  case vc3 =>
+    -- Parse bounds the escaped base path, and both variadic arguments
+    -- contribute their own lengths plus a separator.
+    rename_i _ u e hparse _
+    have hp : (Url.escapedPath (u.getD default)).length ≤ 3 * base.size := hparse.2.2
+    simp [Url.joinPathSize, Url.joinPathBound, Slice.ofList, Slice.size,
+      Strings.sizes, GoString.size] at hp ⊢
+    simp only [Go2Lean.natCast_eq_cast] at *
+    omega
+  all_goals simp_all
+go_spec Join.correct
+
+private theorem joinHost (u : URL) (elems : Slice GoString) :
+    (Url.joinPath u elems).Host = u.Host := by
+  unfold Url.joinPath Url.withPath
+  simp only []
+  split <;> rfl
+
+theorem JoinLiteral.correct : JoinLiteral.spec := by
+  intro host path elem
+  vcgen [JoinLiteral]
+  case vc2 =>
+    -- A URL literal has an empty RawPath and may need to escape each byte of Path.
+    refine Nat.lt_of_le_of_lt (Url.joinPathSize_le _ _) ?_
+    simp [Slice.ofList, Slice.size, Strings.sizes, GoString.size]
+    simp only [Go2Lean.natCast_eq_cast] at *
+    omega
+  all_goals simp_all [joinHost]
+go_spec JoinLiteral.correct
+
 end examples.urls

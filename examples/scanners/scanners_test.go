@@ -23,6 +23,16 @@ func TestLines(t *testing.T) {
 	}
 }
 
+func TestEveryOther(t *testing.T) {
+	// The second Scan fails on the full buffer. A retry returns its prefix.
+	if got := EveryOther("first\n" + strings.Repeat("x", 65536)); got != 2 {
+		t.Errorf("EveryOther after ErrTooLong = %d, want 2", got)
+	}
+	if got := EveryOther("first\n"); got != 1 {
+		t.Errorf("EveryOther after EOF = %d, want 1", got)
+	}
+}
+
 func TestTooLong(t *testing.T) {
 	if long, msg := TooLong(strings.Repeat("x", 70000) + "\nok"); !long || msg != "bufio.Scanner: token too long" {
 		t.Errorf("TooLong = %v, %q", long, msg)

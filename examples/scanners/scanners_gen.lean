@@ -114,7 +114,7 @@ abbrev TooLong.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ TooLong s ⦃ fun _ => True ⦄
 
-/-- `func Pairs(s string) int` (scanners.go:90) -/
+/-- `func Pairs(s string) int` (scanners.go:88) -/
 def Pairs (s : GoString) : GoM Int64 := do
   let mut sc : (Option Go2Lean.Scanner) := (← Std.bufioNewScanner (GoString.toSlice s))
   let mut n : Int64 := 0
@@ -141,7 +141,7 @@ abbrev Pairs.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ Pairs s ⦃ fun _ => True ⦄
 
-/-- `func Boundary(i int) (int, bool, int)` (scanners.go:111) -/
+/-- `func Boundary(i int) (int, bool, int)` (scanners.go:109) -/
 def Boundary (i : Int64) : GoM (Int64 × Bool × Int64) := do
   let mut s : GoString := (← Std.stringsRepeat (GoString.ofList [120]) ((65534 : Int64) + (i % (4 : Int64))))
   let tag := (i / (4 : Int64))
@@ -170,7 +170,7 @@ abbrev Boundary.spec : Prop :=
   ∀ (i : Int64),
     ⦃ (i.toInt ≥ 0) ∧ (i.toInt < 12) ⦄ Boundary i ⦃ fun _ => True; fun _ => True ⦄
 
-/-- `func NotExist(i int) bool` (scanners.go:131) -/
+/-- `func NotExist(i int) bool` (scanners.go:129) -/
 def NotExist (i : Int64) : GoM Bool := do
   if i = 0 then
     return (← Std.osIsNotExist Fs.errNotExist)
@@ -190,5 +190,28 @@ def NotExist (i : Int64) : GoM Bool := do
 abbrev NotExist.spec : Prop :=
   ∀ (i : Int64),
     ⦃ True ⦄ NotExist i ⦃ fun _ => True ⦄
+
+/-- `func EveryOther(s string) int` (scanners.go:152) -/
+def EveryOther (s : GoString) : GoM Int64 := do
+  let mut sc : (Option Go2Lean.Scanner) := (← Std.bufioNewScanner (GoString.toSlice s))
+  let mut n : Int64 := 0
+  while true
+    invariant done =>
+      sc ≠ none
+    decreasing ((sc.map (fun (s : Go2Lean.Scanner) => s.remaining.length)).getD 0)
+  do
+    let scan ← Std.scannerScanP sc
+    sc := scan.2
+    if ¬ scan.1 then
+      break
+    n := n + 1
+    let scan_1 ← Std.scannerScanP sc
+    sc := scan_1.2
+  return n
+
+/-- The contract of `EveryOther`. -/
+abbrev EveryOther.spec : Prop :=
+  ∀ (s : GoString),
+    ⦃ True ⦄ EveryOther s ⦃ fun _ => True ⦄
 
 end examples.scanners

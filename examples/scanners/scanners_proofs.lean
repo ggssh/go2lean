@@ -50,4 +50,9 @@ theorem Boundary.correct : Boundary.spec := by
   go_verify [Boundary]
 go_spec Boundary.correct
 
+theorem EveryOther.correct : EveryOther.spec := by
+  intro s
+  go_verify [EveryOther]
+go_spec EveryOther.correct
+
 end examples.scanners

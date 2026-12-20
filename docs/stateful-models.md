@@ -12,8 +12,8 @@ See [the Go subset](subset.md) for the supported calls and [the trust assumption
 | Time and duration | [Time.lean](../lean/Go2Lean/Time.lean) models instants and duration arithmetic. The clock reads a fresh input. | Zone and monotonic-clock details are restricted. |
 | Floating point | [Float.lean](../lean/Go2Lean/Float.lean) models both widths and selected math operations. | A proof cannot rely on the compiled stand-in for an opaque operation. |
 | Readers and writers | [Os.lean](../lean/Go2Lean/Os.lean) handles `Read` and `ReadFull` with a fresh input and a returned buffer. `Read` can overwrite all the bytes as scratch space. | An opaque sink has no observable identity. Counts and errors of writes, formatting and copies are tracked separately in [#455](https://github.com/kitproj/go2lean/issues/455). |
-| Files and errors | [Errors.lean](../lean/Go2Lean/Errors.lean) keeps the identity of the common `io/fs` sentinels and their `os` aliases. | [NotExist.lean](../lean/Go2Lean/NotExist.lean) tests the sentinel or one recognized OS wrapper. Dispatch is pending (#546). Directory reads remain open. File metadata and process calls are tracked in [#249](https://github.com/kitproj/go2lean/issues/249). |
-| Buffered input | [Bufio.lean](../lean/Go2Lean/Bufio.lean) models direct split operations. | [Scanner.lean](../lean/Go2Lean/Scanner.lean) covers immutable known bytes with default ScanLines. Custom buffers and split functions, token aliases and general readers are excluded. Dispatch is pending (#546). |
+| Files and errors | [Errors.lean](../lean/Go2Lean/Errors.lean) keeps the identity of the common `io/fs` sentinels and their `os` aliases. | [NotExist.lean](../lean/Go2Lean/NotExist.lean) tests the sentinel or one recognized OS wrapper. Directory reads remain open. File metadata and process calls are tracked in [#249](https://github.com/kitproj/go2lean/issues/249). |
+| Buffered input | [Bufio.lean](../lean/Go2Lean/Bufio.lean) models direct split operations. | [Scanner.lean](../lean/Go2Lean/Scanner.lean) covers immutable known bytes with default ScanLines. Custom buffers and split functions, token aliases and general readers are excluded. |
 | Flags | [FlagSet.lean](../lean/Go2Lean/FlagSet.lean) handles read-only local flag sets. [LogInputs.lean](../lean/Go2Lean/LogInputs.lean) adds the package-level count. | Mutable sets need the ownership checks below. Callbacks such as `flag.Var` and `flag.Usage` need further work. |
 | Synchronization | `sync.Once.Do` records whether the callback has run. | `OnceFunc`, `OnceValue` and mutex misuse across calls need separate work. |
 
@@ -29,7 +29,7 @@ A proof cannot infer that a getter returns the value just set.
 
 [The regression test](../internal/diff/loginputs_test.go) checks the sequence of seven input ticks, observed flag words at the 32-bit boundaries and a repeated command-line flag with two positional arguments. It supplies observed values directly to the model, independently of Go translator dispatch.
 
-## Library helpers awaiting translator support
+## Library helpers and their assumptions
 
 The helpers below do not by themselves make a Go program translate. The inventory
 counts a mapping only once the translator dispatches the relevant call. The
@@ -37,14 +37,30 @@ conditions on inputs and observable state are part of the model.
 
 | File in `lean/Go2Lean` | Scope and prerequisites |
 |---|---|
-| [WriterResults.lean](../lean/Go2Lean/WriterResults.lean) | Opaque writer, formatting and copy results use fresh inputs. Calls may stop, return a partial count or report an error. A concrete buffer or reader needs its own state transitions. |
+| [WriterResults.lean](../lean/Go2Lean/WriterResults.lean) | Opaque writer, formatting and copy results use fresh inputs. Calls may stop, return a partial count or report an error. The translator uses this model for opaque writes, copy and `Fprintf`. The `Fprint` and `Fprintln` helpers still need dispatch (#462, #583). A concrete buffer or reader needs its own state transitions. |
 | [Json.lean](../lean/Go2Lean/Json.lean) | Marshal a plain string with default HTML escaping, or unmarshal into a non-nil, uniquely owned string. Observe only whether the error is nil. Structs and custom codecs need separate dispatch. |
 | [FlagMutation.lean](../lean/Go2Lean/FlagMutation.lean) | Register distinct local destinations on a fresh `ContinueOnError` set. Parsing retains partial assignments on failure. Diagnostics must be unobservable and the caller must write back each value. |
 | [UrlValues.lean](../lean/Go2Lean/UrlValues.lean) | Query parsing, ordered values and encoding under Go 1.24.11 rules. Mutations require exclusive access to the map and nested slices. |
 | [FilepathAbs.lean](../lean/Go2Lean/FilepathAbs.lean) | On Unix an absolute path is cleaned directly. Relative paths use one working-directory input, including possible failure. |
 | [RegexpFunc.lean](../lean/Go2Lean/RegexpFunc.lean) | Callback replacement requires a total function with no observable side effects and inherits the regexp syntax and matcher limits. |
 
+In [EveryOther](../examples/scanners/scanners.go), each iteration calls
+`Scan` twice. The first success consumes input and the second call cannot
+increase it. A retry after EOF fails again. A retry after a new
+`ErrTooLong` can return the retained prefix (`Scanner.retry_iff`).
+
+For [MarkRuns](../examples/regexps/callback.go), `Re.callbackBytes_length`
+bounds the result by `n + (n + 1) * m` bytes for an input of `n` bytes and
+at most `m` bytes per replacement. The extra position allows an empty match
+at the end. The bound must fit in a signed 64-bit integer.
+
 The URL port also implements `(*URL).ResolveReference` and `(*URL).JoinPath`.
+For a successful parse, `urlParse_spec` bounds the escaped path by three
+times the input length. For a literal, `Url.joinPathSize_le` accounts for
+both `RawPath` and `Path`. The [Join and JoinLiteral proofs](../examples/urls/urls_proofs.lean)
+combine these bounds with the lengths of the elements to prove the size
+is below `2^63`.
+
 The package function `url.JoinPath` has different malformed-escape behavior
 across Go versions. The method model does not establish support for that call.
 

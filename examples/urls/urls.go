@@ -234,3 +234,27 @@ func Resolve(base, ref string) string {
 	}
 	return b.ResolveReference(r).String()
 }
+
+// Join parses base and appends two escaped path elements. The flag reports
+// whether the base parsed successfully. Each input is limited to 1 MiB.
+//
+//lean:requires len(base) <= 1048576 && len(dir) <= 1048576 && len(file) <= 1048576
+//lean:ensures !result1 ==> result0 == ""
+func Join(base, dir, file string) (string, bool) {
+	u, err := url.Parse(base)
+	if err != nil {
+		return "", false
+	}
+	return u.JoinPath(dir, file).String(), true
+}
+
+// JoinLiteral starts with a decoded path and appends an escaped element.
+// The joined URL retains the original host.
+//
+//lean:requires len(host) <= 1048576 && len(path) <= 1048576 && len(elem) <= 1048576
+//lean:ensures result1 == host
+func JoinLiteral(host, path, elem string) (string, string) {
+	u := url.URL{Scheme: "https", Host: host, Path: path}
+	v := u.JoinPath(elem)
+	return v.String(), v.Host
+}

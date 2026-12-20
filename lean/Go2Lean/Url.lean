@@ -465,6 +465,153 @@ def joinPathBound (baseLen count total : Nat) : Nat :=
 def joinPathSize (u : URL) (elem : Slice GoString) : Nat :=
   joinPathBound (escapedPath u).length elem.size (Strings.sizes elem.data.toList)
 
+/-- An escaped byte contributes at most one percent sign and two hex digits. -/
+theorem escape_length_le (s : B) (m : Mode) : (escape s m).length ≤ 3 * s.length := by
+  unfold escape
+  induction s with
+  | nil => simp
+  | cons c xs ih =>
+    simp only [List.flatMap_cons, List.length_append, List.length_cons]
+    split <;> repeat' first | split | (simp only [List.length_cons, List.length_nil]; omega)
+
+/-- Each decoded byte consumes at least one input byte. -/
+theorem unescape_length_le (m : Mode) (s r : B) (h : unescape m s = .ok r) :
+    r.length ≤ s.length := by
+  fun_induction unescape m s generalizing r <;>
+    simp_all only [Except.ok.injEq, reduceCtorEq, List.length_cons]
+  all_goals grind
+
+private theorem scheme_suffix (s t scheme rest : B) (i : Nat)
+    (h : getScheme.go s i t = .ok (scheme, rest)) : rest.length ≤ s.length := by
+  induction t generalizing i with
+  | nil => simp [getScheme.go] at h; rw [← h.2]; exact Nat.le_refl _
+  | cons c t ih =>
+    rw [getScheme.go] at h
+    repeat' first | split at h | (exact ih _ h) | (cases h <;> simp)
+
+private theorem cut_prefix (b : UInt8) (s : B) : (cut b s).1.length ≤ s.length := by
+  unfold cut
+  split <;> simp <;> omega
+
+private theorem ofBytes_size_le (s : B) : (GoString.ofBytes s).size ≤ s.length := by
+  unfold GoString.ofBytes
+  split
+  · simp [GoString.size]
+  · exact Nat.zero_le _
+
+private theorem setPath_lengths (s p rp : B) (h : setPath s = .ok (p, rp)) :
+    p.length ≤ s.length ∧ rp.length ≤ s.length := by
+  unfold setPath at h
+  split at h
+  · cases h
+  · rename_i path he
+    cases h
+    exact ⟨unescape_length_le _ _ _ he, by split <;> simp⟩
+
+private theorem parse_lengths (s : B) (u : URL) (h : parse s = .ok u) :
+    u.Path.size ≤ s.length ∧ u.RawPath.size ≤ s.length := by
+  unfold parse at h
+  split at h
+  · cases h
+  split at h
+  · rename_i hs
+    simp only [beq_iff_eq] at hs
+    cases h
+    rw [hs]
+    decide
+  split at h
+  · cases h
+  rename_i scheme rest0 hscheme
+  have h₀ := scheme_suffix s s scheme rest0 0 hscheme
+  generalize hq : (if rest0.getLast? == some (byte '?') && rest0.count (byte '?') == 1 then
+          (rest0.dropLast, ([] : B), true)
+        else
+          let (a, b, _) := cut (byte '?') rest0
+          (a, b, false)) = q at h
+  rcases q with ⟨rest1, query, force⟩
+  have h₁ : rest1.length ≤ s.length := by
+    split at hq
+    · cases hq; rw [List.length_dropLast]; omega
+    · simp only at hq
+      cases hq
+      exact Nat.le_trans (cut_prefix _ _) h₀
+  simp only at h
+  split at h
+  · cases h; exact ⟨Nat.zero_le _, Nat.zero_le _⟩
+  split at h
+  · cases h
+  split at h
+  · cases h
+  rename_i base rest ha
+  have hrest : rest.length ≤ s.length := by
+    split at ha
+    · split at ha
+      · cases ha
+      · cases ha
+        split <;> simp only [List.length_drop, List.length_nil] <;> omega
+    · split at ha <;> cases ha <;> exact h₁
+  split at h
+  · cases h
+  rename_i p rp hp
+  cases h
+  have ⟨a, b⟩ := setPath_lengths _ _ _ hp
+  exact ⟨Nat.le_trans (ofBytes_size_le p) (Nat.le_trans a hrest),
+    Nat.le_trans (ofBytes_size_le rp) (Nat.le_trans b hrest)⟩
+
+/-- For a URL literal account for both possible sources of EscapedPath.
+A valid RawPath can be longer than the decoded path. -/
+theorem escapedPath_length_le (u : URL) :
+    (escapedPath u).length ≤ max u.RawPath.size (3 * u.Path.size) := by
+  unfold escapedPath
+  have h := escape_length_le u.Path.data.toList .path
+  simp only [GoString.size, Array.length_toList] at *
+  repeat' first | split | (simp only [Array.length_toList]; omega) | omega
+
+/-- Removing the scheme, authority, query and fragment only shortens
+the path. A successful percent decoding cannot increase its length. -/
+theorem parseURL_path_lengths (s : GoString) (u : URL) (h : parseURL s = .ok u) :
+    u.Path.size ≤ s.size ∧ u.RawPath.size ≤ s.size := by
+  have ht := cut_prefix (byte '#') s.data.toList
+  unfold parseURL at h
+  generalize cut (byte '#') s.data.toList = c at *
+  rcases c with ⟨raw, frag, b⟩
+  simp only [Array.length_toList] at ht h
+  split at h
+  · cases h
+  rename_i v hv
+  have ⟨hp, hr⟩ := parse_lengths raw v hv
+  have hl : v.Path.size ≤ s.size ∧ v.RawPath.size ≤ s.size :=
+    ⟨Nat.le_trans hp ht, Nat.le_trans hr ht⟩
+  split at h
+  · cases h; exact hl
+  · split at h
+    · cases h
+    · cases h; exact hl
+
+/-- A successful parse bounds the escaped path by three times the input size. -/
+theorem parseURL_escapedPath_length_le (s : GoString) (u : URL) (h : parseURL s = .ok u) :
+    (escapedPath u).length ≤ 3 * s.size := by
+  have := parseURL_path_lengths s u h
+  have := escapedPath_length_le u
+  omega
+
+/-- Bound JoinPath for a constructed URL without evaluating the escape loop. -/
+theorem joinPathSize_le (u : URL) (elem : Slice GoString) :
+    joinPathSize u elem ≤ 3 * (max u.RawPath.size (3 * u.Path.size) + elem.size +
+      Strings.sizes elem.data.toList + 2) := by
+  unfold joinPathSize joinPathBound
+  have := escapedPath_length_le u
+  omega
+
+/-- For a parsed URL, only the original input length and the path elements
+are needed to discharge the JoinPath size condition. -/
+theorem joinPathSize_le_of_parseURL (s : GoString) (u : URL) (elem : Slice GoString)
+    (h : parseURL s = .ok u) :
+    joinPathSize u elem ≤ 3 * (3 * s.size + elem.size + Strings.sizes elem.data.toList + 2) := by
+  unfold joinPathSize joinPathBound
+  have := parseURL_escapedPath_length_le s u h
+  omega
+
 /-- For extreme lengths the initial append, path.Join or re-escaping
 can panic. Retain the full inputs and the possibility of a panic. -/
 opaque extremeJoinPath : URL → Slice GoString → GoM (Option URL) :=
@@ -495,9 +642,16 @@ theorem urlParse_eq (s : GoString) :
   cases Url.parseURL s <;> rfl
 
 @[spec] theorem urlParse_spec (s : GoString) :
-    ⦃ True ⦄ urlParse s ⦃ fun (u, e) => (u = none ↔ e ≠ none) ∧ (u ≠ none ↔ e = none) ⦄ := by
-  vcgen [urlParse]
-  all_goals simp
+    ⦃ True ⦄ urlParse s ⦃ fun (u, e) =>
+      (u = none ↔ e ≠ none) ∧ (u ≠ none ↔ e = none) ∧
+      (Url.escapedPath (u.getD default)).length ≤ 3 * s.size ⦄ := by
+  refine Std.triple_of fun _ => ?_
+  rw [urlParse_eq]
+  cases h : Url.parseURL s with
+  | ok u =>
+    exact ⟨_, rfl, by simp, by simp, Url.parseURL_escapedPath_length_le s u h⟩
+  | error e =>
+    exact ⟨_, rfl, by simp, by simp, Nat.zero_le _⟩
 
 /-- Go `u.String()`.
 [Go 1.24.11, net/url/url.go:852–919](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L852-L919) -/

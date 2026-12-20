@@ -114,6 +114,12 @@ def step (s : Scanner) : Bool × Scanner :=
                unfold t
                omega) })
 
+/-- Even an unsuccessful scan retains at most the buffered prefix. -/
+theorem remaining_le (s : Scanner) :
+    s.step.2.remaining.length ≤ s.remaining.length := by
+  simp only [step]
+  split <;> simp only [window, List.length_take, List.length_drop] <;> omega
+
 theorem progress (s : Scanner) (h : s.step.1 = true) :
     s.step.2.remaining.length < s.remaining.length := by
   have hs := (split_bounds s).2
@@ -158,6 +164,33 @@ theorem scan_iff (s : Scanner) :
   split <;> cases hb : s.tooLong <;> simp_all
   exact fun hn => h.resolve_left hn
 
+/-- After a failed Scan, the next Scan succeeds precisely when the
+failure was a new ErrTooLong. Go then splits the retained prefix at EOF.
+An empty scanner with a previous sticky error stays empty. -/
+theorem retry_iff (s : Scanner) (h : s.step.1 = false) :
+    s.step.2.step.1 = true ↔
+      s.tooLong = false ∧ Bufio.maxScanTokenSize ≤ s.remaining.idxOf 10 := by
+  have hz : s.split.1 = 0 := by
+    simp only [step] at h
+    split at h <;> simp_all
+  rw [scan_iff, ← s.full_iff]
+  rcases s.split_zero_iff.mp hz with he | ⟨ht, hw, hn⟩
+  · simp [step, hz, window, he, Bufio.maxScanTokenSize]
+  · have hp : s.window ≠ [] := by
+      intro he
+      rw [he] at hw
+      simp [Bufio.maxScanTokenSize] at hw
+    simp [step, hz, hp, ht, hw, hn]
+
+/-- A loop that scans twice per iteration makes strict progress when
+either scan succeeds, including when the second call fails or retries. -/
+theorem two_scans_progress (s : Scanner)
+    (h : s.step.1 = true ∨ s.step.2.step.1 = true) :
+    s.step.2.step.2.remaining.length < s.remaining.length := by
+  rcases h with h | h
+  · exact Nat.lt_of_le_of_lt s.step.2.remaining_le (s.progress h)
+  · exact Nat.lt_of_lt_of_le (s.step.2.progress h) s.remaining_le
+
 end Scanner
 
 namespace Std
@@ -182,10 +215,11 @@ def scannerScan (s : Scanner) : GoM (Bool × Scanner) := pure s.step
     ⦃ fun r => r = s.step ∧ r.2.token.data.toList = s.split.2 ∧
         (r.1 = true ↔ s.remaining ≠ [] ∧
           (s.tooLong = true ∨ s.remaining.idxOf 10 < Bufio.maxScanTokenSize)) ∧
+        r.2.remaining.length ≤ s.remaining.length ∧
         (r.1 = true → r.2.remaining.length < s.remaining.length) ∧
         (r.2.tooLong = true ↔ s.tooLong = true ∨
           Bufio.maxScanTokenSize ≤ s.remaining.idxOf 10) ⦄ := by
-  refine triple_pure ⟨rfl, s.token_data, s.scan_iff, s.progress, ?_⟩
+  refine triple_pure ⟨rfl, s.token_data, s.scan_iff, s.remaining_le, s.progress, ?_⟩
   rw [s.error_iff, s.full_iff]
 
 @[spec] def scannerScanP (p : Option Scanner) : GoM (Bool × Option Scanner) := do
