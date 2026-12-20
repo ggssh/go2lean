@@ -37,14 +37,14 @@ The headline theorems, written in [#255](https://github.com/kitproj/go2lean/issu
 - an invariant on each loop of `Parse` and `Validate` (the length of `s`, and of `uuid`), and the `//lean:decreases` that the `for` loop of `Validate` needs;
 - `ParseBytes` has the contract of `Parse` (a nil error means one of the four lengths), an invariant on each loop and the `//lean:decreases 32 - i` of its `for` loop; its proof is `uuid_vcs` again. `UUID.UnmarshalText` and `NullUUID.UnmarshalText` follow from it, with `//lean:requires uuid != nil` and `nu != nil`;
 - `//lean:requires len(uuid) == 16` on `Domain`, `Version`, `Variant`, `ID`, `Time` and `ClockSequence`;
-- `//lean:may_panic` on `Must` and `MustParse`. The translator skips `NewRandomFromReader` because the supplied reader can panic (#593).
+- `//lean:may_panic` on `Must`, `MustParse` and `NewRandomFromReader`. The supplied reader can panic (#593). It is outside the round-trip proof.
 - `encodeHex` has `//lean:requires len(dst) >= 36 && len(uuid) == 16` and keeps the length of `dst`; `String` has `//lean:requires len(uuid) == 16` and `//lean:ensures len(result) == 36`; `UUIDs.Strings` requires that each UUID has 16 bytes (the model of an array is a slice).
 
 `proofs.lean` has the proofs of `Parse` and `Validate` by hand: `go_verify` does not know the size of the array literals (`[16]int{0, 2, …}` and `UUID{}`), or that each offset of the literal is at most 34. Each of those is a lemma there, proved by `rfl` or `decide`. The two proofs take about a minute each.
 
 ## What is left
 
-The translation covers 23 of 71 functions. The eight missing library mappings
+The translation covers 24 of 71 functions. The eight missing library mappings
 are `database/sql/driver.Value`, `crypto/md5.New`, `crypto/sha1.New`,
 `encoding/json.Marshal`, `encoding/json.Unmarshal`, `hash.Hash`,
 `hash.Hash.Reset` and `hash.Hash.Sum`. Other functions still need support for

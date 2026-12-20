@@ -10,7 +10,7 @@ namespace arrayreadslice
 /-- `type UUID [16]byte` -/
 abbrev UUID := (Slice UInt8)
 
-/-- `func encodeHex(dst []byte, uuid UUID)` (input.go:11) -/
+/-- `func encodeHex(dst []byte, uuid UUID)` (input.go:10) -/
 def encodeHex (dst : (Slice UInt8)) (uuid : UUID) : GoM (Slice UInt8) := do
   let mut dst_1 := dst
   let r ← Std.hexEncode dst_1 (← uuid.slice 0 4)
@@ -25,7 +25,7 @@ abbrev encodeHex.spec : Prop :=
   ∀ (dst : (Slice UInt8)) (uuid : UUID),
     ⦃ True ⦄ encodeHex dst uuid ⦃ fun _ => True ⦄
 
-/-- `func (uuid UUID) String() string` (input.go:17) -/
+/-- `func (uuid UUID) String() string` (input.go:16) -/
 def UUID.String (uuid : UUID) : GoM GoString := do
   let mut buf : (Slice UInt8) := Slice.ofList (List.replicate 36 0)
   let r ← encodeHex (← buf.extract 0 buf.len) uuid
@@ -37,10 +37,10 @@ abbrev UUID.String.spec : Prop :=
   ∀ (uuid : UUID),
     ⦃ True ⦄ UUID.String uuid ⦃ fun _ => True ⦄
 
-/-- `func Len(r *os.File) (int, error)` (input.go:23) -/
-def Len (r : Go2Lean.File) : GoIO (Int64 × (Option Go2Lean.Err)) := do
+/-- `func Len(r io.Reader) (int, error)` (input.go:22) -/
+def Len (r : Go2Lean.Reader) : GoIO (Int64 × (Option Go2Lean.Err)) := do
   let mut a : (Slice UInt8) := Slice.ofList (List.replicate 4 0)
-  let r_1 ← Std.readerReadFull (Go2Lean.File.reader r) (← a.extract 0 2)
+  let r_1 ← Std.readerReadFullResult r (← a.extract 0 2)
   a := (← a.splice 0 2 r_1.2.2)
   let n : Int64 := r_1.1
   let err : (Option Go2Lean.Err) := r_1.2.1
@@ -48,7 +48,7 @@ def Len (r : Go2Lean.File) : GoIO (Int64 × (Option Go2Lean.Err)) := do
 
 /-- The contract of `Len`. -/
 abbrev Len.spec : Prop :=
-  ∀ (r : Go2Lean.File),
+  ∀ (r : Go2Lean.Reader),
     ⦃ fun _ => True ⦄ Len r ⦃ fun _ _ => True ⦄
 
 end arrayreadslice

@@ -15,10 +15,10 @@ def Nil : UUID := Slice.ofList (List.replicate 16 0)
 
 @[go_simp] theorem Nil.size_eq : Nil.data.size = 16 := rfl
 
-/-- `func NewRandomFromReader(r *os.File) (UUID, error)` (input.go:12) -/
-def NewRandomFromReader (r : Go2Lean.File) : GoIO (UUID × (Option Go2Lean.Err)) := do
+/-- `func NewRandomFromReader(r io.Reader) (UUID, error)` (input.go:9) -/
+def NewRandomFromReader (r : Go2Lean.Reader) : GoIO (UUID × (Option Go2Lean.Err)) := do
   let mut uuid : UUID := Slice.ofList (List.replicate 16 0)
-  let r_1 ← Std.readerReadFull (Go2Lean.File.reader r) (← uuid.extract 0 uuid.len)
+  let r_1 ← Std.readerReadFullResult r (← uuid.extract 0 uuid.len)
   uuid := (← uuid.splice 0 uuid.len r_1.2.2)
   let err : (Option Go2Lean.Err) := r_1.2.1
   if err.isSome then
@@ -31,7 +31,7 @@ def NewRandomFromReader (r : Go2Lean.File) : GoIO (UUID × (Option Go2Lean.Err))
 
 /-- The contract of `NewRandomFromReader`. -/
 abbrev NewRandomFromReader.spec : Prop :=
-  ∀ (r : Go2Lean.File),
+  ∀ (r : Go2Lean.Reader),
     ⦃ fun _ => True ⦄ NewRandomFromReader r ⦃ fun _ _ => True ⦄
 
 end randuuid

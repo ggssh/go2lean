@@ -242,7 +242,8 @@ func (f *funcCtx) asSink(e ast.Expr, kind string) string {
 
 // opaqueReader tells if e is an io.Reader whose Read the program supplies, and the model does
 // not know: a parameter, a variable, a field or the result of a call. Its Read can panic or
-// exit, and a proof that the caller returns normally would be false (issue #593). Known
+// exit, so its calls go through the outcome models (Std.readerReadResult, readerReadFullResult and
+// ioReadAllResult, issue #593). Known
 // readers are a new strings.Reader, bytes.Reader or bytes.Buffer, an *os.File (os.Stdin) and
 // crypto/rand.Reader: their Read does not panic.
 func (t *translator) opaqueReader(e ast.Expr) bool {
@@ -262,17 +263,6 @@ func (t *translator) opaqueReader(e ast.Expr) bool {
 	}
 	path, name, ptr := sysNamed(ty)
 	return path == "io" && name == "Reader" && !ptr
-}
-
-// opaqueReaderReason is the reason to reject a read of an opaque io.Reader (issue #593).
-func opaqueReaderReason(what string) string {
-	if what == "Read" || what == "ReadFull" {
-		what = "io." + what
-		if what == "io.Read" {
-			what = "Reader.Read"
-		}
-	}
-	return what + " of an io.Reader that the program supplies (its Read can panic, so a proof that the function returns normally would be false: read a new strings.NewReader(s) or bytes.NewReader(b), or os.Stdin, or put the call in a function with //lean:trusted and a contract that says what it returns)"
 }
 
 // sinkType gives "Writer" or "Reader" if a type is io.Writer or io.Reader.
@@ -365,7 +355,7 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 				}
 			}
 			if t.opaqueReader(c.Args[0]) {
-				return t.unsupported(c, opaqueReaderReason("io.ReadAll")), sysValue, true
+				return "Std.ioReadAllResult " + atom(f.asSink(c.Args[0], "Reader")), sysValue, true
 			}
 			return "Std.ioReadAll " + atom(f.asSink(c.Args[0], "Reader")), sysValue, true
 		case "os.Open", "os.Create", "os.ReadFile", "os.Stat", "os.Remove":

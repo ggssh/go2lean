@@ -216,3 +216,11 @@ index 5232b48..b4f4659 100644
  	for i, uuid := range uuids {
  		uuidStrs[i] = uuid.String()
  	}
+diff --git a/version4.go b/version4.go
+--- a/version4.go
++++ b/version4.go
+@@ -46,2 +46,4 @@
+ // NewRandomFromReader returns a UUID based on bytes read from a given io.Reader.
++//
++//lean:may_panic
+ func NewRandomFromReader(r io.Reader) (UUID, error) {

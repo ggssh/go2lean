@@ -9,11 +9,9 @@ import (
 	"strings"
 )
 
-// Total reads all of r and gives the number of bytes. An io.Reader that the program
-// supplies has no model (its Read can panic, issue #593), so Total is trusted: its
-// contract is an assumption, and it may panic.
+// Total reads all of r and gives the number of bytes. The model does not know what an
+// io.Reader gives, so the proof shows only the contract; a reader that panics makes Total panic.
 //
-//lean:trusted
 //lean:may_panic
 //lean:ensures true
 func Total(r io.Reader) (int, error) {

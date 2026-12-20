@@ -590,13 +590,15 @@ func (f *funcCtx) stateCall(c *ast.CallExpr) (string, bool) {
 	if op == nil {
 		return "", false
 	}
-	if op.typ == "Reader" && op.lead != nil && t.opaqueReader(op.lead) {
-		return t.unsupported(c, opaqueReaderReason(op.method)), true
-	}
 	if t.inputCall(c) {
 		f.needIO(c) // r.Read(p) of a reader of the system
 	}
 	s := op.stateFunc()
+	if op.typ == "Reader" && op.lead != nil && t.opaqueReader(op.lead) {
+		// A reader that the program supplies can panic or exit, even if the
+		// results are dropped (issue #593): the outcome models.
+		s += "Result"
+	}
 	if op.lead != nil {
 		s += " " + atom(f.asSink(op.lead, "Reader"))
 	}

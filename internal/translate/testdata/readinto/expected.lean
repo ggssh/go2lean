@@ -13,7 +13,7 @@ structure Box where
   buf : (Slice UInt8) := default
   deriving Repr, DecidableEq, Inhabited
 
-/-- `func FillFile(f *os.File, buf []byte) int` (input.go:13) -/
+/-- `func FillFile(f *os.File, buf []byte) int` (input.go:14) -/
 def FillFile (f : Go2Lean.File) (buf : (Slice UInt8)) : GoIO (Int64 × (Slice UInt8)) := do
   let mut buf_1 := buf
   let r ← Std.readerRead (Go2Lean.File.reader f) buf_1
@@ -26,7 +26,7 @@ abbrev FillFile.spec : Prop :=
   ∀ (f : Go2Lean.File) (buf : (Slice UInt8)),
     ⦃ fun _ => True ⦄ FillFile f buf ⦃ fun _ _ => True ⦄
 
-/-- `func CallFile(f *os.File) byte` (input.go:18) -/
+/-- `func CallFile(f *os.File) byte` (input.go:19) -/
 def CallFile (f : Go2Lean.File) : GoIO UInt8 := do
   let mut buf : (Slice UInt8) := (← (Slice.make 1 : GoM (Slice UInt8)))
   let r ← FillFile f buf
@@ -38,32 +38,32 @@ abbrev CallFile.spec : Prop :=
   ∀ (f : Go2Lean.File),
     ⦃ fun _ => True ⦄ CallFile f ⦃ fun _ _ => True ⦄
 
-/-- `func FillPart(r *os.File, buf []byte) int` (input.go:25) -/
-def FillPart (r : Go2Lean.File) (buf : (Slice UInt8)) : GoIO (Int64 × (Slice UInt8)) := do
+/-- `func FillPart(r io.Reader, buf []byte) int` (input.go:26) -/
+def FillPart (r : Go2Lean.Reader) (buf : (Slice UInt8)) : GoIO (Int64 × (Slice UInt8)) := do
   let mut buf_1 := buf
-  let r_1 ← Std.readerRead (Go2Lean.File.reader r) (← buf_1.extract 1 buf_1.len)
+  let r_1 ← Std.readerReadResult r (← buf_1.extract 1 buf_1.len)
   buf_1 := (← buf_1.splice 1 buf_1.len r_1.2.2)
   let n : Int64 := r_1.1
   return (n, buf_1)
 
 /-- The contract of `FillPart`. -/
 abbrev FillPart.spec : Prop :=
-  ∀ (r : Go2Lean.File) (buf : (Slice UInt8)),
+  ∀ (r : Go2Lean.Reader) (buf : (Slice UInt8)),
     ⦃ fun _ => True ⦄ FillPart r buf ⦃ fun _ _ => True ⦄
 
-/-- `func CallPart(f *os.File) byte` (input.go:30) -/
-def CallPart (f : Go2Lean.File) : GoIO UInt8 := do
+/-- `func CallPart(s string) byte` (input.go:31) -/
+def CallPart (s : GoString) : GoIO UInt8 := do
   let mut buf : (Slice UInt8) := (← (Slice.make 2 : GoM (Slice UInt8)))
-  let r ← FillPart f buf
+  let r ← FillPart (Go2Lean.readerOf (← Std.stringsNewReader s)) buf
   buf := r.2
   return (← buf.get 1)
 
 /-- The contract of `CallPart`. -/
 abbrev CallPart.spec : Prop :=
-  ∀ (f : Go2Lean.File),
-    ⦃ fun _ => True ⦄ CallPart f ⦃ fun _ _ => True ⦄
+  ∀ (s : GoString),
+    ⦃ fun _ => True ⦄ CallPart s ⦃ fun _ _ => True ⦄
 
-/-- `func FillReader(r *strings.Reader, buf []byte) int` (input.go:37) -/
+/-- `func FillReader(r *strings.Reader, buf []byte) int` (input.go:38) -/
 def FillReader (r : (Option Go2Lean.StrReader)) (buf : (Slice UInt8)) : GoM (Int64 × (Option Go2Lean.StrReader) × (Slice UInt8)) := do
   let mut r_1 := r
   let mut buf_1 := buf
@@ -78,7 +78,7 @@ abbrev FillReader.spec : Prop :=
   ∀ (r : (Option Go2Lean.StrReader)) (buf : (Slice UInt8)),
     ⦃ True ⦄ FillReader r buf ⦃ fun _ => True ⦄
 
-/-- `func FillBuffer(b *bytes.Buffer, buf []byte) int` (input.go:42) -/
+/-- `func FillBuffer(b *bytes.Buffer, buf []byte) int` (input.go:43) -/
 def FillBuffer (b : (Option Go2Lean.Buffer)) (buf : (Slice UInt8)) : GoM (Int64 × (Option Go2Lean.Buffer) × (Slice UInt8)) := do
   let mut b_1 := b
   let mut buf_1 := buf
@@ -93,20 +93,20 @@ abbrev FillBuffer.spec : Prop :=
   ∀ (b : (Option Go2Lean.Buffer)) (buf : (Slice UInt8)),
     ⦃ True ⦄ FillBuffer b buf ⦃ fun _ => True ⦄
 
-/-- `func FillBox(r *os.File, b *Box) int` (input.go:50) -/
-def FillBox (r : Go2Lean.File) (b : (Option Box)) : GoIO (Int64 × (Option Box)) := do
+/-- `func FillBox(r io.Reader, b *Box) int` (input.go:51) -/
+def FillBox (r : Go2Lean.Reader) (b : (Option Box)) : GoIO (Int64 × (Option Box)) := do
   let mut b_1 := b
-  let r_1 ← Std.readerRead (Go2Lean.File.reader r) ((← Ptr.get b_1).buf)
+  let r_1 ← Std.readerReadResult r ((← Ptr.get b_1).buf)
   b_1 ← Ptr.modify b_1 (fun s0 => pure { s0 with buf := r_1.2.2 })
   let n : Int64 := r_1.1
   return (n, b_1)
 
 /-- The contract of `FillBox`. -/
 abbrev FillBox.spec : Prop :=
-  ∀ (r : Go2Lean.File) (b : (Option Box)),
+  ∀ (r : Go2Lean.Reader) (b : (Option Box)),
     ⦃ fun _ => True ⦄ FillBox r b ⦃ fun _ _ => True ⦄
 
-/-- `func Local(s string) byte` (input.go:56) -/
+/-- `func Local(s string) byte` (input.go:57) -/
 def Local (s : GoString) : GoM UInt8 := do
   let mut r : (Option Go2Lean.StrReader) := (← Std.stringsNewReader s)
   let mut buf : (Slice UInt8) := (← (Slice.make 2 : GoM (Slice UInt8)))
@@ -123,7 +123,7 @@ abbrev Local.spec : Prop :=
   ∀ (s : GoString),
     ⦃ True ⦄ Local s ⦃ fun _ => True ⦄
 
-/-- `func Encode(p []byte, c rune) int` (input.go:65) -/
+/-- `func Encode(p []byte, c rune) int` (input.go:66) -/
 def Encode (p : (Slice UInt8)) (c : Int32) : GoM (Int64 × (Slice UInt8)) := do
   let mut p_1 := p
   let r ← Go2Lean.Utf8.EncodeRune p_1 c
@@ -135,7 +135,7 @@ abbrev Encode.spec : Prop :=
   ∀ (p : (Slice UInt8)) (c : Int32),
     ⦃ True ⦄ Encode p c ⦃ fun _ => True ⦄
 
-/-- `func CallEncode(c rune) byte` (input.go:69) -/
+/-- `func CallEncode(c rune) byte` (input.go:70) -/
 def CallEncode (c : Int32) : GoM UInt8 := do
   let mut p : (Slice UInt8) := (← (Slice.make 4 : GoM (Slice UInt8)))
   let r ← Encode p c

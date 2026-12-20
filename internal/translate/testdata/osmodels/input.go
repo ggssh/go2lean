@@ -53,7 +53,7 @@ func Save(name string, data []byte) error {
 	return os.WriteFile(name, data, 0o644)
 }
 
-func Everything(r *os.File) (int, error) {
+func Everything(r io.Reader) (int, error) {
 	b, err := io.ReadAll(r)
 	return len(b), err
 }

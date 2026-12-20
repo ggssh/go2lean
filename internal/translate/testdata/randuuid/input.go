@@ -1,15 +1,12 @@
 package randuuid
 
-import (
-	"io"
-	"os"
-)
+import "io"
 
 type UUID [16]byte
 
 var Nil UUID
 
-func NewRandomFromReader(r *os.File) (UUID, error) {
+func NewRandomFromReader(r io.Reader) (UUID, error) {
 	var uuid UUID
 	_, err := io.ReadFull(r, uuid[:])
 	if err != nil {

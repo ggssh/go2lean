@@ -83,3 +83,12 @@ func Bytes2(b []byte) (byte, error) {
 	r := bytes.NewReader([]byte("x"))
 	return r.ReadByte()
 }
+
+func Total(r io.Reader) (int, error) {
+	data, err := io.ReadAll(r)
+	return len(data), err
+}
+
+func Wrapped(s string) (int, error) {
+	return Total(strings.NewReader(s))
+}

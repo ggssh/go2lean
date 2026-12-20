@@ -3,14 +3,14 @@
 package readintoreject
 
 import (
-	"os"
+	"io"
 	"strings"
 )
 
 type S struct{ buf []byte }
 
 // A read into a slice in a struct parameter: the caller's struct shares it.
-func Param(r *os.File, s S) int {
+func Param(r io.Reader, s S) int {
 	n, _ := r.Read(s.buf)
 	return n
 }
@@ -21,22 +21,22 @@ func ParamReader(r *strings.Reader, s S) int {
 }
 
 // A read into a slice in a copy of a struct: the struct shares it.
-func Copy(r *os.File, s *S) byte {
+func Copy(r io.Reader, s *S) byte {
 	t := *s
 	r.Read(t.buf)
 	return s.buf[0]
 }
 
 // A function that reads into its parameter, as a value.
-func Fill(r *os.File, buf []byte) int {
+func Fill(r io.Reader, buf []byte) int {
 	n, _ := r.Read(buf)
 	return n
 }
 
-func Value(f *os.File) byte {
+func Value(s string) byte {
 	g := Fill
 	p := make([]byte, 1)
-	g(f, p)
+	g(strings.NewReader(s), p)
 	return p[0]
 }
 

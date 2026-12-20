@@ -3,7 +3,6 @@ package translate
 import (
 	"io"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 )
@@ -17,9 +16,9 @@ func readFullOf(r io.Reader, buf []byte) (int, error) { return io.ReadFull(r, bu
 // TestOpaqueReaderPanics is the regression of issue #593. In Go, a reader
 // whose Read panics makes io.ReadFull, Read and io.ReadAll panic (an empty
 // ReadFull never calls Read). The old model had every such call return
-// normally, so Full.spec of testdata/readfull was provable and false. Until the
-// outcome models are dispatched (#595) each call of an opaque reader is
-// rejected, with its results dropped or not.
+// normally, so Full.spec of testdata/readfull was provable and false. Now each
+// call of an opaque reader, with its results dropped or not, is an outcome of
+// Std.readerReadResult, readerReadFullResult or ioReadAllResult (#595).
 func TestOpaqueReaderPanics(t *testing.T) {
 	t.Parallel()
 	mustPanic := func(name string, f func()) {
@@ -37,19 +36,30 @@ func TestOpaqueReaderPanics(t *testing.T) {
 		t.Errorf("an empty ReadFull = %d, %v", n, err)
 	}
 
-	_, err := Dir(filepath.Join("testdata", "opaquereader"), Options{})
-	if err == nil {
-		t.Fatal("the opaque reads were translated")
+	res, err := Dir(filepath.Join("testdata", "opaquereader"), Options{})
+	if err != nil {
+		t.Fatal(err)
 	}
-	msg := err.Error()
-	for _, line := range []int{16, 20, 24, 28, 32, 36, 40, 45, 49} {
-		if !strings.Contains(msg, "input.go:"+itoa(line)+":") {
-			t.Errorf("no error at line %d:\n%s", line, msg)
+	// Each call of the opaque reader, with its results dropped or not, is an
+	// outcome of the model that can panic; the new strings.Reader is not.
+	for fn, model := range map[string]string{
+		"Full": "Std.readerReadFullResult", "Discarded": "Std.readerReadFullResult", "Blank": "Std.readerReadFullResult",
+		"Read": "Std.readerReadResult", "ReadDiscarded": "Std.readerReadResult", "ReadBlank": "Std.readerReadResult",
+		"All": "Std.ioReadAllResult", "AllDiscarded": "Std.ioReadAllResult", "AllBlank": "Std.ioReadAllResult",
+	} {
+		body := opaqueDef(res.Gen, fn)
+		if !strings.Contains(body, model+" r") {
+			t.Errorf("%s does not call %s:\n%s", fn, model, body)
 		}
 	}
-	if strings.Contains(msg, "input.go:55") || strings.Contains(msg, "input.go:56") {
-		t.Errorf("the read of a new strings.Reader was rejected:\n%s", msg)
+	if body := opaqueDef(res.Gen, "Fresh"); strings.Contains(body, "Result") || !strings.Contains(body, "ReadAllFresh") {
+		t.Errorf("Fresh must use the exact model of the new reader:\n%s", body)
 	}
 }
 
-func itoa(n int) string { return strconv.Itoa(n) }
+// opaqueDef gives the text of the definition of fn in the generated Lean.
+func opaqueDef(gen, fn string) string {
+	_, rest, _ := strings.Cut(gen, "\ndef "+fn+" ")
+	body, _, _ := strings.Cut(rest, "\n/-- The contract")
+	return body
+}

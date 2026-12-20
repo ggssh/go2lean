@@ -5,11 +5,10 @@ package arrayreadreject
 import (
 	"encoding/hex"
 	"io"
-	"os"
 )
 
 // The slice t is kept across a write of the array.
-func Kept(r *os.File) byte {
+func Kept(r io.Reader) byte {
 	var a [4]byte
 	t := a[:]
 	io.ReadFull(r, a[:])
@@ -17,20 +16,20 @@ func Kept(r *os.File) byte {
 }
 
 // One call writes a part and reads another part of the same array.
-func Clash(r *os.File) {
+func Clash(r io.Reader) {
 	var a [8]byte
 	hex.Encode(a[:4], a[4:6])
 }
 
 // An array behind a pointer: another name can reach it.
-func Ptr(r *os.File, a *[4]byte) string {
+func Ptr(r io.Reader, a *[4]byte) string {
 	var b [4]byte
 	io.ReadFull(r, b[:])
 	return string(a[:])
 }
 
 // The slice is the result.
-func Result(r *os.File) []byte {
+func Result(r io.Reader) []byte {
 	var a [4]byte
 	io.ReadFull(r, a[:])
 	return a[:2]
