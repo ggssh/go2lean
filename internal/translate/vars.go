@@ -98,7 +98,7 @@ func (t *translator) pkgVars(decls []*ast.GenDecl, funcs []*ast.FuncDecl, inits 
 				t.initSpecs = append(t.initSpecs, vs)
 				continue
 			}
-			ok := len(vs.Values) == len(vs.Names) || (len(vs.Values) == 0 && allMutexes(t, vs))
+			ok := len(vs.Values) == len(vs.Names) || (len(vs.Values) == 0 && (allMutexes(t, vs) || allPlainZero(t, vs)))
 			for i, n := range vs.Names {
 				obj := t.info.Defs[n]
 				if !ok || written[obj] || (len(vs.Values) > 0 && hasCall(t.info, vs.Values[i]) && !isSentinelInit(t.info, vs.Values[i]) && !isReplacerInit(t.info, vs.Values[i])) {
@@ -238,7 +238,16 @@ func (t *translator) pkgVarDecl(vs *ast.ValueSpec) string {
 		obj := t.info.Defs[n]
 		if len(vs.Values) == 0 {
 			// var mu sync.Mutex: the zero value, with no state (see sys.go).
-			fmt.Fprintf(&b, "/-- `var %s` (no function changes it) -/\ndef %s : %s := {}\n", n.Name, leanName(n.Name), t.leanType(obj.Type(), n))
+			zero := "{}"
+			if !allMutexes(t, vs) {
+				// var Nil UUID: the zero value of a type that holds no slice,
+				// map or pointer (allPlainZero), which no function changes.
+				zero = strip(t.zero(obj.Type(), n))
+			}
+			fmt.Fprintf(&b, "/-- `var %s` (no function changes it) -/\ndef %s : %s := %s\n", n.Name, leanName(n.Name), t.leanType(obj.Type(), n), zero)
+			if a, ok := obj.Type().Underlying().(*types.Array); ok && zero != "{}" {
+				fmt.Fprintf(&b, "\n@[go_simp] theorem %s.size_eq : %s.data.size = %d := rfl\n", leanName(n.Name), leanName(n.Name), a.Len())
+			}
 			continue
 		}
 		value := vs.Values[i]
@@ -376,4 +385,42 @@ func allMutexes(t *translator, vs *ast.ValueSpec) bool {
 		}
 	}
 	return true
+}
+
+// allPlainZero tells if each variable of a declaration with no value has a type
+// of plain data: numbers, booleans, strings, and arrays and structs of them,
+// with no slice, map, pointer, interface, function, channel or type of
+// another package (a sync.Mutex, say). Its zero value is a plain value, as in
+// Go, and no function writes the variable (pkgVars checks), so no other name
+// can see it (issue #439: google/uuid has var Nil UUID).
+func allPlainZero(t *translator, vs *ast.ValueSpec) bool {
+	for _, n := range vs.Names {
+		if !plainData(t, t.info.Defs[n].Type(), 8) {
+			return false
+		}
+	}
+	return true
+}
+
+func plainData(t *translator, ty types.Type, depth int) bool {
+	if depth == 0 {
+		return false
+	}
+	if n, ok := types.Unalias(ty).(*types.Named); ok && (n.Obj().Pkg() != t.pkg || n.TypeArgs().Len() > 0) {
+		return false
+	}
+	switch u := ty.Underlying().(type) {
+	case *types.Basic:
+		return u.Info()&types.IsUntyped == 0 && u.Kind() != types.UnsafePointer
+	case *types.Array:
+		return plainData(t, u.Elem(), depth-1)
+	case *types.Struct:
+		for i := 0; i < u.NumFields(); i++ {
+			if !plainData(t, u.Field(i).Type(), depth-1) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }

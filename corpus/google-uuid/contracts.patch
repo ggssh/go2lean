@@ -68,7 +68,7 @@ index c351129..991b87a 100644
  	return int(binary.BigEndian.Uint16(uuid[8:10])) & 0x3fff
  }
 diff --git a/uuid.go b/uuid.go
-index 5232b48..cc5cff2 100644
+index 5232b48..b4f4659 100644
 --- a/uuid.go
 +++ b/uuid.go
 @@ -65,6 +65,8 @@ func IsInvalidLengthError(err error) bool {
@@ -166,7 +166,27 @@ index 5232b48..cc5cff2 100644
  		for _, x := range []int{0, 2, 4, 6, 9, 11, 14, 16, 19, 21, 24, 26, 28, 30, 32, 34} {
  			if _, ok := xtob(s[x], s[x+1]); !ok {
  				return errors.New("invalid UUID format")
-@@ -269,6 +287,8 @@ func encodeHex(dst []byte, uuid UUID) {
+@@ -241,6 +259,9 @@ func Validate(s string) error {
+ 
+ // String returns the string form of uuid, xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+ // , or "" if uuid is invalid.
++//
++//lean:requires len(uuid) == 16
++//lean:ensures len(result) == 36
+ func (uuid UUID) String() string {
+ 	var buf [36]byte
+ 	encodeHex(buf[:], uuid)
+@@ -256,6 +277,9 @@ func (uuid UUID) URN() string {
+ 	return string(buf[:])
+ }
+ 
++//
++//lean:requires len(dst) >= 36 && len(uuid) == 16
++//lean:ensures len(dst) == len(old(dst))
+ func encodeHex(dst []byte, uuid UUID) {
+ 	hex.Encode(dst, uuid[:4])
+ 	dst[8] = '-'
+@@ -269,6 +293,8 @@ func encodeHex(dst []byte, uuid UUID) {
  }
  
  // Variant returns the variant encoded in uuid.
@@ -175,7 +195,7 @@ index 5232b48..cc5cff2 100644
  func (uuid UUID) Variant() Variant {
  	switch {
  	case (uuid[8] & 0xc0) == 0x80:
-@@ -283,6 +303,8 @@ func (uuid UUID) Variant() Variant {
+@@ -283,6 +309,8 @@ func (uuid UUID) Variant() Variant {
  }
  
  // Version returns the version of uuid.
@@ -184,3 +204,15 @@ index 5232b48..cc5cff2 100644
  func (uuid UUID) Version() Version {
  	return Version(uuid[6] >> 4)
  }
+@@ -356,8 +384,11 @@ func DisableRandPool() {
+ type UUIDs []UUID
+ 
+ // Strings returns a string slice containing the string form of each UUID in uuids.
++//
++//lean:requires forall k int :: 0 <= k && k < len(uuids) ==> len(uuids[k]) == 16
+ func (uuids UUIDs) Strings() []string {
+ 	var uuidStrs = make([]string, len(uuids))
++	//lean:invariant len(uuidStrs) == len(uuids)
+ 	for i, uuid := range uuids {
+ 		uuidStrs[i] = uuid.String()
+ 	}

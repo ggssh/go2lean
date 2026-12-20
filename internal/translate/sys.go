@@ -153,6 +153,10 @@ func sysType(ty types.Type) (string, bool) {
 		if !ptr {
 			return "Go2Lean.FileInfo", true
 		}
+	case "net.Interface":
+		if !ptr {
+			return "Go2Lean.NetInterface", true
+		}
 	}
 	return "", false
 }
@@ -181,6 +185,15 @@ func (t *translator) sysVar(e *ast.SelectorExpr) (string, bool) {
 			return "Go2Lean.Location.localZone", true
 		}
 		return "", false
+	}
+	if ok && obj.Pkg() != nil && obj.Pkg().Path() == "crypto/rand" && obj.Name() == "Reader" {
+		// crypto/rand.Reader is an io.Reader input (issue #439): like the Reader
+		// of os.Stdin, the model does not know its bytes. Each read has a new
+		// tick (Std.readerReadFull, Std.readerRead), so a proof can say nothing
+		// of the bytes, nor equate two reads. Go's rand.Reader is a variable that
+		// a program can set: sysVar is for a read, and an assignment to it is
+		// rejected (see assignTarget).
+		return "(default : Go2Lean.Reader)", true
 	}
 	if !ok || obj.Pkg() == nil || obj.Pkg().Path() != "os" {
 		return "", false
@@ -318,6 +331,9 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 		case "os.WriteFile":
 			f.constArgs(c, 2)
 			return "Std.osWriteFile " + atom(f.valueAs(c.Args[0], types.Typ[types.String])) + " " + atom(f.valueAs(c.Args[1], sig.Params().At(1).Type())), sysValue, true
+		case "net.Interfaces":
+			// An input (issue #439): each call has a new tick (Std.netInterfaces).
+			return "Std.netInterfaces", sysValue, true
 		case "os.Getwd", "os.Getuid", "os.Getgid", "os.Environ", "flag.Args", "flag.NArg":
 			if name == "Environ" {
 				f.envRead(c)

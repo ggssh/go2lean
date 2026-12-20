@@ -341,7 +341,7 @@ math/bits.TrailingZeros16	translated	exact	Gen/Bits.lean:TrailingZeros16	Transla
 math/bits.TrailingZeros32	translated	exact	Gen/Bits.lean:TrailingZeros32	Translated std/bits copy
 math/bits.TrailingZeros64	translated	exact	Gen/Bits.lean:TrailingZeros64	Translated std/bits copy
 math/bits.TrailingZeros8	translated	exact	Gen/Bits.lean:TrailingZeros8	Translated std/bits copy
-net.Interfaces	not yet	unreviewed	Net.lean:netInterfaces	Fresh interface table or error, pending dispatch (#439)
+net.Interfaces	havoc	havoc	Net.lean:netInterfaces	Fresh interface table or error for each call; dispatched as an input (#439)
 net/url.Parse	modelled	assumption	Url.lean:urlParse	Go 1.24 parser port, error text uses Unicode 17, no concrete *url.Error
 net/url.ParseQuery	not yet	unreviewed	UrlValues.lean:urlParseQuery	Library helper only, dispatch pending (#475)
 net/url.PathEscape	modelled	exact	Url.lean:urlPathEscape	Path segment byte escapes including slash, uppercase hex

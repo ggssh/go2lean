@@ -54,7 +54,7 @@ func (t *translator) inputCall(c *ast.CallExpr) bool {
 		switch fn.Pkg().Path() + "." + fn.Name() {
 		case "time.Now", "time.Since", "time.Until",
 			"os.Open", "os.Create", "os.OpenFile", "os.ReadFile", "os.WriteFile", "os.Stat",
-			"os.Remove", "os.Mkdir", "os.MkdirAll", "os.Getwd", "os.Getuid", "os.Getgid":
+			"os.Remove", "os.Mkdir", "os.MkdirAll", "os.Getwd", "os.Getuid", "os.Getgid", "net.Interfaces":
 			return true
 		case "math.Float64bits", "math.Float32bits", "math.Signbit", "math.Copysign":
 			// Lean has one NaN: the sign and the payload that Go keeps are

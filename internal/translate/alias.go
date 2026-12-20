@@ -282,7 +282,23 @@ func (f *funcCtx) consumedView(se *ast.SliceExpr) bool {
 	if se.Slice3 {
 		return false
 	}
-	if _, ok := t.typeOf(se.X).Underlying().(*types.Slice); !ok {
+	switch t.typeOf(se.X).Underlying().(type) {
+	case *types.Slice:
+	case *types.Array:
+		// A part of a named array that is held by value (issue #398), such as
+		// uuid[:4] or string(buf[:]). No other slice of the array exists in
+		// this function: a slice expression of an array that is not consumed or
+		// written as a borrow is rejected here, and a slice of an array cannot
+		// come from the caller (arrays are values). A write cannot happen
+		// between the slice expression and its use, and the call that uses it
+		// writes no part of the same array (see arrayReadClash).
+		if why := f.arrayPartPlace(se.X); why != "" {
+			return false
+		}
+		if call, ok := f.parentOf(se).(*ast.CallExpr); ok && f.arrayReadClash(call, se) {
+			return false
+		}
+	default:
 		return false
 	}
 	for _, e := range []ast.Expr{se.X, se.Low, se.High} {
@@ -1145,4 +1161,21 @@ func replaceExpr(parent ast.Node, old, new ast.Expr) {
 		}
 	}
 	panic("replaceExpr: no child " + types.ExprString(old))
+}
+
+// arrayReadClash tells whether call writes an argument that is a part of the
+// same variable as the array of se (a read part of an array that the call also
+// writes: the model gives a copy of the array to the read, which would not see
+// the write). The check is by the root variable, so it is conservative.
+func (f *funcCtx) arrayReadClash(call *ast.CallExpr, se *ast.SliceExpr) bool {
+	root := f.rootVar(se.X)
+	if root == nil {
+		return true
+	}
+	for _, a := range f.t.inoutArgs(call) {
+		if f.rootVar(a) == root {
+			return true
+		}
+	}
+	return false
 }

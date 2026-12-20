@@ -224,6 +224,7 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 		f.mut[p] = true
 	}
 	f.checkAliasing()
+	f.checkNetInterfaceWrites()
 	f.checkReslice()
 	f.checkParamWrites(fd.Body, allPs)
 	f.t.stateCopies(f.fd.Body)
@@ -2830,4 +2831,65 @@ func (t *translator) resultCount(call *ast.CallExpr) int {
 		return sig.Results().Len() // a method of a buffer or a builder, or a function value
 	}
 	return 0
+}
+
+// checkNetInterfaceWrites rejects a write through a field of a net.Interface
+// (issue #439): the table that net.Interfaces gives is a new value for each
+// call, and the model has the fields as read-only values (Net.lean). A write to
+// a field, or to an element of its HardwareAddr, or &i.Field, is an error.
+func (f *funcCtx) checkNetInterfaceWrites() {
+	t := f.t
+	if f.fd == nil || f.fd.Body == nil {
+		return
+	}
+	through := func(e ast.Expr) bool {
+		for {
+			switch x := ast.Unparen(e).(type) {
+			case *ast.SelectorExpr:
+				if sel, ok := t.info.Selections[x]; ok && sel.Kind() == types.FieldVal {
+					if l, ok := sysType(t.typeOf(x.X)); ok && l == "Go2Lean.NetInterface" {
+						return true
+					}
+				}
+				e = x.X
+			case *ast.IndexExpr:
+				e = x.X
+			case *ast.SliceExpr:
+				e = x.X
+			case *ast.StarExpr:
+				e = x.X
+			default:
+				return false
+			}
+		}
+	}
+	ast.Inspect(f.fd.Body, func(n ast.Node) bool {
+		var target ast.Expr
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			for _, l := range n.Lhs {
+				if through(l) {
+					target = l
+				}
+			}
+		case *ast.IncDecStmt:
+			if through(n.X) {
+				target = n.X
+			}
+		case *ast.UnaryExpr:
+			if n.Op == token.AND && through(n.X) {
+				target = n.X
+			}
+		case *ast.CallExpr:
+			for _, a := range t.inoutArgs(n) {
+				if through(a) {
+					target = a
+				}
+			}
+		}
+		if target != nil {
+			t.unsupported(target, "a write through a field of a net.Interface (the model has the table that net.Interfaces gives as read-only values)")
+		}
+		return true
+	})
 }

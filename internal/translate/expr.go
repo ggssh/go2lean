@@ -184,6 +184,10 @@ func (f *funcCtx) expr(e ast.Expr) val {
 				// p.f with a pointer p reads (*p).f.
 				x = f.deref(x)
 			}
+			if l, ok := sysType(t.info.Types[e.X].Type); ok && l == "Go2Lean.NetInterface" {
+				// The fields of Lean's NetInterface start with a lower case letter (Net.lean).
+				return val{s: atom(x) + "." + netInterfaceField(e.Sel.Name)}
+			}
 			return val{s: atom(x) + "." + leanName(e.Sel.Name)}
 		}
 		if l, ok := t.sysVar(e); ok {
@@ -1410,4 +1414,12 @@ func (f *funcCtx) seqCall(name string, seq map[string]string, c *ast.CallExpr) s
 		}
 	}
 	return t.unsupported(c, name+" of a sequence that is not maps.Keys(m), maps.Values(m) or slices.Values(s): go2lean has no model of iter.Seq")
+}
+
+// netInterfaceField gives the Lean field of a field of net.Interface.
+func netInterfaceField(name string) string {
+	if name == "MTU" {
+		return "mtu"
+	}
+	return strings.ToLower(name[:1]) + name[1:]
 }

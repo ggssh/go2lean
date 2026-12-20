@@ -145,4 +145,25 @@ theorem ParseBytes.correct : ParseBytes.spec := by
   uuid_vcs i_1
 go_spec ParseBytes.correct
 
+-- `encodeHex` writes the 36 characters of the text form: five calls of
+-- `hex.Encode`, each with the list-level spec of `Std.hexEncode`, so a longer
+-- time than the default.
+set_option maxHeartbeats 4000000 in
+/-- `encodeHex` does not panic when `dst` has room for 36 bytes, and it keeps
+the length of `dst`. -/
+theorem encodeHex.correct : encodeHex.spec := by
+  intro dst uuid
+  go_verify [encodeHex]
+go_spec encodeHex.correct
+
+-- The size of the array `var buf [36]byte` is a literal of the model.
+attribute [go_simp] Slice.ofList_data_size List.length_replicate
+
+/-- `UUID.String` does not panic on a UUID of 16 bytes, and its text has 36
+bytes. -/
+theorem UUID.String.correct : UUID.String.spec := by
+  intro uuid
+  go_verify [UUID.String]
+go_spec UUID.String.correct
+
 end uuid
