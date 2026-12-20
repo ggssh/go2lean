@@ -1,14 +1,14 @@
 input.go:11:20: unsupported: an argument of fmt.Sprint of type time.Month
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:16:26: unsupported: an error argument of fmt.Errorf with a format that is not a constant with one %v, %s or %q (or %w in fmt.Errorf) for each argument
+input.go:16:26: unsupported: an error argument of fmt.Errorf with the verb %T, which does not print the text of the error (or wrap it, for %w)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40
-input.go:21:26: unsupported: an error argument of fmt.Sprintf with a format that is not a constant with one %v, %s or %q (or %w in fmt.Errorf) for each argument
+input.go:21:26: unsupported: an error argument of fmt.Sprintf with a format with 0 verbs for 1 arguments
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40
-input.go:26:27: unsupported: an error argument of fmt.Sprintf with a format that is not a constant with one %v, %s or %q (or %w in fmt.Errorf) for each argument
+input.go:26:27: unsupported: an error argument of fmt.Sprintf with the verb %w, which does not print the text of the error (or wrap it, for %w)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40
-input.go:31:27: unsupported: an error argument of fmt.Errorf with a format that is not a constant with one %v, %s or %q (or %w in fmt.Errorf) for each argument
+input.go:31:27: unsupported: an error argument of fmt.Errorf with the verb %#v, which does not print the text of the error (or wrap it, for %w)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40
-input.go:36:23: unsupported: an error argument of fmt.Errorf with a format that is not a constant with one %v, %s or %q (or %w in fmt.Errorf) for each argument
+input.go:36:23: unsupported: an error argument of fmt.Errorf with a format that is not a constant, or has an argument index or a '*'
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40
 input.go:48:26: unsupported: an argument of fmt.Errorf of type []byte
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

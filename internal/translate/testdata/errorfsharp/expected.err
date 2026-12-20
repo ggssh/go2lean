@@ -1,0 +1,2 @@
+input.go:10:27: unsupported: an error argument of fmt.Errorf with the verb %#w, which does not print the text of the error (or wrap it, for %w)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40

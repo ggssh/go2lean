@@ -1,0 +1,2 @@
+input.go:7:26: unsupported: a %w verb with an argument that is not an error
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

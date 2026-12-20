@@ -1,0 +1,2 @@
+input.go:10:26: unsupported: an error argument of fmt.Errorf with a format with 1 verbs for 2 arguments
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40

@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/constant"
 	"go/types"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -33,7 +34,7 @@ func (f *funcCtx) fmtCall(c *ast.CallExpr) (string, bool) {
 			return t.unsupported(c, "fmt."+name+" with args..."), true
 		}
 		if name == "Sprint" {
-			args, ok := f.fmtArgs(c, name, c.Args, nil)
+			args, ok := f.fmtArgs(c, name, c.Args, nil, nil)
 			if !ok {
 				return args, true
 			}
@@ -47,30 +48,69 @@ func (f *funcCtx) fmtCall(c *ast.CallExpr) (string, bool) {
 		if !verbsOK {
 			verbs = nil
 		}
-		args, ok := f.fmtArgs(c, name, c.Args[1:], verbs)
+		errT := types.Universe.Lookup("error").Type()
+		// A %w verb needs its operand: with none Go prints "%!w(MISSING)"
+		// and wraps nothing.
+		wraps := false
+		if name == "Errorf" {
+			for i, v := range verbs {
+				if v.verb != 'w' {
+					continue
+				}
+				if i >= len(c.Args)-1 {
+					return t.unsupported(c, "a %w verb of fmt.Errorf with no operand"), true
+				}
+				wraps = true
+			}
+		}
+		// The operand of a %w verb is the error that Errorf wraps, and it
+		// is also an argument of the text. Go evaluates it once, so if its
+		// term has an effect (a call), every operand is bound to a name, in
+		// order, and the argument and the wrapped error use the name.
+		var bind *fmtBind
+		if wraps {
+			for i, v := range verbs {
+				at := types.Default(t.info.Types[c.Args[1+i]].Type)
+				if v.verb == 'w' && (isError(at) || t.errTypeOf(at) != nil) && strings.Contains(f.valueAs(c.Args[1+i], errT), "←") {
+					bind = &fmtBind{names: make([]string, len(c.Args)-1)}
+				}
+			}
+		}
+		args, ok := f.fmtArgs(c, name, c.Args[1:], verbs, bind)
 		if !ok {
 			return args, true
 		}
 		format := atom(f.value(c.Args[0]))
+		var term string
 		if name == "Errorf" {
-			// The arguments of the %w verbs are the errors that the error
-			// wraps. fmt.Errorf with one %w has an Unwrap() error method,
-			// and with more an Unwrap() []error method.
+			// fmt.Errorf with one %w has an Unwrap() error method, and
+			// with more an Unwrap() []error method.
 			var ws []string
 			for i, v := range verbs {
-				if v.verb == 'w' {
-					ws = append(ws, f.valueAs(c.Args[1+i], types.Universe.Lookup("error").Type()))
+				if v.verb != 'w' {
+					continue
+				}
+				if bind != nil && bind.names[i] != "" {
+					ws = append(ws, bind.names[i])
+				} else {
+					ws = append(ws, f.valueAs(c.Args[1+i], errT))
 				}
 			}
 			switch len(ws) {
 			case 0:
-				return "(errorf " + format + " " + args + ")", true
+				term = "(errorf " + format + " " + args + ")"
 			case 1:
-				return "(errorfW " + format + " " + args + " " + atom(ws[0]) + ")", true
+				term = "(errorfW " + format + " " + args + " " + atom(ws[0]) + ")"
+			default:
+				term = "(errorfWs " + format + " " + args + " [" + strings.Join(ws, ", ") + "])"
 			}
-			return "(errorfWs " + format + " " + args + " [" + strings.Join(ws, ", ") + "])", true
+		} else {
+			return "(← Std.fmtSprintf " + format + " " + args + ")", true
 		}
-		return "(← Std.fmtSprintf " + format + " " + args + ")", true
+		if bind != nil {
+			return "(← do " + strings.Join(bind.lets, "; ") + "; pure " + term + ")", true
+		}
+		return term, true
 	}
 	return "", false
 }
@@ -78,7 +118,9 @@ func (f *funcCtx) fmtCall(c *ast.CallExpr) (string, bool) {
 // fmtArgs translates the arguments of a fmt function to a Lean list of
 // fmtArg values. verbs are the verbs of a constant format, or nil if the
 // format is not a constant or has an argument index or a '*'.
-func (f *funcCtx) fmtArgs(c *ast.CallExpr, name string, args []ast.Expr, verbs []fmtVerb) (string, bool) {
+// If bind is not nil, each argument that is not a constant is bound to a
+// name by a let of bind, and the list has the name.
+func (f *funcCtx) fmtArgs(c *ast.CallExpr, name string, args []ast.Expr, verbs []fmtVerb, bind *fmtBind) (string, bool) {
 	t := f.t
 	var out []string
 	for i, a := range args {
@@ -92,10 +134,19 @@ func (f *funcCtx) fmtArgs(c *ast.CallExpr, name string, args []ast.Expr, verbs [
 			if name != "Sprint" {
 				// An error argument needs a verb that prints its text.
 				if verbs == nil || len(verbs) != len(args) || !verbs[i].printsText(name == "Errorf") {
-					return t.unsupportedIn(a, "an error argument of fmt."+name+" with a format that is not a constant with one %v, %s or %q (or %w in fmt.Errorf) for each argument", issueErrors), false
+					why := "a format that is not a constant with one %v, %s or %q (or %w in fmt.Errorf) for each argument"
+					switch {
+					case verbs == nil:
+						why = "a format that is not a constant, or has an argument index or a '*'"
+					case len(verbs) != len(args):
+						why = "a format with " + strconv.Itoa(len(verbs)) + " verbs for " + strconv.Itoa(len(args)) + " arguments"
+					default:
+						why = "the verb %" + verbs[i].flags + string(verbs[i].verb) + ", which does not print the text of the error (or wrap it, for %w)"
+					}
+					return t.unsupportedIn(a, "an error argument of fmt."+name+" with "+why, issueErrors), false
 				}
 			}
-			out = append(out, "fmtErrArg "+atom(f.valueAs(a, at)))
+			out = append(out, "fmtErrArg "+atom(bind.name(i, a, f.valueAs(a, at), f)))
 			continue
 		}
 		if verbs != nil && i < len(verbs) && verbs[i].verb == 'w' {
@@ -106,7 +157,7 @@ func (f *funcCtx) fmtArgs(c *ast.CallExpr, name string, args []ast.Expr, verbs [
 			// as %q of the string of them. A named slice type can have a
 			// String or Format method, so it is not accepted.
 			if e, ok := types.Unalias(sl.Elem()).(*types.Basic); ok && e.Kind() == types.Byte {
-				out = append(out, "fmtArg \"string\" (GoString.ofSlice "+atom(f.value(a))+")")
+				out = append(out, "fmtArg \"string\" (GoString.ofSlice "+atom(bind.name(i, a, f.value(a), f))+")")
 				continue
 			}
 		}
@@ -115,9 +166,27 @@ func (f *funcCtx) fmtArgs(c *ast.CallExpr, name string, args []ast.Expr, verbs [
 			return t.unsupported(a, "an argument of fmt."+name+" of type "+types.TypeString(at, t.qualifier)), false
 		}
 		ty := types.Typ[b.Kind()].Name()
-		out = append(out, "fmtArg \""+ty+"\" "+f.fmtValue(a, at))
+		out = append(out, "fmtArg \""+ty+"\" "+bind.name(i, a, f.fmtValue(a, at), f))
 	}
 	return "[" + strings.Join(out, ", ") + "]", true
+}
+
+// fmtBind binds the arguments of a fmt call to names, to evaluate each once.
+type fmtBind struct {
+	lets  []string // the `let` of each bound argument, in order
+	names []string // the name of argument i, or "" if it is not bound
+}
+
+// name gives the term for argument i with the value term v: a name that is
+// bound to v, or v if b is nil or the argument is a constant.
+func (b *fmtBind) name(i int, a ast.Expr, v string, f *funcCtx) string {
+	if b == nil || f.t.info.Types[a].Value != nil {
+		return v
+	}
+	n := f.tmp("a")
+	b.lets = append(b.lets, "let "+n+" := "+atom(v))
+	b.names[i] = n
+	return n
 }
 
 // fmtValue gives the value of an argument of a fmt or log function, of the
@@ -156,6 +225,7 @@ func (v fmtVerb) printsText(errorf bool) bool {
 // the format has an argument index ("%[1]d") or a '*' width, or ends in the
 // middle of a verb.
 func fmtVerbs(format string) (verbs []fmtVerb, ok bool) {
+	verbs = []fmtVerb{} // not nil: nil is for a format that is not understood
 	for i := 0; i < len(format); i++ {
 		if format[i] != '%' {
 			continue
@@ -166,8 +236,17 @@ func fmtVerbs(format string) (verbs []fmtVerb, ok bool) {
 			i++
 		}
 		flags := format[start:i]
-		for i < len(format) && (format[i] >= '0' && format[i] <= '9' || format[i] == '.') {
+		// The width, and then the precision: one '.' with its digits. A
+		// second '.' is the verb ("%..w" is the verb '.', and then "w": it
+		// does not wrap the operand).
+		for i < len(format) && format[i] >= '0' && format[i] <= '9' {
 			i++
+		}
+		if i < len(format) && format[i] == '.' {
+			i++
+			for i < len(format) && format[i] >= '0' && format[i] <= '9' {
+				i++
+			}
 		}
 		if i >= len(format) || format[i] == '[' || format[i] == '*' {
 			return nil, false
