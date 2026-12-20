@@ -15,15 +15,22 @@ structure Flag where
   DefValue : GoString
   deriving Repr, DecidableEq, Inhabited
 
+inductive FlagValue where
+  | bool (b : Bool)
+  | int (i : Int64)
+  | str (s : GoString)
+  deriving Repr, DecidableEq, Inhabited
+
 /-- [Go 1.24.11 flag.FlagSet](https://github.com/golang/go/blob/go1.24.11/src/flag/flag.go#L389-L405).
-Status: assumption. Read-only snapshot with one entry per map key.
-Parsing, callbacks and mutation through aliases are outside this model. -/
+Status: assumption. One entry per map key. FlagMutation supplies the
+parser for owned local sets. Callbacks and mutation through aliases are excluded. -/
 structure FlagSet where
   name : GoString := default
   parsed : Bool := false
   args : Slice GoString := default
   registered : Slice (GoString × Flag) := default
   actual : Slice GoString := default
+  values : List (GoString × FlagValue) := []
   deriving Repr, DecidableEq, Inhabited
 
 namespace Std

@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// TestFlagMutation compares the isolated model directly with flag.FlagSet.
+// TestFlagMutation compares the Std registration, Parse and reader APIs with flag.FlagSet.
 // Translator dispatch additionally needs to enforce ownership of destinations.
 func TestFlagMutation(t *testing.T) {
 	t.Parallel()
@@ -21,31 +21,39 @@ func TestFlagMutation(t *testing.T) {
 	src.WriteString(`import Go2Lean.FlagMutation
 open Go2Lean
 
-def setup : GoM FlagMutation := do
-  let fs := FlagMutation.new (.ofString "cli")
-  let fs ← fs.register (.ofString "v") (.bool false) default
-  let fs ← fs.register (.ofString "n") (.int (-7)) (.ofString "number")
-  let fs ← fs.register (.ofString "s") (.str (.ofString "default")) default
-  fs.register (.ofString "h") (.bool false) default
+def setup : GoM FlagSet := do
+  let some fs ← Std.flagNewFlagSet (.ofString "cli") | throw (.panic "nil set")
+  let (v, fs) ← Std.flagMutBoolVar fs (.ofString "v") false default
+  let (n, fs) ← Std.flagMutIntVar fs (.ofString "n") (-7) (.ofString "number")
+  let (s, fs) ← Std.flagMutStringVar fs (.ofString "s") (.ofString "default") default
+  let (h, fs) ← Std.flagMutBoolVar fs (.ofString "h") false default
+  unless !v && !h && n == -7 && s == .ofString "default" do
+    throw (.panic "wrong initial assignment")
+  return fs
 
-def check (first argv : Slice GoString) (err : FlagStatus) (v h : Bool) (n : Int64)
-    (s : GoString) (count : Int64) (args : List GoString) : Bool :=
-  match setup.bind (fun fs => (fs.parse first).bind (fun p => p.2.parse argv)) with
-  | .error _ => false
-  | .ok (status, fs) =>
-    status == err && fs.view.parsed && fs.view.actual.len == count &&
-    fs.view.args.data.toList == args &&
-    fs.get (.ofString "v") == some (.bool v) &&
-    fs.get (.ofString "h") == some (.bool h) &&
-    fs.get (.ofString "n") == some (.int n) &&
-    fs.get (.ofString "s") == some (.str s) &&
-    Std.flagLookup fs.view (.ofString "n") ==
-      some ⟨.ofString "n", .ofString "number", .ofString "-7"⟩
+def check (first argv : Slice GoString) (ok help v h : Bool) (n : Int64)
+    (s : GoString) (count nargs : Int64) (args : List GoString) : GoM Bool := do
+  let fs ← setup
+  let (_, fs) ← Std.flagMutParse fs first
+  let (err, fs) ← Std.flagMutParse fs argv
+  let parsed ← Std.flagSetParsed fs
+  let actual ← Std.flagSetNFlag fs
+  let remaining ← Std.flagSetNArg fs
+  let rest ← Std.flagSetArgs fs
+  let info ← Std.flagSetLookup fs (.ofString "n")
+  return err.isNone == ok && Err.isSentinel err "flag.ErrHelp" == help &&
+    parsed && actual == count && remaining == nargs && rest.data.toList == args &&
+    Std.flagMutBool fs (.ofString "v") (!v) == v &&
+    Std.flagMutBool fs (.ofString "h") (!h) == h &&
+    Std.flagMutInt fs (.ofString "n") (n + 1) == n &&
+    Std.flagMutString fs (.ofString "s") (.ofString "missing") == s &&
+    Std.flagMutInt fs (.ofString "absent") 42 == 42 &&
+    info == some ⟨.ofString "n", .ofString "number", .ofString "-7"⟩
 
 def accepts (name : String) : Bool :=
-  match setup.bind (fun fs => fs.register (.ofString name) (.bool true) default) with
+  match setup.bind (fun fs => Std.flagMutBoolVar fs (.ofString name) true default) with
   | .error _ => false
-  | .ok fs => fs.get (.ofString name) == some (.bool true)
+  | .ok (v, fs) => v && Std.flagMutBool fs (.ofString name) false
 
 def main : IO Unit := do
   unless accepts "" && !(accepts "v") && !(accepts "-v") && !(accepts "x=y") do
@@ -89,17 +97,13 @@ def main : IO Unit := do
 		fs.StringVar(&s, "s", "default", "")
 		fs.BoolVar(&h, "h", false, "")
 		_ = fs.Parse(tc.first)
-		status := ".failed"
-		switch fs.Parse(tc.argv) {
-		case nil:
-			status = ".ok"
-		case flag.ErrHelp:
-			status = ".help"
-		}
-		fmt.Fprintf(&src, `  unless check (.ofList %s) (.ofList %s) %s %t %t (%d) %s %d %s do
-    throw (IO.userError "flag case %d")
-`, list(tc.first), list(tc.argv), status, v, h, n, stringValue(s).leanLit, fs.NFlag(), list(fs.Args()), i)
+		err := fs.Parse(tc.argv)
+		fmt.Fprintf(&src, `  let .ok true := check (.ofList %s) (.ofList %s) %t %t %t %t (%d) %s %d %d %s
+    | throw (IO.userError "flag case %d")
+`, list(tc.first), list(tc.argv), err == nil, err == flag.ErrHelp, v, h, n,
+			stringValue(s).leanLit, fs.NFlag(), fs.NArg(), list(fs.Args()), i)
 	}
+	src.WriteString("  pure ()\n")
 	if out, err := runLeanFile(lean, src.String(), true); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
