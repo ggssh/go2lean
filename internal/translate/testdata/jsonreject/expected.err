@@ -1,42 +1,42 @@
-input.go:13:2: unsupported: json.Unmarshal into anything other than &s of a local variable of the type string (a named type, a struct, a map or a pointer can have an UnmarshalJSON method, and has another decoding)
-    The model of encoding/json is of a plain string only: json.Marshal(s) of a value of the type string, and json.Unmarshal(data, &s) into a local string variable, with the error compared with nil only (issue #475)
+input.go:13:2: unsupported: json.Unmarshal requires &s for a local string, map[string]string or []string (other types can have a different decoding or invoke codec methods)
+    Use json.Marshal of a plain string or map[string]string, or json.Unmarshal into a local string or a fresh local map[string]string or []string. Unmarshal errors can only be compared with nil (issue #475).
 input.go:13:2: encoding/json.Unmarshal has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fjson.Unmarshal, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fjson.Unmarshal
-input.go:19:2: unsupported: json.Unmarshal into anything other than &s of a local variable of the type string (a named type, a struct, a map or a pointer can have an UnmarshalJSON method, and has another decoding)
-    The model of encoding/json is of a plain string only: json.Marshal(s) of a value of the type string, and json.Unmarshal(data, &s) into a local string variable, with the error compared with nil only (issue #475)
+input.go:19:2: unsupported: json.Unmarshal requires &s for a local string, map[string]string or []string (other types can have a different decoding or invoke codec methods)
+    Use json.Marshal of a plain string or map[string]string, or json.Unmarshal into a local string or a fresh local map[string]string or []string. Unmarshal errors can only be compared with nil (issue #475).
 input.go:19:2: encoding/json.Unmarshal has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fjson.Unmarshal, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fjson.Unmarshal
-input.go:24:10: unsupported: json.Marshal of a value that is not of the type string (a named type, a struct, a map or an interface can have a MarshalJSON or MarshalText method, and has another encoding)
-    The model of encoding/json is of a plain string only: json.Marshal(s) of a value of the type string, and json.Unmarshal(data, &s) into a local string variable, with the error compared with nil only (issue #475)
+input.go:24:10: unsupported: json.Marshal requires a plain string or map[string]string (other types can have a different encoding or invoke codec methods)
+    Use json.Marshal of a plain string or map[string]string, or json.Unmarshal into a local string or a fresh local map[string]string or []string. Unmarshal errors can only be compared with nil (issue #475).
 input.go:24:10: encoding/json.Marshal has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fjson.Marshal, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fjson.Marshal
-input.go:29:10: unsupported: json.Marshal of a value that is not of the type string (a named type, a struct, a map or an interface can have a MarshalJSON or MarshalText method, and has another encoding)
-    The model of encoding/json is of a plain string only: json.Marshal(s) of a value of the type string, and json.Unmarshal(data, &s) into a local string variable, with the error compared with nil only (issue #475)
+input.go:29:10: unsupported: json.Marshal requires a plain string or map[string]string (other types can have a different encoding or invoke codec methods)
+    Use json.Marshal of a plain string or map[string]string, or json.Unmarshal into a local string or a fresh local map[string]string or []string. Unmarshal errors can only be compared with nil (issue #475).
 input.go:29:10: encoding/json.Marshal has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fjson.Marshal, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fjson.Marshal
 input.go:35:9: unsupported: the error of json.Unmarshal used other than in a comparison with nil (the model has only whether it is nil)
-    The model of encoding/json is of a plain string only: json.Marshal(s) of a value of the type string, and json.Unmarshal(data, &s) into a local string variable, with the error compared with nil only (issue #475)
+    Use json.Marshal of a plain string or map[string]string, or json.Unmarshal into a local string or a fresh local map[string]string or []string. Unmarshal errors can only be compared with nil (issue #475).
 input.go:35:9: encoding/json.Unmarshal has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fjson.Unmarshal, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fjson.Unmarshal
 input.go:40:12: unsupported: the error of json.Unmarshal used other than in a comparison with nil (the model has only whether it is nil)
-    The model of encoding/json is of a plain string only: json.Marshal(s) of a value of the type string, and json.Unmarshal(data, &s) into a local string variable, with the error compared with nil only (issue #475)
+    Use json.Marshal of a plain string or map[string]string, or json.Unmarshal into a local string or a fresh local map[string]string or []string. Unmarshal errors can only be compared with nil (issue #475).
 input.go:40:12: encoding/json.Unmarshal has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fjson.Unmarshal, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fjson.Unmarshal
 input.go:49:2: unsupported: json.Unmarshal into a variable of the package or a field (another function or goroutine can see the write)
-    The model of encoding/json is of a plain string only: json.Marshal(s) of a value of the type string, and json.Unmarshal(data, &s) into a local string variable, with the error compared with nil only (issue #475)
+    Use json.Marshal of a plain string or map[string]string, or json.Unmarshal into a local string or a fresh local map[string]string or []string. Unmarshal errors can only be compared with nil (issue #475).
 input.go:49:2: encoding/json.Unmarshal has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fjson.Unmarshal, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fjson.Unmarshal
 input.go:49:23: unsupported: the address of a package-level variable that a function changes (&v)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
-input.go:53:2: unsupported: json.Unmarshal into anything other than &s of a local variable of the type string (a named type, a struct, a map or a pointer can have an UnmarshalJSON method, and has another decoding)
-    The model of encoding/json is of a plain string only: json.Marshal(s) of a value of the type string, and json.Unmarshal(data, &s) into a local string variable, with the error compared with nil only (issue #475)
+input.go:53:2: unsupported: json.Unmarshal requires &s for a local string, map[string]string or []string (other types can have a different decoding or invoke codec methods)
+    Use json.Marshal of a plain string or map[string]string, or json.Unmarshal into a local string or a fresh local map[string]string or []string. Unmarshal errors can only be compared with nil (issue #475).
 input.go:53:2: encoding/json.Unmarshal has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=encoding%2Fjson.Unmarshal, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+encoding%2Fjson.Unmarshal

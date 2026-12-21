@@ -29,6 +29,7 @@ import Go2Lean.MapsSeq
 import Go2Lean.Unquote
 import Go2Lean.Quote
 import Go2Lean.Json
+import Go2Lean.JsonCollections
 import Go2Lean.JsonText
 import Go2Lean.BigInt
 import Go2Lean.StringsFunc

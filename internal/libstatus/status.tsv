@@ -129,8 +129,8 @@ encoding/hex.Encode	modelled	exact	Hex.lean:hexEncode	Lowercase byte pairs in di
 encoding/hex.EncodeToString	modelled	exact	Hex.lean:hexEncodeToString	Two lowercase hex digits per byte within string size limit
 encoding/hex.EncodedLen	modelled	exact	Hex.lean:hexEncodedLen	Signed 64-bit multiplication by two with wraparound
 encoding/hex.ErrLength	modelled	exact	Hex.lean:hexErrLength	Named odd-length sentinel with Go error text
-encoding/json.Marshal	modelled	exact	Json.lean:jsonMarshalString	Of a value of the type string only (a named type, struct, map or interface is rejected); the error is nil (#475)
-encoding/json.Unmarshal	modelled	assumption	Json.lean:jsonUnmarshalString	Into &s of a local string variable only; the error is compared with nil only (its text and type are a placeholder), no UnmarshalJSON (#475)
+encoding/json.Marshal	modelled	exact	Json.lean:jsonMarshalString	Plain string and map[string]string only (JsonCollections.lean also models map ordering and nil maps); the error is nil (#475)
+encoding/json.Unmarshal	modelled	assumption	Json.lean:decodeError	Into a local string or an owned local map[string]string or []string (JsonCollections.lean); the error is observed only as nil or non-nil; no codec calls (#475)
 errors.As	modelled	exact	Errors.lean:errorsAsF	Supported error targets and wrappers without custom matching methods
 errors.Is	modelled	exact	Errors.lean:errorsIs	Supported error targets and wrappers without custom matching methods
 errors.New	modelled	exact	Str.lean:errorsNew	Non-nil error with given message, fresh identity outside supported comparisons

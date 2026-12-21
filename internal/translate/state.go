@@ -622,7 +622,7 @@ func (f *funcCtx) stateCall(c *ast.CallExpr) (string, bool) {
 		return f.flagMutTerm(op), true
 	}
 	if op.typ == "Json" {
-		return "Std.jsonUnmarshalString " + atom(f.valueAs(op.args[0], types.NewSlice(types.Typ[types.Uint8]))) + " " + atom(f.value(op.recv)), true
+		return op.stateFunc() + " " + atom(f.valueAs(op.args[0], types.NewSlice(types.Typ[types.Uint8]))) + " " + atom(f.value(op.recv)), true
 	}
 	if op.method == "CsvWrite" {
 		// The records of Write are the bytes of the buffer (Std.csvWrite): the
