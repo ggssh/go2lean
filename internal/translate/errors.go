@@ -49,6 +49,7 @@ var stdSentinels = map[string]stdSentinel{
 	"os.ErrNotExist":         {"Fs.errNotExist", "io/fs.ErrNotExist"},
 	"os.ErrClosed":           {"Fs.errClosed", "io/fs.ErrClosed"},
 	"encoding/hex.ErrLength": {"Std.hexErrLength", "encoding/hex.ErrLength"},
+	"flag.ErrHelp":           {"Std.flagErrHelp", "flag.ErrHelp"},
 }
 
 // stdSentinel is a sentinel of the standard library: its Lean name and its
@@ -110,11 +111,6 @@ func (t *translator) sentinelIn(info *types.Info, e ast.Expr) (lean, id string, 
 		return t.qualified(obj.Name()), t.sentinelID(obj), true
 	}
 	key := obj.Pkg().Path() + "." + obj.Name()
-	if key == "flag.ErrHelp" {
-		// The value of FlagStatus.help.err in lean/Go2Lean/FlagMutation.lean,
-		// which Parse of a local flag set gives (flagset.go).
-		return `(errorsSentinel "flag.ErrHelp" (GoString.ofString "flag: help requested"))`, key, true
-	}
 	if ss, ok := stdSentinels[key]; ok {
 		return ss.lean, ss.id, true
 	}

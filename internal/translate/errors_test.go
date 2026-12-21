@@ -3,6 +3,7 @@ package translate
 import (
 	"bufio"
 	"encoding/hex"
+	"flag"
 	"io"
 	"io/fs"
 	"os"
@@ -34,6 +35,7 @@ var goSentinels = map[string]error{
 	"os.ErrNotExist":         os.ErrNotExist,
 	"os.ErrClosed":           os.ErrClosed,
 	"encoding/hex.ErrLength": hex.ErrLength,
+	"flag.ErrHelp":           flag.ErrHelp,
 	"bufio.ErrTooLong":       bufio.ErrTooLong,
 }
 

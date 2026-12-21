@@ -14,6 +14,11 @@ structure «extends» where
   «λ» : Int64 := 0
   deriving Repr, DecidableEq, Inhabited
 
+/-- `type recs struct` -/
+structure recs where
+  rec' : Int64 := 0
+  deriving Repr, DecidableEq, Inhabited
+
 /-- `func Local(s string) int` (input.go:14) -/
 def Local (s : GoString) : GoM Int64 := do
   let «matches» : (Slice GoString) := (Slice.ofList [s] : (Slice GoString))
@@ -89,5 +94,18 @@ def Collide («matches» : Int64) (matches_1 : Int64) : GoM Int64 := do
 abbrev Collide.spec : Prop :=
   ∀ («matches» : Int64) (matches_1 : Int64),
     ⦃ True ⦄ Collide «matches» matches_1 ⦃ fun _ => True ⦄
+
+/-- `func Rec(rec int) int` (input.go:60) -/
+def Rec («rec» : Int64) : GoM Int64 := do
+  let r : recs := ({ rec' := («rec» + (1 : Int64)) } : recs)
+  if «rec» > 0 then
+    let rec_1 : Int64 := r.rec'
+    return rec_1
+  return r.rec'
+
+/-- The contract of `Rec`. -/
+abbrev Rec.spec : Prop :=
+  ∀ («rec» : Int64),
+    ⦃ True ⦄ Rec «rec» ⦃ fun _ => True ⦄
 
 end p

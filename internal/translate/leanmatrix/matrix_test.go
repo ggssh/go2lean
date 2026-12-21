@@ -26,7 +26,7 @@ func nameCandidates(tokens bool) []string {
 	extra := []string{
 		// Names that are not tokens, but that Lean or the translator use for
 		// something else (a function, a variable of the generated code).
-		"id", "rfl", "x", "xs", "n", "h", "_h", "s", "ok", "this", "sorry_", "fun_", "match_",
+		"id", "rec", "recOn", "casesOn", "noConfusion", "below", "brecOn", "rfl", "x", "xs", "n", "h", "_h", "s", "ok", "this", "sorry_", "fun_", "match_",
 		"end_", "in_", "default_", "h0", "r", "arg0", "arg1", "_t", "t_1", "x_1",
 		// Names with a letter that Go has and Lean has not, or that Lean has.
 		"π", "héllo", "日本", "Ωx", "αβ", "λ", "λx", "xλ", "Σ", "Π", "Πi", "ℕ", "Ünï",

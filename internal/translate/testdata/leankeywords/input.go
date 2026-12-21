@@ -52,3 +52,16 @@ func Collide(matches, matches_1 int) int {
 	λ, λ_1 := matches, matches_1
 	return using(λ, λ_1)
 }
+
+// rec is not a token of Lean, but `let rec x` starts a recursive definition
+// (issue #631), so a variable, a parameter and a field named rec are in «».
+type recs struct{ rec int }
+
+func Rec(rec int) int {
+	r := recs{rec: rec + 1}
+	if rec > 0 {
+		rec := r.rec
+		return rec
+	}
+	return r.rec
+}

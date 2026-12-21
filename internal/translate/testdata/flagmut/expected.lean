@@ -29,7 +29,7 @@ def Run (args : (Slice GoString)) : GoM (Int64 × Bool × GoString × Int64 × B
   s := r_3.2.2.2.2
   let err : (Option Go2Lean.Err) := r_3.1
   if err.isSome then
-    return (n, v, s, (← Std.flagSetNArg (← Ptr.get fs)), (← Std.errorsIs err (errorsSentinel "flag.ErrHelp" (GoString.ofString "flag: help requested"))))
+    return (n, v, s, (← Std.flagSetNArg (← Ptr.get fs)), (← Std.errorsIs err Std.flagErrHelp))
   return (n, v, s, (← Std.flagSetNArg (← Ptr.get fs)), false)
 
 /-- The contract of `Run`. -/
