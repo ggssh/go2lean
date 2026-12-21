@@ -40,6 +40,13 @@ instance : Inhabited (Slice α) := ⟨⟨#[], by simp⟩⟩
 def ofList (l : List α) (h : l.length < 2 ^ 63 := by first | decide +kernel | decide | simp) : Slice α :=
   ⟨l.toArray, by simpa using h⟩
 
+/-- A literal of `n` equal elements, as `[n]T{}` and `make([]T, n)` of constants
+translate it, has `n` elements. -/
+@[simp, go_simp] theorem ofList_replicate_data_size (n : Nat) (a : α)
+    (h : (List.replicate n a).length < 2 ^ 63) :
+    (ofList (List.replicate n a) h).data.size = n := by
+  simp [ofList]
+
 /-- An empty literal `[]T{}` has no elements. -/
 @[simp, go_simp] theorem ofList_nil_data_size (h : ([] : List α).length < 2 ^ 63) :
     (ofList ([] : List α) h).data.size = 0 := rfl

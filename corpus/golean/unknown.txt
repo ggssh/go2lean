@@ -5,9 +5,3 @@ builtins/float-bits/nan-arith-payload-refused
 builtins/float-bits/nan-semantics
 builtins/float-bits/neg-canonical-refused
 fmt/siblings-1211-fprint-method-routes
-fmt/sweep-s21-alone-errorf
-fmt/sweep-s21-alone-fprint
-fmt/sweep-s21-alone-fprintf
-fmt/sweep-s21-alone-sprint
-fmt/sweep-s21-alone-sprintf
-strconv/sweep-s11-width

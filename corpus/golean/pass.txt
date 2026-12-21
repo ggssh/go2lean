@@ -19,6 +19,7 @@ bools/logical-ops
 bools/sweep-s2-bool-targets
 bools/zero-value
 builtins/append-defined-byte-slice-string
+builtins/copy-string-to-bytes
 builtins/float-bits/frombits-arith
 builtins/float-bits/literals-and-zero
 builtins/float-bits/widening
@@ -96,6 +97,11 @@ floats/to-int-out-of-range
 floats/to-int-truncation
 floats/to-uint-truncation
 floats/typed-constant-adaptation
+fmt/sweep-s21-alone-errorf
+fmt/sweep-s21-alone-fprint
+fmt/sweep-s21-alone-fprintf
+fmt/sweep-s21-alone-sprint
+fmt/sweep-s21-alone-sprintf
 functions/bare-call-discard-result
 functions/closure-param-shadows-capture
 functions/composite-function-values
@@ -334,6 +340,8 @@ scoping/switch-clause-scope
 scoping/switch-init-shadow
 scoping/type-switch-guard-shadow
 scoping/var-shadow-init
+slices/copy-nil
+slices/copy-short
 slices/full-slice-bounds
 slices/make-slice-cap-bounds
 slices/slices-sort-edges
@@ -351,6 +359,7 @@ spec-examples-decl/const-huge-shift
 spec-examples-decl/iota-multi-pair
 spec-examples-decl/iota-per-constdecl
 spec-examples-decl/string-from-int
+spec-examples-decl/untyped-bool-comparison
 spec-examples-decl/weekday-iota
 spec-examples-decl/zero-value
 spec-examples-lexical/identifiers
@@ -369,6 +378,7 @@ spec-examples-stmt/if-simple
 spec-examples-stmt/method-value-two-forms
 spec-examples-stmt/representability
 spec-examples-stmt/string-concat
+strconv/sweep-s11-width
 strings/byte-slice-to-string-copy
 strings/defined-slice-string-conversion
 strings/literal-edge
