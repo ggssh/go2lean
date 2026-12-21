@@ -1,0 +1,6 @@
+run.go:12:43: unsupported: an argument of fmt.Println of type *a.T can be printed by the String method of *a.T: String method that is not pure: its body is not known (a method of another package), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+run.go:15:51: unsupported: an argument of fmt.Sprintf of type a.G can be printed by the GoString method of a.G: GoString() string (fmt.GoStringer), which fmt calls for %#v, and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Print the fields yourself, or give the method another name or one that is not a fmt method, or print the value with a type that has no GoString method
+run.go:15:51: unsupported: an argument of fmt.Sprintf of type a.G
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

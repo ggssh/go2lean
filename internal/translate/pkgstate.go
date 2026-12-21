@@ -49,7 +49,6 @@ import (
 	"go/token"
 	"go/types"
 	"sort"
-	"strings"
 )
 
 // findStateVars finds the package-level variables that a function of the
@@ -138,13 +137,6 @@ func (t *translator) stateEligible(ty types.Type) bool {
 		}
 		return true
 	}
-}
-
-// isStdPath tells if an import path is of the standard library: its first
-// element has no dot.
-func isStdPath(path string) bool {
-	first, _, _ := strings.Cut(path, "/")
-	return !strings.Contains(first, ".")
 }
 
 // stateTypeWhy says why a package-level variable of type ty cannot be a

@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/types"
 	"sort"
-	"strings"
 )
 
 // Methods that fmt calls on its arguments (issue #642).
@@ -94,7 +93,8 @@ func (t *translator) fmtHook(ty types.Type) string {
 
 // userNamedTypes gives the named types of the package and of the packages
 // that it imports, directly or not, that are not the standard library
-// (their import path has a domain), in a fixed order.
+// (isStdPath: a module path need not have a dot, issue #658), in a fixed
+// order.
 func (t *translator) userNamedTypes() []*types.Named {
 	if t.fmtTypes != nil {
 		return *t.fmtTypes
@@ -126,8 +126,7 @@ func (t *translator) userNamedTypes() []*types.Named {
 				continue
 			}
 			seen[q] = true
-			first, _, _ := strings.Cut(q.Path(), "/")
-			if strings.Contains(first, ".") {
+			if !isStdPath(q.Path()) {
 				for _, name := range q.Scope().Names() {
 					add(q.Scope().Lookup(name))
 				}
@@ -218,8 +217,7 @@ func (t *translator) userType(n *types.Named) bool {
 	if p == t.pkg {
 		return true
 	}
-	first, _, _ := strings.Cut(p.Path(), "/")
-	return strings.Contains(first, ".")
+	return !isStdPath(p.Path())
 }
 
 // checkFmtHooks rejects each call in n of the print family of fmt and log

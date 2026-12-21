@@ -33,6 +33,9 @@ func loadPackages(opts *Options) error {
 	opts.modules = map[string]string{}
 	for _, p := range pkgs {
 		opts.exports[p.ImportPath] = p.Export
+		if p.Standard {
+			addStdPackage(p.ImportPath)
+		}
 		if p.Module != nil {
 			opts.modules[p.ImportPath] = p.Module.Path
 		}
@@ -80,7 +83,7 @@ func newExportImporter(fset *token.FileSet, exports map[string]string) types.Imp
 // listedPackage is the output of go list for one package.
 type listedPackage struct {
 	ImportPath, Export string
-	DepOnly            bool
+	DepOnly, Standard  bool
 	Module             *struct{ Path string }
 }
 
@@ -91,7 +94,7 @@ func listPackages(dir string) ([]listedPackage, error) {
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.Command("go", "list", "-export", "-deps", "-json=ImportPath,Export,DepOnly,Module", ".")
+	cmd := exec.Command("go", "list", "-export", "-deps", "-json=ImportPath,Export,DepOnly,Standard,Module", ".")
 	cmd.Dir = abs
 	// GoFiles reads the files as go build does with cgo off, so the
 	// export data is for the same files.

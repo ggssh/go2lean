@@ -1051,9 +1051,8 @@ func packedParam(call *ast.CallExpr, callee *types.Func) int {
 
 // isDep tells if a package is another package of the program, which
 // go2lean translates too: a package of the module (go list gives its
-// module), or, with no module, a package whose import path has a domain (a
-// dot in its first element), as module paths do and standard library paths
-// do not. A package of another module is not: go2lean does not translate
+// module), or, with no module, a package that is not of the standard
+// library (isStdPath). A package of another module is not: go2lean does not translate
 // it (otherModule).
 func (t *translator) isDep(p *types.Package) bool {
 	if p == nil || p == t.pkg || t.otherModule(p) {
@@ -1062,8 +1061,7 @@ func (t *translator) isDep(p *types.Package) bool {
 	if t.opts.modules[p.Path()] != "" {
 		return true
 	}
-	first, _, _ := strings.Cut(p.Path(), "/")
-	return strings.Contains(first, ".")
+	return !isStdPath(p.Path())
 }
 
 // names gives the Lean names of the package.
