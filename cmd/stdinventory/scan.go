@@ -205,7 +205,7 @@ func calls(dir string, rows map[string]*row, survey bool) error {
 			files = append(files, f)
 		}
 		cfg := types.Config{Importer: imp, Sizes: types.SizesFor("gc", "amd64")}
-		info := types.Info{Uses: map[*ast.Ident]types.Object{}, Selections: map[*ast.SelectorExpr]*types.Selection{}}
+		info := types.Info{Uses: map[*ast.Ident]types.Object{}, Selections: map[*ast.SelectorExpr]*types.Selection{}, Types: map[ast.Expr]types.TypeAndValue{}}
 		if _, err := cfg.Check(p.ImportPath, fs, files, &info); err != nil {
 			return err
 		}
@@ -239,6 +239,9 @@ func calls(dir string, rows map[string]*row, survey bool) error {
 // (internal/translate/sys.go). An embedded io.Writer in hash.Hash is a
 // common example. This diagnostic is not a complete translation check.
 func restrictedCall(key string, c *ast.CallExpr, info *types.Info) bool {
+	if strings.HasPrefix(key, "reflect.") {
+		return !reflectKnown(c, info)
+	}
 	switch key {
 	case "io.Writer.Write", "os.File.Write", "io.StringWriter.WriteString", "os.File.WriteString":
 		sel, _ := ast.Unparen(c.Fun).(*ast.SelectorExpr)
@@ -252,6 +255,57 @@ func restrictedCall(key string, c *ast.CallExpr, info *types.Info) bool {
 				return n == nil || n.Obj().Pkg() == nil || n.Obj().Pkg().Path() != "io" || n.Obj().Name() != "Writer"
 			}
 		}
+	}
+	return false
+}
+
+// reflectKnown tells if a call of a reflect mapping is one that the
+// translator can dispatch (internal/translate/reflect.go): ValueOf or TypeOf
+// of nil or of an operand of a predeclared type (not complex) or an unnamed
+// pointer, slice, array or map of them, or a method on the direct result of
+// such a call. A method on another receiver (a parameter, a field, the
+// result of another function) is counted as restricted: the translator
+// rejects a Type or a Value that comes from outside the package, and this
+// scan does not follow variables.
+func reflectKnown(c *ast.CallExpr, info *types.Info) bool {
+	switch callKey(c.Fun, info) {
+	case "reflect.ValueOf", "reflect.TypeOf":
+		if len(c.Args) != 1 {
+			return false
+		}
+		tv := info.Types[c.Args[0]]
+		return tv.IsNil() || (tv.Type != nil && reflectSupported(types.Default(tv.Type)))
+	}
+	sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	inner, ok := ast.Unparen(sel.X).(*ast.CallExpr)
+	return ok && strings.HasPrefix(callKey(inner.Fun, info), "reflect.") && reflectKnown(inner, info)
+}
+
+// reflectSupported tells if Go2Lean.Reflect.Ty has a type.
+func reflectSupported(t types.Type) bool {
+	t = types.Unalias(t)
+	if _, ok := t.(*types.Named); ok {
+		return false
+	}
+	switch u := t.(type) {
+	case *types.Basic:
+		switch u.Kind() {
+		case types.Bool, types.Int, types.Int8, types.Int16, types.Int32, types.Int64,
+			types.Uint, types.Uint8, types.Uint16, types.Uint32, types.Uint64, types.Uintptr,
+			types.Float32, types.Float64, types.String:
+			return true
+		}
+	case *types.Pointer:
+		return reflectSupported(u.Elem())
+	case *types.Slice:
+		return reflectSupported(u.Elem())
+	case *types.Array:
+		return reflectSupported(u.Elem())
+	case *types.Map:
+		return reflectSupported(u.Key()) && reflectSupported(u.Elem())
 	}
 	return false
 }

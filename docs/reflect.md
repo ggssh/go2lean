@@ -2,9 +2,11 @@
 
 The [metadata model](../lean/Go2Lean/Reflect.lean) and
 [text operations](../lean/Go2Lean/ReflectText.lean) cover a limited
-part of Go 1.24.11 reflection. Translator integration is tracked in
-[#620](https://github.com/kitproj/go2lean/issues/620). The standard library
-inventory counts only operations with translator dispatch.
+part of Go 1.24.11 reflection. The translator dispatches to them since
+[#620](https://github.com/kitproj/go2lean/issues/620): see "Reflect" in
+[the subset](subset.md) for the forms that translate and the ones that are
+errors. The standard library inventory counts only operations with
+translator dispatch.
 
 ## What the translator must preserve
 
@@ -41,3 +43,9 @@ stack traces are outside the contract.
 
 The [metadata tests](../internal/diff/reflect_metadata_test.go) compare
 Go observations with Lean, including the typed nil and wrong-kind cases.
+The [translated probes](../internal/diff/testdata/reflectmeta/reflectmeta.go)
+(`TestReflectMeta`) compare translated programs with Go through `run-diff`:
+every supported kind, byte and rune, untyped constants, typed nils, the nil
+interface, the zero Value and Type, nested composites, every Kind.String
+value of a byte and large ones, type identity, switches, and the panics of
+Value.Type, the nil Type and Elem, Key and Len.

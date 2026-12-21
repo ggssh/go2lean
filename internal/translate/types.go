@@ -219,6 +219,12 @@ func (t *translator) defaultIsZero(ty types.Type) bool {
 // finds for it is `default` (see defaultIsZero), and the body of the generic
 // code uses it for `var z T`, make([]T, n) and a missing key of a map.
 func (t *translator) checkTypeArg(ty types.Type, at ast.Node) {
+	if holdsReflect(ty, map[types.Type]bool{}) {
+		// == in the generic code would compare reflect.Values, and the model
+		// of a Value has only its type (#620).
+		t.unsupported(at, "the type argument "+types.TypeString(ty, t.qualifier)+" (it has a reflect.Type or a reflect.Value in it: the generic code can compare it with ==, and the model of a reflect.Value has only its type)")
+		return
+	}
 	if !t.defaultIsZero(ty) {
 		t.unsupported(at, "the type argument "+types.TypeString(ty, t.qualifier)+" (its zero value is not the default of its Lean type, which is what the generic code uses for var z T and make([]T, n); a fixed array has elements in its zero value)")
 	}
@@ -261,7 +267,7 @@ func (t *translator) zero(ty types.Type, at ast.Node) string {
 		t.usesAny = true
 		return "GoAny.nil"
 	}
-	if isError(ty) {
+	if isError(ty) || reflectNamed(ty) == "Type" {
 		return "none"
 	}
 	if _, isStruct := ty.Underlying().(*types.Struct); isStruct && !isBytesReader(ty) && holdsBytesReader(ty) {

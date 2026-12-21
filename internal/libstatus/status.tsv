@@ -452,6 +452,22 @@ path/filepath.IsAbs	modelled	exact	Path.lean:pathIsAbs	Unix only, leading slash 
 path/filepath.Join	modelled	exact	Path.lean:filepathJoin	Unix only, own dispatch apart from path.Join, panics on strings.Join length overflow
 path/filepath.Split	modelled	exact	Path.lean:pathSplit	Unix only, splits after last slash, retaining directory separator
 path/filepath.ToSlash	modelled	exact	Path.lean:filepathSlash	Unix only, native separator is already slash
+reflect.Kind	modelled	exact	Reflect.lean:Ty.kind	A uint (UInt64) with the Go numbering; the constants, conversions, arithmetic, order and switch are those of uint; fmt of a Kind is rejected (#620)
+reflect.Kind.String	modelled	exact	ReflectText.lean:reflectKindString	Every value, unknown kinds as kindN (#620)
+reflect.Type	modelled	exact	Reflect.lean:Ty	Option Ty: predeclared types other than complex, and unnamed pointers, slices, arrays and maps of them; == and != (and switch) are type identity, with another Type or nil only; not a parameter of an exported function or a method, not an exported variable, not in an any or fmt (#620)
+reflect.Type.Elem	modelled	exact	Reflect.lean:reflectTypeElem	Of a pointer, slice, array or map type; panics otherwise (#620)
+reflect.Type.Key	modelled	exact	Reflect.lean:reflectTypeKey	Of a map type; panics otherwise (#620)
+reflect.Type.Kind	modelled	exact	Reflect.lean:reflectTypeKind	Supported types only; a nil Type panics (#620)
+reflect.Type.Len	modelled	exact	Reflect.lean:reflectTypeLen	Of an array type; panics otherwise (#620)
+reflect.Type.Name	modelled	exact	ReflectText.lean:reflectTypeName	The predeclared name (uint8 for byte, int32 for rune), empty for an unnamed composite; a nil Type panics (#620)
+reflect.Type.PkgPath	modelled	exact	ReflectText.lean:reflectTypePkgPath	Empty on the supported types; a nil Type panics (#620)
+reflect.Type.String	modelled	exact	ReflectText.lean:reflectTypeString	Go spelling of the supported types; a nil Type panics (#620)
+reflect.TypeOf	modelled	exact	Reflect.lean:reflectTypeOf	Of an operand whose static type is a supported type, or of untyped nil (nil Type); the operand is evaluated; an interface, type parameter, defined type, struct, channel or function operand is rejected (#620)
+reflect.Value	modelled	exact	Reflect.lean:Value	Only the type of what it holds; equality, the payload (Int, Elem, Interface, IsNil, ...), mutation (Set*) and the other methods are rejected; not a parameter of an exported function or a method, not in an any or fmt (#620)
+reflect.Value.IsValid	modelled	exact	Reflect.lean:reflectValueIsValid	False only for the zero Value and ValueOf(nil) (#620)
+reflect.Value.Kind	modelled	exact	Reflect.lean:reflectValueKind	Invalid for the zero Value (#620)
+reflect.Value.Type	modelled	exact	Reflect.lean:reflectValueType	Panics for the zero Value (#620)
+reflect.ValueOf	modelled	exact	Reflect.lean:reflectValueOf	Of an operand whose static type is a supported type (see reflect.TypeOf), or of untyped nil (the zero Value); the operand is evaluated (#620)
 regexp.Compile	modelled	assumption	Regexp.lean:regexpCompile	Supported syntax up to 1000 bytes, compile errors omit pattern fragment, Unicode 17 tables for classes and names (Go 1.24 differs)
 regexp.MatchString	modelled	assumption	Regexp.lean:regexpMatchStringPat	Supported syntax up to 1000 bytes, bounded matcher and abbreviated compile errors, Unicode 17 tables for classes and names (Go 1.24 differs)
 regexp.MustCompile	modelled	assumption	Regexp.lean:regexpMustCompile	Supported syntax up to 1000 bytes, additional patterns may be rejected, Unicode 17 tables for classes and names (Go 1.24 differs)

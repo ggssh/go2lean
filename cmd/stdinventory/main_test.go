@@ -182,3 +182,42 @@ func TestStatusValidation(t *testing.T) {
 		}
 	}
 }
+
+// TestReflectRestricted: a call of reflect counts as exact only in the forms
+// that the translator dispatches (#620).
+func TestReflectRestricted(t *testing.T) {
+	dir := t.TempDir()
+	for path, src := range map[string]string{
+		"go.mod": "module example.org/refl\n\ngo 1.24\n",
+		"refl.go": `package refl
+ import "reflect"
+ type C int
+ func f(x any, n int, p *[]byte, c C, t reflect.Type) {
+ reflect.TypeOf(n).Kind()
+ reflect.ValueOf(p).Type().Elem()
+ reflect.TypeOf(nil)
+ reflect.TypeOf(1)
+ reflect.ValueOf(x).Kind()
+ reflect.TypeOf(c)
+ t.Kind()
+ }`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, path), []byte(src), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows := map[string]*row{}
+	for _, k := range []string{"reflect.TypeOf", "reflect.ValueOf", "reflect.Type.Kind", "reflect.Type.Elem", "reflect.Value.Type", "reflect.Value.Kind"} {
+		rows[k] = &row{Package: "reflect", Status: "modelled", Fidelity: "exact"}
+	}
+	if err := calls(dir, rows, true); err != nil {
+		t.Fatal(err)
+	}
+	c := summarize(rows, true).Total
+	// TypeOf(n) and its Kind, ValueOf(p) with Type and Elem, TypeOf(nil)
+	// and TypeOf(1) are known (7); ValueOf(x) and its Kind, TypeOf(c) and
+	// t.Kind are restricted (4).
+	if c.Survey != 11 || c.SurveyMapped != 11 || c.SurveyRestricted != 4 || c.SurveyExact != 7 {
+		t.Fatalf("unexpected counts %+v", c)
+	}
+}

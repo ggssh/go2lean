@@ -89,6 +89,18 @@ func sysType(ty types.Type) (string, bool) {
 		if !ptr {
 			return "Go2Lean.Scanner", true
 		}
+	case "reflect.Value":
+		if !ptr {
+			return "Go2Lean.Reflect.Value", true
+		}
+	case "reflect.Type":
+		if !ptr {
+			return "(Option Go2Lean.Reflect.Ty)", true
+		}
+	case "reflect.Kind":
+		if !ptr {
+			return "UInt64", true
+		}
 	case "math/big.Int":
 		if !ptr {
 			return "Go2Lean.BigInt", true
@@ -354,6 +366,9 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 	path := fn.Pkg().Path()
 	name := fn.Name()
 	if s, ok := f.bigCall(c); ok {
+		return s, sysValue, true
+	}
+	if s, ok := f.reflectCall(c); ok {
 		return s, sysValue, true
 	}
 	if sig.Recv() == nil {

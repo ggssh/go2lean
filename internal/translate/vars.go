@@ -236,6 +236,9 @@ func (t *translator) pkgVarDecl(vs *ast.ValueSpec) string {
 	var b strings.Builder
 	for i, n := range vs.Names {
 		obj := t.info.Defs[n]
+		if n.IsExported() && holdsReflect(obj.Type(), map[types.Type]bool{}) {
+			t.unsupported(n, "the exported variable "+n.Name+" of type "+types.TypeString(obj.Type(), t.qualifier)+" (another package can set it to a Type, or a Value that holds a value, of a struct, a channel, a function or a defined type, which the model of reflect does not have)")
+		}
 		if len(vs.Values) == 0 {
 			// var mu sync.Mutex: the zero value, with no state (see sys.go).
 			zero := "{}"

@@ -1,0 +1,382 @@
+package translate
+
+import (
+	"fmt"
+	"go/ast"
+	"go/token"
+	"go/types"
+	"strings"
+)
+
+// Read-only reflect metadata (issues #618, #620; docs/reflect.md).
+//
+// A reflect.Value is Go2Lean.Reflect.Value, a reflect.Type is
+// Option Go2Lean.Reflect.Ty (none is the nil Type) and a reflect.Kind is
+// UInt64. The model of a Value keeps only the dynamic type of what it holds,
+// so the translator dispatches only the operations that read that type:
+// ValueOf and TypeOf of an operand whose dynamic type the translator knows,
+// Value.IsValid, Kind and Type, the metadata methods of a Type, Kind.String,
+// and == and != of two Types. Everything else of reflect is rejected: the
+// payload (Int, Elem, Interface, IsNil, ...), mutation (Set*), equality of
+// Values, and the fields, methods and tags of a struct.
+
+// reflectBasic are the Go basic types that Reflect.Ty has, by the name
+// of the Lean constructor. byte and rune are aliases of uint8 and int32 in
+// go/types, so they need no case.
+var reflectBasic = map[types.BasicKind]string{
+	types.Bool: "bool", types.Int: "int", types.Int8: "int8", types.Int16: "int16",
+	types.Int32: "int32", types.Int64: "int64", types.Uint: "uint", types.Uint8: "uint8",
+	types.Uint16: "uint16", types.Uint32: "uint32", types.Uint64: "uint64",
+	types.Uintptr: "uintptr", types.Float32: "float32", types.Float64: "float64",
+	types.String: "string",
+}
+
+// reflectMethods are the methods of reflect.Value, reflect.Type and
+// reflect.Kind that have a model, with the Lean name of the model.
+var reflectMethods = map[string]string{
+	"Value.IsValid": "Std.reflectValueIsValid",
+	"Value.Kind":    "Std.reflectValueKind",
+	"Value.Type":    "Std.reflectValueType",
+	"Type.Kind":     "Std.reflectTypeKind",
+	"Type.Elem":     "Std.reflectTypeElem",
+	"Type.Key":      "Std.reflectTypeKey",
+	"Type.Len":      "Std.reflectTypeLen",
+	"Type.Name":     "Std.reflectTypeName",
+	"Type.String":   "Std.reflectTypeString",
+	"Type.PkgPath":  "Std.reflectTypePkgPath",
+	"Kind.String":   "Std.reflectKindString",
+}
+
+// reflectNamed gives the name of reflect.Value, reflect.Type or
+// reflect.Kind, or "".
+func reflectNamed(ty types.Type) string {
+	if ty == nil {
+		return ""
+	}
+	path, name, ptr := sysNamed(ty)
+	if path != "reflect" || ptr {
+		return ""
+	}
+	switch name {
+	case "Value", "Type", "Kind":
+		return name
+	}
+	return ""
+}
+
+// reflectTag gives the Lean term of Reflect.Ty for a Go type, or the reason
+// that the model has none.
+func reflectTag(ty types.Type) (string, string) {
+	ty = types.Unalias(ty)
+	if _, ok := ty.Underlying().(*types.Interface); ok {
+		return "", "an operand of interface type " + ty.String() + " (its dynamic type is not known to the translator)"
+	}
+	if n, ok := ty.(*types.Named); ok {
+		return "", "the defined type " + n.String() + " (the model of reflect has only the predeclared types and the unnamed pointers, slices, arrays and maps of them, not the names, methods or fields of a defined type)"
+	}
+	switch u := ty.(type) {
+	case *types.Basic:
+		if s, ok := reflectBasic[u.Kind()]; ok {
+			return "." + s, ""
+		}
+		return "", "the type " + u.String() + " (the model of reflect has no complex numbers or unsafe.Pointer)"
+	case *types.Pointer:
+		e, why := reflectTag(u.Elem())
+		if why != "" {
+			return "", why
+		}
+		return "(.ptr " + e + ")", ""
+	case *types.Slice:
+		e, why := reflectTag(u.Elem())
+		if why != "" {
+			return "", why
+		}
+		return "(.slice " + e + ")", ""
+	case *types.Array:
+		e, why := reflectTag(u.Elem())
+		if why != "" {
+			return "", why
+		}
+		return fmt.Sprintf("(.array %d %s)", u.Len(), e), ""
+	case *types.Map:
+		k, why := reflectTag(u.Key())
+		if why != "" {
+			return "", why
+		}
+		e, why := reflectTag(u.Elem())
+		if why != "" {
+			return "", why
+		}
+		return "(.map " + k + " " + e + ")", ""
+	case *types.Interface:
+		return "", "an operand of interface type " + ty.String() + " (its dynamic type is not known to the translator)"
+	case *types.TypeParam:
+		return "", "an operand of type parameter type " + ty.String() + " (its dynamic type is not known to the translator)"
+	case *types.Chan:
+		return "", "a channel (the model of reflect has no kind Chan)"
+	case *types.Signature:
+		return "", "a function (the model of reflect has no kind Func)"
+	case *types.Struct:
+		return "", "a struct (the model of reflect has no kind Struct, fields or tags)"
+	}
+	return "", "the type " + ty.String()
+}
+
+// reflectCall translates a call of reflect to a GoM term. It gives ok false
+// if c is not a call of reflect.
+func (f *funcCtx) reflectCall(c *ast.CallExpr) (string, bool) {
+	t := f.t
+	fn := t.callee(c)
+	if fn == nil || fn.Pkg() == nil || fn.Pkg().Path() != "reflect" {
+		return "", false
+	}
+	sig := fn.Type().(*types.Signature)
+	if sig.Recv() == nil {
+		switch fn.Name() {
+		case "ValueOf", "TypeOf":
+			if len(c.Args) != 1 {
+				return t.unsupported(c, "reflect."+fn.Name()+" of a multi-value call"), true
+			}
+			return "Std.reflect" + fn.Name() + " " + atom(f.reflectOperand(c, c.Args[0])), true
+		}
+		return t.unsupported(c, "reflect."+fn.Name()+" (go2lean has only the type metadata of reflect: ValueOf, TypeOf, Value.IsValid, Kind and Type, Type.Kind, Elem, Key, Len, Name, String and PkgPath, and Kind.String)"), true
+	}
+	recv := reflectNamed(sig.Recv().Type())
+	if recv == "" {
+		return "", false
+	}
+	key := recv + "." + fn.Name()
+	lean, ok := reflectMethods[key]
+	if !ok {
+		why := "the model of a reflect.Value has only the type of what it holds, not the value"
+		switch recv {
+		case "Type":
+			why = "the model of a reflect.Type has only the kind, element, key, length, name, string and package path of a predeclared type or of an unnamed pointer, slice, array or map"
+		case "Kind":
+			why = "the model of a reflect.Kind has only String"
+		}
+		return t.unsupported(c, "reflect."+key+" ("+why+")"), true
+	}
+	sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr)
+	if !ok {
+		return t.unsupported(c, "reflect."+key+" called other than as x."+fn.Name()+"()"), true
+	}
+	return lean + " " + atom(f.value(sel.X)), true
+}
+
+// reflectOperand gives the Option Reflect.Ty of the operand of ValueOf or
+// TypeOf. Go evaluates the operand, with its effects and panics, and then
+// gives its dynamic type: the type of the operand itself unless it is an
+// interface. An untyped nil is the nil interface.
+func (f *funcCtx) reflectOperand(c *ast.CallExpr, a ast.Expr) string {
+	t := f.t
+	if isNil(t.info, a) {
+		return "none"
+	}
+	tv := t.info.Types[a]
+	if tv.Type == nil {
+		return t.unsupported(a, "this operand of reflect")
+	}
+	ty := tv.Type
+	if b, ok := ty.(*types.Basic); ok && b.Info()&types.IsUntyped != 0 {
+		ty = types.Default(ty)
+	}
+	tag, why := reflectTag(ty)
+	if why != "" {
+		return t.unsupported(a, "reflect."+t.callee(c).Name()+" of "+why)
+	}
+	tag = "(some (" + tag + " : Go2Lean.Reflect.Ty))"
+	if tv.Value != nil || nilConversion(t.info, a) {
+		// A constant or T(nil) has no effect and cannot panic, and the
+		// model may have no value of it ((*int)(nil), a nil slice).
+		return tag
+	}
+	// The operand is still evaluated: it can panic, or call a function.
+	v := f.value(a)
+	if strings.Contains(v, "←") {
+		return "((fun _ => " + tag + ") " + atom(v) + ")"
+	}
+	return tag
+}
+
+// reflectCompare translates == and != of two reflect.Types, or of a Type and
+// nil. It gives ok false if neither operand is a reflect.Type or a
+// reflect.Value. Type identity is structural equality of Reflect.Ty on the
+// types that the model has (unnamed composites of predeclared types).
+func (f *funcCtx) reflectCompare(e *ast.BinaryExpr) (val, bool) {
+	t := f.t
+	xt, yt := t.info.Types[e.X].Type, t.info.Types[e.Y].Type
+	xr, yr := reflectNamed(xt), reflectNamed(yt)
+	if holdsReflectValue(xt) || holdsReflectValue(yt) {
+		return val{s: t.unsupported(e, "comparison of reflect.Values (Go compares the values that they hold, and the model of a reflect.Value has only their type)")}, true
+	}
+	if xr != "Type" && yr != "Type" {
+		return val{}, false
+	}
+	operand := func(x ast.Expr, r string) string {
+		if isNil(t.info, x) {
+			return "(none : Option Go2Lean.Reflect.Ty)"
+		}
+		if r != "Type" {
+			return t.unsupported(x, "comparison of a reflect.Type with a value of another type (an interface that can hold another dynamic type)")
+		}
+		return f.value(x)
+	}
+	x, y := operand(e.X, xr), operand(e.Y, yr)
+	switch e.Op {
+	case token.EQL:
+		return val{s: "(" + atom(x) + " = " + atom(y) + ")", prop: true}, true
+	case token.NEQ:
+		return val{s: "(" + atom(x) + " ≠ " + atom(y) + ")", prop: true}, true
+	}
+	return val{s: t.unsupported(e, "this comparison of reflect.Types")}, true
+}
+
+// holdsReflect tells if a type has a reflect.Type or a reflect.Value in it.
+func holdsReflect(ty types.Type, seen map[types.Type]bool) bool {
+	ty = types.Unalias(ty)
+	if seen[ty] {
+		return false
+	}
+	seen[ty] = true
+	if r := reflectNamed(ty); r == "Type" || r == "Value" {
+		return true
+	}
+	if n, ok := ty.(*types.Named); ok && n.Obj().Pkg() != nil && n.Obj().Pkg().Path() == "reflect" {
+		return false // reflect.Kind, or a type that has no model anyway
+	}
+	switch u := ty.Underlying().(type) {
+	case *types.Pointer:
+		return holdsReflect(u.Elem(), seen)
+	case *types.Slice:
+		return holdsReflect(u.Elem(), seen)
+	case *types.Array:
+		return holdsReflect(u.Elem(), seen)
+	case *types.Map:
+		return holdsReflect(u.Key(), seen) || holdsReflect(u.Elem(), seen)
+	case *types.Chan:
+		return holdsReflect(u.Elem(), seen)
+	case *types.Struct:
+		for i := 0; i < u.NumFields(); i++ {
+			if holdsReflect(u.Field(i).Type(), seen) {
+				return true
+			}
+		}
+	case *types.Signature:
+		for _, tup := range []*types.Tuple{u.Params(), u.Results()} {
+			for i := 0; i < tup.Len(); i++ {
+				if holdsReflect(tup.At(i).Type(), seen) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// reflectInputReason is the reason that a reflect.Type or a reflect.Value
+// cannot come from outside the code that go2lean translates: Go has Types of
+// structs, channels, functions and defined types, which Reflect.Ty does not
+// have, so a contract proved for every Reflect.Ty says nothing about them.
+const reflectInputReason = " (a caller can pass a Type, or a Value that holds a value, of a struct, a channel, a function or a defined type, which the model of reflect does not have: make the Type or the Value in the function with reflect.TypeOf or reflect.ValueOf)"
+
+// checkReflectParams rejects a parameter or a receiver whose type has a
+// reflect.Type or a reflect.Value in it, of a function that another package
+// can call: an exported function or a method. In the package, every Type and
+// Value comes from a call that the translator dispatches, so an unexported
+// function gets only those. A function value in a result that takes one is
+// rejected too.
+func (t *translator) checkReflectParams(fd *ast.FuncDecl, sig *types.Signature, ps []*types.Var) {
+	if !fd.Name.IsExported() && sig.Recv() == nil {
+		return
+	}
+	for _, p := range ps {
+		if holdsReflect(p.Type(), map[types.Type]bool{}) {
+			t.unsupported(fd, "the parameter "+p.Name()+" of type "+types.TypeString(p.Type(), t.qualifier)+" of an exported function or a method"+reflectInputReason)
+		}
+	}
+	for i := 0; i < sig.Results().Len(); i++ {
+		r := sig.Results().At(i).Type()
+		if holdsReflectFunc(r, map[types.Type]bool{}) {
+			t.unsupported(fd, "the result of type "+types.TypeString(r, t.qualifier)+" of an exported function or a method, a function or a callback with a reflect.Type or a reflect.Value in it"+reflectInputReason)
+		}
+	}
+}
+
+// holdsReflectFunc tells if a type has a function type in it that has a
+// reflect.Type or a reflect.Value in it.
+func holdsReflectFunc(ty types.Type, seen map[types.Type]bool) bool {
+	ty = types.Unalias(ty)
+	if seen[ty] {
+		return false
+	}
+	seen[ty] = true
+	switch u := ty.Underlying().(type) {
+	case *types.Signature:
+		return holdsReflect(u, map[types.Type]bool{})
+	case *types.Pointer:
+		return holdsReflectFunc(u.Elem(), seen)
+	case *types.Slice:
+		return holdsReflectFunc(u.Elem(), seen)
+	case *types.Array:
+		return holdsReflectFunc(u.Elem(), seen)
+	case *types.Map:
+		return holdsReflectFunc(u.Key(), seen) || holdsReflectFunc(u.Elem(), seen)
+	case *types.Struct:
+		for i := 0; i < u.NumFields(); i++ {
+			if holdsReflectFunc(u.Field(i).Type(), seen) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// holdsReflectValue tells if a comparable type is or has a reflect.Value
+// in it: Go compares the values that it holds.
+func holdsReflectValue(ty types.Type) bool {
+	if ty == nil {
+		return false
+	}
+	if reflectNamed(ty) == "Value" {
+		return true
+	}
+	switch u := ty.Underlying().(type) {
+	case *types.Array:
+		return holdsReflectValue(u.Elem())
+	case *types.Struct:
+		for i := 0; i < u.NumFields(); i++ {
+			if holdsReflectValue(u.Field(i).Type()) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// checkReflectSwitch rejects a switch on a reflect.Value (or a value with one
+// in it), and a case of a switch on a reflect.Type that is not a Type or nil.
+func (f *funcCtx) checkReflectSwitch(s *ast.SwitchStmt) {
+	t := f.t
+	tt := t.info.Types[s.Tag].Type
+	if holdsReflectValue(tt) {
+		t.unsupported(s.Tag, "a switch on reflect.Values (Go compares the values that they hold, and the model of a reflect.Value has only their type)")
+		return
+	}
+	if reflectNamed(tt) != "Type" {
+		return
+	}
+	for _, c := range s.Body.List {
+		for _, e := range c.(*ast.CaseClause).List {
+			if !isNil(t.info, e) && reflectNamed(t.info.Types[e].Type) != "Type" {
+				t.unsupported(e, "a case of a switch on a reflect.Type with a value of another type (an interface that can hold another dynamic type)")
+			}
+		}
+	}
+}
+
+// nilConversion tells if e is a conversion T(nil) of the untyped nil.
+func nilConversion(info *types.Info, e ast.Expr) bool {
+	c, ok := ast.Unparen(e).(*ast.CallExpr)
+	return ok && len(c.Args) == 1 && info.Types[c.Fun].IsType() && isNil(info, c.Args[0])
+}

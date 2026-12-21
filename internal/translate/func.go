@@ -191,6 +191,7 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 	// Parameters, with the receiver first.
 	var params, binders []string
 	allPs := allParams(sig)
+	t.checkReflectParams(fd, sig, allPs)
 	for i, p := range allPs {
 		n := f.declare(p, p.Name(), i)
 		f.paramNames[p] = n
@@ -2105,6 +2106,7 @@ func (f *funcCtx) switchStmt(s *ast.SwitchStmt, ind int) {
 	}
 	tag := ""
 	if s.Tag != nil {
+		f.checkReflectSwitch(s)
 		f.hoistAcquire(ind, nil, s.Tag)
 		tag = f.value(s.Tag)
 		if hasCall(f.t.info, s.Tag) || strings.ContainsAny(tag, " (") {

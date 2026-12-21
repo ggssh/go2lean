@@ -1,0 +1,95 @@
+input.go:13:25: unsupported: reflect.ValueOf of an operand of interface type any (its dynamic type is not known to the translator)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:13:51: unsupported: reflect.TypeOf of an operand of interface type error (its dynamic type is not known to the translator)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:22:24: unsupported: reflect.TypeOf of the defined type reflectreject.Celsius (the model of reflect has only the predeclared types and the unnamed pointers, slices, arrays and maps of them, not the names, methods or fields of a defined type)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:22:50: unsupported: reflect.TypeOf of the defined type time.Duration (the model of reflect has only the predeclared types and the unnamed pointers, slices, arrays and maps of them, not the names, methods or fields of a defined type)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:22:78: unsupported: reflect.TypeOf of the defined type reflectreject.Celsius (the model of reflect has only the predeclared types and the unnamed pointers, slices, arrays and maps of them, not the names, methods or fields of a defined type)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:22:106: unsupported: reflect.TypeOf of the defined type reflectreject.Celsius (the model of reflect has only the predeclared types and the unnamed pointers, slices, arrays and maps of them, not the names, methods or fields of a defined type)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:26:1: unsupported: channels
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:26:1: unsupported: type complex128
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:27:24: unsupported: reflect.TypeOf of a channel (the model of reflect has no kind Chan)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:27:51: unsupported: reflect.TypeOf of a function (the model of reflect has no kind Func)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:27:77: unsupported: reflect.TypeOf of the defined type reflectreject.Point (the model of reflect has only the predeclared types and the unnamed pointers, slices, arrays and maps of them, not the names, methods or fields of a defined type)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:27:103: unsupported: reflect.TypeOf of the type complex128 (the model of reflect has no complex numbers or unsafe.Pointer)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:31:24: unsupported: reflect.TypeOf of an operand of interface type T (its dynamic type is not known to the translator)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:36:9: unsupported: comparison of reflect.Values (Go compares the values that they hold, and the model of a reflect.Value has only their type)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:42:9: unsupported: reflect.Value.Int (the model of a reflect.Value has only the type of what it holds, not the value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:42:18: unsupported: reflect.Value.Elem (the model of a reflect.Value has only the type of what it holds, not the value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:42:45: unsupported: reflect.Value.Interface (the model of a reflect.Value has only the type of what it holds, not the value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:42:60: unsupported: reflect.Value.IsNil (the model of a reflect.Value has only the type of what it holds, not the value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:42:88: unsupported: reflect.Value.String (the model of a reflect.Value has only the type of what it holds, not the value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:48:2: unsupported: reflect.Value.SetInt (the model of a reflect.Value has only the type of what it holds, not the value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:49:9: unsupported: reflect.Value.CanSet (the model of a reflect.Value has only the type of what it holds, not the value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:53:1: unsupported: the parameter t of type reflect.Type of an exported function or a method (a caller can pass a Type, or a Value that holds a value, of a struct, a channel, a function or a defined type, which the model of reflect does not have: make the Type or the Value in the function with reflect.TypeOf or reflect.ValueOf)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:54:9: unsupported: reflect.Type.NumField (the model of a reflect.Type has only the kind, element, key, length, name, string and package path of a predeclared type or of an unnamed pointer, slice, array or map)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:54:23: reflect.StructTag.Get has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=reflect.StructTag.Get, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+reflect.StructTag.Get
+input.go:54:51: unsupported: reflect.Type.Size (the model of a reflect.Type has only the kind, element, key, length, name, string and package path of a predeclared type or of an unnamed pointer, slice, array or map)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:54:61: unsupported: reflect.Type.Comparable (the model of a reflect.Type has only the kind, element, key, length, name, string and package path of a predeclared type or of an unnamed pointer, slice, array or map)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:54:77: unsupported: reflect.Type.NumMethod (the model of a reflect.Type has only the kind, element, key, length, name, string and package path of a predeclared type or of an unnamed pointer, slice, array or map)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:59:9: unsupported: reflect.DeepEqual (go2lean has only the type metadata of reflect: ValueOf, TypeOf, Value.IsValid, Kind and Type, Type.Kind, Elem, Key, Len, Name, String and PkgPath, and Kind.String)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:59:34: unsupported: reflect.Zero (go2lean has only the type metadata of reflect: ValueOf, TypeOf, Value.IsValid, Kind and Type, Type.Kind, Elem, Key, Len, Name, String and PkgPath, and Kind.String)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:59:67: unsupported: reflect.New (go2lean has only the type metadata of reflect: ValueOf, TypeOf, Value.IsValid, Kind and Type, Type.Kind, Elem, Key, Len, Name, String and PkgPath, and Kind.String)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:59:99: unsupported: reflect.PointerTo (go2lean has only the type metadata of reflect: ValueOf, TypeOf, Value.IsValid, Kind and Type, Type.Kind, Elem, Key, Len, Name, String and PkgPath, and Kind.String)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:63:1: unsupported: the parameter t of type reflect.Type of an exported function or a method (a caller can pass a Type, or a Value that holds a value, of a struct, a channel, a function or a defined type, which the model of reflect does not have: make the Type or the Value in the function with reflect.TypeOf or reflect.ValueOf)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:64:14: unsupported: comparison of a reflect.Type with a value of another type (an interface that can hold another dynamic type)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:69:9: unsupported: a value of type reflect.Value as the interface any (the sum type of an interface has no case for a reflect.Type or a reflect.Value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:69:29: unsupported: a value of type reflect.Type as the interface any (the sum type of an interface has no case for a reflect.Type or a reflect.Value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:73:20: unsupported: an argument of fmt.Sprint of type reflect.Value
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:76:1: unsupported: the parameter t of type reflect.Type of an exported function or a method (a caller can pass a Type, or a Value that holds a value, of a struct, a channel, a function or a defined type, which the model of reflect does not have: make the Type or the Value in the function with reflect.TypeOf or reflect.ValueOf)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:77:9: unsupported: a method of another package as a value
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:80:1: unsupported: the parameter m of type map[reflect.Value]int of an exported function or a method (a caller can pass a Type, or a Value that holds a value, of a struct, a channel, a function or a defined type, which the model of reflect does not have: make the Type or the Value in the function with reflect.TypeOf or reflect.ValueOf)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:80:17: unsupported: a map key that may require pointer identity (the value model stores only the pointed-to value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:85:5: unsupported: package-level variables that a function changes, or with no value or a call in the value
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/61
+input.go:88:5: unsupported: the exported variable Types of type []reflect.Type (another package can set it to a Type, or a Value that holds a value, of a struct, a channel, a function or a defined type, which the model of reflect does not have)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:93:1: unsupported: the parameter t of type reflect.Type of an exported function or a method (a caller can pass a Type, or a Value that holds a value, of a struct, a channel, a function or a defined type, which the model of reflect does not have: make the Type or the Value in the function with reflect.TypeOf or reflect.ValueOf)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:96:1: unsupported: the result of type func(reflect.Type) bool of an exported function or a method, a function or a callback with a reflect.Type or a reflect.Value in it (a caller can pass a Type, or a Value that holds a value, of a struct, a channel, a function or a defined type, which the model of reflect does not have: make the Type or the Value in the function with reflect.TypeOf or reflect.ValueOf)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:103:1: unsupported: the parameter h of type *holder of an exported function or a method (a caller can pass a Type, or a Value that holds a value, of a struct, a channel, a function or a defined type, which the model of reflect does not have: make the Type or the Value in the function with reflect.TypeOf or reflect.ValueOf)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:114:9: unsupported: comparison of reflect.Values (Go compares the values that they hold, and the model of a reflect.Value has only their type)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:119:9: unsupported: a switch on reflect.Values (Go compares the values that they hold, and the model of a reflect.Value has only their type)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
