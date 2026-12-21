@@ -225,7 +225,9 @@ func (f *funcCtx) expr(e ast.Expr) val {
 				lo, _ := f.partBounds(se, x)
 				return val{s: fmt.Sprintf("(%s.at! (%s.toInt + %s.toInt).toNat)", x, lo, atom(f.index(e.Index)))}
 			}
-			return val{s: fmt.Sprintf("(← %s.get (← %s))", x, f.partIdx(se, e.Index))}
+			return f.withSliceBase(x, func(base string) string {
+				return fmt.Sprintf("%s.get (← %s)", base, f.partIdx(se, base, e.Index))
+			})
 		}
 		xt := t.typeOf(e.X).Underlying()
 		switch xt.(type) {
@@ -262,24 +264,33 @@ func (f *funcCtx) expr(e ast.Expr) val {
 				}
 			}
 		}
-		x := atom(f.value(e.X))
-		lo, hi := "0", x+".len"
-		if e.Low != nil {
-			lo = atom(f.intIndex(e.Low))
+		if _, ptr := t.typeOf(e.X).Underlying().(*types.Pointer); ptr {
+			// len(p[:]) still evaluates the implicit dereference and can
+			// panic. The view cannot outlive this immediate observation.
+			if f.fd != nil && e.Low == nil && e.High == nil && !e.Slice3 {
+				if c, ok := f.parentOf(e).(*ast.CallExpr); ok && isBuiltinCall(t.info, c, "len") {
+					return val{s: f.deref(f.value(e.X))}
+				}
+			}
+			return val{s: t.unsupported(e, "a slice of an array pointer outside len(p[:]) or an owned copy destination (#391)")}
 		}
-		if e.High != nil {
-			hi = atom(f.intIndex(e.High))
+		base := atom(f.value(e.X))
+		slice := func(x string) string {
+			lo, hi := f.partBounds(e, x)
+			if e.Slice3 {
+				return fmt.Sprintf("%s.slice3 %s %s %s", x, lo, hi, atom(f.intIndex(e.Max)))
+			}
+			if f.isBorrowArg(e) {
+				// Slice.splice puts a writable borrow back after the call.
+				return fmt.Sprintf("%s.extract %s %s", x, lo, hi)
+			}
+			return fmt.Sprintf("%s.slice %s %s", x, lo, hi)
 		}
-		if e.Slice3 {
-			// The model has no capacity: see Slice.slice3.
-			return val{s: fmt.Sprintf("(← %s.slice3 %s %s %s)", x, lo, hi, atom(f.intIndex(e.Max)))}
+		if e.High == nil {
+			return f.withSliceBase(base, slice)
 		}
-		if f.isBorrowArg(e) {
-			// A part of a slice as an argument that the call writes (issue
-			// #85): Slice.splice puts it back after the call.
-			return val{s: fmt.Sprintf("(← %s.extract %s %s)", x, lo, hi)}
-		}
-		return val{s: fmt.Sprintf("(← %s.slice %s %s)", x, lo, hi)}
+		return val{s: "(← " + slice(base) + ")"}
+
 	case *ast.StarExpr:
 		if t.isHeapPtrExpr(e.X) {
 			// *p of a marked type: a copy of the node, which must have no
@@ -1401,6 +1412,16 @@ func (t *translator) partOf(e ast.Expr) *ast.SliceExpr {
 	return se
 }
 
+// withSliceBase binds an effectful base once before using it for both
+// the data and its implicit upper bound, or for partIdx and get (#703).
+func (f *funcCtx) withSliceBase(x string, use func(string) string) val {
+	if !strings.Contains(x, "←") {
+		return val{s: "(← " + use(x) + ")"}
+	}
+	name := f.tmp("sliceBase")
+	return val{s: "(← do let " + name + " := " + x + "; pure (← " + use(name) + "))"}
+}
+
 // partBounds gives the bounds of the part se of the slice whose value is x.
 func (f *funcCtx) partBounds(se *ast.SliceExpr, x string) (lo, hi string) {
 	lo, hi = "0", x+".len"
@@ -1415,8 +1436,7 @@ func (f *funcCtx) partBounds(se *ast.SliceExpr, x string) (lo, hi string) {
 
 // partIdx gives the GoM term of the index in a of the element k of the part
 // se = a[lo:hi] (Slice.partIdx): it panics as Go does for a[lo:hi][k].
-func (f *funcCtx) partIdx(se *ast.SliceExpr, k ast.Expr) string {
-	x := atom(f.value(se.X))
+func (f *funcCtx) partIdx(se *ast.SliceExpr, x string, k ast.Expr) string {
 	lo, hi := f.partBounds(se, x)
 	return fmt.Sprintf("%s.partIdx %s %s %s", x, lo, hi, f.index(k))
 }

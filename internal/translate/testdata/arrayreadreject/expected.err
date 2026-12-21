@@ -6,6 +6,8 @@ input.go:21:20: unsupported: a slice expression in a function that writes a slic
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:28:16: unsupported: a slice expression in a function that writes a slice (the copy and the slice share memory)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:28:16: unsupported: a slice of an array pointer outside len(p[:]) or an owned copy destination (#391)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:35:9: unsupported: return of a slice expression shares memory with the caller
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:35:9: unsupported: a slice expression in a function that writes a slice (the copy and the slice share memory)

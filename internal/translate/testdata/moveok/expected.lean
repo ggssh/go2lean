@@ -159,7 +159,7 @@ def Shift (b : (Option Box)) : GoM (Option Box) := do
   let mut b_1 := b
   if (((← Ptr.get b_1).items).len) > 0 then
     b_1 ← Ptr.modify b_1 (fun s0 => (do return { s0 with items := (← s0.items.set 0 0) }))
-    let v := (← ((← Ptr.get b_1).items).slice 1 ((← Ptr.get b_1).items).len)
+    let v := (← do let sliceBase := ((← Ptr.get b_1).items); pure (← sliceBase.slice 1 sliceBase.len))
     b_1 ← Ptr.modify b_1 (fun s0 => pure { s0 with items := v })
   return b_1
 

@@ -1116,7 +1116,7 @@ func (f *funcCtx) path(l ast.Expr, ind int) (*ast.Ident, []step, bool) {
 			// part, and its element k is the element lo + k of a.
 			root, steps, ok := f.path(se.X, ind)
 			tn := f.tmp("i")
-			f.line(ind, fmt.Sprintf("let %s ← %s", tn, f.partIdx(se, x.Index)))
+			f.line(ind, fmt.Sprintf("let %s ← %s", tn, f.partIdx(se, atom(f.value(se.X)), x.Index)))
 			return root, append(steps, step{kind: 'i', index: tn}), ok
 		}
 		root, steps, ok := f.path(x.X, ind)

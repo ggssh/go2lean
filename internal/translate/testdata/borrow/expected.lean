@@ -182,7 +182,7 @@ abbrev count.spec : Prop :=
 /-- `func Ret(b *Box) int` (input.go:86) -/
 def Ret (b : (Option Box)) : GoM (Int64 × (Option Box)) := do
   let mut b_1 := b
-  let r ← count (← ((← Ptr.get b_1).items).extract 2 ((← Ptr.get b_1).items).len)
+  let r ← count (← do let sliceBase := ((← Ptr.get b_1).items); pure (← sliceBase.extract 2 sliceBase.len))
   let v := (← ((← Ptr.get b_1).items).splice 2 ((← Ptr.get b_1).items).len r.2)
   b_1 ← Ptr.modify b_1 (fun s0 => pure { s0 with items := v })
   let n : Int64 := r.1

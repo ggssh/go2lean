@@ -22,7 +22,7 @@ abbrev Pair := (Slice UInt8)
 /-- `func Zero() bool` (input.go:9) -/
 def Zero : GoM Bool := do
   let b : (Slice (Slice UInt8)) := (← (@Slice.make (Slice UInt8) ⟨Slice.ofList (List.replicate 2 0)⟩ 1 : GoM (Slice (Slice UInt8))))
-  return decide (((← (← b.get 0).slice 0 (← b.get 0).len).len) = 2)
+  return decide (((← do let sliceBase := (← b.get 0); pure (← sliceBase.slice 0 sliceBase.len)).len) = 2)
 
 /-- The contract of `Zero`. -/
 abbrev Zero.spec : Prop :=
@@ -31,7 +31,7 @@ abbrev Zero.spec : Prop :=
 /-- `func Right() bool` (input.go:17) -/
 def Right : GoM Bool := do
   let b : (Slice (Slice UInt8)) := (← (@Slice.make (Slice UInt8) ⟨Slice.ofList (List.replicate 2 0)⟩ 1 : GoM (Slice (Slice UInt8))))
-  return decide (((← (← b.get 0).slice 0 (← b.get 0).len).len) = 2)
+  return decide (((← do let sliceBase := (← b.get 0); pure (← sliceBase.slice 0 sliceBase.len)).len) = 2)
 
 /-- The contract of `Right`. -/
 abbrev Right.spec : Prop :=

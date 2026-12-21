@@ -6,6 +6,8 @@ input.go:22:7: unsupported: a slice expression in a function that writes a slice
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:29:17: unsupported: a slice or pointer argument that the function writes must be a variable, a field, an element or a part of a slice (it is a part of an array behind a pointer (another name can reach the array))
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:29:17: unsupported: a slice of an array pointer outside len(p[:]) or an owned copy destination (#391)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:34:17: unsupported: a slice or pointer argument that the function writes must be a variable, a field, an element or a part of a slice (it is a part of an array that is an element, or is behind a pointer (another name can reach the array))
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:39:17: unsupported: a write through a slice, a map or a pointer in a parameter that is a struct or an array: in Go the caller sees the write, and the model writes a copy (pass a pointer)

@@ -196,7 +196,7 @@ abbrev Total.spec : Prop :=
 /-- `func Tail(t *T) int` (input.go:74) -/
 def Tail (t : (Option T)) : GoM Int64 := do
   let mut s : Int64 := 0
-  let xs := (← (← T.Items t).slice 1 (← T.Items t).len)
+  let xs := (← do let sliceBase := (← T.Items t); pure (← sliceBase.slice 1 sliceBase.len))
   let n := xs.len
   let mut i : Int64 := 0
   while i < n
