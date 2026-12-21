@@ -615,10 +615,10 @@ theorem timeUnixMicro_roundTrip (us : Int64) :
   simp [timeFromUnixMicro, timeUnixMicro]
 
 /-- The value of `time.Since(t)` at a tick. The model does not know it. -/
-opaque sinceValue : Nat → Time → Int64 := fun _ _ => placeholder "sinceValue" fun _ => 0
+opaque sinceValue : Nat → Time → Int64 := fun k _ => placeholderAt "sinceValue" k fun _ => 0
 
 /-- The value of `time.Until(t)` at a tick. The model does not know it. -/
-opaque untilValue : Nat → Time → Int64 := fun _ _ => placeholder "untilValue" fun _ => 0
+opaque untilValue : Nat → Time → Int64 := fun k _ => placeholderAt "untilValue" k fun _ => 0
 
 /-- Go `time.Since(t)`. The clock is not known: the value is `opaque`, so a proof cannot
 show that it is 0, and each call has a new tick.

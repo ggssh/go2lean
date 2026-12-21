@@ -9,7 +9,8 @@ import (
 
 // TestOpaqueExamples checks the properties of the Go results even when
 // run-diff cannot compare the values. Coverage counts calls of a function
-// that uses a model, including uses in branches that the call may not take.
+// that uses a model, including uses in branches that the call may not take;
+// such a call did not reach the opaque value, so it is compared (issue #660).
 func TestOpaqueExamples(t *testing.T) {
 	const cases = 30
 	for _, ex := range []struct {
@@ -18,6 +19,10 @@ func TestOpaqueExamples(t *testing.T) {
 		opaque    []string
 		exact     []string
 		skipped   []string
+		// branches are the functions with a branch that returns before the
+		// opaque model, and partial the models that only they reach: a
+		// call that takes that branch is compared.
+		branches, partial []string
 	}{
 		{name: "floatstr", functions: 4, opaque: []string{"strconvParseFloat", "strconvFormatFloat"}},
 		{name: "timeparse", functions: 4, opaque: []string{"timeParse", "timeParseDuration"}},
@@ -31,8 +36,10 @@ func TestOpaqueExamples(t *testing.T) {
 				"mathAtanh", "mathErfinv", "mathErfcinv", "mathJ0", "mathJ1", "mathJn", "mathY0",
 				"mathY1", "mathYn",
 			},
-			exact:   []string{"mathPow10", "mathRoundToEven", "mathNextafter32"},
-			skipped: []string{"Special"}, // []float64, exercised via SpecialCount
+			exact:    []string{"mathPow10", "mathRoundToEven", "mathNextafter32"},
+			skipped:  []string{"Special"}, // []float64, exercised via SpecialCount
+			branches: []string{"Decibels", "Bits"},
+			partial:  []string{"mathLog10", "mathLog2"},
 		},
 	} {
 		t.Run(ex.name, func(t *testing.T) {
@@ -56,8 +63,19 @@ func TestOpaqueExamples(t *testing.T) {
 			holds := readHolds(dir)
 			// Every opaque function here has a property. The two exact
 			// functions in mathfuncs are checked by direct comparison.
-			if len(r.Unknown) != cases*len(holds) {
-				t.Errorf("got %d unknown calls for %d functions with properties", len(r.Unknown), len(holds))
+			byFn := map[string]int{}
+			for _, u := range r.Unknown {
+				fn, _, _ := strings.Cut(u.Call, "(")
+				byFn[fn]++
+			}
+			for fn := range holds {
+				if slices.Contains(ex.branches, fn) {
+					if byFn[fn] == 0 || byFn[fn] > cases {
+						t.Errorf("%s: %d unknown calls, want 1 to %d", fn, byFn[fn], cases)
+					}
+				} else if byFn[fn] != cases {
+					t.Errorf("%s: %d unknown calls, want %d", fn, byFn[fn], cases)
+				}
 			}
 			for _, u := range r.Unknown {
 				if u.Go == "panic" || u.Lean == "panic" {
@@ -70,6 +88,12 @@ func TestOpaqueExamples(t *testing.T) {
 			}
 			for _, name := range ex.opaque {
 				c := r.Coverage["Std."+name]
+				if slices.Contains(ex.partial, name) {
+					if c == nil || c.Unknown == 0 || c.Unknown+c.Compared != c.Reached || c.Differed != 0 {
+						t.Errorf("%s: want model unknown on the calls that reach it, got %+v", name, c)
+					}
+					continue
+				}
 				if c == nil || c.Reached < cases || c.Unknown != c.Reached || c.Compared != 0 {
 					t.Errorf("%s: want model unknown on every call, got %+v", name, c)
 				}

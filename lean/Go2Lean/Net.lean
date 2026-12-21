@@ -23,7 +23,7 @@ structure NetInterface where
 
 /-- Status: havoc. The error includes the wrapping done by the net package. -/
 opaque interfaceTable : Nat → Except Err (Slice NetInterface) :=
-  fun _ => placeholder "interfaceTable" fun _ => .ok default
+  fun k => placeholderAt "interfaceTable" k fun _ => .ok default
 
 namespace Std
 

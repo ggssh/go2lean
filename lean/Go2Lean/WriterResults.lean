@@ -16,7 +16,7 @@ namespace Go2Lean.Std
 
 /-- A writer or a formatting method may stop the program before returning. -/
 opaque writerStop : Nat → Writer → Option GoError :=
-  fun _ _ => placeholder "writerStop" fun _ => none
+  fun k _ => placeholderAt "writerStop" k fun _ => none
 
 /-- An opaque write of n bytes. Preserve the writer's own error even on
 a short write. Only the caller, for example the copy loop of io.Copy,
@@ -44,7 +44,7 @@ def writerWriteResult (w : Writer) (p : Slice UInt8) : GoIO (Int64 × Option Err
 /-- Formatting can call user code, so its byte length is a fresh input.
 Use a slice to bound the size only on a normal return. -/
 opaque formattedBytes : Nat → GoString → List FmtArg → Slice UInt8 :=
-  fun _ _ _ => placeholder "formattedBytes" fun _ => default
+  fun k _ _ => placeholderAt "formattedBytes" k fun _ => default
 
 /-- Go fmt.Fprintf calls Write once, even for empty formatted output.
 Status: havoc for formatting and the writer.
@@ -68,7 +68,7 @@ def fmtFprintfResult (w : Writer) (format : GoString) (args : List FmtArg) :
 two spacing rules distinct, and give each call a fresh formatting result.
 A variadic slice is represented by one opaque argument, even when empty. -/
 opaque printedOperands : Nat → Bool → List FmtArg → Slice UInt8 :=
-  fun _ _ _ => placeholder "printedOperands" fun _ => default
+  fun k _ _ => placeholderAt "printedOperands" k fun _ => default
 
 /-- With no operands, Fprint still calls Write on an empty buffer, and
 Fprintln calls it on a single newline.
@@ -129,7 +129,7 @@ the error (including after a partial transfer), and exceptional exits.
 Status: havoc for the entire call.
 [Go 1.24.11, src/io/io.go:386–455](https://github.com/golang/go/blob/go1.24.11/src/io/io.go#L386-L455) -/
 opaque copyOutcome : Nat → Writer → Reader → GoM (Int64 × Option Err) :=
-  fun _ _ _ => placeholder "copyOutcome" fun _ => .ok (0, none)
+  fun k _ _ => placeholderAt "copyOutcome" k fun _ => .ok (0, none)
 
 @[spec] theorem copyOutcome_spec (k : Nat) (w : Writer) (r : Reader) :
     ⦃ True ⦄ copyOutcome k w r ⦃ fun _ => True; fun _ => True ⦄ :=
@@ -147,7 +147,7 @@ def ioCopyResult (w : Writer) (r : Reader) : GoIO (Int64 × Option Err) := do
 interface does not state the Writer.Write count rule. Status: havoc.
 [Go 1.24.11, src/io/io.go:305–319](https://github.com/golang/go/blob/go1.24.11/src/io/io.go#L305-L319) -/
 opaque writeStringOutcome : Nat → Writer → GoString → GoM (Int64 × Option Err) :=
-  fun _ _ _ => placeholder "writeStringOutcome" fun _ => .ok (0, none)
+  fun k _ _ => placeholderAt "writeStringOutcome" k fun _ => .ok (0, none)
 
 @[spec] theorem writeStringOutcome_spec (k : Nat) (w : Writer) (s : GoString) :
     ⦃ True ⦄ writeStringOutcome k w s ⦃ fun _ => True; fun _ => True ⦄ :=

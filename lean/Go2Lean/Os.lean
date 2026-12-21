@@ -99,7 +99,7 @@ The model does not know it. The witness is an error, which is the value that Go 
 a file that does not exist: a program that opens a name that no file has gives the same
 result in Go and in the model, which the differential test uses. -/
 opaque ioError : Nat → GoString → GoString → Option Err :=
-  fun _ _ _ => placeholder "ioError" fun _ => errorsNew (GoString.ofString "input/output error")
+  fun k _ _ => placeholderAt "ioError" k fun _ => errorsNew (GoString.ofString "input/output error")
 
 /-- The operation, key and value all affect the result. In particular,
 Unix rejects a NUL in the value independently of the validity of the key.
@@ -108,33 +108,33 @@ opaque envError : GoString → GoString → GoString → Option Err :=
   fun _ _ _ => placeholder "envError" fun _ => errorsNew (GoString.ofString "input/output error")
 
 /-- The bytes of the file `name` at a tick. -/
-opaque fileBytes : Nat → GoString → Slice UInt8 := fun _ _ => placeholder "fileBytes" fun _ => default
+opaque fileBytes : Nat → GoString → Slice UInt8 := fun k _ => placeholderAt "fileBytes" k fun _ => default
 
 /-- The bytes that `io.ReadAll` reads from a reader at a tick. -/
-opaque readerBytes : Nat → Reader → Slice UInt8 := fun _ _ => placeholder "readerBytes" fun _ => default
+opaque readerBytes : Nat → Reader → Slice UInt8 := fun k _ => placeholderAt "readerBytes" k fun _ => default
 
 /-- The number of bytes that one `Read` at a tick gives, before it is cut to the size of
 the buffer. -/
-opaque readerCount : Nat → Reader → Nat := fun _ _ => placeholder "readerCount" fun _ => 0
+opaque readerCount : Nat → Reader → Nat := fun k _ => placeholderAt "readerCount" k fun _ => 0
 
 /-- Byte `i` of the buffer after a read, including any scratch space. -/
-opaque readerByte : Nat → Reader → Nat → UInt8 := fun _ _ _ => placeholder "readerByte" fun _ => 0
+opaque readerByte : Nat → Reader → Nat → UInt8 := fun k _ _ => placeholderAt "readerByte" k fun _ => 0
 
 /-- The non-nil error that ends a short read. -/
 opaque readerStop : Nat → Reader → Err :=
-  fun _ _ => placeholder "readerStop" fun _ => .new (some "io.EOF") (GoString.ofString "EOF")
+  fun k _ => placeholderAt "readerStop" k fun _ => .new (some "io.EOF") (GoString.ofString "EOF")
 
 /-- The file information that `os.Stat(name)` gives at a tick. -/
-opaque statInfo : Nat → GoString → FileInfo := fun _ _ => placeholder "statInfo" fun _ => default
+opaque statInfo : Nat → GoString → FileInfo := fun k _ => placeholderAt "statInfo" k fun _ => default
 
 /-- The directory that `os.Getwd()` gives at a tick. -/
-opaque getwdText : Nat → GoString := fun _ => placeholder "getwdText" fun _ => default
+opaque getwdText : Nat → GoString := fun k => placeholderAt "getwdText" k fun _ => default
 
 /-- The caller's real user ID at a tick. -/
-opaque uidAt : Nat → Int64 := fun _ => placeholder "uidAt" fun _ => -1
+opaque uidAt : Nat → Int64 := fun k => placeholderAt "uidAt" k fun _ => -1
 
 /-- The caller's real group ID at a tick. -/
-opaque gidAt : Nat → Int64 := fun _ => placeholder "gidAt" fun _ => -1
+opaque gidAt : Nat → Int64 := fun k => placeholderAt "gidAt" k fun _ => -1
 
 /-- Whether the environment variable `key` is set. -/
 opaque envSet : GoString → Bool := fun _ => placeholder "envSet" fun _ => false
@@ -338,7 +338,7 @@ theorem ioReadAll_run (w : World) (r : Reader) :
 /-- A reader can panic or exit instead of returning an ordinary error.
 The tick identifies the whole call, including any repeated reads. -/
 opaque readerAbort : Nat → Reader → Option GoError :=
-  fun _ _ => placeholder "readerAbort" fun _ => none
+  fun k _ => placeholderAt "readerAbort" k fun _ => none
 
 /-- Inspect the same tick that the normal read consumes. The caller must
 only use this guard if a reader method will actually be invoked. -/

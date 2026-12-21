@@ -125,7 +125,7 @@ opaque flagNumber : GoString → Int64 := fun _ => placeholder "flagNumber" fun 
 opaque flagSwitch : GoString → Bool := fun _ => placeholder "flagSwitch" fun _ => false
 
 /-- The value of `time.Now()` at the tick of the call (`World`). The model does not know it. -/
-opaque nowTime : Nat → Time := fun _ => placeholder "nowTime" fun _ => {}
+opaque nowTime : Nat → Time := fun k => placeholderAt "nowTime" k fun _ => {}
 
 /-- Go checks the raw bytes, including in malformed UTF-8. An empty name is
 valid. Registration also needs a fresh name in the global flag set.

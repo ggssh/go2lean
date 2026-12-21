@@ -216,7 +216,8 @@ func Run(dir string, opts Options) (*Report, error) {
 		return nil, leanErr
 	}
 
-	rep.compare(opts.LeanDir, res, calls, goOut, leanOut, goFails, placeholdersByCall(leanStderr, len(calls)))
+	phs, inputs := placeholdersByCall(leanStderr, len(calls))
+	rep.compare(opts.LeanDir, res, calls, goOut, leanOut, goFails, phs, inputs)
 	return rep, nil
 }
 

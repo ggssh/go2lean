@@ -880,11 +880,11 @@ def bufferTruncate (b : Buffer) (n : Int64) : GoM Buffer :=
 /-- The count that one `Write` of `n` bytes to `w` at the tick `k` gives. The model does not
 know it, and cuts it to `n`: an `io.Writer` must not give more (Go's `WriteTo` panics if it
 does; docs/trust.md). The compiled stand-in writes all the bytes. -/
-opaque writerCount : Nat → Writer → Nat → Nat := fun _ _ n => placeholder "writerCount" fun _ => n
+opaque writerCount : Nat → Writer → Nat → Nat := fun k _ n => placeholderAt "writerCount" k fun _ => n
 
 /-- The error that one `Write` to `w` at the tick `k` gives. The model does not know it; the
 compiled stand-in gives none. -/
-opaque writerError : Nat → Writer → Option Err := fun _ _ => placeholder "writerError" fun _ => none
+opaque writerError : Nat → Writer → Option Err := fun k _ => placeholderAt "writerError" k fun _ => none
 
 /-- Go `b.WriteTo(w)` (issue #210): one `w.Write` of the unread bytes, if there are any. The
 writer is opaque, so each call has a new tick, and the model does not know the count `m` or

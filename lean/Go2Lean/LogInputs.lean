@@ -11,10 +11,10 @@ open Std.WP
 
 namespace Go2Lean
 
-opaque loggerFlagsAt : Nat → Int32 := fun _ => placeholder "loggerFlagsAt" fun _ => 0
-opaque loggerPrefixAt : Nat → GoString := fun _ => placeholder "loggerPrefixAt" fun _ => default
-opaque loggerWriterAt : Nat → Writer := fun _ => placeholder "loggerWriterAt" fun _ => default
-opaque flagNamesAt : Nat → Slice GoString := fun _ => placeholder "flagNamesAt" fun _ => default
+opaque loggerFlagsAt : Nat → Int32 := fun k => placeholderAt "loggerFlagsAt" k fun _ => 0
+opaque loggerPrefixAt : Nat → GoString := fun k => placeholderAt "loggerPrefixAt" k fun _ => default
+opaque loggerWriterAt : Nat → Writer := fun k => placeholderAt "loggerWriterAt" k fun _ => default
+opaque flagNamesAt : Nat → Slice GoString := fun k => placeholderAt "flagNamesAt" k fun _ => default
 
 namespace Std
 
@@ -97,10 +97,10 @@ inductive LogAction where
   | panic
 
 opaque logAbortAt : Nat → Option GoError :=
-  fun _ => placeholder "logAbortAt" fun _ => none
+  fun k => placeholderAt "logAbortAt" k fun _ => none
 
 opaque logPanicAt : Nat → String :=
-  fun _ => placeholder "logPanicAt" fun _ => logPanicMessage
+  fun k => placeholderAt "logPanicAt" k fun _ => logPanicMessage
 
 private def logAt (action : LogAction) (k : Nat) : GoIO Unit :=
   match logAbortAt k with

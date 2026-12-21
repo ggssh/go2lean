@@ -147,6 +147,15 @@ definition. -/
 def placeholder {α : Type} (name : String) (x : Unit → α) : α :=
   dbgTrace ("GO2LEAN-PLACEHOLDER " ++ name) x
 
+/-- `placeholder` for the stand-in of an input at the tick `k` (a reader, a
+file, the clock, a writer, the logger). A stand-in that ignores its arguments
+is a closed term, which the compiler computes once, so the line would be
+printed for the first call only. The test of `k` keeps it apart for each
+tick, so `go2lean run-diff` knows each call that read an input (issue #660).
+The text is the same for each `k`. -/
+@[noinline] def placeholderAt {α : Type} (name : String) (k : Nat) (x : Unit → α) : α :=
+  dbgTrace ("GO2LEAN-PLACEHOLDER " ++ name ++ (if k == 0xFFFFFFFFFFFFFFFFFFFF then " " else "")) x
+
 end Go2Lean
 
 namespace Go2Lean
