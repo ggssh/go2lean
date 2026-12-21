@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/constant"
+	"go/parser"
 	"go/token"
 	"go/types"
 	"slices"
@@ -464,6 +465,11 @@ func (t *translator) errTypeProblem(tn *types.TypeName) string {
 		if fd := t.methodDecl(tn, m); fd != nil && docHas(fd.Doc, "//lean:may_panic") {
 			return "an error type with a " + m + " method that can panic (//lean:may_panic)"
 		}
+		if fd := t.methodDecl(tn, m); fd != nil {
+			if req := errMethodRequires(t, fd); req != "" {
+				return "an error type with a " + m + " method with //lean:requires " + req + ": the model reads the method for every value of the type, and its proof shows that it does not panic only under the precondition (issue #657). Only //lean:requires <receiver> != nil on a pointer receiver is permitted; remove the precondition and handle the other values in the method"
+			}
+		}
 		if fn := errMethod(tn, m); fn != nil && slices.Contains(t.inout[fn], 0) {
 			return "an error type with a " + m + " method that writes its receiver"
 		}
@@ -481,6 +487,52 @@ func (t *translator) checkErrType(tn *types.TypeName, at ast.Node) bool {
 		return false
 	}
 	return true
+}
+
+// errMethodRequires gives the text of a //lean:requires line of the Error or
+// Unwrap method fd that the ErrType instance cannot hold, or "". The instance
+// reads the method with GoM.valueD for every value of the type, so a
+// precondition would let a panic become the default value (issue #657). The
+// one precondition that it holds is that a pointer receiver is not nil: the
+// instance passes some x.
+func errMethodRequires(t *translator, fd *ast.FuncDecl) string {
+	if fd.Doc == nil {
+		return ""
+	}
+	recv := ""
+	if fd.Recv != nil && len(fd.Recv.List) == 1 && len(fd.Recv.List[0].Names) == 1 {
+		if _, ptr := ast.Unparen(fd.Recv.List[0].Type).(*ast.StarExpr); ptr {
+			recv = fd.Recv.List[0].Names[0].Name
+		}
+	}
+	for _, d := range t.directives(fd.Doc) {
+		if d.kind != "requires" {
+			continue
+		}
+		// nil must be the predeclared nil (no declaration of the package hides it).
+		if recv != "" && recv != "_" && t.pkg.Scope().Lookup("nil") == nil && isNotNil(d.text, recv) {
+			continue
+		}
+		return d.text
+	}
+	return ""
+}
+
+// isNotNil tells if the expression s is name != nil or nil != name.
+func isNotNil(s, name string) bool {
+	e, err := parser.ParseExpr(s)
+	if err != nil {
+		return false
+	}
+	b, ok := ast.Unparen(e).(*ast.BinaryExpr)
+	if !ok || b.Op != token.NEQ {
+		return false
+	}
+	is := func(x ast.Expr, n string) bool {
+		id, ok := ast.Unparen(x).(*ast.Ident)
+		return ok && id.Name == n
+	}
+	return is(b.X, name) && is(b.Y, "nil") || is(b.X, "nil") && is(b.Y, name)
 }
 
 // docHas tells if a doc comment has the line s.

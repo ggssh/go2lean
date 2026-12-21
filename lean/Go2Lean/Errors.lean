@@ -43,8 +43,9 @@ the instance. `ofFields_fields` is what
 `error` is the text of the `Error()` method, and `unwrap` the result of the
 `Unwrap()` method. The translator reads the Lean models of the methods with
 `GoM.valueD`, which gives a default value on a panic. They do not panic: the
-proof of each method shows it (the translator rejects `//lean:may_panic`
-on them). -/
+proof of each method shows it for every value (the translator rejects
+`//lean:may_panic` on them, and any `//lean:requires` other than that a
+pointer receiver is not nil, issue #657). -/
 class ErrType (α : Type) where
   /-- The full Lean name of the type: no other type has it. -/
   name : String
