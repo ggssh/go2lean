@@ -23,18 +23,19 @@ The tool uses `go list -deps -export` and the selected toolchain's
 With the pinned toolchain, 800 of 11,123 declarations have mappings.
 The table counts 77 translations, 618 hand models and 105 entries with
 unknown results. In the survey below, 4,529 of 6,133 direct call sites
-target a mapped declaration (73.84%). Of those same 6,133 calls, 1,444
-target entries marked exact after excluding known restrictions (23.54%).
-The 16 read-only `reflect` mappings (#620) add 748 mapped sites, but 729
-of them are restricted: `ValueOf` or `TypeOf` of an operand of an
-interface, a type parameter or a defined type, or a method on a `Type` or
-a `Value` that the scan cannot trace to such a call. Without those, 3,800
-sites (61.95%) target a mapped declaration in a form that is not known
-to be rejected; the README uses this figure. Only the restricted `reflect`
-calls are subtracted: the 2 other restricted calls stay in it, and the scan
-does not detect most other argument shapes that the translator rejects.
-The run for #599 uses the script below and adds the four calls to
-`slices.Backward` to the counts measured in #620.
+target a mapped declaration (73.84%). Of those same 6,133 calls, 1,476
+target entries marked exact after excluding known restrictions (24.06%).
+The 16 read-only `reflect` mappings account for 748 mapped sites, of which
+697 are restricted. The scan accepts represented concrete operands,
+methods on their direct results, and closed immutable package initializers.
+It restricts unknown interface operands, unsupported defined or nested
+types and receivers it cannot trace. This leaves 3,832 sites (62.48%)
+targeting a mapped declaration after subtracting the restricted
+`reflect` sites. The README uses this figure. The two other restricted
+calls stay in the bar, and the scan does not detect most other argument
+shapes that the translator rejects. The named pointer and closed
+initializer forms in #688 account for the increase from 19 to 51 counted
+`reflect` sites.
 These counts measure declarations and static uses, not runtime test
 coverage. The UUID module is also in the survey, so its separate corpus
 count must not be added to the survey.

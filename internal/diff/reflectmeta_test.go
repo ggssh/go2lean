@@ -21,7 +21,7 @@ func TestReflectMeta(t *testing.T) {
 	for _, m := range r.Mismatches {
 		t.Errorf("%s: Go %s, Lean %s", m.Call, m.Go, m.Lean)
 	}
-	if want := 27 * cases; r.Calls != want {
+	if want := 33 * cases; r.Calls != want {
 		t.Errorf("%d calls, want %d (skipped: %v)", r.Calls, want, r.Skipped)
 	}
 	for _, name := range []string{"ValueOf", "TypeOf", "ValueIsValid", "ValueKind", "ValueType", "TypeKind",

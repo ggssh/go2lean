@@ -14,9 +14,15 @@ Evaluate the argument exactly once, including any side effects and panics,
 before projecting its type. Use the Go type after defaulting untyped
 constants and resolving aliases. For example, `byte` and `uint8` share a
 tag, and `int` and `int64` have distinct tags even on a 64-bit target.
-Type equality is structural only for the supported builtins and unnamed
-pointers, arrays, slices and maps. Array lengths must fit a Go int and
-map keys must be comparable.
+Type equality uses structural identity for builtins and unnamed pointers,
+arrays, slices and maps. A concrete pointer can also point to a
+package-scope, non-generic named struct or interface of a library package.
+The package import path and declared name identify the pointed-to type.
+Its `String` uses the package name and declared name, so two types can
+have the same display text and different identities. A type declared in
+the current package requires a known Go import path from the package
+being translated. Array lengths must
+fit a Go int and map keys must be comparable.
 
 | Input | TypeOf | Value.IsValid | Value.Kind | Value.Type |
 |---|---|---|---|---|
@@ -30,10 +36,20 @@ pointer or slice in this subset. Type.Key requires a map and Type.Len
 requires an array. Type.Name returns the builtin name or an empty string
 for an unnamed composite. Type.PkgPath is empty for this domain.
 
+An unexported package variable that no code writes or takes the address of
+can have a closed `TypeOf` initializer. The operand can be a constant,
+untyped nil, a conversion of untyped nil, or the builtin `new(T)`, provided
+its metadata is represented. A direct `.Elem()` is also supported when
+`TypeOf` has a concrete pointer operand. These expressions have no
+observable effects or panics, so the translator emits a type descriptor
+directly. Ordinary local calls preserve the operand's effects and panics.
+
 ## Rejection boundaries
 
-Reject unknown dynamic types, user-defined types and unsupported nested
-types. A static interface type alone cannot determine its dynamic type.
+Unknown dynamic types and unsupported defined or nested type shapes are
+rejected. A static interface operand alone cannot determine its dynamic
+type. The named interface descriptor is the static element of a concrete
+pointer and has no method or field metadata.
 A reflected Value stores only its type metadata. It must never escape to
 an observer that can compare values, inspect or change the payload, test
 addressability or nilness, dereference a pointer, or recover the original
@@ -48,4 +64,6 @@ The [translated probes](../internal/diff/testdata/reflectmeta/reflectmeta.go)
 every supported kind, byte and rune, untyped constants, typed nils, the nil
 interface, the zero Value and Type, nested composites, every Kind.String
 value of a byte and large ones, type identity, switches, and the panics of
-Value.Type, the nil Type and Elem, Key and Len.
+Value.Type, the nil Type and Elem, Key and Len. They also check nominal
+identity across packages with equal display names, immutable initializers,
+and the effects of evaluating concrete pointer operands.

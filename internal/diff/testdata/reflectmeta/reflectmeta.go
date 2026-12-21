@@ -4,7 +4,12 @@
 // methods.
 package reflectmeta
 
-import "reflect"
+import (
+	htmltemplate "html/template"
+	"io"
+	"reflect"
+	texttemplate "text/template"
+)
 
 func kinds(vs ...reflect.Value) string {
 	s := ""
@@ -268,4 +273,58 @@ func NilConversions() (string, string, string, bool, string) {
 	return reflect.TypeOf((*int)(nil)).String(), reflect.TypeOf([]byte(nil)).String(),
 		reflect.TypeOf(map[string][]int(nil)).String(), reflect.ValueOf((*[2]bool)(nil)).IsValid(),
 		reflect.TypeOf(uint16(7)).Name()
+}
+
+var htmlTemplateType = reflect.TypeOf((*htmltemplate.Template)(nil)).Elem()
+var textTemplateType = reflect.TypeOf(new(texttemplate.Template)).Elem()
+var readerType = reflect.TypeOf(new(io.Reader)).Elem()
+var nilType = reflect.TypeOf(nil)
+
+//lean:ensures true
+func NominalIdentity() (bool, bool, bool, bool) {
+	return htmlTemplateType.String() == textTemplateType.String(),
+		htmlTemplateType != textTemplateType,
+		textTemplateType == reflect.TypeOf((*texttemplate.Template)(nil)).Elem(),
+		nilType == nil
+}
+
+//lean:ensures true
+func NominalText() (string, string, string, string, string, string) {
+	p := reflect.TypeOf((*io.Reader)(nil))
+	return readerType.Name(), readerType.PkgPath(), readerType.String(),
+		p.Name(), p.PkgPath(), p.String()
+}
+
+//lean:ensures true
+func NominalKinds() (reflect.Kind, reflect.Kind, reflect.Kind, bool) {
+	v := reflect.ValueOf((*io.Reader)(nil))
+	return htmlTemplateType.Kind(), readerType.Kind(), v.Kind(), v.IsValid() && v.Type().Elem() == readerType
+}
+
+//lean:may_panic
+//lean:ensures true
+func NominalWrongElem() reflect.Kind {
+	return readerType.Elem().Kind()
+}
+
+type Nominal struct{}
+
+var nominalType = reflect.TypeOf((*Nominal)(nil)).Elem()
+
+//lean:ensures true
+func LocalPkgPath() (string, string) {
+	return nominalType.PkgPath(), reflect.TypeOf(new(Nominal)).Elem().PkgPath()
+}
+
+func namedBump(n int) *Nominal {
+	bump(n)
+	return nil
+}
+
+//lean:may_panic
+//lean:ensures true
+func NominalEffects(n int) (int, string) {
+	count = 0
+	t := reflect.TypeOf(namedBump(n)).Elem()
+	return count, t.Name()
 }

@@ -6,6 +6,8 @@ import (
 	"go/token"
 	"go/types"
 	"strings"
+
+	"github.com/kitproj/go2lean/internal/reflectmeta"
 )
 
 // Read-only reflect metadata (issues #618, #620; docs/reflect.md).
@@ -72,7 +74,7 @@ func reflectTag(ty types.Type) (string, string) {
 		return "", "an operand of interface type " + ty.String() + " (its dynamic type is not known to the translator)"
 	}
 	if n, ok := ty.(*types.Named); ok {
-		return "", "the defined type " + n.String() + " (the model of reflect has only the predeclared types and the unnamed pointers, slices, arrays and maps of them, not the names, methods or fields of a defined type)"
+		return "", "the defined type " + n.String() + " (the model of reflect supports predeclared types and their unnamed composites, and a direct pointer to a package-scope non-generic named struct or interface of a library package)"
 	}
 	switch u := ty.(type) {
 	case *types.Basic:
@@ -117,9 +119,34 @@ func reflectTag(ty types.Type) (string, string) {
 	case *types.Signature:
 		return "", "a function (the model of reflect has no kind Func)"
 	case *types.Struct:
-		return "", "a struct (the model of reflect has no kind Struct, fields or tags)"
+		return "", "a struct (the model of reflect has no unnamed struct descriptor, fields or tags)"
 	}
 	return "", "the type " + ty.String()
+}
+
+// reflectOperandTag allows a named struct or interface behind a concrete
+// pointer. The interface's methods and a struct's fields do not participate
+// in nominal type identity.
+func (t *translator) reflectOperandTag(ty types.Type) (string, string) {
+	if n, ok := reflectmeta.NamedPointer(ty); ok {
+		obj := n.Obj()
+		path := obj.Pkg().Path()
+		if obj.Pkg() == t.pkg {
+			// checkTypes gives this package its short name as the go/types
+			// path. The nominal descriptor must use the Go build's path.
+			if t.opts.sourcePkgPath == "" || t.opts.Lib {
+				return "", "a pointer to a named type without a verified runtime package path"
+			}
+			path = t.opts.sourcePkgPath
+		}
+		constructor := "namedStruct"
+		if _, ok := n.Underlying().(*types.Interface); ok {
+			constructor = "namedInterface"
+		}
+		return "(.ptr (." + constructor + " " + stringLit(path) + " " +
+			stringLit(obj.Name()) + " " + stringLit(obj.Pkg().Name()+"."+obj.Name()) + "))", ""
+	}
+	return reflectTag(ty)
 }
 
 // reflectCall translates a call of reflect to a GoM term. It gives ok false
@@ -151,7 +178,7 @@ func (f *funcCtx) reflectCall(c *ast.CallExpr) (string, bool) {
 		why := "the model of a reflect.Value has only the type of what it holds, not the value"
 		switch recv {
 		case "Type":
-			why = "the model of a reflect.Type has only the kind, element, key, length, name, string and package path of a predeclared type or of an unnamed pointer, slice, array or map"
+			why = "the model of a reflect.Type has only the kind, element, key, length, name, string and package path of supported types"
 		case "Kind":
 			why = "the model of a reflect.Kind has only String"
 		}
@@ -181,14 +208,14 @@ func (f *funcCtx) reflectOperand(c *ast.CallExpr, a ast.Expr) string {
 	if b, ok := ty.(*types.Basic); ok && b.Info()&types.IsUntyped != 0 {
 		ty = types.Default(ty)
 	}
-	tag, why := reflectTag(ty)
+	tag, why := t.reflectOperandTag(ty)
 	if why != "" {
 		return t.unsupported(a, "reflect."+t.callee(c).Name()+" of "+why)
 	}
 	tag = "(some (" + tag + " : Go2Lean.Reflect.Ty))"
-	if tv.Value != nil || nilConversion(t.info, a) {
-		// A constant or T(nil) has no effect and cannot panic, and the
-		// model may have no value of it ((*int)(nil), a nil slice).
+	if reflectmeta.InertOperand(t.info, a) {
+		// No observed value, effect or panic is lost. In particular the
+		// model may have no nil slice or no value of the pointed-to type.
 		return tag
 	}
 	// The operand is still evaluated: it can panic, or call a function.
@@ -197,6 +224,31 @@ func (f *funcCtx) reflectOperand(c *ast.CallExpr, a ast.Expr) string {
 		return "((fun _ => " + tag + ") " + atom(v) + ")"
 	}
 	return tag
+}
+
+// reflectInitializer emits a pure type descriptor for an immutable global.
+// Only an inert input and an Elem proved safe by the pointer's type qualify.
+func (t *translator) reflectInitializer(obj types.Object, e ast.Expr) (string, bool) {
+	if obj.Exported() || !reflectmeta.IsType(obj.Type()) {
+		return "", false
+	}
+	c, elem := reflectmeta.Initializer(t.info, e)
+	if c == nil {
+		return "", false
+	}
+	a := c.Args[0]
+	if isNil(t.info, a) {
+		return "none", true
+	}
+	tag, why := t.reflectOperandTag(types.Default(t.info.TypeOf(a)))
+	if why != "" {
+		return "", false
+	}
+	tag = "(" + tag + " : Go2Lean.Reflect.Ty)"
+	if elem {
+		return "Go2Lean.Reflect.Ty.element " + tag, true
+	}
+	return "some " + tag, true
 }
 
 // reflectCompare translates == and != of two reflect.Types, or of a Type and
@@ -275,10 +327,9 @@ func holdsReflect(ty types.Type, seen map[types.Type]bool) bool {
 }
 
 // reflectInputReason is the reason that a reflect.Type or a reflect.Value
-// cannot come from outside the code that go2lean translates: Go has Types of
-// structs, channels, functions and defined types, which Reflect.Ty does not
-// have, so a contract proved for every Reflect.Ty says nothing about them.
-const reflectInputReason = " (a caller can pass a Type, or a Value that holds a value, of a struct, a channel, a function or a defined type, which the model of reflect does not have: make the Type or the Value in the function with reflect.TypeOf or reflect.ValueOf)"
+// cannot come from outside the code that go2lean translates. A contract
+// proved for every Reflect.Ty says nothing about unrepresented Go types.
+const reflectInputReason = " (a caller can pass a Type or Value outside the represented metadata: make the Type or the Value in the function with reflect.TypeOf or reflect.ValueOf)"
 
 // checkReflectParams rejects a parameter or a receiver whose type has a
 // reflect.Type or a reflect.Value in it, of a function that another package
@@ -373,10 +424,4 @@ func (f *funcCtx) checkReflectSwitch(s *ast.SwitchStmt) {
 			}
 		}
 	}
-}
-
-// nilConversion tells if e is a conversion T(nil) of the untyped nil.
-func nilConversion(info *types.Info, e ast.Expr) bool {
-	c, ok := ast.Unparen(e).(*ast.CallExpr)
-	return ok && len(c.Args) == 1 && info.Types[c.Fun].IsType() && isNil(info, c.Args[0])
 }

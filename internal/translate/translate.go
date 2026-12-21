@@ -64,6 +64,11 @@ type Options struct {
 	// importer (see depModel; issue #355).
 	Imported bool
 
+	// sourcePkgPath is the Go import path of the source package, taken
+	// from go list or from the imported package whose source is analysed.
+	// It is independent of the caller's Lean layout options.
+	sourcePkgPath string
+
 	// exports gives the export data files of the dependencies. A dependency
 	// of the package is translated with the exports of the package, which
 	// already include all of its own dependencies.

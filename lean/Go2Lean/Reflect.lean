@@ -6,7 +6,8 @@ Only a nil interface gives none. A typed nil pointer, slice or map still
 has a type. A tag must describe the Go type before lowering to Lean
 (in particular int != int64 and byte = uint8). Allow only the builtins
 and unnamed composites below, with valid array lengths and comparable
-map keys. Reject defined types and inputs of unknown dynamic type.
+map keys. Named struct and interface descriptors can come from a
+concrete pointer. Inputs of unknown dynamic type are rejected.
 
 This is a projection to metadata. It cannot support Value equality, payload
 access, address observations or mutation. Panic messages are diagnostic
@@ -19,7 +20,9 @@ open Std.WP
 namespace Go2Lean.Reflect
 
 /-- Structural equality is Go type identity on this restricted domain.
-Array lengths fit a Go int and map keys must be comparable. -/
+Array lengths fit a Go int and map keys must be comparable. The name and
+path of each represented named declaration determine its identity. The
+translator supplies the same display text for every use of that declaration. -/
 inductive Ty where
   | bool | int | int8 | int16 | int32 | int64
   | uint | uint8 | uint16 | uint32 | uint64 | uintptr
@@ -28,15 +31,18 @@ inductive Ty where
   | slice (elem : Ty)
   | array (length : Nat) (elem : Ty)
   | map (key elem : Ty)
+  | namedStruct (pkgPath name text : GoString)
+  | namedInterface (pkgPath name text : GoString)
   deriving DecidableEq, Repr
 
 /-- [Go Kind constants](https://github.com/golang/go/blob/go1.24.11/src/reflect/type.go#L268-L307).
-Keep the unused numbers for chan, func, interface and struct reserved. -/
+Keep the unused numbers for chan and func reserved. -/
 def Ty.kind : Ty → UInt64
   | .bool => 1 | .int => 2 | .int8 => 3 | .int16 => 4 | .int32 => 5 | .int64 => 6
   | .uint => 7 | .uint8 => 8 | .uint16 => 9 | .uint32 => 10 | .uint64 => 11 | .uintptr => 12
   | .float32 => 13 | .float64 => 14 | .complex64 => 15 | .complex128 => 16
-  | .array .. => 17 | .map .. => 21 | .ptr .. => 22 | .slice .. => 23 | .string => 24
+  | .array .. => 17 | .namedInterface .. => 20 | .map .. => 21
+  | .ptr .. => 22 | .slice .. => 23 | .string => 24 | .namedStruct .. => 25
 
 def Ty.element : Ty → Option Ty
   | .ptr t | .slice t | .array _ t | .map _ t => some t

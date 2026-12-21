@@ -186,7 +186,7 @@ Order of work:
 | C. Heap | pointers, pointer receivers, slice aliasing, `new`, `make`, closures, `defer` |
 | D. Abstraction | interfaces, generics, embedded structs, packages and imports, standard library models (`sort`, `strings`, `math/bits`, `errors`) |
 | E. Concurrency | goroutines, channels, `select`, `sync.Mutex`, `sync.WaitGroup`, `context` |
-| Limited reflection | read-only type metadata for known builtins and unnamed composites (#618, #620) |
+| Limited reflection | read-only type metadata for known builtins, unnamed composites and concrete pointers to package-scope named structs and interfaces (#618, #620, #688) |
 | Not planned | `unsafe`, cgo, general reflection, assembly, data races as defined behaviour |
 
 Decided: keep the standard library GA target at 80% of the same survey (#255).

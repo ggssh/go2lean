@@ -221,3 +221,44 @@ func TestReflectRestricted(t *testing.T) {
 		t.Fatalf("unexpected counts %+v", c)
 	}
 }
+
+func TestReflectNamedInitializers(t *testing.T) {
+	dir := t.TempDir()
+	for path, src := range map[string]string{
+		"go.mod": "module example.org/refl\n\ngo 1.24\n",
+		"refl.go": `package refl
+import "reflect"
+type S struct{}
+type I interface{ F() }
+var s = reflect.TypeOf((*S)(nil)).Elem()
+var i = reflect.TypeOf(new(I)).Elem()
+var old = reflect.TypeOf("")
+var wrong = reflect.TypeOf(1).Elem()
+var exportedAsAny any = reflect.TypeOf((*S)(nil))
+var Exported = reflect.TypeOf((*S)(nil))
+var changed = reflect.TypeOf((*S)(nil)).Elem()
+var addressed = reflect.TypeOf((*S)(nil))
+var viaPointer = &addressed
+func f(n *S) {
+ changed = nil
+ reflect.ValueOf(n).Type().Elem()
+ type S struct{}
+ reflect.TypeOf((*S)(nil)).Elem()
+}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, path), []byte(src), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows := map[string]*row{}
+	for _, k := range []string{"reflect.TypeOf", "reflect.Type.Elem", "reflect.ValueOf", "reflect.Value.Type"} {
+		rows[k] = &row{Package: "reflect", Status: "modelled", Fidelity: "exact"}
+	}
+	if err := calls(dir, rows, true); err != nil {
+		t.Fatal(err)
+	}
+	c := summarize(rows, false).Total
+	if c.Survey != 17 || c.SurveyRestricted != 9 || c.SurveyExact != 8 {
+		t.Fatalf("unexpected counts %+v", c)
+	}
+}

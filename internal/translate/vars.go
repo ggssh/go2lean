@@ -10,8 +10,8 @@ import (
 )
 
 // pkgVars checks the package-level variables. A variable that no function
-// changes, with an initial value that has no call, is a constant in the
-// model: a Lean definition. Lookup tables are the usual case. A variable
+// changes, with an initial value that has no call or a recognized pure
+// initializer, is a constant in the model: a Lean definition. A variable
 // with the value errors.New("…") is a sentinel error (see errors.go). A
 // variable that only init functions write is a constant too: its value is
 // the result of the init functions (see init.go). A variable that a
@@ -101,8 +101,16 @@ func (t *translator) pkgVars(decls []*ast.GenDecl, funcs []*ast.FuncDecl, inits 
 			ok := len(vs.Values) == len(vs.Names) || (len(vs.Values) == 0 && (allMutexes(t, vs) || allPlainZero(t, vs)))
 			for i, n := range vs.Names {
 				obj := t.info.Defs[n]
-				if !ok || written[obj] || (len(vs.Values) > 0 && hasCall(t.info, vs.Values[i]) && !isSentinelInit(t.info, vs.Values[i]) && !isReplacerInit(t.info, vs.Values[i])) {
+				if !ok || written[obj] {
 					ok = false
+					break
+				}
+				if len(vs.Values) > 0 {
+					value := vs.Values[i]
+					_, reflectInit := t.reflectInitializer(obj, value)
+					if hasCall(t.info, value) && !isSentinelInit(t.info, value) && !isReplacerInit(t.info, value) && !reflectInit {
+						ok = false
+					}
 				}
 			}
 			if !ok {
@@ -237,7 +245,7 @@ func (t *translator) pkgVarDecl(vs *ast.ValueSpec) string {
 	for i, n := range vs.Names {
 		obj := t.info.Defs[n]
 		if n.IsExported() && holdsReflect(obj.Type(), map[types.Type]bool{}) {
-			t.unsupported(n, "the exported variable "+n.Name+" of type "+types.TypeString(obj.Type(), t.qualifier)+" (another package can set it to a Type, or a Value that holds a value, of a struct, a channel, a function or a defined type, which the model of reflect does not have)")
+			t.unsupported(n, "the exported variable "+n.Name+" of type "+types.TypeString(obj.Type(), t.qualifier)+" (another package can set it to a Type or Value outside the represented metadata)")
 		}
 		if len(vs.Values) == 0 {
 			// var mu sync.Mutex: the zero value, with no state (see sys.go).
@@ -270,6 +278,10 @@ func (t *translator) pkgVarDecl(vs *ast.ValueSpec) string {
 			}
 			fmt.Fprintf(&b, "/-- `var %s = strings.NewReplacer(…)` (no function changes it) -/\n", n.Name)
 			fmt.Fprintf(&b, "@[go_simp] def %s : %s :=\n  some (Strings.replacerOf [%s])\n", leanName(n.Name), t.leanType(obj.Type(), n), strings.Join(args, ", "))
+			continue
+		}
+		if descriptor, ok := t.reflectInitializer(obj, value); ok {
+			fmt.Fprintf(&b, "/-- `var %s` (no function changes it) -/\ndef %s : %s :=\n  %s\n", n.Name, leanName(n.Name), t.leanType(obj.Type(), n), descriptor)
 			continue
 		}
 		if a, ok := obj.Type().Underlying().(*types.Array); ok && a.Len() > 32 {

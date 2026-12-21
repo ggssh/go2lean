@@ -1,6 +1,6 @@
 /-
-Reflection text for built-in Go types and unnamed composites (#618).
-Names and package paths of user-defined types are outside Reflect.Ty.
+Reflection text for built-in Go types, unnamed composites and supported
+named struct and interface types (#618, #688).
 -/
 import Go2Lean.Reflect
 import Go2Lean.Strings
@@ -45,16 +45,15 @@ theorem kindBytes_length_le (k : UInt64) : (kindBytes k).length ≤ 25 := by
       show "kind".toUTF8.toList.length = 4 by decide +kernel]
     split <;> (try simp only [List.length_cons]) <;> omega
 
-/-- All supported types with an element are unnamed. The remaining types
-are predeclared, including byte (uint8) and rune (int32). -/
-def Ty.nameBytes (t : Ty) : List UInt8 :=
-  if t.element = none then kindBytes t.kind else []
+/-- Predeclared types have names. Unnamed composites do not. -/
+def Ty.name : Ty → GoString
+  | .namedStruct _ n _ | .namedInterface _ n _ => n
+  | .ptr .. | .slice .. | .array .. | .map .. => default
+  | t => GoString.ofBytes (kindBytes t.kind)
 
-theorem Ty.nameBytes_length_le (t : Ty) : t.nameBytes.length ≤ 25 := by
-  unfold nameBytes
-  split
-  · exact kindBytes_length_le _
-  · decide
+def Ty.pkgPath : Ty → GoString
+  | .namedStruct p _ _ | .namedInterface p _ _ => p
+  | _ => default
 
 /-- The Go spelling of an unnamed composite includes its element type
 and, for maps, its key type. -/
@@ -63,11 +62,8 @@ def Ty.stringBytes : Ty → List UInt8
   | .slice t => [91, 93] ++ t.stringBytes
   | .array n t => [91] ++ Strconv.natDigits n ++ [93] ++ t.stringBytes
   | .map k v => "map[".toUTF8.toList ++ k.stringBytes ++ [93] ++ v.stringBytes
+  | .namedStruct _ _ text | .namedInterface _ _ text => text.data.toList
   | t => kindBytes t.kind
-
-theorem Ty.nameBytes_eq_stringBytes (t : Ty) (h : t.element = none) :
-    t.nameBytes = t.stringBytes := by
-  cases t <;> first | rfl | contradiction
 
 end Reflect
 
@@ -91,17 +87,11 @@ def reflectKindString (k : UInt64) : GoM GoString :=
 def reflectTypeName (t : Option Ty) : GoM GoString :=
   match t with
   | none => throw (.panic "invalid memory address or nil pointer dereference")
-  | some ty => pure (GoString.ofBytes ty.nameBytes)
+  | some ty => pure ty.name
 
 @[spec] theorem reflectTypeName_spec (t : Option Ty) :
-    ⦃ t ≠ none ⦄ reflectTypeName t
-    ⦃ fun r => r.data.toList = (t.map Ty.nameBytes).getD [] ⦄ := by
-  cases t with
-  | none => vcgen [reflectTypeName]; contradiction
-  | some ty =>
-    have h := ty.nameBytes_length_le
-    vcgen [reflectTypeName]
-    exact GoString.ofBytes_data (by omega)
+    ⦃ t ≠ none ⦄ reflectTypeName t ⦃ fun r => r = (t.map Ty.name).getD default ⦄ := by
+  cases t <;> vcgen [reflectTypeName] <;> simp_all
 
 /-- Go `reflect.Type.String`. Status: exact for supported types with
 representable text. The length guard excludes arbitrarily large synthetic
@@ -119,16 +109,16 @@ def reflectTypeString (t : Option Ty) : GoM GoString :=
     ⦃ fun r => r.data.toList = (t.map Ty.stringBytes).getD [] ⦄ := by
   cases t <;> vcgen [reflectTypeString] <;> simp_all [GoString.ofList]
 
-/-- Go `reflect.Type.PkgPath`. Status: exact. Both predeclared types and
-unnamed composites have an empty package path.
+/-- Go `reflect.Type.PkgPath`. Status: exact on supported types.
 [Go 1.24.11, reflect/type.go:678–687](https://github.com/golang/go/blob/go1.24.11/src/reflect/type.go#L678-L687) -/
 def reflectTypePkgPath (t : Option Ty) : GoM GoString :=
-  if t = none then throw (.panic "invalid memory address or nil pointer dereference")
-  else pure default
+  match t with
+  | none => throw (.panic "invalid memory address or nil pointer dereference")
+  | some ty => pure ty.pkgPath
 
 @[spec] theorem reflectTypePkgPath_spec (t : Option Ty) :
-    ⦃ t ≠ none ⦄ reflectTypePkgPath t ⦃ fun r => r = default ⦄ := by
-  vcgen [reflectTypePkgPath] <;> simp_all
+    ⦃ t ≠ none ⦄ reflectTypePkgPath t ⦃ fun r => r = (t.map Ty.pkgPath).getD default ⦄ := by
+  cases t <;> vcgen [reflectTypePkgPath] <;> simp_all
 
 end Std
 end Go2Lean

@@ -41,10 +41,13 @@ func loadPackages(opts *Options) error {
 		if p.Module != nil {
 			opts.modules[p.ImportPath] = p.Module.Path
 		}
-		if !p.DepOnly && opts.PkgPath == "" {
-			opts.PkgPath = p.ImportPath
-			if p.Module != nil {
-				opts.ModulePath = p.Module.Path
+		if !p.DepOnly {
+			opts.sourcePkgPath = p.ImportPath
+			if opts.PkgPath == "" {
+				opts.PkgPath = p.ImportPath
+				if p.Module != nil {
+					opts.ModulePath = p.Module.Path
+				}
 			}
 		}
 	}

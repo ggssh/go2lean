@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/kitproj/go2lean/internal/reflectmeta"
 )
 
 type pkg struct {
@@ -205,16 +207,20 @@ func calls(dir string, rows map[string]*row, survey bool) error {
 			files = append(files, f)
 		}
 		cfg := types.Config{Importer: imp, Sizes: types.SizesFor("gc", "amd64")}
-		info := types.Info{Uses: map[*ast.Ident]types.Object{}, Selections: map[*ast.SelectorExpr]*types.Selection{}, Types: map[ast.Expr]types.TypeAndValue{}}
+		info := types.Info{Defs: map[*ast.Ident]types.Object{}, Uses: map[*ast.Ident]types.Object{}, Selections: map[*ast.SelectorExpr]*types.Selection{}, Types: map[ast.Expr]types.TypeAndValue{}}
 		if _, err := cfg.Check(p.ImportPath, fs, files, &info); err != nil {
 			return err
 		}
+		initializers := reflectInitializerCalls(files, &info)
 		for _, f := range files {
 			ast.Inspect(f, func(n ast.Node) bool {
 				if c, ok := n.(*ast.CallExpr); ok {
 					key := callKey(c.Fun, &info)
 					if r := rows[key]; r != nil {
 						restricted := restrictedCall(key, c, &info)
+						if known, initializer := initializers[c]; initializer {
+							restricted = !known
+						}
 						if survey {
 							r.Survey++
 							if restricted {
@@ -259,14 +265,69 @@ func restrictedCall(key string, c *ast.CallExpr, info *types.Info) bool {
 	return false
 }
 
-// reflectKnown tells if a call of a reflect mapping is one that the
-// translator can dispatch (internal/translate/reflect.go): ValueOf or TypeOf
-// of nil or of an operand of a predeclared type (not complex) or an unnamed
-// pointer, slice, array or map of them, or a method on the direct result of
-// such a call. A method on another receiver (a parameter, a field, the
-// result of another function) is counted as restricted: the translator
-// rejects a Type or a Value that comes from outside the package, and this
-// scan does not follow variables.
+// reflectInitializerCalls distinguishes closed immutable initializers
+// from calls the translator rejects at package scope.
+func reflectInitializerCalls(files []*ast.File, info *types.Info) map[*ast.CallExpr]bool {
+	written := map[types.Object]bool{}
+	mark := func(e ast.Expr) {
+		if id, ok := ast.Unparen(e).(*ast.Ident); ok {
+			written[info.Uses[id]] = true
+		}
+	}
+	for _, f := range files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch s := n.(type) {
+			case *ast.AssignStmt:
+				for _, lhs := range s.Lhs {
+					mark(lhs)
+				}
+			case *ast.UnaryExpr:
+				if s.Op == token.AND {
+					mark(s.X)
+				}
+			case *ast.RangeStmt:
+				if s.Tok == token.ASSIGN {
+					mark(s.Key)
+					mark(s.Value)
+				}
+			}
+			return true
+		})
+	}
+	known := map[*ast.CallExpr]bool{}
+	for _, f := range files {
+		for _, d := range f.Decls {
+			g, ok := d.(*ast.GenDecl)
+			if !ok || g.Tok != token.VAR {
+				continue
+			}
+			for _, s := range g.Specs {
+				v := s.(*ast.ValueSpec)
+				ast.Inspect(v, func(n ast.Node) bool {
+					if c, ok := n.(*ast.CallExpr); ok && strings.HasPrefix(callKey(c.Fun, info), "reflect.") {
+						known[c] = false
+					}
+					return true
+				})
+				if len(v.Names) != 1 || len(v.Values) != 1 {
+					continue
+				}
+				obj := info.Defs[v.Names[0]]
+				if obj == nil || obj.Exported() || written[obj] || !reflectmeta.IsType(obj.Type()) {
+					continue
+				}
+				if from, _ := reflectmeta.Initializer(info, v.Values[0]); from != nil && reflectKnown(from, info) {
+					known[from] = true
+					known[ast.Unparen(v.Values[0]).(*ast.CallExpr)] = true
+				}
+			}
+		}
+	}
+	return known
+}
+
+// reflectKnown covers constructors with represented operands and methods
+// on their direct results. It does not follow variables into other calls.
 func reflectKnown(c *ast.CallExpr, info *types.Info) bool {
 	switch callKey(c.Fun, info) {
 	case "reflect.ValueOf", "reflect.TypeOf":
@@ -274,14 +335,30 @@ func reflectKnown(c *ast.CallExpr, info *types.Info) bool {
 			return false
 		}
 		tv := info.Types[c.Args[0]]
-		return tv.IsNil() || (tv.Type != nil && reflectSupported(types.Default(tv.Type)))
+		if tv.IsNil() {
+			return true
+		}
+		if tv.Type == nil {
+			return false
+		}
+		ty := types.Default(tv.Type)
+		_, namedPointer := reflectmeta.NamedPointer(ty)
+		return namedPointer || reflectSupported(ty)
+	case "reflect.Value.IsValid", "reflect.Value.Kind", "reflect.Value.Type",
+		"reflect.Type.Kind", "reflect.Type.Elem", "reflect.Type.Key", "reflect.Type.Len",
+		"reflect.Type.Name", "reflect.Type.String", "reflect.Type.PkgPath", "reflect.Kind.String":
+		sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr)
+		if !ok {
+			return false
+		}
+		s := info.Selections[sel]
+		if s == nil || s.Kind() != types.MethodVal || len(s.Index()) != 1 {
+			return false
+		}
+		inner, ok := ast.Unparen(sel.X).(*ast.CallExpr)
+		return ok && reflectKnown(inner, info)
 	}
-	sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr)
-	if !ok {
-		return false
-	}
-	inner, ok := ast.Unparen(sel.X).(*ast.CallExpr)
-	return ok && strings.HasPrefix(callKey(inner.Fun, info), "reflect.") && reflectKnown(inner, info)
+	return false
 }
 
 // reflectSupported tells if Go2Lean.Reflect.Ty has a type.
