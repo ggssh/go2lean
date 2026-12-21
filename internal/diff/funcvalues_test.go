@@ -1,8 +1,11 @@
 package diff
 
 import (
+	"cmp"
+	"fmt"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -26,6 +29,87 @@ func TestFuncValues(t *testing.T) {
 		if c := r.Coverage["Std."+name]; c == nil || c.Compared < cases {
 			t.Errorf("%s: expected at least %d comparisons, got %+v", name, cases, c)
 		}
+	}
+}
+
+// A comparator may panic on pairs Go never compares (#668).
+func TestPartialSortComparators(t *testing.T) {
+	t.Parallel()
+	dir, err := filepath.Abs(needLean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var source strings.Builder
+	source.WriteString(`import Go2Lean.Funcs
+open Go2Lean
+
+def input : Slice Int64 := .ofList [1, 2]
+
+def compareDescending (panicOnSelf : Bool) (x y : Int64) : GoM GoInt :=
+  if (x == y) == panicOnSelf then .error (.panic "comparison")
+  else pure (if y < x then -1 else if x < y then 1 else 0)
+
+def less (panicOnSelf : Bool) (x y : Int64) : GoM Bool := do
+  let c ← compareDescending panicOnSelf x y
+  return c < 0
+
+def checkWitness (result : GoM (Slice Int64)) : IO Unit :=
+  match result with
+  | .ok s => unless s.data == input.data do throw (IO.userError "changed sort witness")
+  | .error _ => throw (IO.userError "sort witness failed")
+`)
+	for _, op := range []struct {
+		name, leanCmp string
+		sort          func([]int, func(int, int) int)
+	}{
+		{"sortSlice", "less", func(a []int, cmp func(int, int) int) {
+			sort.Slice(a, func(i, j int) bool { return cmp(a[i], a[j]) < 0 })
+		}},
+		{"sortSliceStable", "less", func(a []int, cmp func(int, int) int) {
+			sort.SliceStable(a, func(i, j int) bool { return cmp(a[i], a[j]) < 0 })
+		}},
+		{"slicesSortFunc", "compareDescending", slices.SortFunc[[]int, int]},
+		{"slicesSortStableFunc", "compareDescending", slices.SortStableFunc[[]int, int]},
+	} {
+		for _, panicOnSelf := range []bool{true, false} {
+			a := []int{1, 2}
+			recovered := func() (p any) {
+				defer func() { p = recover() }()
+				op.sort(a, func(x, y int) int {
+					if (x == y) == panicOnSelf {
+						panic("comparison")
+					}
+					return cmp.Compare(y, x)
+				})
+				return nil
+			}()
+			if panicOnSelf {
+				if recovered != nil || !slices.Equal(a, []int{2, 1}) {
+					t.Errorf("%s with self-comparison panic: slice %v, recovered %v", op.name, a, recovered)
+				}
+			} else if recovered != "comparison" {
+				t.Errorf("%s with distinct-pair panic: recovered %v", op.name, recovered)
+			}
+
+			call := fmt.Sprintf("Std.%s input (%s %t)", op.name, op.leanCmp, panicOnSelf)
+			fmt.Fprintf(&source, `
+example : True := by
+  fail_if_success
+    have : ∃ e, %s = .error e := ⟨_, rfl⟩
+  fail_if_success
+    have : ∃ s, %s = .ok s := ⟨_, rfl⟩
+  trivial
+
+#eval checkWitness (%s)
+`, call, call, call)
+		}
+	}
+	out, err := runLeanFile(dir, source.String(), false)
+	if err != nil {
+		t.Fatalf("partial sort: %v\n%s", err, out)
+	}
+	if strings.Count(out, "GO2LEAN-PLACEHOLDER partialSort\n") != 8 {
+		t.Fatalf("expected the partial sort placeholder for all eight calls:\n%s", out)
 	}
 }
 

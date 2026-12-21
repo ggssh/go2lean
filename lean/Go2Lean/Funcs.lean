@@ -32,6 +32,8 @@ elements in any order. Its result is opaque, with a proved permutation
 and ordering guarantee. The compiled witness agrees with Go's insertion
 sort on at most 12 elements under a strict weak order. Larger inputs and
 invalid orders are marked as unknown when executing the witness.
+For either kind of sort, a failed all-pairs check leaves it unknown whether
+Go encounters the failing comparison at all (#668).
 -/
 import Go2Lean.Slices
 import Go2Lean.Errors
@@ -249,12 +251,28 @@ theorem checkPairs_ok (lt : α → α → GoM Bool) (l : List α) (h : PairsRetu
   obtain ⟨b, hb⟩ := h x hx y hy
   simp [hb]
 
+/-- The all-pairs check can fail on a comparison Go never makes, including
+a self-comparison. A particular failure therefore proves neither a panic
+nor a normal return. On return the result is still a permutation. Keep the
+two algorithms distinct since they can visit different pairs. The executable
+witness reports a placeholder before returning the original slice. -/
+private opaque partialSort (stable : Bool) (a : Slice α) (lt : α → α → GoM Bool) :
+    GoM { r : Slice α // r.data.toList.Perm a.data.toList } :=
+  placeholder "partialSort" fun _ => pure ⟨a, List.Perm.refl _⟩
+
+private def partialSortResult (stable : Bool) (a : Slice α) (lt : α → α → GoM Bool) :
+    GoM (Slice α) := do
+  let r ← partialSort stable a lt
+  pure r.val
+
 /-- Model for stable sorts with a total comparator on the two elements. -/
-def sortBy (a : Slice α) (lt : α → α → GoM Bool) : GoM (Slice α) := do
-  checkPairs lt a.data.toList
-  pure ⟨(a.data.toList.mergeSort (leOf lt)).toArray, by
-    simp only [List.size_toArray, List.length_mergeSort, Array.length_toList]
-    exact a.size_lt⟩
+def sortBy (a : Slice α) (lt : α → α → GoM Bool) : GoM (Slice α) :=
+  match checkPairs lt a.data.toList with
+  | .error _ => partialSortResult true a lt
+  | .ok () =>
+    pure ⟨(a.data.toList.mergeSort (leOf lt)).toArray, by
+      simp only [List.size_toArray, List.length_mergeSort, Array.length_toList]
+      exact a.size_lt⟩
 
 theorem leOf_trans (lt : α → α → GoM Bool) (h : IsSWO (fun x y => ltb lt x y = true)) :
     ∀ x y z, leOf lt x y = true → leOf lt y z = true → leOf lt x z = true := by
@@ -383,12 +401,14 @@ opaque unstableResult (a : Slice α) (lt : α → α → GoM Bool) :
       fun hs => sortBy_pairwise lt hs _⟩
   if smallSortKnown a.data.toList lt then result else placeholder "unstableOrder" (fun _ => result)
 
-private def unstableSort (a : Slice α) (lt : α → α → GoM Bool) : GoM (Slice α) := do
-  checkPairs lt a.data.toList
-  let result := unstableResult a lt
-  pure ⟨result.val.toArray, by
-    rw [List.size_toArray, result.property.1.length_eq, Array.length_toList]
-    exact a.size_lt⟩
+private def unstableSort (a : Slice α) (lt : α → α → GoM Bool) : GoM (Slice α) :=
+  match checkPairs lt a.data.toList with
+  | .error _ => partialSortResult false a lt
+  | .ok () =>
+    let result := unstableResult a lt
+    pure ⟨result.val.toArray, by
+      rw [List.size_toArray, result.property.1.length_eq, Array.length_toList]
+      exact a.size_lt⟩
 
 /-- Go `sort.Slice(a, less)`. The slice is in-out.
 Status: opaque permutation, sorted under a total strict weak order.
@@ -401,6 +421,30 @@ Status: exact for an effect-free total strict weak order.
 [Go 1.24.11, sort/slice.go:41–45](https://github.com/golang/go/blob/go1.24.11/src/sort/slice.go#L41-L45)
 [Go 1.24.11, sort/sort.go:231–233](https://github.com/golang/go/blob/go1.24.11/src/sort/sort.go#L231-L233) -/
 def sortSliceStable (a : Slice α) (lt : α → α → GoM Bool) : GoM (Slice α) := sortBy a lt
+
+private theorem partialSortResult_perm {stable : Bool} {a r : Slice α} {lt : α → α → GoM Bool}
+    (h : partialSortResult stable a lt = .ok r) : r.data.toList.Perm a.data.toList := by
+  unfold partialSortResult at h
+  cases he : partialSort stable a lt with
+  | error e => rw [he] at h; cases h
+  | ok v => rw [he] at h; cases h; exact v.property
+
+/-- Even without totality, a normal return can only rearrange the input. -/
+theorem sortSlice_perm_of_return {a r : Slice α} {lt : α → α → GoM Bool}
+    (h : sortSlice a lt = .ok r) : r.data.toList.Perm a.data.toList := by
+  unfold sortSlice unstableSort at h
+  split at h
+  · exact partialSortResult_perm h
+  · cases h
+    simpa using (unstableResult a lt).property.1
+
+theorem sortSliceStable_perm_of_return {a r : Slice α} {lt : α → α → GoM Bool}
+    (h : sortSliceStable a lt = .ok r) : r.data.toList.Perm a.data.toList := by
+  unfold sortSliceStable sortBy at h
+  split at h
+  · exact partialSortResult_perm h
+  · cases h
+    simpa using List.mergeSort_perm a.data.toList (leOf lt)
 
 /-- `sort.Slice`: the result is a permutation of `a`, and if `less` is a strict
 weak order, it is sorted: no element is less than an element before it. The
