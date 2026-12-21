@@ -166,6 +166,39 @@ theorem UUID.String.correct : UUID.String.spec := by
   go_verify [UUID.String]
 go_spec UUID.String.correct
 
+theorem UUID.MarshalText.correct : UUID.MarshalText.spec := by
+  intro uuid
+  go_verify [UUID.MarshalText]
+go_spec UUID.MarshalText.correct
+
+theorem UUID.MarshalBinary.correct : UUID.MarshalBinary.spec := by
+  intro uuid
+  go_verify [UUID.MarshalBinary]
+go_spec UUID.MarshalBinary.correct
+
+theorem UUID.NodeID.correct : UUID.NodeID.spec := by
+  intro uuid
+  go_verify [UUID.NodeID]
+go_spec UUID.NodeID.correct
+
+set_option maxHeartbeats 4000000 in
+theorem Version.String.correct : Version.String.spec := by
+  intro v
+  have all : ∀ n < 256, (match Version.String n.toUInt8 with
+      | .ok text => decide (0 < text.size)
+      | .error _ => false) = true := by
+    decide +kernel
+  have hv := all v.toNat v.toNat_lt
+  rw [show v.toNat.toUInt8 = v from by simp [Nat.toUInt8]] at hv
+  cases h : Version.String v with
+  | error e => simp [h] at hv
+  | ok text =>
+    simp [h] at hv
+    change ⦃ True ⦄ (pure text : GoM GoString) ⦃ fun result => 0 < (result.size : Int) ⦄
+    vcgen
+    exact Int.ofNat_lt.mpr hv
+go_spec Version.String.correct
+
 theorem UUID.Value.correct : UUID.Value.spec := by
   intro uuid
   go_verify [UUID.Value]

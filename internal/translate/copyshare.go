@@ -1527,9 +1527,16 @@ func (t *translator) resultSharesN(c *ast.CallExpr, res int) bool {
 	return false
 }
 
+// These flags distinguish known origins from unknown storage. A known
+// origin also sets -1 for the other ownership checks.
+const (
+	sharesPackageStorage  = -2
+	sharesCapturedStorage = -3
+)
+
 // findResShares computes resShares: for each function of the package and
 // each of its results, the parameters (the receiver is 0) whose memory the
-// result can share, and -1 for a variable of the package. A result shares
+// result can share, and the flags for storage outside the parameters. A result shares
 // memory if a return gives a place of a parameter (return t.items, return
 // *p), a literal with one in it (return Iterator{list: l}), a local that
 // takes such a value (also into a field or an element, or with append), or
@@ -1557,7 +1564,7 @@ func (t *translator) findResShares() {
 		for _, fd := range fds {
 			fn := t.info.Defs[fd.Name].(*types.Func)
 			rs := t.resShares[fn]
-			for i, set := range t.returnsShared(fd, fn) {
+			for i, set := range t.returnsShared(fd.Body, fd.Type, fn.Type().(*types.Signature)) {
 				for k := range set {
 					if !rs[i][k] {
 						rs[i][k] = true
@@ -1569,11 +1576,38 @@ func (t *translator) findResShares() {
 	}
 }
 
-// returnsShared gives, for each result of fd, the parameters (and -1) whose
+// checkPackageResults rejects returning a value that exposes package
+// storage. The caller could change the package through the result, but
+// the value model would give it a copy (issue #695).
+func (f *funcCtx) checkPackageResults() {
+	t := f.t
+	if t.resShares == nil {
+		t.findResShares()
+	}
+	t.checkResultStorage(f.fd, f.sig, t.resShares[t.funcObj(f.fd)])
+}
+
+func (t *translator) checkResultStorage(at ast.Node, sig *types.Signature, shares []map[int]bool) {
+	for i, set := range shares {
+		ty := sig.Results().At(i).Type()
+		if !mayShare(ty) || isError(ty) {
+			continue
+		}
+		if set[sharesPackageStorage] {
+			t.unsupportedShared(at, "a result that shares memory with a package variable (return a copy of the storage)", RuleSummary)
+			return
+		}
+		if set[sharesCapturedStorage] {
+			t.unsupportedShared(at, "a function literal result that shares memory with a captured variable (return a copy of the storage)", RuleSummary)
+			return
+		}
+	}
+}
+
+// returnsShared gives, for each result, the parameters and other places whose
 // memory a return can share (see findResShares).
-func (t *translator) returnsShared(fd *ast.FuncDecl, fn *types.Func) []map[int]bool {
-	fl := t.newShareFlow(fd, fn)
-	sig := fn.Type().(*types.Signature)
+func (t *translator) returnsShared(body *ast.BlockStmt, ft *ast.FuncType, sig *types.Signature) []map[int]bool {
+	fl := t.newBodyShareFlow(body, ft, sig)
 	nres := sig.Results().Len()
 	out := make([]map[int]bool, nres)
 	for i := range out {
@@ -1584,7 +1618,7 @@ func (t *translator) returnsShared(fd *ast.FuncDecl, fn *types.Func) []map[int]b
 		res, i int // the result res of e gives the result i of fd
 	}
 	var results []ret
-	ast.Inspect(fd.Body, func(n ast.Node) bool {
+	ast.Inspect(body, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.FuncLit:
 			return false
@@ -1603,8 +1637,8 @@ func (t *translator) returnsShared(fd *ast.FuncDecl, fn *types.Func) []map[int]b
 	})
 	// A bare return gives the named results.
 	k := 0
-	if fd.Type.Results != nil {
-		for _, fl := range fd.Type.Results.List {
+	if ft.Results != nil {
+		for _, fl := range ft.Results.List {
 			if len(fl.Names) == 0 {
 				k++
 			}
@@ -1633,6 +1667,8 @@ func (t *translator) returnsShared(fd *ast.FuncDecl, fn *types.Func) []map[int]b
 type shareFlow struct {
 	t    *translator
 	body *ast.BlockStmt
+	// Named results are local variables declared just before the body.
+	localsFrom token.Pos
 	// index gives the index of each parameter.
 	index map[*types.Var]int
 	// srcs are the values that each variable takes (with the result, for a
@@ -1649,9 +1685,15 @@ type flowSrc struct {
 }
 
 func (t *translator) newShareFlow(fd *ast.FuncDecl, fn *types.Func) *shareFlow {
-	body := fd.Body
-	sig := fn.Type().(*types.Signature)
+	return t.newBodyShareFlow(fd.Body, fd.Type, fn.Type().(*types.Signature))
+}
+
+func (t *translator) newBodyShareFlow(body *ast.BlockStmt, ft *ast.FuncType, sig *types.Signature) *shareFlow {
 	fl := &shareFlow{t: t, body: body, index: map[*types.Var]int{}, srcs: map[*types.Var][]flowSrc{}}
+	fl.localsFrom = body.Pos()
+	if ft.Results != nil {
+		fl.localsFrom = ft.Results.Pos()
+	}
 	for k, p := range allParams(sig) {
 		fl.index[p] = k
 	}
@@ -1728,7 +1770,7 @@ func (fl *shareFlow) obj(id *ast.Ident) *types.Var {
 }
 
 func (fl *shareFlow) local(v *types.Var) bool {
-	return v.Pos() >= fl.body.Pos() && v.Pos() < fl.body.End()
+	return v.Pos() >= fl.localsFrom && v.Pos() < fl.body.End()
 }
 
 func (fl *shareFlow) sharesVar(v *types.Var, out map[int]bool, busy map[*types.Var]bool) {
@@ -1739,7 +1781,12 @@ func (fl *shareFlow) sharesVar(v *types.Var, out map[int]bool, busy map[*types.V
 		k, ok := fl.index[v]
 		if !ok {
 			if mayHold(v.Type()) {
-				out[-1] = true // a variable of the package
+				out[-1] = true
+				if isGlobalVar(v) {
+					out[sharesPackageStorage] = true
+				} else {
+					out[sharesCapturedStorage] = true
+				}
 			}
 			return
 		}
@@ -1825,11 +1872,15 @@ func (fl *shareFlow) shares(e ast.Expr, res int, out map[int]bool, busy map[*typ
 		v, _ := t.info.Uses[id].(*types.Var)
 		fl.sharesVar(v, out, busy)
 	case *ast.SliceExpr:
+		if _, array := t.typeOf(x.X).Underlying().(*types.Array); array {
+			fl.nonlocalPlace(x.X, out)
+		}
 		fl.shares(x.X, 0, out, busy)
 	case *ast.TypeAssertExpr:
 		fl.shares(x.X, 0, out, busy)
 	case *ast.UnaryExpr:
 		if x.Op == token.AND {
+			fl.nonlocalPlace(x.X, out)
 			fl.shares(x.X, 0, out, busy)
 		}
 	case *ast.CompositeLit:
@@ -1880,10 +1931,35 @@ func (fl *shareFlow) shares(e ast.Expr, res int, out map[int]bool, busy map[*typ
 		if set[-1] {
 			out[-1] = true
 		}
+		if set[sharesPackageStorage] {
+			out[sharesPackageStorage] = true
+		}
+		if set[sharesCapturedStorage] {
+			out[sharesCapturedStorage] = true
+		}
 		for j, a := range args {
 			if set[j] {
 				fl.shares(a, 0, out, busy)
 			}
+		}
+	}
+}
+
+// nonlocalPlace gives the alias flags for a view or address of a package
+// or captured variable. A value copy of that variable can contain no shared data
+// (for example, an array of bytes) and still have such a place.
+func (fl *shareFlow) nonlocalPlace(e ast.Expr, out map[int]bool) {
+	id, _ := fl.t.placeRoot(e)
+	if id == nil {
+		return
+	}
+	if v := fl.obj(id); v != nil && isGlobalVar(v) {
+		out[-1] = true
+		out[sharesPackageStorage] = true
+	} else if v != nil && !fl.local(v) {
+		if _, param := fl.index[v]; !param {
+			out[-1] = true
+			out[sharesCapturedStorage] = true
 		}
 	}
 }

@@ -664,8 +664,9 @@ func lean_returns(call any) bool { return true }
 // lean/Go2Lean/Std.lean, lean/Go2Lean/Strings.lean,
 // lean/Go2Lean/StringsMore.lean and lean/Go2Lean/Bytes.lean).
 type stdModel struct {
-	lean  string // the Lean function
-	inout []int  // the slice arguments that it writes
+	lean   string // the Lean function
+	inout  []int  // the slice arguments that it writes
+	noKeep bool   // the call does not retain any argument
 
 	// contract is the Lean function that a contract uses for a call, with
 	// string or []byte arguments and one result. Empty: contracts cannot
@@ -1007,7 +1008,7 @@ var stdModels = map[string]stdModel{
 	"encoding/hex.DecodeString":                 {lean: "Std.hexDecodeString"},
 	"encoding/hex.EncodedLen":                   {lean: "Std.hexEncodedLen"},
 	"encoding/hex.DecodedLen":                   {lean: "Std.hexDecodedLen"},
-	"encoding/hex.Encode":                       {lean: "Std.hexEncode", inout: []int{0}},
+	"encoding/hex.Encode":                       {lean: "Std.hexEncode", inout: []int{0}, noKeep: true},
 	"encoding/hex.Decode":                       {lean: "Std.hexDecode", inout: []int{0}},
 	// path/filepath where the separator is / (the platforms of go2lean):
 	// the path functions, and ToSlash and FromSlash give the path.

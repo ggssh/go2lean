@@ -285,6 +285,7 @@ func (t *translator) checkFmtHooks(n ast.Node) {
 			return true
 		}
 		first := sig.Params().Len() - 1
+		decimal := t.namedDecimalArg(c)
 		for i, a := range c.Args {
 			if i < first {
 				continue
@@ -300,7 +301,19 @@ func (t *translator) checkFmtHooks(n ast.Node) {
 				}
 			}
 			at = types.Default(at)
-			if h, holder := t.fmtHookOf(at, map[types.Type]bool{}); h != "" {
+			var h string
+			var holder types.Type
+			if decimal != nil {
+				// Plain %d on a named integer can invoke Format but neither
+				// String, Error nor GoString, regardless of their effects.
+				m, _, _ := types.LookupFieldOrMethod(at, false, nil, "Format")
+				if fn, ok := m.(*types.Func); ok && isFormatMethod(fn) {
+					h, holder = "Format", at
+				}
+			} else {
+				h, holder = t.fmtHookOf(at, map[types.Type]bool{})
+			}
+			if h != "" {
 				what := "Format(fmt.State, rune) (fmt.Formatter), which fmt calls for every verb"
 				if h == "GoString" {
 					what = "GoString() string (fmt.GoStringer), which fmt calls for %#v"

@@ -229,6 +229,7 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 		f.mut[p] = true
 	}
 	f.checkAliasing()
+	f.checkPackageResults()
 	f.checkNetInterfaceWrites()
 	f.checkReslice()
 	f.checkSortLess()
@@ -1804,7 +1805,10 @@ func (f *funcCtx) checkAliasing() {
 				// move (issue #87): the caller knows what the result
 				// shares (findResShares).
 				if se, ok := ast.Unparen(r).(*ast.SliceExpr); ok && !isString(t.info.Types[se.X].Type) {
-					if f.paramView(se) {
+					if f.ownedArrayReturn(se) {
+						// A full slice of an owned value array is new storage
+						// for the caller and has no spare capacity.
+					} else if f.paramView(se) {
 						// A part of a parameter (issue #88): the callers
 						// know that the result shares its memory.
 					} else if rule := f.ruleOfReturned(f.rootVar(se.X)); rule != RuleMove || !f.localView(se) || !isIdent(se.X) || !f.ownsMemory(f.rootVar(se.X)) {
@@ -1832,7 +1836,7 @@ func (f *funcCtx) checkAliasing() {
 		case *ast.SliceExpr:
 			// A part of a slice that a call writes is a borrow (issue #85):
 			// checkBorrows checks it.
-			if !isString(t.info.Types[n.X].Type) && writesSlice && !f.isInoutArg(n) && !f.consumedView(n) && !f.paramView(n) {
+			if !isString(t.info.Types[n.X].Type) && writesSlice && !f.isInoutArg(n) && !f.consumedView(n) && !f.paramView(n) && !f.ownedArrayReturn(n) {
 				// A move such as a = a[1:] (issue #87): sharedCopies
 				// and checkStores follow it.
 				if rule := f.ruleOfView(n, n.X); rule != RuleMove || !f.localView(n) {

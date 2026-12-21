@@ -15,7 +15,8 @@ import (
 // same Lean arguments give the same text in Go. So each argument is its Go
 // type and its value (fmtArg), and the translator rejects an argument whose
 // text Go can make from more than its type and value: a named type (it can
-// have a String method), and the dynamic type of an error (%T, %d, %#v,
+// have a String method), except the integer case in namedDecimalArg, and
+// the dynamic type of an error (%T, %d, %#v,
 // and an extra argument print it). A value of an error type of the package
 // is an error argument: fmt prints the text of its Error method.
 //
@@ -122,10 +123,13 @@ func (f *funcCtx) fmtCall(c *ast.CallExpr) (string, bool) {
 // name by a let of bind, and the list has the name.
 func (f *funcCtx) fmtArgs(c *ast.CallExpr, name string, args []ast.Expr, verbs []fmtVerb, bind *fmtBind) (string, bool) {
 	t := f.t
+	decimal := t.namedDecimalArg(c)
 	var out []string
 	for i, a := range args {
 		at := types.Default(t.info.Types[a].Type)
-		if !isError(at) && t.errTypeOf(at) != nil {
+		if decimal != nil {
+			at = decimal
+		} else if !isError(at) && t.errTypeOf(at) != nil {
 			// A value of an error type of the package: fmt prints the text
 			// of its Error method, as for an error.
 			at = types.Universe.Lookup("error").Type()
@@ -169,6 +173,30 @@ func (f *funcCtx) fmtArgs(c *ast.CallExpr, name string, args []ast.Expr, verbs [
 		out = append(out, "fmtArg \""+ty+"\" "+bind.name(i, a, f.fmtValue(a, at), f))
 	}
 	return "[" + strings.Join(out, ", ") + "]", true
+}
+
+// namedDecimalArg recognizes Sprintf with one named integer, one plain %d,
+// and literal text (including %%). Go prints the underlying integer in
+// this form. checkFmtHooks still checks for a Format method.
+func (t *translator) namedDecimalArg(c *ast.CallExpr) *types.Basic {
+	if c.Ellipsis.IsValid() || len(c.Args) != 2 || !isPkgFunc(t.info, c, "fmt", "Sprintf") {
+		return nil
+	}
+	// Match the static operand type, also during monomorphization. The
+	// format hook checks must see the same method set as this path.
+	named, ok := types.Unalias(t.info.Types[c.Args[1]].Type).(*types.Named)
+	if !ok || !plainNamed(named) || !isInteger(named) {
+		return nil
+	}
+	v := t.info.Types[c.Args[0]].Value
+	if v == nil || v.Kind() != constant.String {
+		return nil
+	}
+	format := strings.ReplaceAll(constant.StringVal(v), "%%", "")
+	if strings.Count(format, "%") != 1 || !strings.Contains(format, "%d") {
+		return nil
+	}
+	return named.Underlying().(*types.Basic)
 }
 
 // fmtBind binds the arguments of a fmt call to names, to evaluate each once.

@@ -35,10 +35,10 @@ import (
 // findDeepOut and findResShares are. The functions of the other packages of
 // the program have it too (depInOut). It is conservative: a function value,
 // a method of an interface, a function with no body and a function of the
-// standard library with no model keep each argument. A function of the
-// standard library with a model keeps an argument only if it is a method
-// (it can store the argument in its receiver) or it writes an argument, and
-// gives a result with no address of an argument, as sharedArgs says.
+// standard library with no model keep each argument. A modeled library
+// call keeps an argument if it is a method or writes an argument, unless
+// the model specifies otherwise. Its result has no address of an argument,
+// as sharedArgs says.
 
 // funcSummary is the summary of a function (see findSummaries).
 type funcSummary struct {
@@ -132,9 +132,9 @@ func (t *translator) summaryOf(fn *types.Func) *funcSummary {
 
 // stdKeeps tells, for a function that has no summary, whether it can keep
 // its arguments: a function of the standard library with a model keeps an
-// argument only if it is a method or it writes an argument; any other
-// function keeps each argument. ok is false if fn is not of the standard
-// library.
+// argument if it is a method or it writes an argument, unless its model
+// records that it retains none. Any unmodeled function keeps every argument.
+// ok is false if fn is not of the standard library.
 func (t *translator) stdKeeps(fn *types.Func) (keeps, ok bool) {
 	if fn == nil || fn.Pkg() == nil || fn.Pkg() == t.pkg || t.isDep(fn.Pkg()) {
 		return true, false
@@ -142,6 +142,9 @@ func (t *translator) stdKeeps(fn *types.Func) (keeps, ok bool) {
 	m, ok := t.stdModel(fn)
 	if !ok {
 		return true, true
+	}
+	if m.noKeep {
+		return false, true
 	}
 	sig := fn.Type().(*types.Signature)
 	return sig.Recv() != nil || len(m.inout) > 0, true

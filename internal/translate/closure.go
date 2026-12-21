@@ -361,6 +361,7 @@ func (f *funcCtx) checkClosure(lit *ast.FuncLit, sub *elemSub) {
 	}
 
 	// A result that shares memory with the code around the literal.
+	before := len(t.errs)
 	ast.Inspect(lit.Body, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.FuncLit:
@@ -379,6 +380,9 @@ func (f *funcCtx) checkClosure(lit *ast.FuncLit, sub *elemSub) {
 		}
 		return true
 	})
+	if len(t.errs) == before {
+		t.checkResultStorage(lit, sig, t.returnsShared(lit.Body, lit.Type, sig))
+	}
 }
 
 // lateWrite gives a write of v that comes after the function value made at

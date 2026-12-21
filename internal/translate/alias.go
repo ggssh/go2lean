@@ -323,6 +323,13 @@ func (f *funcCtx) consumedView(se *ast.SliceExpr) bool {
 		}
 		if id, ok := ast.Unparen(p.Fun).(*ast.Ident); ok {
 			if b, ok := t.info.Uses[id].(*types.Builtin); ok {
+				if b.Name() == "copy" && len(p.Args) == 2 && ast.Unparen(p.Args[1]) == se {
+					_, array := t.typeOf(se.X).Underlying().(*types.Array)
+					root := f.rootVar(se.X)
+					// The array check above excludes a destination rooted
+					// in the same array. Copy reads the source synchronously.
+					return array && root != nil && !isGlobalVar(root)
+				}
 				return b.Name() == "len"
 			}
 		}

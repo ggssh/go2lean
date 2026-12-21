@@ -152,6 +152,59 @@ func (f *funcCtx) arrayPartPlace(e ast.Expr) string {
 	}
 }
 
+// ownedArrayReturn accepts a full slice of a local array or a value
+// parameter. The backing storage transfers to the result, with capacity
+// equal to length. The array may have been filled through a synchronous
+// borrow, but no address or other view of the storage may escape.
+func (f *funcCtx) ownedArrayReturn(se *ast.SliceExpr) bool {
+	t := f.t
+	if !isIdent(se.X) || se.Low != nil || se.High != nil || se.Slice3 {
+		return false
+	}
+	if _, ok := t.typeOf(se.X).Underlying().(*types.Array); !ok || mayShare(t.typeOf(se.X)) {
+		return false
+	}
+	v := f.rootVar(se.X)
+	if v == nil || !f.isLocalVar(v) && !f.isParamVar(v) || !f.placeResult(se) {
+		return false
+	}
+	safe := true
+	ast.Inspect(f.fd.Body, func(n ast.Node) bool {
+		if !safe {
+			return false
+		}
+		switch x := n.(type) {
+		case *ast.FuncLit, *ast.GoStmt:
+			safe = !t.usesObj(n, v)
+			return false
+		case *ast.UnaryExpr:
+			safe = x.Op != token.AND || f.rootVar(x.X) != v
+		case *ast.SelectorExpr:
+			if sel := t.info.Selections[x]; sel != nil && sel.Kind() == types.MethodVal && f.rootVar(x.X) == v {
+				recv := sel.Obj().Type().(*types.Signature).Recv()
+				_, ptr := recv.Type().Underlying().(*types.Pointer)
+				safe = !ptr
+			}
+		case *ast.SliceExpr:
+			if x != se && f.rootVar(x.X) == v {
+				safe = f.ownedArrayBorrow(x)
+			}
+		}
+		return safe
+	})
+	return safe
+}
+
+// ownedArrayBorrow allows the whole array as a write-back argument of a
+// synchronous call that has no way to keep it.
+func (f *funcCtx) ownedArrayBorrow(se *ast.SliceExpr) bool {
+	if !isIdent(se.X) || se.Low != nil || se.High != nil || se.Slice3 || !f.isBorrowArg(se) {
+		return false
+	}
+	call := f.callOfArg(se)
+	return isBuiltinCall(f.t.info, call, "copy") || !f.t.callKeeps(call, se)
+}
+
 // isRefType: a slice, a pointer or a map, whose memory a call can write for
 // the caller (an in-out parameter).
 func isRefType(ty types.Type) bool {
