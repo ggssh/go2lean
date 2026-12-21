@@ -10,7 +10,8 @@ import (
 // TestResliceAcrossPackages translates testdata/reslicepkg/app, whose
 // //lean:may_panic function calls a function of package lib that reaches a
 // slice expression up to a bound that can be more than the length (issue
-// #407). Run with -update to write the expected file.
+// #407), and one that calls a function of lib that sorts with a less
+// function (issue #668). Run with -update to write the expected file.
 func TestResliceAcrossPackages(t *testing.T) {
 	dir := filepath.Join("testdata", "reslicepkg", "app")
 	var gen string

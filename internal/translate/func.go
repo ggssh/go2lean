@@ -231,6 +231,7 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 	f.checkAliasing()
 	f.checkNetInterfaceWrites()
 	f.checkReslice()
+	f.checkSortLess()
 	f.checkFlags()
 	if !f.trusted {
 		f.t.checkFmtHooks(f.fd.Body)

@@ -29,6 +29,9 @@ type depModel struct {
 	why map[string]string
 	// capTaint gives the functions that can reach a reslice (reslice.go).
 	capTaint map[string]bool
+	// sortTaint gives the functions that can reach a sort with a less or
+	// cmp function (sortpanic.go).
+	sortTaint map[string]bool
 	// heap gives the functions that run in the state of their package
 	// (HeapM Mem: package-level variables that change, or a marked type).
 	heap map[string]bool
@@ -102,7 +105,7 @@ func (t *translator) depModelOf(obj types.Object) *depModel {
 		m.err = err
 		return m
 	}
-	m.kept, m.why, m.capTaint = res.kept, res.why, res.capTaint
+	m.kept, m.why, m.capTaint, m.sortTaint = res.kept, res.why, res.capTaint, res.sortTaint
 	m.heap = map[string]bool{}
 	for fn, h := range dt.heapFuncs {
 		if h {

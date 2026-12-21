@@ -67,17 +67,24 @@ func (t *translator) badReslices(n ast.Node) []*ast.SliceExpr {
 }
 
 // capTainted computes, once, the functions of the package that reach a slice
-// expression that badReslices finds: the declarations (functions, methods
-// and package-level variables) that contain one, and each declaration that
-// uses a tainted one. A use of a method of an interface reaches each method
-// of that name; a use of a type reaches its methods that a standard library
-// function calls; a function of another package of the program is tainted if
-// its package says so. A //lean:trusted function has no translated body.
+// expression that badReslices finds (see taintFrom).
 func (t *translator) capTainted() {
 	if t.capTaint != nil {
 		return
 	}
-	t.capTaint = map[types.Object]bool{}
+	t.capTaint = t.taintFrom(func(n ast.Node) bool { return len(t.badReslices(n)) > 0 }, t.capDepTainted)
+}
+
+// declGraph computes, once, the declarations of the package (functions,
+// methods and package-level variables) with a body that the model
+// translates, and which of them use which: a use of a method of an
+// interface reaches each method of that name; a use of a type reaches its
+// methods that a standard library function calls. A //lean:trusted function
+// has no translated body.
+func (t *translator) declGraph() {
+	if t.declNodes != nil {
+		return
+	}
 	nodes := map[types.Object]ast.Node{}
 	byName := map[string][]types.Object{} // method name -> methods of the package
 	typeMethods := map[types.Object][]types.Object{}
@@ -119,13 +126,9 @@ func (t *translator) capTainted() {
 		}
 	}
 	t.capByName, t.capTypeMethods = byName, typeMethods
-	users := map[types.Object][]types.Object{} // used -> the declarations that use it
-	var queue []types.Object
+	users := map[types.Object][]types.Object{}   // used -> the declarations that use it
+	depUses := map[types.Object][]types.Object{} // declaration -> the functions of other packages that it uses
 	for obj, node := range nodes {
-		if len(t.badReslices(node)) > 0 {
-			t.capTaint[obj] = true
-			queue = append(queue, obj)
-		}
 		body := node
 		if fd, ok := node.(*ast.FuncDecl); ok {
 			body = fd.Body // not the receiver, which names the type of its own methods
@@ -135,24 +138,48 @@ func (t *translator) capTainted() {
 				if _, ok := nodes[u]; ok {
 					users[u] = append(users[u], obj)
 				}
-				if u.Pkg() != nil && u.Pkg() != t.pkg && t.capDepTainted(u) && !t.capTaint[obj] {
-					t.capTaint[obj] = true
-					queue = append(queue, obj)
+				if u.Pkg() != nil && u.Pkg() != t.pkg {
+					depUses[obj] = append(depUses[obj], u)
 				}
 			}
 			return true
 		})
 	}
+	t.declNodes, t.declUsers, t.declDepUses = nodes, users, depUses
+}
+
+// taintFrom gives the declarations of the package (see declGraph) that
+// reach a node where seed holds: those that contain one, those that use a
+// function of another package of the program where dep holds, and each
+// declaration that uses a tainted one.
+func (t *translator) taintFrom(seed func(ast.Node) bool, dep func(types.Object) bool) map[types.Object]bool {
+	t.declGraph()
+	taint := map[types.Object]bool{}
+	var queue []types.Object
+	for obj, node := range t.declNodes {
+		tainted := seed(node)
+		for _, u := range t.declDepUses[obj] {
+			if tainted {
+				break
+			}
+			tainted = dep(u)
+		}
+		if tainted {
+			taint[obj] = true
+			queue = append(queue, obj)
+		}
+	}
 	for len(queue) > 0 {
 		o := queue[0]
 		queue = queue[1:]
-		for _, u := range users[o] {
-			if !t.capTaint[u] {
-				t.capTaint[u] = true
+		for _, u := range t.declUsers[o] {
+			if !taint[u] {
+				taint[u] = true
 				queue = append(queue, u)
 			}
 		}
 	}
+	return taint
 }
 
 // stdCalled are the methods that a function of the standard library can call

@@ -180,6 +180,9 @@ type Result struct {
 	// capTaint gives the functions that can reach a slice expression with
 	// an upper bound that can be more than the length (reslice.go).
 	capTaint map[string]bool
+	// sortTaint gives the functions that can reach a sort with a less or
+	// cmp function (sortpanic.go).
+	sortTaint map[string]bool
 }
 
 // A Dep is another package of the program that a package calls.
@@ -479,6 +482,14 @@ type translator struct {
 	fmtPure  map[*types.Func]*purity
 	// genText is the Lean text of the declarations, for needs (needs.go).
 	genText string
+	// sortTaint is the set of the functions of the package that reach a
+	// sort with a less or cmp function (sortpanic.go), once it is computed.
+	sortTaint map[types.Object]bool
+	// declNodes, declUsers and declDepUses are the declarations of the
+	// package and their uses (declGraph in reslice.go).
+	declNodes   map[types.Object]ast.Node
+	declUsers   map[types.Object][]types.Object
+	declDepUses map[types.Object][]types.Object
 	// capTaint is the set of the functions of the package that reach a
 	// reslice (reslice.go), once it is computed.
 	capTaint map[types.Object]bool
@@ -1988,6 +1999,7 @@ func (t *translator) run() (*Result, error) {
 	res.MemName = t.memName()
 	res.kept, res.why = t.keptNames(res, namedOK), t.whyNames()
 	res.capTaint = t.capTaintNames()
+	res.sortTaint = t.sortTaintNames()
 	res.Gen = strings.Replace(b.String(), "@@DEPS@@\n", imports, 1)
 	res.Gen = strings.Replace(res.Gen, "@@ANY@@", t.anyDecl(res.Structs, namedOK), 1)
 	if !t.opts.Lib {

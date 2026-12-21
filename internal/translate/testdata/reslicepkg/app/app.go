@@ -14,3 +14,8 @@ func Fine(s []int) int { return lib.Whole(s) }
 
 //lean:requires 0 <= n && n <= len(s)
 func NoPanic(s []int, n int) int { return lib.Take(s, n) }
+
+//lean:may_panic
+func Sorted(a []int) { lib.SortBy(a) }
+
+func SortedNoPanic(a []int) { lib.SortBy(a) }

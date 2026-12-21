@@ -1,2 +1,4 @@
 app.go:9:13: unsupported: Wrap (or a function that it uses) slices a slice up to a bound that Go allows up to cap(s); the model has no capacity, so the call panics in the model where Go returns, and //lean:may_panic would let a contract prove a false postcondition (issue #407)
     Do not use it in a function with //lean:may_panic, or change it to use len(s) as the upper bound
+app.go:19:28: unsupported: SortBy (or a function that it uses) sorts with a less or cmp function; the model calls that function on each pair of elements and panics if one call panics, but Go calls it only on the pairs that it compares, so the model can panic where Go returns, and //lean:may_panic would let a contract prove a false postcondition (issue #668)
+    Do not use it in a function with //lean:may_panic
