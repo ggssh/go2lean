@@ -2341,9 +2341,12 @@ attribute [go_simp] fits
 end Fmt
 
 /-- Text of a format outside the supported subset, including %w.
-The wrapped errors are tracked separately. -/
-opaque errorfOther : GoString → List FmtArg → GoString := fun _ _ =>
-  placeholder "errorfOther" fun _ => unknownText
+The wrapped errors are tracked separately. Each fmt fallback depends on
+its input so the compiler cannot hoist its marker into a single constant.
+Keep literal calls at their use site as well, so each call gets its marker.
+The size is only a dependency for tracing, not an identity (#674). -/
+@[never_extract, noinline] opaque errorfOther : GoString → List FmtArg → GoString := fun format _ =>
+  placeholderAt "errorfOther" format.size fun _ => unknownText
 
 /-- A single unmodified %q of a string or an unnamed byte slice.
 The translator passes either as a GoString. Reject other directives,
@@ -2361,7 +2364,7 @@ def Fmt.errorBytes (format : GoString) (args : List FmtArg) : Option (List UInt8
 Status: havoc for unsupported text, including %w. Known representable
 formats are exact subject to the Unicode tables used by %q. Do not evaluate the opaque
 fallback unless the formatter actually needs it. -/
-def errorfText (format : GoString) (args : List FmtArg) : GoString :=
+@[never_extract, noinline] def errorfText (format : GoString) (args : List FmtArg) : GoString :=
   match Fmt.errorBytes format args with
   | some l => if h : l.length < 2^63 then ⟨l.toArray, by simpa using h⟩ else errorfOther format args
   | none => errorfOther format args
@@ -2375,14 +2378,14 @@ theorem errorfText_data {format : GoString} {args : List FmtArg} {l : List UInt8
 `errors.New`, so it wraps no error. Status: exact structure for correctly
 classified verbs, text as in `errorfText`.
 [Go 1.24.11, fmt/errors.go:22–30](https://github.com/golang/go/blob/go1.24.11/src/fmt/errors.go#L22-L30) -/
-def errorf (format : GoString) (args : List FmtArg) : Option Err :=
+@[never_extract, noinline] def errorf (format : GoString) (args : List FmtArg) : Option Err :=
   some (.new none (errorfText format args))
 
 /-- Go `fmt.Errorf(format, args...)` with one `%w` verb: `w` is its argument
 (nil if it is nil or not an `error`). `errors.Unwrap` gives `w`. Status: exact
 structure for correctly classified verbs, opaque message.
 [Go 1.24.11, fmt/errors.go:31–34](https://github.com/golang/go/blob/go1.24.11/src/fmt/errors.go#L31-L34) -/
-def errorfW (format : GoString) (args : List FmtArg) (w : Option Err) : Option Err :=
+@[never_extract, noinline] def errorfW (format : GoString) (args : List FmtArg) (w : Option Err) : Option Err :=
   some (.wrap (errorfText format args) w)
 
 /-- Go `fmt.Errorf(format, args...)` with two or more `%w` verbs: `ws` are
@@ -2390,7 +2393,7 @@ their arguments of type `error`, in order. Go keeps the errors that are not
 nil. `errors.Unwrap` gives nil. Status: exact structure for correctly
 classified unindexed verbs, opaque message.
 [Go 1.24.11, fmt/errors.go:35–49](https://github.com/golang/go/blob/go1.24.11/src/fmt/errors.go#L35-L49) -/
-def errorfWs (format : GoString) (args : List FmtArg) (ws : List (Option Err)) : Option Err :=
+@[never_extract, noinline] def errorfWs (format : GoString) (args : List FmtArg) (ws : List (Option Err)) : Option Err :=
   some (.wrapList (errorfText format args) (ws.filterMap id))
 
 theorem errorf_known {format : GoString} {args : List FmtArg} {l : List UInt8}
@@ -2425,25 +2428,28 @@ theorem errorf_unknown {format : GoString} {args : List FmtArg}
     (errorfWs format args ws).isSome = true := rfl
 
 /-- The text of `fmt.Sprintf(format, args...)` when the model does not know it. -/
-opaque sprintfOther : GoString → List FmtArg → GoString := fun _ _ => placeholder "sprintfOther" fun _ => unknownText
+@[never_extract, noinline] opaque sprintfOther : GoString → List FmtArg → GoString := fun format _ =>
+  placeholderAt "sprintfOther" format.size fun _ => unknownText
 
 /-- The text of `fmt.Sprint(args...)` when the model does not know it. -/
-opaque sprintOther : List FmtArg → GoString := fun _ => placeholder "sprintOther" fun _ => unknownText
+@[never_extract, noinline] opaque sprintOther : List FmtArg → GoString := fun args =>
+  placeholderAt "sprintOther" (if args.isEmpty then 0 else 1) fun _ => unknownText
 
 /-- The text of `fmt.Sprintln(args...)` when the model does not know it. -/
-opaque sprintlnOther : List FmtArg → GoString := fun _ => placeholder "sprintlnOther" fun _ => unknownText
+@[never_extract, noinline] opaque sprintlnOther : List FmtArg → GoString := fun args =>
+  placeholderAt "sprintlnOther" (if args.isEmpty then 0 else 1) fun _ => unknownText
 
 /-- The text of `fmt.Sprintf(format, args...)`. -/
-def sprintfText (format : GoString) (args : List FmtArg) : GoString :=
+@[never_extract, noinline] def sprintfText (format : GoString) (args : List FmtArg) : GoString :=
   Fmt.textOr (Fmt.fmtBytes format.data.toList args) (fun _ => sprintfOther format args)
 
 /-- The text of `fmt.Sprint(args...)`. -/
-def sprintText (args : List FmtArg) : GoString :=
+@[never_extract, noinline] def sprintText (args : List FmtArg) : GoString :=
   Fmt.textOr (Fmt.sprintBytes true args) (fun _ => sprintOther args)
 
 /-- The text of `fmt.Sprintln(args...)` (and `fmt.Fprintln`): with a newline at the end. -/
-def sprintlnText (args : List FmtArg) : GoString :=
-  Fmt.textOf ((fun b => b ++ [10]) <$> Fmt.sprintlnBytes true args) (sprintlnOther args)
+@[never_extract, noinline] def sprintlnText (args : List FmtArg) : GoString :=
+  Fmt.textOr ((fun b => b ++ [10]) <$> Fmt.sprintlnBytes true args) (fun _ => sprintlnOther args)
 
 /-- The bytes of the text, when the model knows them. -/
 theorem sprintfText_data {format : GoString} {args : List FmtArg} {l : List UInt8}
@@ -2566,7 +2572,7 @@ Status: exact for representable plain verbs accepted by `Fmt.fmtBytes`,
 havoc for unsupported formats or arguments.
 [Go 1.24.11, fmt/print.go:237–243](https://github.com/golang/go/blob/go1.24.11/src/fmt/print.go#L237-L243),
 [doPrintf](https://github.com/golang/go/blob/go1.24.11/src/fmt/print.go#L1019-L1198). -/
-def fmtSprintf (format : GoString) (args : List FmtArg) : GoM GoString :=
+@[never_extract, noinline] def fmtSprintf (format : GoString) (args : List FmtArg) : GoM GoString :=
   match Fmt.fmtBytes format.data.toList args with
   | some l => if l.length < 2 ^ 63 then pure (sprintfText format args) else throw (.panic "fmt: text too long")
   | none => pure (sprintfText format args)
@@ -2615,7 +2621,7 @@ to 2^63 bytes. Status: exact for representable output from integers,
 strings and booleans, havoc for unsupported values.
 [Go 1.24.11, fmt/print.go:277–283](https://github.com/golang/go/blob/go1.24.11/src/fmt/print.go#L277-L283),
 [doPrint](https://github.com/golang/go/blob/go1.24.11/src/fmt/print.go#L1200-L1211). -/
-def fmtSprint (args : List FmtArg) : GoM GoString :=
+@[never_extract, noinline] def fmtSprint (args : List FmtArg) : GoM GoString :=
   match Fmt.sprintBytes true args with
   | some l => if l.length < 2 ^ 63 then pure (sprintText args) else throw (.panic "fmt: text too long")
   | none => pure (sprintText args)

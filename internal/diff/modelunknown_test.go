@@ -63,7 +63,7 @@ func R(name string) int {
 		{fn: fn["P"], args: arg("4")},      // 3: differs, printed nothing
 		{fn: fn["F"], args: arg(`"x"`)},    // 4: differs, parseFloatValue is fixed
 		{fn: fn["F"], args: arg(`"1"`)},    // 5: Lean panics, Go returns
-		{fn: fn["B"], args: arg("1")},      // 6: agrees, can have reached sprintfOther
+		{fn: fn["B"], args: arg("1")},      // 6: agrees, exact %d
 		{fn: fn["P"], args: arg("5")},      // 7: agrees, printed powValue
 		{fn: fn["E"], args: arg(`"HOME"`)}, // 8: Lean panics; envText has no tick
 		{fn: fn["R"], args: arg(`"a"`)},    // 9: Lean panics, Go returns; read fileBytes
@@ -72,16 +72,17 @@ func R(name string) int {
 		{fn: fn["R"], args: arg(`"d"`)},    // 12: agrees; read fileBytes
 		{fn: fn["R"], args: arg(`"e"`)},    // 13: Go panics, Lean returns; read fileBytes
 		{fn: fn["U"], args: arg("0")},      // 14: Go panics, Lean returns an unknown text
-		{fn: fn["B"], args: arg("5")},      // 15: Go 5, Lean 6: hidden by sprintfOther (#674)
+		{fn: fn["B"], args: arg("5")},      // 15: Go 5, Lean 6: must not be hidden by sprintfOther (#674)
 		{fn: fn["R"], args: arg(`"f"`)},    // 16: Lean panics, Go returns; the read is on a branch not taken
+		{fn: fn["U"], args: arg("1")},      // 17: unsupported format reached its fallback
 	}
-	goOut := map[int]string{0: "panic", 1: "panic", 2: "9.000000000000002", 3: "16.000000000000004", 4: "1", 5: "1", 6: "1", 7: "25", 8: "/", 9: "3", 10: "panic", 11: "3", 12: "0", 13: "panic", 14: "panic", 15: "5", 16: "1"}
-	leanOut := map[int]string{0: "", 1: "0", 2: "9", 3: "16", 4: "0", 5: "panic", 6: "1", 7: "25", 8: "panic", 9: "panic", 10: "-1", 11: "-1", 12: "0", 13: "2", 14: unknownText, 15: "6", 16: "panic"}
+	goOut := map[int]string{0: "panic", 1: "panic", 2: "9.000000000000002", 3: "16.000000000000004", 4: "1", 5: "1", 6: "1", 7: "25", 8: "/", 9: "3", 10: "panic", 11: "3", 12: "0", 13: "panic", 14: "panic", 15: "5", 16: "1", 17: "1"}
+	leanOut := map[int]string{0: "", 1: "0", 2: "9", 3: "16", 4: "0", 5: "panic", 6: "1", 7: "25", 8: "panic", 9: "panic", 10: "-1", 11: "-1", 12: "0", 13: "2", 14: unknownText, 15: "6", 16: "panic", 17: unknownText}
 	// The standard error of the Lean side: the placeholders that each call
 	// printed. fileBytes is printed at each call that reads a file
 	// (placeholderAt); only its first print counts for a call that agrees.
 	stderr := ""
-	printed := map[int][]string{2: {"powValue"}, 7: {"powValue"}, 9: {"fileBytes"}, 11: {"fileBytes"}, 12: {"fileBytes"}, 13: {"fileBytes"}}
+	printed := map[int][]string{2: {"powValue"}, 7: {"powValue"}, 9: {"fileBytes"}, 11: {"fileBytes"}, 12: {"fileBytes"}, 13: {"fileBytes"}, 14: {"sprintfOther"}, 17: {"sprintfOther"}}
 	for i := range calls {
 		stderr += callMarker + strconv.Itoa(i) + "\n"
 		for _, p := range printed[i] {
@@ -103,23 +104,12 @@ func R(name string) int {
 	if err := os.WriteFile(filepath.Join(mod, "lakefile.toml"), []byte(toml), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for _, tc := range []struct {
-		leanDir string
-		unknown []string
-	}{
-		// With the library in the Lake directory, a call that agrees and
-		// can have reached a fixed placeholder is not a comparison (B(1)).
-		{lib, []string{"P(3)", `F("x")`, "B(1)", "P(5)", `R("a")`, `R("c")`, "B(5)"}},
-		// From a module, the library is read only for a call that differs.
-		// B(5): a wrong value in a function that uses Sprintf("%d") is still
-		// model unknown, by the fixed sprintfOther: the gap of issue #674.
-		{mod, []string{"P(3)", `F("x")`, "P(5)", `R("a")`, `R("c")`, "B(5)"}},
-		// The root of this repository (run-diff of an example: -lean .),
-		// which requires the library at lean/.
-		{filepath.Join("..", ".."), []string{"P(3)", `F("x")`, "P(5)", `R("a")`, `R("c")`, "B(5)"}},
-	} {
+	// Test the library directory, a downstream module and the repository
+	// root. Only U(1) reaches a formatting fallback and returns on both sides.
+	for _, leanDir := range []string{lib, mod, filepath.Join("..", "..")} {
+		wantUnknown := []string{"P(3)", `F("x")`, "P(5)", `R("a")`, `R("c")`, "U(1)"}
 		r := &Report{}
-		r.compare(tc.leanDir, res, calls, goOut, leanOut, nil, phs, inputs)
+		r.compare(leanDir, res, calls, goOut, leanOut, nil, phs, inputs)
 		var differ, unknown []string
 		for _, m := range r.Mismatches {
 			differ = append(differ, m.Call)
@@ -135,12 +125,12 @@ func R(name string) int {
 		// that a static lookup excused it), but this call printed no input.
 		// U(0): same matches unknownText with "panic", but a panic is not a
 		// result.
-		wantDiffer := []string{"A(0)", "B(0)", "P(4)", `F("1")`, `E("HOME")`, `R("b")`, `R("e")`, "U(0)", `R("f")`}
+		wantDiffer := []string{"A(0)", "B(0)", "P(4)", `F("1")`, `E("HOME")`, `R("b")`, `R("e")`, "U(0)", "B(5)", `R("f")`}
 		if !slices.Equal(differ, wantDiffer) {
-			t.Errorf("%s: differences %v, want %v", tc.leanDir, differ, wantDiffer)
+			t.Errorf("%s: differences %v, want %v", leanDir, differ, wantDiffer)
 		}
-		if !slices.Equal(unknown, tc.unknown) {
-			t.Errorf("%s: model unknown %v, want %v", tc.leanDir, unknown, tc.unknown)
+		if !slices.Equal(unknown, wantUnknown) {
+			t.Errorf("%s: model unknown %v, want %v", leanDir, unknown, wantUnknown)
 		}
 	}
 }
@@ -150,12 +140,12 @@ func R(name string) int {
 // reached them. The others are known only from what a call printed.
 func TestFixedPlaceholders(t *testing.T) {
 	lib := computeLibOpaque(filepath.Join("..", "..", "lean"))
-	for _, p := range []string{"parseFloatError", "parseFloatValue", "sprintfOther", "envText", "nanBits64", "extremeDate", "errorfOther"} {
+	for _, p := range []string{"parseFloatError", "parseFloatValue", "envText", "nanBits64", "extremeDate"} {
 		if !lib.fixed[p] {
 			t.Errorf("%s is not fixed", p)
 		}
 	}
-	for _, p := range []string{"powValue", "hypotValue", "writerCount", "unstableOrder", "hashDigest", "readerAbort", "fileBytes"} {
+	for _, p := range []string{"sprintfOther", "sprintOther", "sprintlnOther", "errorfOther", "powValue", "hypotValue", "writerCount", "unstableOrder", "hashDigest", "readerAbort", "fileBytes"} {
 		if lib.fixed[p] {
 			t.Errorf("%s is fixed", p)
 		}
