@@ -657,6 +657,11 @@ func (f *funcCtx) stateCall(c *ast.CallExpr) (string, bool) {
 			last := args[len(args)-1]
 			return s + " (" + f.sysOutArgs(args[:len(args)-1]) + " ++ [fmtOpaque " + atom(f.value(last)) + "])", true
 		}
+		if op.method == "Fprint" && len(args) == 1 {
+			if text, ok := t.constantWriterText(args[0]); ok {
+				return s + " [fmtArg \"string\" " + atom(stringLit(text)) + "]", true
+			}
+		}
 		return s + " " + f.sysOutArgs(args), true
 	}
 	sig, _ := t.info.Types[c.Fun].Type.(*types.Signature)
