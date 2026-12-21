@@ -34,10 +34,10 @@ open Std.WP
 
 namespace Go2Lean
 
-/-- An error type of a package: a struct type with an `Error() string`
-method (value receiver). Its fields are integers, booleans, strings and
-`error` values. It can have an `Unwrap() error` method. The translator makes
-the instance. `ofFields_fields` is what
+/-- An error type of a package has an `Error() string` method. Its payload
+is a named string or a struct with integer, boolean, string and `error`
+fields. It can have an `Unwrap() error` method. The translator supplies the
+dictionary for the Go type. `ofFields_fields` is what
 `errors.As` needs: the fields give back the value.
 
 `error` is the text of the `Error()` method, and `unwrap` the result of the

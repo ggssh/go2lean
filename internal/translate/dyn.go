@@ -20,10 +20,17 @@ import (
 // A type assertion, and each case of a type switch, is a probe: an Option
 // that has the value if the dynamic type is the type of the case.
 
-// isAny tells if a type is the empty interface (`any` or `interface{}`).
+// isAny tells if a type uses GoAny. driver.Value is a defined empty
+// interface, with the same assignments and dynamic values as any.
 func isAny(ty types.Type) bool {
-	it, ok := types.Unalias(ty).(*types.Interface)
-	return ok && it.Empty()
+	switch ty := types.Unalias(ty).(type) {
+	case *types.Interface:
+		return ty.Empty()
+	case *types.Named:
+		path, name, _ := sysNamed(ty)
+		return path == "database/sql/driver" && name == "Value"
+	}
+	return false
 }
 
 // anyBasic gives the case of GoAny of a basic type.
@@ -113,6 +120,7 @@ func (t *translator) anyDecl(structs []*types.TypeName, named []*types.TypeName)
 // toAny translates a value that is converted to any.
 func (f *funcCtx) toAny(e ast.Expr) string {
 	t := f.t
+	t.usesAny = true
 	tv := t.info.Types[e]
 	from := tv.Type
 	switch {
@@ -153,11 +161,17 @@ func (f *funcCtx) probeOf(at ast.Node, x string, subject, target types.Type) pro
 	target = types.Unalias(target)
 	switch {
 	case isAny(subject):
+		if isAny(target) {
+			return probe{s: fmt.Sprintf("(match %s with | .nil => none | v => some v)", x), ok: true}
+		}
 		if isError(target) {
 			return probe{s: "(GoAny.toError " + x + ")", wrap: true, ok: true}
 		}
 		if ref, ok := t.errRefOf(target); ok && ref.tn != nil {
-			return probe{s: fmt.Sprintf("(match %s with | .err e => Err.asType %s %v e | _ => none)", x, ref.lean, ref.ptr),
+			if !t.checkErrType(ref.tn, at) {
+				return probe{}
+			}
+			return probe{s: fmt.Sprintf("(match %s with | .err e => %s %v e | _ => none)", x, ref.typedCall("Err.asType"), ref.ptr),
 				wrap: ref.ptr, ok: true}
 		}
 		if c, ok := t.anyCtor(target); ok {
@@ -168,8 +182,15 @@ func (f *funcCtx) probeOf(at ast.Node, x string, subject, target types.Type) pro
 		}
 		t.unsupported(at, "an assertion or a case of type "+types.TypeString(target, t.qualifier)+" on an any (go2lean has basic types, errors, structs of the package, named types of the package that are not functions and have no Error method, and interfaces)")
 	case isError(subject):
+		if isAny(target) {
+			t.usesAny = true
+			return probe{s: fmt.Sprintf("(Option.map GoAny.err %s)", x), ok: true}
+		}
 		if ref, ok := t.errRefOf(target); ok && ref.tn != nil {
-			return probe{s: fmt.Sprintf("(match %s with | some e => Err.asType %s %v e | none => none)", x, ref.lean, ref.ptr),
+			if !t.checkErrType(ref.tn, at) {
+				return probe{}
+			}
+			return probe{s: fmt.Sprintf("(match %s with | some e => %s %v e | none => none)", x, ref.typedCall("Err.asType"), ref.ptr),
 				wrap: ref.ptr, ok: true}
 		}
 		t.unsupported(at, "an assertion or a case of type "+types.TypeString(target, t.qualifier)+" on an error (go2lean has the error types of the package, and pointers to them)")

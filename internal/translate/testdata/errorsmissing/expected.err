@@ -1,6 +1,6 @@
 input.go:25:56: unsupported: a target of errors.Is that is not nil or a package-level variable with an errors.New value (each errors.New makes a new error, which the model cannot compare)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40
-input.go:29:24: unsupported: errors.As with a target of type error (only struct types of the package with an Error() string method, and pointers to them, and *strconv.NumError)
+input.go:29:24: unsupported: errors.As with a target of type error (only local structs and named strings with an Error() string method, pointers to those structs, and *strconv.NumError)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40
 input.go:34:14: unsupported: errors.As other than as the condition of an if, the value of an assignment, a statement, or a returned value
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40

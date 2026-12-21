@@ -166,6 +166,16 @@ theorem UUID.String.correct : UUID.String.spec := by
   go_verify [UUID.String]
 go_spec UUID.String.correct
 
+theorem UUID.Value.correct : UUID.Value.spec := by
+  intro uuid
+  go_verify [UUID.Value]
+go_spec UUID.Value.correct
+
+theorem NullUUID.Value.correct : NullUUID.Value.spec := by
+  intro nu
+  go_verify [NullUUID.Value]
+go_spec NullUUID.Value.correct
+
 /-! ## Round trip through the canonical UUID spelling -/
 
 def hexHi (b : UInt8) := Hex.digit (b >>> 4)
@@ -218,6 +228,11 @@ theorem string_canonical (u : Slice UInt8) (h : u.data.size = 16) :
       let some (_, _, rhs) := (← goal.getType).eq? | failure
       goal.assign (← Lean.Meta.mkEqRefl rhs)
   · simp at h
+
+/-- The SQL driver value is the canonical UUID string and the error is nil. -/
+theorem value_canonical (u : UUID) (h : u.data.size = 16) :
+    UUID.Value u = .ok (.string (canonical u), none) := by
+  simp [UUID.Value, string_canonical u h] <;> rfl
 
 private abbrev ParseState := Option (UUID × Option Err) × UUID × Int64
 /-- After i iterations there has been no early return, the first i bytes

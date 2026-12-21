@@ -20,12 +20,10 @@ import (
 // only nil and sentinels as the target of errors.Is and as an operand of ==:
 // then the model is exact.
 //
-// An error type of the package is a struct type with an Error() string
-// method. errors.As finds a value of such a type in the chain, or a pointer
-// to one (*T, the usual form). A pointer is a value with one owner in the
-// model, so the translator permits a *T as an error only as &T{…}, and a
-// target *T of errors.As only if no code writes through it. The translator
-// makes an ErrType instance for the type.
+// An error type of the package is a struct or a named string with an Error()
+// string method. A pointer error must be a fresh &T{…} of a struct, and a
+// *T target of errors.As must not be written through. The translator supplies
+// an ErrType dictionary for the Go type.
 
 // stdSentinels are the sentinels of the standard library that the model
 // has, with their Lean names.
@@ -203,7 +201,7 @@ func (f *funcCtx) hoistAs(e ast.Expr, ind int) {
 	if ref.ptr {
 		fn = "Std.errorsAsPtr"
 	}
-	f.line(ind, fmt.Sprintf("let %s ← %s %s %s %s", r, fn, ref.lean,
+	f.line(ind, fmt.Sprintf("let %s ← %s %s %s", r, ref.typedCall(fn),
 		atom(f.valueAs(c.Args[0], errT)), atom(f.value(target))))
 	f.assign(target, r+".2", ind)
 	f.hoisted[c] = r + ".1"
@@ -230,7 +228,7 @@ func (f *funcCtx) asTarget(c *ast.CallExpr) (*ast.Ident, bool) {
 	ref, ok := t.errRefOf(ty)
 	if !ok {
 		t.unsupportedIn(c.Args[1], "errors.As with a target of type "+types.TypeString(ty, t.qualifier)+
-			" (only struct types of the package with an Error() string method, and pointers to them, and *strconv.NumError)", issueErrors)
+			" (only local structs and named strings with an Error() string method, pointers to those structs, and *strconv.NumError)", issueErrors)
 		return nil, false
 	}
 	if ref.tn != nil && !t.checkErrType(ref.tn, c.Args[1]) {
@@ -366,22 +364,39 @@ func (f *funcCtx) checkTargetUses(id *ast.Ident) bool {
 }
 
 // errRef is an error type that errors.As and a conversion to error can
-// use: a struct type of the package or a type of stdErrTypes, or a
-// pointer to one.
+// use: a local struct or named string, or a supported pointer.
 type errRef struct {
 	tn   *types.TypeName // the type of the package, or nil
 	lean string          // its Lean name
 	ptr  bool            // a pointer to it
+	dict string          // explicit ErrType dictionary, or empty to infer it
+}
+
+// typedCall gives a function expecting an explicit error type argument.
+func (r errRef) typedCall(fn string) string {
+	if r.dict != "" {
+		return "@" + fn + " " + r.lean + " " + r.dict
+	}
+	return fn + " " + r.lean
+}
+
+// conversion gives the function that boxes a value or a fresh pointer.
+func (r errRef) conversion(fn string) string {
+	if r.dict != "" {
+		return r.typedCall(fn)
+	}
+	return fn
 }
 
 // errRefOf gives the error type that ty is, as a value or as a pointer:
 // the method set of ty must have Error() string (a type with a pointer
 // receiver is an error only as a pointer).
 func (t *translator) errRefOf(ty types.Type) (errRef, bool) {
+	ty = types.Unalias(ty)
 	ptr := false
 	if p, ok := ty.(*types.Pointer); ok {
 		ptr = true
-		ty = p.Elem()
+		ty = types.Unalias(p.Elem())
 	}
 	named, ok := ty.(*types.Named)
 	if !ok || named.Obj().Pkg() == nil {
@@ -396,7 +411,7 @@ func (t *translator) errRefOf(ty types.Type) (errRef, bool) {
 	if named.TypeParams().Len() > 0 {
 		return errRef{}, false
 	}
-	if _, ok := named.Underlying().(*types.Struct); !ok {
+	if _, ok := named.Underlying().(*types.Struct); !ok && (ptr || !isString(named)) {
 		return errRef{}, false
 	}
 	var recv types.Type = named
@@ -406,48 +421,75 @@ func (t *translator) errRefOf(ty types.Type) (errRef, bool) {
 	if !types.Implements(recv, types.Universe.Lookup("error").Type().Underlying().(*types.Interface)) {
 		return errRef{}, false
 	}
-	return errRef{tn: named.Obj(), lean: leanName(named.Obj().Name()), ptr: ptr}, true
+	ref := errRef{tn: named.Obj(), lean: leanName(named.Obj().Name()), ptr: ptr}
+	if isString(named) {
+		// A named string and GoString are definitionally equal in Lean.
+		ref.lean = t.typeRef(named.Obj().Name())
+		ref.dict = ref.lean + ".errType"
+	} else if ptr && errSplitUnwrap(named.Obj()) {
+		ref.lean = t.typeRef(named.Obj().Name())
+		ref.dict = ref.lean + ".errTypePtr.dictionary"
+	}
+	return ref, true
 }
 
 // errTypeOf gives the error type of the package that ty is, or that ty is
-// a pointer to: a struct type of the package, not generic, with an
-// Error() string method on the type or on a pointer to it. Else nil.
+// a pointer to: a non-generic struct or a named string with an Error()
+// string method. Only struct errors support a pointer receiver.
 func (t *translator) errTypeOf(ty types.Type) *types.TypeName {
-	if p, ok := ty.(*types.Pointer); ok {
-		ty = p.Elem()
+	ty = types.Unalias(ty)
+	p, ptr := ty.(*types.Pointer)
+	if ptr {
+		ty = types.Unalias(p.Elem())
 	}
 	named, ok := ty.(*types.Named)
 	if !ok || named.Obj().Pkg() != t.pkg || named.TypeParams().Len() > 0 {
 		return nil
 	}
-	if _, ok := named.Underlying().(*types.Struct); !ok {
-		return nil
-	}
 	errI := types.Universe.Lookup("error").Type().Underlying().(*types.Interface)
-	if !types.Implements(named, errI) && !types.Implements(types.NewPointer(named), errI) {
-		return nil
+	switch named.Underlying().(type) {
+	case *types.Struct:
+		if types.Implements(types.NewPointer(named), errI) {
+			return named.Obj()
+		}
+	case *types.Basic:
+		if !ptr && isString(named) && types.Implements(named, errI) {
+			return named.Obj()
+		}
 	}
-	return named.Obj()
+	return nil
 }
 
 // errMethod gives the method name of the type tn, or nil.
 func errMethod(tn *types.TypeName, name string) *types.Func {
-	obj, _, _ := types.LookupFieldOrMethod(tn.Type(), true, tn.Pkg(), name)
+	// A named string is boxed as a value, whose method set excludes
+	// methods with pointer receivers.
+	obj, _, _ := types.LookupFieldOrMethod(tn.Type(), !isString(tn.Type()), tn.Pkg(), name)
 	fn, _ := obj.(*types.Func)
 	return fn
+}
+
+// errSplitUnwrap tells if both T and *T implement error, and only *T
+// implements Unwrap. Boxed T must not unwrap (issue #686).
+func errSplitUnwrap(tn *types.TypeName) bool {
+	if !types.Implements(tn.Type(), errorIface()) || errMethod(tn, "Unwrap") == nil {
+		return false
+	}
+	return types.NewMethodSet(tn.Type()).Lookup(tn.Pkg(), "Unwrap") == nil
 }
 
 // errTypeProblem tells what the model does not support in an error type,
 // or "".
 func (t *translator) errTypeProblem(tn *types.TypeName) string {
-	st := tn.Type().Underlying().(*types.Struct)
-	for i := 0; i < st.NumFields(); i++ {
-		fl := st.Field(i)
-		if isError(fl.Type()) {
-			continue
-		}
-		if _, ok := errFieldCtor(fl.Type()); !ok {
-			return "an error type with a field of type " + types.TypeString(fl.Type(), t.qualifier) + " (only integers, bool, string and error)"
+	if st, ok := tn.Type().Underlying().(*types.Struct); ok {
+		for i := 0; i < st.NumFields(); i++ {
+			fl := st.Field(i)
+			if isError(fl.Type()) {
+				continue
+			}
+			if _, ok := errFieldCtor(fl.Type()); !ok {
+				return "an error type with a field of type " + types.TypeString(fl.Type(), t.qualifier) + " (only integers, bool, string and error)"
+			}
 		}
 	}
 	for _, m := range []string{"Is", "As"} {
@@ -607,7 +649,7 @@ func (t *translator) errMethods() map[*types.TypeName][]*types.Func {
 	scope := t.pkg.Scope()
 	for _, n := range scope.Names() {
 		tn, ok := scope.Lookup(n).(*types.TypeName)
-		if !ok || t.errTypeOf(tn.Type()) == nil || t.errTypeProblem(tn) != "" {
+		if !ok || t.errTypeOf(tn.Type()) != tn || t.errTypeProblem(tn) != "" {
 			continue
 		}
 		for _, m := range []string{"Error", "Unwrap"} {
@@ -621,10 +663,10 @@ func (t *translator) errMethods() map[*types.TypeName][]*types.Func {
 
 // errTypeInstance makes the ErrType instance of an error type.
 func (t *translator) errTypeInstance(tn *types.TypeName) string {
-	st := tn.Type().Underlying().(*types.Struct)
 	name := leanName(tn.Name())
 	var fields, errs, fpats, epats, inits []string
-	for i := 0; i < st.NumFields(); i++ {
+	st, isStruct := tn.Type().Underlying().(*types.Struct)
+	for i := 0; isStruct && i < st.NumFields(); i++ {
 		fl := st.Field(i)
 		fn := leanField(fl.Name())
 		if isError(fl.Type()) {
@@ -642,26 +684,57 @@ func (t *translator) errTypeInstance(tn *types.TypeName) string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "\n/-- `%s` is an error type: a value of it can be an `error`, and `errors.As` can find it. -/\n", tn.Name())
-	fmt.Fprintf(&b, "instance : ErrType %s where\n", name)
+	value := "{ " + strings.Join(inits, ", ") + " }"
+	if isStruct {
+		fmt.Fprintf(&b, "instance : ErrType %s where\n", name)
+	} else {
+		fmt.Fprintf(&b, "def %s.errType : ErrType %s where\n", name, name)
+		fields = []string{".str x"}
+		fpats = []string{".str x"}
+		value = "x"
+	}
 	fmt.Fprintf(&b, "  name := %q\n", t.sentinelID(tn))
 	fmt.Fprintf(&b, "  fields x := [%s]\n", strings.Join(fields, ", "))
 	fmt.Fprintf(&b, "  errs x := [%s]\n", strings.Join(errs, ", "))
 	fmt.Fprintf(&b, "  ofFields fs es := match fs, es with\n")
-	fmt.Fprintf(&b, "    | [%s], [%s] => some { %s }\n", strings.Join(fpats, ", "), strings.Join(epats, ", "), strings.Join(inits, ", "))
+	fmt.Fprintf(&b, "    | [%s], [%s] => some %s\n", strings.Join(fpats, ", "), strings.Join(epats, ", "), value)
 	b.WriteString("    | _, _ => none\n")
 	b.WriteString("  ofFields_fields _ := rfl\n")
-	errCall := "(" + name + ".Error " + t.recvArg(tn, "Error") + ").valueD default"
+	errCall := "(" + name + "." + t.methodName(tn.Type().(*types.Named), "Error") + " " + t.recvArg(tn, "Error") + ").valueD default"
 	fmt.Fprintf(&b, "  error x := %s\n", errCall)
 	unwrap := "none"
-	if errMethod(tn, "Unwrap") != nil {
-		unwrap = "(" + name + ".Unwrap " + t.recvArg(tn, "Unwrap") + ").valueD none"
+	unwrapCall := "none"
+	if fn := errMethod(tn, "Unwrap"); fn != nil {
+		unwrapCall = "(" + name + "." + t.methodName(tn.Type().(*types.Named), "Unwrap") + " " + t.recvArg(tn, "Unwrap") + ").valueD none"
+	}
+	splitUnwrap := isStruct && errSplitUnwrap(tn)
+	if !splitUnwrap {
+		unwrap = unwrapCall
 	}
 	fmt.Fprintf(&b, "  unwrap x := %s\n", unwrap)
+	if splitUnwrap {
+		fmt.Fprintf(&b, "\n/-- The pointer method set includes `Unwrap`. -/\ndef %s.errTypePtr.dictionary : ErrType %s :=\n", name, name)
+		fmt.Fprintf(&b, "  { (inferInstance : ErrType %s) with unwrap := fun x => %s }\n", name, unwrapCall)
+		ptrRef := errRef{lean: name, dict: name + ".errTypePtr.dictionary"}
+		writeErrTypeLemmas(&b, name+".errTypePtr.model", ptrRef, t.sentinelID(tn), errCall, unwrapCall)
+	}
 	// The proofs read the name, the text and the wrapped error.
-	fmt.Fprintf(&b, "\n@[simp, go_simp] theorem %s.errType_name : ErrType.name %s = %q := rfl\n", name, name, t.sentinelID(tn))
-	fmt.Fprintf(&b, "\n@[simp, go_simp] theorem %s.errType_error (x : %s) :\n    ErrType.error x = %s := rfl\n", name, name, errCall)
-	fmt.Fprintf(&b, "\n@[simp, go_simp] theorem %s.errType_unwrap (x : %s) :\n    ErrType.unwrap x = %s := rfl\n", name, name, unwrap)
+	ref := errRef{tn: tn, lean: name}
+	if !isStruct {
+		ref.dict = name + ".errType"
+	}
+	writeErrTypeLemmas(&b, name+".errType", ref, t.sentinelID(tn), errCall, unwrap)
 	return b.String()
+}
+
+func writeErrTypeLemmas(b *strings.Builder, prefix string, ref errRef, id, errCall, unwrap string) {
+	fmt.Fprintf(b, "\n@[simp, go_simp] theorem %s_name : %s = %q := rfl\n", prefix, ref.typedCall("ErrType.name"), id)
+	errorFn, unwrapFn := "ErrType.error", "ErrType.unwrap"
+	if ref.dict != "" {
+		errorFn, unwrapFn = ref.typedCall(errorFn), ref.typedCall(unwrapFn)
+	}
+	fmt.Fprintf(b, "\n@[simp, go_simp] theorem %s_error (x : %s) :\n    %s x = %s := rfl\n", prefix, ref.lean, errorFn, errCall)
+	fmt.Fprintf(b, "\n@[simp, go_simp] theorem %s_unwrap (x : %s) :\n    %s x = %s := rfl\n", prefix, ref.lean, unwrapFn, unwrap)
 }
 
 // recvArg gives the receiver argument of the method m of tn for the value x:
@@ -684,7 +757,7 @@ func (f *funcCtx) toError(e ast.Expr, from types.Type) string {
 	ref, ok := t.errRefOf(from)
 	if !ok || ref.tn == nil {
 		return t.unsupportedIn(e, "a value of type "+types.TypeString(from, t.qualifier)+
-			" as an error (only struct types of the package with an Error() string method, and &T{…} for them)", issueErrors)
+			" as an error (only struct and named string types of the package with an Error() string method, and &T{…} for structs)", issueErrors)
 	}
 	if !t.checkErrType(ref.tn, e) {
 		return "sorry"
@@ -693,13 +766,13 @@ func (f *funcCtx) toError(e ast.Expr, from types.Type) string {
 		u, isU := ast.Unparen(e).(*ast.UnaryExpr)
 		if isU && u.Op == token.AND {
 			if lit, isLit := ast.Unparen(u.X).(*ast.CompositeLit); isLit {
-				return "(toErrPtr " + atom(f.compositeLit(lit)) + ")"
+				return "(" + ref.conversion("toErrPtr") + " " + atom(f.compositeLit(lit)) + ")"
 			}
 		}
 		return t.unsupportedIn(e, "a pointer as an error that is not &T{…} (a variable is a second name for the value; "+
 			"a nil pointer in an error is not a nil error)", issueErrors)
 	}
-	return "(toErr " + atom(f.value(e)) + ")"
+	return "(" + ref.conversion("toErr") + " " + atom(f.value(e)) + ")"
 }
 
 // containsError tells if a type contains an error value.

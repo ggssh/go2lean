@@ -33,14 +33,13 @@ from [url.go](https://github.com/golang/go/blob/go1.27.4/src/net/url/url.go).
 Run `go run ./cmd/go2lean needs -all <module-directory>` from this repository.
 
 - For escaping, include lines 56, 78–82 and 184–249. The translator rejects
-  `t = buf[:required]` in a function writing a slice and the string-to-slice
-  copy `copy(t, s)`. The copy in this repository omits both optimizations.
+  `t = buf[:required]` in a function writing a slice. The copy in this
+  repository builds the result by concatenating the escaped bytes.
 - For unescaping, import `strconv` and `strings` and include lines 56–183.
-  The two loops need termination measures. All four error returns use
-  `EscapeError` or `InvalidHostError`, named string types. The translator
-  accepts local struct errors here, so these returns need support for
-  named string errors (#40). The proof will also need to carry the first
-  pass's validation of percent triplets into the second pass.
+  The two loops need termination measures. The error returns use
+  `EscapeError` and `InvalidHostError`, which translate as local named
+  string errors. The proof needs to carry the first pass's validation
+  of percent triplets into the second pass.
 - For parsing, `parseHost` calls `netip.ParseAddr` at line 599 and consults
   the `internal/godebug` setting `urlstrictcolons` at line 621. A module
   outside the Go tree cannot import that internal package. A source copy

@@ -866,8 +866,16 @@ func bytesValue(t types.Type, s string) value {
 }
 
 func isAny(t types.Type) bool {
-	it, ok := types.Unalias(t).(*types.Interface)
-	return ok && it.Empty()
+	// A type parameter constrained by any also has an empty underlying
+	// interface. It still needs instantiation before run-diff can call it.
+	switch t := types.Unalias(t).(type) {
+	case *types.Interface:
+		return t.Empty()
+	case *types.Named:
+		obj := t.Obj()
+		return obj.Pkg() != nil && obj.Pkg().Path() == "database/sql/driver" && obj.Name() == "Value"
+	}
+	return false
 }
 
 func isError(t types.Type) bool {
@@ -922,6 +930,9 @@ func leanType(t types.Type) string {
 	}
 	if isError(t) {
 		return "(Option Go2Lean.Err)"
+	}
+	if isAny(t) {
+		return "GoAny"
 	}
 	return leanTypeName(t)
 }

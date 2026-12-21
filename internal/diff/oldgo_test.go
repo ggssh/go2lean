@@ -15,7 +15,10 @@ var oldGoFiles = map[string]string{
 	"go.mod": "module oldgo\n",
 	"p/p.go": `package p
 
-import "fmt"
+import (
+	"database/sql/driver"
+	"fmt"
+)
 
 type ID [4]byte
 
@@ -30,6 +33,26 @@ func Make(b byte) ID { return ID{b, b + 1, 2, 3} }
 func MakeIDs(b byte) IDs { return IDs{b, 7} }
 
 func IsNil(x interface{}) bool { return x == nil }
+
+func SQLValue(b byte) (driver.Value, error) {
+	if b == 0 { return nil, nil }
+	return fmt.Sprintf("id-%d", b), nil
+}
+
+func SQLValueString(v driver.Value) bool {
+	s, ok := v.(string)
+	return ok && s != ""
+}
+
+func SQLValueFromAny(x interface{}) bool {
+	v, ok := x.(driver.Value)
+	return ok && v != nil
+}
+
+func SQLValueFromError(x error) bool {
+	v, ok := x.(driver.Value)
+	return ok && v != nil
+}
 `,
 }
 
@@ -50,7 +73,9 @@ func TestOldGoAndNamedArrays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, fn := range []string{"Make", "MakeIDs", "IsNil"} {
+	for _, fn := range []string{
+		"Make", "MakeIDs", "IsNil", "SQLValue", "SQLValueString", "SQLValueFromAny", "SQLValueFromError",
+	} {
 		if slices.Contains(rep.Skipped, fn) {
 			t.Errorf("%s is skipped", fn)
 		}

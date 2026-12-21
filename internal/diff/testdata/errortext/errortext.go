@@ -2,6 +2,7 @@
 package errortext
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -42,4 +43,51 @@ func BadBytes() string {
 //lean:ensures true
 func Prefix(b []byte) string {
 	return fmt.Errorf("invalid urn prefix: %q", b).Error()
+}
+
+type EscapeError string
+
+func (e EscapeError) Error() string { return "invalid URL escape " + strconv.Quote(string(e)) }
+
+type InvalidHostError string
+
+func (e InvalidHostError) Error() string {
+	return "invalid character " + strconv.Quote(string(e)) + " in host name"
+}
+
+//lean:ensures true
+func NamedText(s string, host bool) string {
+	var err error
+	if host {
+		err = InvalidHostError(s)
+	} else {
+		err = EscapeError(s)
+	}
+	return err.Error()
+}
+
+//lean:ensures true
+func NamedAs(s string, host bool) (string, bool) {
+	var err error = EscapeError(s)
+	if host {
+		err = InvalidHostError(s)
+	}
+	wrapped := errors.Join(err)
+	var out EscapeError
+	ok := errors.As(wrapped, &out)
+	return string(out), ok
+}
+
+//lean:ensures true
+func NamedAssertion(s string, host bool) (string, bool) {
+	var value any = EscapeError(s)
+	if host {
+		value = InvalidHostError(s)
+	}
+	err, ok := value.(error)
+	if !ok {
+		return "", false
+	}
+	out, ok := err.(EscapeError)
+	return string(out), ok
 }

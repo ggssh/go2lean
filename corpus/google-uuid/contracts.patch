@@ -33,10 +33,17 @@ index 14bd340..b54ec8d 100644
  	id, err := ParseBytes(data)
  	if err != nil {
 diff --git a/null.go b/null.go
-index d7fcbf2..af1d8a6 100644
 --- a/null.go
 +++ b/null.go
-@@ -86,6 +86,8 @@ func (nu NullUUID) MarshalText() ([]byte, error) {
+@@ -51,2 +51,7 @@
+ // Value implements the driver Valuer interface.
++//
++//lean:requires len(nu.UUID) == 16
++//lean:ensures result1 == nil
++//lean:ensures nu.Valid ==> result0 != nil
++//lean:ensures !nu.Valid ==> result0 == nil
+ func (nu NullUUID) Value() (driver.Value, error) {
+@@ -86,6 +91,8 @@
  }
  
  // UnmarshalText implements encoding.TextUnmarshaler.
@@ -45,6 +52,18 @@ index d7fcbf2..af1d8a6 100644
  func (nu *NullUUID) UnmarshalText(data []byte) error {
  	id, err := ParseBytes(data)
  	if err != nil {
+diff --git a/sql.go b/sql.go
+--- a/sql.go
++++ b/sql.go
+@@ -54,4 +54,8 @@
+ // Value implements sql.Valuer so that UUIDs can be written to databases
+ // transparently. Currently, UUIDs map to strings. Please consult
+ // database-specific driver documentation for matching types.
++//
++//lean:requires len(uuid) == 16
++//lean:ensures result0 != nil
++//lean:ensures result1 == nil
+ func (uuid UUID) Value() (driver.Value, error) {
 diff --git a/time.go b/time.go
 index c351129..e688586 100644
 --- a/time.go
