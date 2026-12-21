@@ -380,6 +380,7 @@ spec-examples-stmt/representability
 spec-examples-stmt/string-concat
 strconv/sweep-s11-width
 strings/byte-slice-to-string-copy
+strings/defined-copy-invalid-utf8
 strings/defined-slice-string-conversion
 strings/literal-edge
 strings/nil-slice-string-conversion

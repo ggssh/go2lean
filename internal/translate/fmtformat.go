@@ -42,27 +42,46 @@ var fmtPrintFamily = map[string]bool{
 }
 
 // isFormatMethod tells if fn is Format(fmt.State, rune) with no results.
+// A type parameter in place of fmt.State or rune counts too: fn is then a
+// method of a generic type (its origin), and an instantiation of the type
+// can have the method of fmt (issue #659).
 func isFormatMethod(fn *types.Func) bool {
 	sig, ok := fn.Type().(*types.Signature)
 	if !ok || sig.Params().Len() != 2 || sig.Results().Len() != 0 || sig.Variadic() {
 		return false
 	}
-	st, ok := types.Unalias(sig.Params().At(0).Type()).(*types.Named)
-	if !ok || st.Obj().Pkg() == nil || st.Obj().Pkg().Path() != "fmt" || st.Obj().Name() != "State" {
-		return false
+	if !isTypeParam(sig.Params().At(0).Type()) {
+		st, ok := types.Unalias(sig.Params().At(0).Type()).(*types.Named)
+		if !ok || st.Obj().Pkg() == nil || st.Obj().Pkg().Path() != "fmt" || st.Obj().Name() != "State" {
+			return false
+		}
+	}
+	if isTypeParam(sig.Params().At(1).Type()) {
+		return true
 	}
 	r, ok := types.Unalias(sig.Params().At(1).Type()).(*types.Basic)
 	return ok && r.Kind() == types.Int32
 }
 
-// isGoStringMethod tells if fn is GoString() string.
+// isGoStringMethod tells if fn is GoString() string (or String() string,
+// Error() string). A type parameter in place of string counts too, as in
+// isFormatMethod.
 func isGoStringMethod(fn *types.Func) bool {
 	sig, ok := fn.Type().(*types.Signature)
 	if !ok || sig.Params().Len() != 0 || sig.Results().Len() != 1 || sig.Variadic() {
 		return false
 	}
+	if isTypeParam(sig.Results().At(0).Type()) {
+		return true
+	}
 	r, ok := types.Unalias(sig.Results().At(0).Type()).(*types.Basic)
 	return ok && r.Kind() == types.String
+}
+
+// isTypeParam tells if ty is a type parameter.
+func isTypeParam(ty types.Type) bool {
+	_, ok := types.Unalias(ty).(*types.TypeParam)
+	return ok
 }
 
 // fmtHook gives the name of the method that fmt calls on a value of type ty
@@ -191,13 +210,17 @@ func (t *translator) fmtHookOf(ty types.Type, seen map[types.Type]bool) (hook st
 // fmtHookOfInterface follows an interface: any type of the program that
 // implements it, as a value or through a pointer. An empty interface is any
 // type, so it also covers a type that has no name (a struct that embeds one).
+// A type parameter is the interface of its constraint. A generic type is
+// followed by its origin (issue #659): any instantiation of it can reach
+// the interface, through a type parameter, and the methods of the origin are
+// those of each instantiation.
 func (t *translator) fmtHookOfInterface(ty types.Type, u *types.Interface, seen map[types.Type]bool) (string, types.Type) {
 	for _, n := range t.userNamedTypes() {
-		if _, isIface := n.Underlying().(*types.Interface); isIface || n.TypeParams().Len() > 0 {
+		if _, isIface := n.Underlying().(*types.Interface); isIface {
 			continue
 		}
 		for _, c := range []types.Type{n, types.NewPointer(n)} {
-			if u.NumMethods() == 0 || types.Implements(c, u) {
+			if u.NumMethods() == 0 || mayImplement(c, n, u) {
 				if h, hv := t.fmtHookOf(c, seen); h != "" {
 					return h, hv
 				}
@@ -205,6 +228,23 @@ func (t *translator) fmtHookOfInterface(ty types.Type, u *types.Interface, seen 
 		}
 	}
 	return "", nil
+}
+
+// mayImplement tells if c (n or a pointer to n) implements u, or, if n is
+// generic, if an instantiation of it can: it has a method of each name of u
+// (the types of a method of the origin can be type parameters).
+func mayImplement(c types.Type, n *types.Named, u *types.Interface) bool {
+	if n.TypeParams().Len() == 0 {
+		return types.Implements(c, u)
+	}
+	for i := 0; i < u.NumMethods(); i++ {
+		m := u.Method(i)
+		obj, _, _ := types.LookupFieldOrMethod(c, false, m.Pkg(), m.Name())
+		if _, ok := obj.(*types.Func); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // userType tells if a named type is of the package or of a package that is

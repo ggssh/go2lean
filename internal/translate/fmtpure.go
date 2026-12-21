@@ -278,11 +278,13 @@ func (t *translator) localBuilder(e ast.Expr, isLocal func(types.Object) bool) b
 // method of each type of the program that implements it is pure.
 func (t *translator) interfaceImpurity(recv types.Type, iface *types.Interface, name string) string {
 	for _, n := range t.userNamedTypes() {
-		if _, isIface := n.Underlying().(*types.Interface); isIface || n.TypeParams().Len() > 0 {
+		if _, isIface := n.Underlying().(*types.Interface); isIface {
 			continue
 		}
+		// A generic type by its origin (issue #659): impurity is of the
+		// origin of a method.
 		for _, c := range []types.Type{n, types.NewPointer(n)} {
-			if !types.Implements(c, iface) {
+			if !mayImplement(c, n, iface) {
 				continue
 			}
 			obj, _, _ := types.LookupFieldOrMethod(c, true, n.Obj().Pkg(), name)
