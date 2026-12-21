@@ -12,10 +12,14 @@ import (
 //
 // A *big.Int is the pointer of the model of Ptr.lean, Option Go2Lean.BigInt,
 // with one owner: the checks of pointers reject a second name. The library
-// has the operations of go-humanize: big.NewInt, and the methods Set, Abs,
-// Mul, Div, DivMod, Sign, Cmp, IsInt64 and Int64. All others have no model.
+// has the operations of go-humanize: big.NewInt, and the methods Set,
+// SetInt64, Abs, Add, Sub, Mul, Div, DivMod, Sign, Cmp, IsInt64, Int64 and
+// String (issue #449). All others have no model. x.String() and fmt.Sprintf
+// with a %d of a *big.Int (bigFormatD) print a nil pointer as <nil>, as Go
+// does, and do not dereference it.
 //
-// A method that writes its receiver (Set, Abs, Mul, Div, DivMod) is an in-out
+// A method that writes its receiver (Set, SetInt64, Abs, Add, Sub, Mul, Div,
+// DivMod) is an in-out
 // call of the receiver, as a write to a slice parameter is (inoutArgs): the
 // model takes snapshots of the arguments before it writes, so z.Mul(z, y) and
 // z.Mul(x, x) are the same as in Go, and the result of the model is the new
@@ -41,12 +45,13 @@ import (
 // bigMutators are the methods that write the receiver, with the number of
 // arguments of the call and of the results.
 var bigMutators = map[string]struct{ args, results int }{
-	"Set": {1, 1}, "Abs": {1, 1}, "Mul": {2, 1}, "Div": {2, 1}, "DivMod": {3, 2},
+	"Set": {1, 1}, "SetInt64": {1, 1}, "Abs": {1, 1}, "Add": {2, 1}, "Sub": {2, 1},
+	"Mul": {2, 1}, "Div": {2, 1}, "DivMod": {3, 2},
 }
 
 // bigReaders are the methods that read the receiver, with the number of
 // arguments.
-var bigReaders = map[string]int{"Sign": 0, "IsInt64": 0, "Int64": 0, "Cmp": 1}
+var bigReaders = map[string]int{"Sign": 0, "IsInt64": 0, "Int64": 0, "Cmp": 1, "String": 0}
 
 // isBigInt tells if ty is big.Int or *big.Int.
 func isBigInt(ty types.Type) bool {
@@ -234,6 +239,10 @@ func (f *funcCtx) bigCall(c *ast.CallExpr) (string, bool) {
 	}
 	args := []string{"_a0", "_a1", "_a2"}
 	for i, a := range c.Args {
+		if name == "SetInt64" {
+			fmt.Fprintf(&b, "let %s : Int64 := %s; ", args[i], f.valueAs(a, types.Typ[types.Int64]))
+			continue
+		}
 		let(args[i], a)
 	}
 	if !mut {
@@ -244,6 +253,9 @@ func (f *funcCtx) bigCall(c *ast.CallExpr) (string, bool) {
 			get("_z")
 			get("_a0")
 			b.WriteString("Std.bigIntCmp _zv _a0v)")
+		case "String":
+			// Text accepts a nil pointer: "<nil>".
+			b.WriteString("Std.bigIntString _z)")
 		default:
 			get("_z")
 			b.WriteString("Std.bigInt" + name + " _zv)")
@@ -258,7 +270,9 @@ func (f *funcCtx) bigCall(c *ast.CallExpr) (string, bool) {
 		get("_z")
 	}
 	for i := range c.Args {
-		get(args[i])
+		if name != "SetInt64" {
+			get(args[i])
+		}
 	}
 	var res, out []string
 	switch name {
@@ -270,7 +284,8 @@ func (f *funcCtx) bigCall(c *ast.CallExpr) (string, bool) {
 		}
 		out = append(out, "some _r")
 	default:
-		model := map[string]string{"Set": "Set _a0v", "Abs": "Abs _a0v", "Mul": "Mul _a0v _a1v", "Div": "Div _a0v _a1v"}[name]
+		model := map[string]string{"Set": "Set _a0v", "SetInt64": "SetInt64 _a0", "Abs": "Abs _a0v",
+			"Add": "Add _a0v _a1v", "Sub": "Sub _a0v _a1v", "Mul": "Mul _a0v _a1v", "Div": "Div _a0v _a1v"}[name]
 		b.WriteString("let _v ← Std.bigInt" + model + "; ")
 		res = []string{"some _v"}
 		if !fresh {

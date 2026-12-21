@@ -30,7 +30,7 @@ type KeyError struct {
 
 // Error gives the text of the error.
 //
-//lean:weak a contract cannot give the text of fmt.Sprintf("key %q: %v"): the example is a test of the models of errors with run-diff, which compares the text with Go
+//lean:weak the quoted format uses the opaque model in Error methods, which need a total result for every receiver
 func (e KeyError) Error() string {
 	return fmt.Sprintf("key %q: %v", e.Key, e.Err)
 }
@@ -231,7 +231,7 @@ func Text(err error) string {
 
 // KeyText gives the text of a KeyError.
 //
-//lean:weak a contract cannot give the text of fmt.Sprintf("key %q: %v"): the example is a test of the models of errors with run-diff, which compares the text with Go
+//lean:weak the quoted format in KeyError.Error uses the opaque model so its proof can cover every receiver
 func KeyText(key string, code int) string {
 	return Text(KeyError{Key: key, Code: code, Err: ErrEmpty})
 }
@@ -433,7 +433,7 @@ func PtrText(msg string) string {
 
 // PtrErrorf prints a *PtrError with %v: its text.
 //
-//lean:weak the model of fmt.Sprintf gives no text for a *PtrError that the contract can use: the example is a test of the models of errors with run-diff, which compares the text with Go
+//lean:ensures result == msg
 func PtrErrorf(msg string) string {
 	return fmt.Sprintf("%v", &PtrError{Msg: msg})
 }

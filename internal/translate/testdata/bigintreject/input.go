@@ -1,6 +1,9 @@
 package bigintreject
 
-import "math/big"
+import (
+	"fmt"
+	"math/big"
+)
 
 func ResultCopy(a int64) int64 {
 	x := big.NewInt(a)
@@ -62,14 +65,41 @@ func Slice(a int64) int64 {
 	return xs[0].Int64()
 }
 
-func Add(a int64) int64 {
+func Neg(a int64) int64 {
 	x := big.NewInt(a)
-	x.Add(x, x)
+	x.Neg(x)
 	return x.Int64()
 }
 
-func Str(a int64) string {
-	return big.NewInt(a).String()
+func Text(a int64) string {
+	return big.NewInt(a).Text(10)
+}
+
+func AddResult(a int64) int64 {
+	x := big.NewInt(a)
+	y := x.Add(x, x)
+	return y.Int64()
+}
+
+func FormatV(a int64) string {
+	return fmt.Sprintf("%v", big.NewInt(a))
+}
+
+func FormatWidth(a int64) string {
+	return fmt.Sprintf("%5d", big.NewInt(a))
+}
+
+func FormatTwo(a int64) string {
+	return fmt.Sprintf("%d %d", big.NewInt(a), big.NewInt(a))
+}
+
+func FormatPct(a int64) string {
+	return fmt.Sprintf("%d%%", big.NewInt(a))
+}
+
+func FormatValue(a int64) string {
+	var x big.Int
+	return fmt.Sprintf("%d", x)
 }
 
 func Defer(a int64) int64 {
@@ -117,4 +147,24 @@ func CallRem2(a int64) int64 {
 	z := big.NewInt(a)
 	Rem2(z, z)
 	return z.Int64()
+}
+
+func AliasAdd(a int64) string {
+	x := big.NewInt(a)
+	y := x
+	y.Add(y, big.NewInt(1))
+	return x.String()
+}
+
+func AliasSetInt64(a int64) string {
+	x := big.NewInt(a)
+	y := x
+	y.SetInt64(7)
+	return x.String()
+}
+
+func SetInt64Result(a int64) int64 {
+	x := big.NewInt(a)
+	y := x.SetInt64(7)
+	return y.Int64()
 }

@@ -1,0 +1,4 @@
+input.go:13:27: unsupported: a pointer as an error that is not &T{…} (a variable is a second name for the value; a nil pointer in an error is not a nil error)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40
+input.go:19:40: unsupported: a pointer as an error that is not &T{…} (a variable is a second name for the value; a nil pointer in an error is not a nil error)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40

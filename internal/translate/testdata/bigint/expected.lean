@@ -7,7 +7,7 @@ set_option linter.unusedVariables false
 
 namespace bigint
 
-/-- `func lo(z *big.Int) int64` (input.go:6) -/
+/-- `func lo(z *big.Int) int64` (input.go:9) -/
 def lo (z : (Option Go2Lean.BigInt)) : GoM Int64 := do
   if (← (do let _z : Option Go2Lean.BigInt := z; let _zv ← Ptr.get _z; Std.bigIntIsInt64 _zv)) then
     return (← (do let _z : Option Go2Lean.BigInt := z; let _zv ← Ptr.get _z; Std.bigIntInt64 _zv))
@@ -18,7 +18,7 @@ abbrev lo.spec : Prop :=
   ∀ (z : (Option Go2Lean.BigInt)),
     ⦃ True ⦄ lo z ⦃ fun _ => True ⦄
 
-/-- `func MulAlias(a int64, b int64) int64` (input.go:13) -/
+/-- `func MulAlias(a int64, b int64) int64` (input.go:16) -/
 def MulAlias (a : Int64) (b : Int64) : GoM Int64 := do
   let mut x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
   let y : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt b))
@@ -35,7 +35,7 @@ abbrev MulAlias.spec : Prop :=
   ∀ (a : Int64) (b : Int64),
     ⦃ True ⦄ MulAlias a b ⦃ fun _ => True ⦄
 
-/-- `func MulFresh(a int64, b int64) int64` (input.go:22) -/
+/-- `func MulFresh(a int64, b int64) int64` (input.go:25) -/
 def MulFresh (a : Int64) (b : Int64) : GoM Int64 := do
   let z : (Option Go2Lean.BigInt) := (← (do let _a0 : Option Go2Lean.BigInt := (← (some <$> Std.bigNewInt a)); let _a1 : Option Go2Lean.BigInt := (← (some <$> Std.bigNewInt b)); let _a0v ← Ptr.get _a0; let _a1v ← Ptr.get _a1; let _v ← Std.bigIntMul _a0v _a1v; pure (some _v)))
   let mut z2 : (Option Go2Lean.BigInt) := (← (do let _a0 : Option Go2Lean.BigInt := z; let _a0v ← Ptr.get _a0; let _v ← Std.bigIntSet _a0v; pure (some _v)))
@@ -48,7 +48,7 @@ abbrev MulFresh.spec : Prop :=
   ∀ (a : Int64) (b : Int64),
     ⦃ True ⦄ MulFresh a b ⦃ fun _ => True ⦄
 
-/-- `func DivEuclid(a int64, b int64) int64` (input.go:29) -/
+/-- `func DivEuclid(a int64, b int64) int64` (input.go:32) -/
 def DivEuclid (a : Int64) (b : Int64) : GoM Int64 := do
   let x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
   let y : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt b))
@@ -60,7 +60,7 @@ abbrev DivEuclid.spec : Prop :=
   ∀ (a : Int64) (b : Int64),
     ⦃ True ⦄ DivEuclid a b ⦃ fun _ => True ⦄
 
-/-- `func DivAlias(a int64, b int64) int64` (input.go:36) -/
+/-- `func DivAlias(a int64, b int64) int64` (input.go:39) -/
 def DivAlias (a : Int64) (b : Int64) : GoM Int64 := do
   let mut x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
   let y : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt b))
@@ -73,7 +73,7 @@ abbrev DivAlias.spec : Prop :=
   ∀ (a : Int64) (b : Int64),
     ⦃ True ⦄ DivAlias a b ⦃ fun _ => True ⦄
 
-/-- `func DivModBoth(a int64, b int64) (int64, int64)` (input.go:43) -/
+/-- `func DivModBoth(a int64, b int64) (int64, int64)` (input.go:46) -/
 def DivModBoth (a : Int64) (b : Int64) : GoM (Int64 × Int64) := do
   let x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
   let y : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt b))
@@ -89,7 +89,7 @@ abbrev DivModBoth.spec : Prop :=
   ∀ (a : Int64) (b : Int64),
     ⦃ True ⦄ DivModBoth a b ⦃ fun _ => True ⦄
 
-/-- `func DivModInPlace(a int64, b int64) (int64, int64)` (input.go:52) -/
+/-- `func DivModInPlace(a int64, b int64) (int64, int64)` (input.go:55) -/
 def DivModInPlace (a : Int64) (b : Int64) : GoM (Int64 × Int64) := do
   let mut n : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
   let y : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt b))
@@ -104,7 +104,7 @@ abbrev DivModInPlace.spec : Prop :=
   ∀ (a : Int64) (b : Int64),
     ⦃ True ⦄ DivModInPlace a b ⦃ fun _ => True ⦄
 
-/-- `func DivModDivisorAlias(a int64, b int64) (int64, int64)` (input.go:60) -/
+/-- `func DivModDivisorAlias(a int64, b int64) (int64, int64)` (input.go:63) -/
 def DivModDivisorAlias (a : Int64) (b : Int64) : GoM (Int64 × Int64) := do
   let n : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
   let mut y : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt b))
@@ -119,7 +119,7 @@ abbrev DivModDivisorAlias.spec : Prop :=
   ∀ (a : Int64) (b : Int64),
     ⦃ True ⦄ DivModDivisorAlias a b ⦃ fun _ => True ⦄
 
-/-- `func AbsSet(a int64) int64` (input.go:68) -/
+/-- `func AbsSet(a int64) int64` (input.go:71) -/
 def AbsSet (a : Int64) : GoM Int64 := do
   let mut x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
   let mut y : (Option Go2Lean.BigInt) := some ({} : Go2Lean.BigInt)
@@ -135,7 +135,7 @@ abbrev AbsSet.spec : Prop :=
   ∀ (a : Int64),
     ⦃ True ⦄ AbsSet a ⦃ fun _ => True ⦄
 
-/-- `func SetSelf(a int64) int64` (input.go:77) -/
+/-- `func SetSelf(a int64) int64` (input.go:80) -/
 def SetSelf (a : Int64) : GoM Int64 := do
   let mut x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
   let r ← (do let _z : Option Go2Lean.BigInt := x; let _a0 : Option Go2Lean.BigInt := x; match _z, _a0 with | none, none => pure ((none : Option Go2Lean.BigInt), (none : Option Go2Lean.BigInt)) | _, _ => do let _zv ← Ptr.get _z; let _a0v ← Ptr.get _a0; let _v ← Std.bigIntSet _a0v; pure ((some _v, some _v)))
@@ -147,7 +147,7 @@ abbrev SetSelf.spec : Prop :=
   ∀ (a : Int64),
     ⦃ True ⦄ SetSelf a ⦃ fun _ => True ⦄
 
-/-- `func CmpSign(a int64, b int64) int64` (input.go:83) -/
+/-- `func CmpSign(a int64, b int64) int64` (input.go:86) -/
 def CmpSign (a : Int64) (b : Int64) : GoM Int64 := do
   let x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
   let y : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt b))
@@ -158,7 +158,7 @@ abbrev CmpSign.spec : Prop :=
   ∀ (a : Int64) (b : Int64),
     ⦃ True ⦄ CmpSign a b ⦃ fun _ => True ⦄
 
-/-- `func Int64Wrap(a int64, b int64) int64` (input.go:89) -/
+/-- `func Int64Wrap(a int64, b int64) int64` (input.go:92) -/
 def Int64Wrap (a : Int64) (b : Int64) : GoM Int64 := do
   let mut x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
   let y : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt b))
@@ -175,7 +175,7 @@ abbrev Int64Wrap.spec : Prop :=
   ∀ (a : Int64) (b : Int64),
     ⦃ True ⦄ Int64Wrap a b ⦃ fun _ => True ⦄
 
-/-- `func NilMul(a int64) int64` (input.go:100) -/
+/-- `func NilMul(a int64) int64` (input.go:103) -/
 def NilMul (a : Int64) : GoM Int64 := do
   let mut z : (Option Go2Lean.BigInt) := none
   let x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
@@ -188,7 +188,7 @@ abbrev NilMul.spec : Prop :=
   ∀ (a : Int64),
     ⦃ True ⦄ NilMul a ⦃ fun _ => True ⦄
 
-/-- `func NilArgMul(a int64) int64` (input.go:107) -/
+/-- `func NilArgMul(a int64) int64` (input.go:110) -/
 def NilArgMul (a : Int64) : GoM Int64 := do
   let y : (Option Go2Lean.BigInt) := none
   let mut x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
@@ -201,7 +201,7 @@ abbrev NilArgMul.spec : Prop :=
   ∀ (a : Int64),
     ⦃ True ⦄ NilArgMul a ⦃ fun _ => True ⦄
 
-/-- `func NilSetSelf() int64` (input.go:114) -/
+/-- `func NilSetSelf() int64` (input.go:117) -/
 def NilSetSelf : GoM Int64 := do
   let mut z : (Option Go2Lean.BigInt) := none
   let r ← (do let _z : Option Go2Lean.BigInt := z; let _a0 : Option Go2Lean.BigInt := z; match _z, _a0 with | none, none => pure ((none : Option Go2Lean.BigInt), (none : Option Go2Lean.BigInt)) | _, _ => do let _zv ← Ptr.get _z; let _a0v ← Ptr.get _a0; let _v ← Std.bigIntSet _a0v; pure ((some _v, some _v)))
@@ -212,7 +212,7 @@ def NilSetSelf : GoM Int64 := do
 abbrev NilSetSelf.spec : Prop :=
   ⦃ True ⦄ NilSetSelf ⦃ fun _ => True ⦄
 
-/-- `func NilSetOther(a int64) int64` (input.go:120) -/
+/-- `func NilSetOther(a int64) int64` (input.go:123) -/
 def NilSetOther (a : Int64) : GoM Int64 := do
   let mut z : (Option Go2Lean.BigInt) := none
   let x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
@@ -225,7 +225,7 @@ abbrev NilSetOther.spec : Prop :=
   ∀ (a : Int64),
     ⦃ True ⦄ NilSetOther a ⦃ fun _ => True ⦄
 
-/-- `func NilSetArg(a int64) int64` (input.go:127) -/
+/-- `func NilSetArg(a int64) int64` (input.go:130) -/
 def NilSetArg (a : Int64) : GoM Int64 := do
   let z : (Option Go2Lean.BigInt) := none
   let mut x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
@@ -238,7 +238,7 @@ abbrev NilSetArg.spec : Prop :=
   ∀ (a : Int64),
     ⦃ True ⦄ NilSetArg a ⦃ fun _ => True ⦄
 
-/-- `func NilCmpBoth() int64` (input.go:134) -/
+/-- `func NilCmpBoth() int64` (input.go:137) -/
 def NilCmpBoth : GoM Int64 := do
   let x : (Option Go2Lean.BigInt) := none
   let y : (Option Go2Lean.BigInt) := none
@@ -248,7 +248,7 @@ def NilCmpBoth : GoM Int64 := do
 abbrev NilCmpBoth.spec : Prop :=
   ⦃ True ⦄ NilCmpBoth ⦃ fun _ => True ⦄
 
-/-- `func NilCmpOne(a int64) int64` (input.go:139) -/
+/-- `func NilCmpOne(a int64) int64` (input.go:142) -/
 def NilCmpOne (a : Int64) : GoM Int64 := do
   let y : (Option Go2Lean.BigInt) := none
   let x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
@@ -259,7 +259,7 @@ abbrev NilCmpOne.spec : Prop :=
   ∀ (a : Int64),
     ⦃ True ⦄ NilCmpOne a ⦃ fun _ => True ⦄
 
-/-- `func NilCmpOne2(a int64) int64` (input.go:145) -/
+/-- `func NilCmpOne2(a int64) int64` (input.go:148) -/
 def NilCmpOne2 (a : Int64) : GoM Int64 := do
   let y : (Option Go2Lean.BigInt) := none
   let x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
@@ -270,7 +270,7 @@ abbrev NilCmpOne2.spec : Prop :=
   ∀ (a : Int64),
     ⦃ True ⦄ NilCmpOne2 a ⦃ fun _ => True ⦄
 
-/-- `func NilSign() int64` (input.go:151) -/
+/-- `func NilSign() int64` (input.go:154) -/
 def NilSign : GoM Int64 := do
   let x : (Option Go2Lean.BigInt) := none
   return (← (do let _z : Option Go2Lean.BigInt := x; let _zv ← Ptr.get _z; Std.bigIntSign _zv))
@@ -279,7 +279,7 @@ def NilSign : GoM Int64 := do
 abbrev NilSign.spec : Prop :=
   ⦃ True ⦄ NilSign ⦃ fun _ => True ⦄
 
-/-- `func NilInt64() int64` (input.go:156) -/
+/-- `func NilInt64() int64` (input.go:159) -/
 def NilInt64 : GoM Int64 := do
   let x : (Option Go2Lean.BigInt) := none
   return (← (do let _z : Option Go2Lean.BigInt := x; let _zv ← Ptr.get _z; Std.bigIntInt64 _zv))
@@ -288,7 +288,7 @@ def NilInt64 : GoM Int64 := do
 abbrev NilInt64.spec : Prop :=
   ⦃ True ⦄ NilInt64 ⦃ fun _ => True ⦄
 
-/-- `func NilIsInt64() bool` (input.go:161) -/
+/-- `func NilIsInt64() bool` (input.go:164) -/
 def NilIsInt64 : GoM Bool := do
   let x : (Option Go2Lean.BigInt) := none
   return (← (do let _z : Option Go2Lean.BigInt := x; let _zv ← Ptr.get _z; Std.bigIntIsInt64 _zv))
@@ -297,7 +297,7 @@ def NilIsInt64 : GoM Bool := do
 abbrev NilIsInt64.spec : Prop :=
   ⦃ True ⦄ NilIsInt64 ⦃ fun _ => True ⦄
 
-/-- `func NilAbs(a int64) int64` (input.go:166) -/
+/-- `func NilAbs(a int64) int64` (input.go:169) -/
 def NilAbs (a : Int64) : GoM Int64 := do
   let mut x : (Option Go2Lean.BigInt) := none
   let y : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
@@ -310,7 +310,7 @@ abbrev NilAbs.spec : Prop :=
   ∀ (a : Int64),
     ⦃ True ⦄ NilAbs a ⦃ fun _ => True ⦄
 
-/-- `func NilAbsBoth() int64` (input.go:173) -/
+/-- `func NilAbsBoth() int64` (input.go:176) -/
 def NilAbsBoth : GoM Int64 := do
   let mut x : (Option Go2Lean.BigInt) := none
   let r ← (do let _z : Option Go2Lean.BigInt := x; let _a0 : Option Go2Lean.BigInt := x; let _zv ← Ptr.get _z; let _a0v ← Ptr.get _a0; let _v ← Std.bigIntAbs _a0v; pure ((some _v, some _v)))
@@ -321,7 +321,7 @@ def NilAbsBoth : GoM Int64 := do
 abbrev NilAbsBoth.spec : Prop :=
   ⦃ True ⦄ NilAbsBoth ⦃ fun _ => True ⦄
 
-/-- `func NilDivZero(a int64) int64` (input.go:179) -/
+/-- `func NilDivZero(a int64) int64` (input.go:182) -/
 def NilDivZero (a : Int64) : GoM Int64 := do
   let mut z : (Option Go2Lean.BigInt) := none
   let x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
@@ -335,7 +335,7 @@ abbrev NilDivZero.spec : Prop :=
   ∀ (a : Int64),
     ⦃ True ⦄ NilDivZero a ⦃ fun _ => True ⦄
 
-/-- `func NilDivModM(a int64, b int64) int64` (input.go:187) -/
+/-- `func NilDivModM(a int64, b int64) int64` (input.go:190) -/
 def NilDivModM (a : Int64) (b : Int64) : GoM Int64 := do
   let mut m : (Option Go2Lean.BigInt) := none
   let x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
@@ -351,7 +351,7 @@ abbrev NilDivModM.spec : Prop :=
   ∀ (a : Int64) (b : Int64),
     ⦃ True ⦄ NilDivModM a b ⦃ fun _ => True ⦄
 
-/-- `func Oomm(n *big.Int, b *big.Int, maxmag int) (float64, int)` (input.go:198) -/
+/-- `func Oomm(n *big.Int, b *big.Int, maxmag int) (float64, int)` (input.go:201) -/
 def Oomm (n : (Option Go2Lean.BigInt)) (b : (Option Go2Lean.BigInt)) (maxmag : Int64) : GoM (Float × Int64 × (Option Go2Lean.BigInt)) := do
   let mut n_1 := n
   let mut mag : Int64 := 0
@@ -376,7 +376,7 @@ abbrev Oomm.spec : Prop :=
   ∀ (n : (Option Go2Lean.BigInt)) (b : (Option Go2Lean.BigInt)) (maxmag : Int64),
     ⦃ True ⦄ Oomm n b maxmag ⦃ fun _ => True ⦄
 
-/-- `func Humanate(s *big.Int, base *big.Int, max int) (float64, int)` (input.go:212) -/
+/-- `func Humanate(s *big.Int, base *big.Int, max int) (float64, int)` (input.go:215) -/
 def Humanate (s : (Option Go2Lean.BigInt)) (base : (Option Go2Lean.BigInt)) (max' : Int64) : GoM (Float × Int64) := do
   if (← (do let _z : Option Go2Lean.BigInt := s; let _a0 : Option Go2Lean.BigInt := (← (some <$> Std.bigNewInt 10)); match _z, _a0 with | none, none => pure (0 : Go2Lean.GoInt) | _, _ => do let _zv ← Ptr.get _z; let _a0v ← Ptr.get _a0; Std.bigIntCmp _zv _a0v)) < 0 then
     return ((Int64.toFloat (← (do let _z : Option Go2Lean.BigInt := s; let _zv ← Ptr.get _z; Std.bigIntInt64 _zv))), 0)
@@ -389,5 +389,62 @@ def Humanate (s : (Option Go2Lean.BigInt)) (base : (Option Go2Lean.BigInt)) (max
 abbrev Humanate.spec : Prop :=
   ∀ (s : (Option Go2Lean.BigInt)) (base : (Option Go2Lean.BigInt)) (max' : Int64),
     ⦃ True ⦄ Humanate s base max' ⦃ fun _ => True ⦄
+
+/-- `func AddSub(a int64, b int64) int64` (input.go:223) -/
+def AddSub (a : Int64) (b : Int64) : GoM Int64 := do
+  let mut x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
+  let y : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt b))
+  let r ← (do let _z : Option Go2Lean.BigInt := x; let _a0 : Option Go2Lean.BigInt := x; let _a1 : Option Go2Lean.BigInt := y; let _zv ← Ptr.get _z; let _a0v ← Ptr.get _a0; let _a1v ← Ptr.get _a1; let _v ← Std.bigIntAdd _a0v _a1v; pure ((some _v, some _v)))
+  x := r.2
+  let r_1 ← (do let _z : Option Go2Lean.BigInt := x; let _a0 : Option Go2Lean.BigInt := x; let _a1 : Option Go2Lean.BigInt := x; let _zv ← Ptr.get _z; let _a0v ← Ptr.get _a0; let _a1v ← Ptr.get _a1; let _v ← Std.bigIntSub _a0v _a1v; pure ((some _v, some _v)))
+  x := r_1.2
+  let r_2 ← (do let _z : Option Go2Lean.BigInt := x; let _a0 : Option Go2Lean.BigInt := y; let _a1 : Option Go2Lean.BigInt := y; let _zv ← Ptr.get _z; let _a0v ← Ptr.get _a0; let _a1v ← Ptr.get _a1; let _v ← Std.bigIntAdd _a0v _a1v; pure ((some _v, some _v)))
+  x := r_2.2
+  let mut z : (Option Go2Lean.BigInt) := (← (do let _a0 : Option Go2Lean.BigInt := y; let _a1 : Option Go2Lean.BigInt := x; let _a0v ← Ptr.get _a0; let _a1v ← Ptr.get _a1; let _v ← Std.bigIntSub _a0v _a1v; pure (some _v)))
+  let r_3 ← (do let _z : Option Go2Lean.BigInt := z; let _a0 : Option Go2Lean.BigInt := z; let _a1 : Option Go2Lean.BigInt := z; let _zv ← Ptr.get _z; let _a0v ← Ptr.get _a0; let _a1v ← Ptr.get _a1; let _v ← Std.bigIntAdd _a0v _a1v; pure ((some _v, some _v)))
+  z := r_3.2
+  return (((← lo x) * (3 : Int64)) + ((← lo y) * (5 : Int64))) + ((← lo z) * (7 : Int64))
+
+/-- The contract of `AddSub`. -/
+abbrev AddSub.spec : Prop :=
+  ∀ (a : Int64) (b : Int64),
+    ⦃ True ⦄ AddSub a b ⦃ fun _ => True ⦄
+
+/-- `func SetInt64Calls(a int64) int64` (input.go:234) -/
+def SetInt64Calls (a : Int64) : GoM Int64 := do
+  let mut x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt 1))
+  let r ← (do let _z : Option Go2Lean.BigInt := x; let _a0 : Int64 := a; let _zv ← Ptr.get _z; let _v ← Std.bigIntSetInt64 _a0; pure ((some _v, some _v)))
+  x := r.2
+  let z : (Option Go2Lean.BigInt) := (← (do let _a0 : Option Go2Lean.BigInt := x; let _a1 : Option Go2Lean.BigInt := x; let _a0v ← Ptr.get _a0; let _a1v ← Ptr.get _a1; let _v ← Std.bigIntAdd _a0v _a1v; pure (some _v)))
+  return ((← lo x) * (3 : Int64)) + ((← lo z) * (7 : Int64))
+
+/-- The contract of `SetInt64Calls`. -/
+abbrev SetInt64Calls.spec : Prop :=
+  ∀ (a : Int64),
+    ⦃ True ⦄ SetInt64Calls a ⦃ fun _ => True ⦄
+
+/-- `func Text(a int64, b int64) string` (input.go:241) -/
+def Text (a : Int64) (b : Int64) : GoM GoString := do
+  let mut x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
+  let r ← (do let _z : Option Go2Lean.BigInt := x; let _a0 : Option Go2Lean.BigInt := x; let _a1 : Option Go2Lean.BigInt := (← (some <$> Std.bigNewInt b)); let _zv ← Ptr.get _z; let _a0v ← Ptr.get _a0; let _a1v ← Ptr.get _a1; let _v ← Std.bigIntAdd _a0v _a1v; pure ((some _v, some _v)))
+  x := r.2
+  let n : (Option Go2Lean.BigInt) := none
+  return (← GoString.concat (← (do let _z : Option Go2Lean.BigInt := x; Std.bigIntString _z)) (← (do let _z : Option Go2Lean.BigInt := n; Std.bigIntString _z)))
+
+/-- The contract of `Text`. -/
+abbrev Text.spec : Prop :=
+  ∀ (a : Int64) (b : Int64),
+    ⦃ True ⦄ Text a b ⦃ fun _ => True ⦄
+
+/-- `func FormatD(a int64) (string, string, string)` (input.go:248) -/
+def FormatD (a : Int64) : GoM (GoString × GoString × GoString) := do
+  let x : (Option Go2Lean.BigInt) := (← (some <$> Std.bigNewInt a))
+  let n : (Option Go2Lean.BigInt) := none
+  return ((← Std.bigIntFormatD x), (← GoString.concat (← Std.bigIntFormatD n) (GoString.ofList [32, 66])), (← GoString.concat (← GoString.concat (GoString.ofList [60]) (← Std.bigIntFormatD (← (do let _a0 : Option Go2Lean.BigInt := x; let _a1 : Option Go2Lean.BigInt := x; let _a0v ← Ptr.get _a0; let _a1v ← Ptr.get _a1; let _v ← Std.bigIntAdd _a0v _a1v; pure (some _v))))) (GoString.ofList [62, 46])))
+
+/-- The contract of `FormatD`. -/
+abbrev FormatD.spec : Prop :=
+  ∀ (a : Int64),
+    ⦃ True ⦄ FormatD a ⦃ fun _ => True ⦄
 
 end bigint

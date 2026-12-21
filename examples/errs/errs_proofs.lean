@@ -230,7 +230,9 @@ go_spec PtrText.correct
 
 theorem PtrErrorf.correct : PtrErrorf.spec := by
   intro msg
-  go_verify [PtrErrorf]
+  vcgen [PtrErrorf]
+  all_goals go_norm
+  all_goals simp_all [PtrError.Error, Ptr.get]
 go_spec PtrErrorf.correct
 
 theorem PtrJoined.correct : PtrJoined.spec := by

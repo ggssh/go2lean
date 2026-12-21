@@ -524,11 +524,10 @@ func (r *Report) printUnknown(w io.Writer) {
 // the models (Std.xxx) that use a placeholder directly or through the
 // definitions that they use, with the names of the placeholders, and which
 // placeholders are fixed. A call of a function that uses a fixed one is
-// unknown, if it reaches the value or not: a wrong value in a function that
-// uses fmt.Sprintf is still hidden by sprintfOther (issue #674). Any other placeholder counts only
-// if the call printed it (issue #660: Std.fmtSprintf has sprintfOther on a
-// branch that %d never takes, and the static lookup hid a real difference),
-// and a call where Go panics and the model returns, or the reverse, is a
+// unknown even if it skips the branch. Argument-dependent placeholders
+// count only when printed for the call. For example, exact %d formatting
+// does not print the sprintfOther marker (#660, #674).
+// A call where Go panics and the model returns, or the reverse, is a
 // difference unless the model stopped where Go returned and the call read an
 // input at run time (inputStop).
 

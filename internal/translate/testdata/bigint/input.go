@@ -1,6 +1,9 @@
 package bigint
 
-import "math/big"
+import (
+	"fmt"
+	"math/big"
+)
 
 // lo gives the low part of a big integer that is in range, or a marker.
 func lo(z *big.Int) int64 {
@@ -215,4 +218,35 @@ func Humanate(s, base *big.Int, max int) (float64, int) {
 	}
 	c := (&big.Int{}).Set(s)
 	return Oomm(c, base, max)
+}
+
+func AddSub(a, b int64) int64 {
+	x := big.NewInt(a)
+	y := big.NewInt(b)
+	x.Add(x, y)
+	x.Sub(x, x)
+	x.Add(y, y)
+	z := new(big.Int).Sub(y, x)
+	z.Add(z, z)
+	return lo(x)*3 + lo(y)*5 + lo(z)*7
+}
+
+func SetInt64Calls(a int64) int64 {
+	x := big.NewInt(1)
+	x.SetInt64(a)
+	z := new(big.Int).SetInt64(a).Add(x, x)
+	return lo(x)*3 + lo(z)*7
+}
+
+func Text(a, b int64) string {
+	x := big.NewInt(a)
+	x.Add(x, big.NewInt(b))
+	var n *big.Int
+	return x.String() + n.String()
+}
+
+func FormatD(a int64) (string, string, string) {
+	x := big.NewInt(a)
+	var n *big.Int
+	return fmt.Sprintf("%d", x), fmt.Sprintf("%d B", n), fmt.Sprintf("<%d>.", new(big.Int).Add(x, x))
 }
