@@ -26,3 +26,17 @@ func Count() int {
 	}
 	return n
 }
+
+func IsUp(i *net.Interface) bool {
+	return i != nil && i.Flags&net.FlagUp != 0
+}
+
+//lean:requires i != nil
+//lean:ensures result == i.Flags
+func ReadFlags(i *net.Interface) net.Flags {
+	return i.Flags
+}
+
+func DefaultInterface() net.Interface {
+	return net.Interface{Name: "lo", MTU: 1500, Flags: net.FlagLoopback}
+}

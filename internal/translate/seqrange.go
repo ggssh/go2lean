@@ -17,6 +17,7 @@ import (
 // has the model of that loop with its checks of the writes of the body:
 //
 //	for i, v := range slices.All(s)        for i, v := range s
+//	for i, v := range slices.Backward(s)   the same slice range, with descending indices
 //	for v := range slices.Values(s)        for _, v := range s
 //	for k, v := range maps.All(m)          for k, v := range m
 //	for k := range maps.Keys(m)            for k := range m
@@ -33,6 +34,8 @@ type seqRange struct {
 	// variables of the loop stay as they are. If not, the one variable of the
 	// loop is the value, or the key for maps.Keys.
 	keep bool
+	// backward: the slice indices descend, but checks still see the original slice.
+	backward bool
 	// key: the one variable of the loop is the key of the map, not the value.
 	key bool
 	// call is the function that makes the same elements, in the same
@@ -42,6 +45,7 @@ type seqRange struct {
 
 var seqRanges = map[string]seqRange{
 	"slices.All":            {keep: true},
+	"slices.Backward":       {keep: true, backward: true},
 	"slices.Values":         {},
 	"maps.All":              {keep: true},
 	"maps.Keys":             {key: true},
@@ -54,6 +58,7 @@ var seqRanges = map[string]seqRange{
 
 // rewriteSeqRanges rewrites the range loops over the iterators of seqRanges.
 func (t *translator) rewriteSeqRanges() {
+	t.backwardRanges = make(map[*ast.RangeStmt]bool)
 	for _, f := range t.files {
 		if t.fset.Position(f.Pos()).Filename == builtinsFile {
 			continue
@@ -75,12 +80,8 @@ func (t *translator) rewriteSeqRange(r *ast.RangeStmt) {
 	if !ok || c.Ellipsis.IsValid() {
 		return
 	}
-	sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr)
-	if !ok {
-		return
-	}
-	fn, ok := t.info.Uses[sel.Sel].(*types.Func)
-	if !ok || fn.Pkg() == nil {
+	fn := t.callee(c)
+	if fn == nil || fn.Pkg() == nil || fn.Pkg() == t.pkg || t.opts.modules[fn.Pkg().Path()] != "" {
 		return
 	}
 	sr, ok := seqRanges[fn.Pkg().Path()+"."+fn.Name()]
@@ -94,8 +95,15 @@ func (t *translator) rewriteSeqRange(r *ast.RangeStmt) {
 		if len(c.Args) != 1 {
 			return
 		}
+		if sr.backward {
+			t.backwardRanges[r] = true
+		}
 		r.X = c.Args[0]
 	} else {
+		sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr)
+		if !ok {
+			return
+		}
 		target := fn.Pkg().Scope().Lookup(sr.call)
 		tf, ok := target.(*types.Func)
 		if !ok {

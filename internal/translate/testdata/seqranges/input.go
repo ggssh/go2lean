@@ -95,3 +95,28 @@ func WriteBody(a []int) int {
 	}
 	return s
 }
+
+func BackwardPath(parts []string) string {
+	path := ""
+	for _, part := range slices.Backward(parts) {
+		if part == "" {
+			continue
+		}
+		if part == "stop" {
+			break
+		}
+		path += "." + part
+	}
+	return path
+}
+
+func BackwardLive(a []int) int {
+	s := 0
+	for i, v := range slices.Backward[[]int](a) {
+		if i > 0 {
+			a[i-1] = i
+		}
+		s += i + v
+	}
+	return s
+}

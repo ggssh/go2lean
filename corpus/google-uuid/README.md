@@ -44,8 +44,13 @@ The headline theorems, written in [#255](https://github.com/kitproj/go2lean/issu
 
 ## What is left
 
-The translation covers 24 of 71 functions. The eight missing library mappings
+The translation covers 28 of 71 functions. The eight missing library mappings
 are `database/sql/driver.Value`, `crypto/md5.New`, `crypto/sha1.New`,
 `encoding/json.Marshal`, `encoding/json.Unmarshal`, `hash.Hash`,
 `hash.Hash.Reset` and `hash.Hash.Sum`. Other functions still need support for
 mutable package variables with mutexes, array comparison and recursion.
+
+The standard library models cover reads from `crypto/rand.Reader` and
+`net.Interfaces()`. `NewRandom` still depends on the mutable `rander` and
+pool state. `getHardwareInterface` needs the mutable `interfaces` cache
+and a comparison of that slice with `nil`.

@@ -2380,6 +2380,7 @@ func (f *funcCtx) rangeStmt(s *ast.RangeStmt, ind int) {
 	}
 	xt := t.info.Types[s.X].Type
 	var src, n string
+	backward := t.backwardRanges[s]
 	var elem types.Type
 	pairs := false // the source is a slice of (key, value) pairs
 	switch u := xt.Underlying().(type) {
@@ -2491,7 +2492,7 @@ func (f *funcCtx) rangeStmt(s *ast.RangeStmt, ind int) {
 		cty = t.leanType(xt, s)
 	}
 	var counter string
-	if keyObj != nil && !pairs {
+	if keyObj != nil && !pairs && !backward {
 		counter = f.declare(keyObj, keyObj.Name(), 0)
 	} else {
 		counter = f.tmp("i")
@@ -2534,17 +2535,27 @@ func (f *funcCtx) rangeStmt(s *ast.RangeStmt, ind int) {
 				f.let(valObj, s.Value, e+".2", ind+1)
 			}
 		}
-	} else if valObj != nil {
-		f.let(valObj, s.Value, fmt.Sprintf("(← %s.get %s)", src, counter), ind+1)
-	}
-	if keyObj != nil && !pairs {
-		// The body sees the index of this iteration, in its own variable.
-		cur := f.declare(keyObj, keyObj.Name(), 0)
-		kw := "let"
-		if f.mut[keyObj] {
-			kw = "let mut"
+	} else {
+		index := counter
+		if backward && (keyObj != nil || valObj != nil) {
+			// The counter still measures completed iterations. The loop reads
+			// the current element before the body, so writes to later elements
+			// are visible on subsequent iterations.
+			index = f.tmp("idx")
+			f.line(ind+1, fmt.Sprintf("let %s := %s - 1 - %s", index, n, counter))
 		}
-		f.line(ind+1, fmt.Sprintf("%s %s : %s := %s", kw, cur, cty, counter))
+		if valObj != nil {
+			f.let(valObj, s.Value, fmt.Sprintf("(← %s.get %s)", src, index), ind+1)
+		}
+		if keyObj != nil {
+			// The body sees the index of this iteration, in its own variable.
+			cur := f.declare(keyObj, keyObj.Name(), 0)
+			kw := "let"
+			if f.mut[keyObj] {
+				kw = "let mut"
+			}
+			f.line(ind+1, fmt.Sprintf("%s %s : %s := %s", kw, cur, cty, index))
+		}
 	}
 	f.line(ind+1, fmt.Sprintf("%s := %s + 1", counter, counter))
 	f.block(s.Body.List, ind+1)
@@ -2908,7 +2919,7 @@ func (f *funcCtx) checkNetInterfaceWrites() {
 			switch x := ast.Unparen(e).(type) {
 			case *ast.SelectorExpr:
 				if sel, ok := t.info.Selections[x]; ok && sel.Kind() == types.FieldVal {
-					if l, ok := sysType(t.typeOf(x.X)); ok && l == "Go2Lean.NetInterface" {
+					if isNetInterface(sel.Recv()) {
 						return true
 					}
 				}

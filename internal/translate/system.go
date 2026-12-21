@@ -1005,6 +1005,10 @@ func (sf *sysFunc) call(e ast.Expr, dsts []int, at ast.Node) {
 
 func (sf *sysFunc) rangeStmt(s *ast.RangeStmt, index map[*ast.FuncDecl]int) {
 	t := sf.t
+	if t.backwardRanges[s] {
+		sf.errorf(s, "a range over slices.Backward in a system function")
+		return
+	}
 	xt := t.info.Types[s.X].Type.Underlying()
 	top, end := sf.newLabel(), sf.newLabel()
 	switch xt.(type) {

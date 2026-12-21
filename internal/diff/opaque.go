@@ -247,14 +247,22 @@ func (r *Report) compare(leanDir string, res *translate.Result, calls []call, go
 			l = "<no result>"
 		}
 		name := callString(c.fn, c.args)
-		// A pure call that is the same as an earlier one is computed once
-		// by the compiled model, so it prints its placeholders once.
-		key := c.fn.Name + "\x00" + name
-		ph := phs[i]
-		if len(ph) == 0 {
-			ph = earlier[key]
-		} else {
-			earlier[key] = ph
+		ph, in := phs[i], inputs[i]
+		// The compiler can reuse a pure call and print its placeholders
+		// only once. A call using the current package state may take a
+		// different branch even with the same arguments.
+		if !res.State || (!c.fn.Heap && c.scn == nil) {
+			key := c.fn.Name + "\x00" + name
+			if len(ph) == 0 {
+				ph = earlier[key]
+			} else {
+				earlier[key] = ph
+			}
+			if len(in) == 0 {
+				in = earlierIn[key]
+			} else {
+				earlierIn[key] = in
+			}
 		}
 		ph = mergeNames(ph, fixedOfModels(leanDir, reach[c.fn.Name]))
 		ph = mergeNames(ph, tieOrderOfModels(reach[c.fn.Name]))
@@ -264,13 +272,6 @@ func (r *Report) compare(leanDir string, res *translate.Result, calls []call, go
 		// A panic is never the same as a result, even one with an unknown
 		// text (same matches unknownText with any text, also "panic").
 		agree := gok && lok && !outcomeDiffers(g, l) && same(g, l)
-		in := inputs[i]
-		if len(in) == 0 {
-			// The same call as an earlier one, computed once.
-			in = earlierIn[key]
-		} else {
-			earlierIn[key] = in
-		}
 		if !agree {
 			// The inputs that this call read: their stand-ins are not
 			// what Go read.

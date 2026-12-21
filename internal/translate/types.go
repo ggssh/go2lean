@@ -452,6 +452,17 @@ func leanField(s string) string {
 	return s
 }
 
+// modelField gives the Lean field name, including the names in Go2Lean.Net.
+func modelField(ty types.Type, name string) string {
+	if !isNetInterface(ty) {
+		return leanField(name)
+	}
+	if name == "MTU" {
+		return "mtu"
+	}
+	return strings.ToLower(name[:1]) + name[1:]
+}
+
 // LeanName is leanName, for the code that writes Lean about a Go package
 // (run-diff, refute): the Lean name of a Go name of the package.
 func LeanName(s string) string { return leanName(s) }

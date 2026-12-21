@@ -20,21 +20,21 @@ The tool uses `go list -deps -export` and the selected toolchain's
 
 ## Reference measurement
 
-With the pinned toolchain, 795 of 11,123 declarations have mappings.
-The table counts 77 translations, 613 hand models and 105 entries with
-unknown results. In the survey below, 4,525 of 6,133 direct call sites
-target a mapped declaration (73.78%). Of those same 6,133 calls, 1,440
-target entries marked exact after excluding known restrictions (23.47%).
+With the pinned toolchain, 796 of 11,123 declarations have mappings.
+The table counts 77 translations, 614 hand models and 105 entries with
+unknown results. In the survey below, 4,529 of 6,133 direct call sites
+target a mapped declaration (73.84%). Of those same 6,133 calls, 1,444
+target entries marked exact after excluding known restrictions (23.54%).
 The 16 read-only `reflect` mappings (#620) add 748 mapped sites, but 729
 of them are restricted: `ValueOf` or `TypeOf` of an operand of an
 interface, a type parameter or a defined type, or a method on a `Type` or
-a `Value` that the scan cannot trace to such a call. Without those, 3,796
-sites (61.89%) target a mapped declaration in a form that is not known
+a `Value` that the scan cannot trace to such a call. Without those, 3,800
+sites (61.95%) target a mapped declaration in a form that is not known
 to be rejected; the README uses this figure. Only the restricted `reflect`
 calls are subtracted: the 2 other restricted calls stay in it, and the scan
 does not detect most other argument shapes that the translator rejects.
-Measured on the head of #620's PR (main after #636, ba841ea) with the
-script below; before it, main had 3,777 (61.58%) and 1,421 (23.16%).
+The run for #599 uses the script below and adds the four calls to
+`slices.Backward` to the counts measured in #620.
 These counts measure declarations and static uses, not runtime test
 coverage. The UUID module is also in the survey, so its separate corpus
 count must not be added to the survey.

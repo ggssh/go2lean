@@ -15,24 +15,9 @@ import (
 // interfaceDecl translates `type I interface { … }`.
 func (t *translator) interfaceDecl(s *ast.TypeSpec) string {
 	obj := t.info.Defs[s.Name].(*types.TypeName)
-	iface := obj.Type().Underlying().(*types.Interface)
+	impls := t.implsOf(obj)
 	if t.impls == nil {
 		t.impls = map[*types.TypeName][]*types.TypeName{}
-	}
-	var impls []*types.TypeName
-	scope := t.pkg.Scope()
-	for _, n := range scope.Names() {
-		tn, ok := scope.Lookup(n).(*types.TypeName)
-		if !ok {
-			continue
-		}
-		named, ok := tn.Type().(*types.Named)
-		if !ok || named.TypeParams().Len() > 0 {
-			continue
-		}
-		if _, isStruct := named.Underlying().(*types.Struct); isStruct && types.Implements(named, iface) {
-			impls = append(impls, tn)
-		}
 	}
 	t.impls[obj] = impls
 	name := leanName(s.Name.Name)
@@ -189,15 +174,13 @@ func (t *translator) dispatchers(fd *ast.FuncDecl) string {
 	return b.String()
 }
 
-// convert gives a value of type from as a value of type to: a struct value
-// or nil becomes a case of an interface.
-func (t *translator) convert(v string, from, to types.Type) string {
+// convertInterface wraps a value in a case of a local interface and rejects
+// conversions for which the interface has no case.
+func (t *translator) convertInterface(at ast.Node, v string, from, to types.Type) string {
+	from, to = types.Unalias(t.substType(from)), types.Unalias(t.substType(to))
 	it := t.ifaceOf(to)
 	if it == nil || types.Identical(from, to) {
 		return v
-	}
-	if b, ok := from.(*types.Basic); ok && b.Kind() == types.UntypedNil {
-		return leanName(it.Name()) + ".nil"
 	}
 	if fi := t.ifaceOf(from); fi != nil {
 		// An interface value as another interface (issue #342): the
@@ -209,8 +192,14 @@ func (t *translator) convert(v string, from, to types.Type) string {
 		}
 		return "(match " + v + " with " + arms + ")"
 	}
-	if named, ok := from.(*types.Named); ok {
-		return "(" + leanName(it.Name()) + "." + leanName(named.Obj().Name()) + " " + atom(v) + ")"
+	for _, im := range t.implsOf(it) {
+		if types.Identical(from, im.Type()) {
+			return "(" + leanName(it.Name()) + "." + leanName(im.Name()) + " " + atom(v) + ")"
+		}
 	}
-	return v
+	what := "a value of the type " + types.TypeString(from, t.qualifier) + " as the interface " + it.Name()
+	if plainNamed(from) {
+		return t.unsupported(at, what+" (the interface has a case for each struct type, and no case for a named type that is not a struct)")
+	}
+	return t.unsupported(at, what+" (the interface models only nil and non-generic struct values from this package that implement it)")
 }

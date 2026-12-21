@@ -32,3 +32,7 @@ func Alias() byte {
 	ifs2[0].HardwareAddr[0] = 9
 	return h[0]
 }
+
+func SetThroughPointer(i *net.Interface) {
+	i.Name = "x"
+}

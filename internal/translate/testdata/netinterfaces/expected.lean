@@ -63,4 +63,30 @@ def Count : GoIO Int64 := do
 abbrev Count.spec : Prop :=
   ⦃ fun _ => True ⦄ Count ⦃ fun _ _ => True ⦄
 
+/-- `func IsUp(i *net.Interface) bool` (input.go:30) -/
+def IsUp (i : (Option Go2Lean.NetInterface)) : GoM Bool := do
+  return (← if i.isSome then (do return decide ((((← Ptr.get i).flags) &&& (1 : UInt64)) ≠ 0)) else pure false)
+
+/-- The contract of `IsUp`. -/
+abbrev IsUp.spec : Prop :=
+  ∀ (i : (Option Go2Lean.NetInterface)),
+    ⦃ True ⦄ IsUp i ⦃ fun _ => True ⦄
+
+/-- `func ReadFlags(i *net.Interface) net.Flags` (input.go:36) -/
+def ReadFlags (i : (Option Go2Lean.NetInterface)) : GoM UInt64 := do
+  return (← Ptr.get i).flags
+
+/-- The contract of `ReadFlags`. -/
+abbrev ReadFlags.spec : Prop :=
+  ∀ (i : (Option Go2Lean.NetInterface)),
+    ⦃ i ≠ none ⦄ ReadFlags i ⦃ fun result => (result.toNat : Int) = ((i.getD default).flags.toNat : Int) ⦄
+
+/-- `func DefaultInterface() net.Interface` (input.go:40) -/
+def DefaultInterface : GoM Go2Lean.NetInterface := do
+  return ({ name := (GoString.ofList [108, 111]), mtu := 1500, flags := 4 } : Go2Lean.NetInterface)
+
+/-- The contract of `DefaultInterface`. -/
+abbrev DefaultInterface.spec : Prop :=
+  ⦃ True ⦄ DefaultInterface ⦃ fun _ => True ⦄
+
 end netinterfaces

@@ -502,6 +502,7 @@ regexp.Regexp.Split	modelled	assumption	Regexp.lean:regexpSplit	Split limits and
 regexp.Regexp.String	modelled	exact	Regexp.lean:regexpString	Original compiled pattern bytes
 regexp.Regexp.SubexpIndex	modelled	exact	Regexp.lean:regexpSubexpIndex	First named capture index, empty or absent name gives -1
 regexp.Regexp.SubexpNames	modelled	exact	Regexp.lean:regexpSubexpNames	Capture names in order including unnamed groups and slot zero
+slices.Backward	modelled	exact	Slice.lean:get	Direct range loops over a slice only; existing range alias checks apply, and system functions are excluded (#599)
 slices.BinarySearch	modelled	exact	SlicesOrd.lean:slicesBinarySearch	Supported element types in the slice value model, subject to the alias checks
 slices.BinarySearchFunc	modelled	assumption	SlicesFunc.lean:slicesBinarySearchFunc	Total effect-free callback satisfying the operation’s ordering or predicate contract
 slices.Clip	modelled	assumption	SlicesOrd.lean:slicesClip	Slice contents only, excluding capacity, nil identity and observable sharing

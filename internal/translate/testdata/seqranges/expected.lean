@@ -264,4 +264,57 @@ abbrev WriteBody.spec : Prop :=
   ∀ (a : (Slice Int64)),
     ⦃ True ⦄ WriteBody a ⦃ fun _ => True ⦄
 
+/-- `func BackwardPath(parts []string) string` (input.go:99) -/
+def BackwardPath (parts : (Slice GoString)) : GoM GoString := do
+  let mut path : GoString := (default : GoString)
+  let n := parts.len
+  let mut i : Int64 := 0
+  while i < n
+    invariant done =>
+      (0 ≤ i.toInt ∧ i.toInt ≤ n.toInt) ∧
+        ((parts.size : Int) = n.toInt)
+    decreasing (n.toInt - i.toInt).toNat
+  do
+    let idx := n - 1 - i
+    let part : GoString := (← parts.get idx)
+    i := i + 1
+    if part = (default : GoString) then
+      continue
+    if part = (GoString.ofList [115, 116, 111, 112]) then
+      break
+    path := (← GoString.concat path (← GoString.concat (GoString.ofList [46]) part))
+  return path
+
+/-- The contract of `BackwardPath`. -/
+abbrev BackwardPath.spec : Prop :=
+  ∀ (parts : (Slice GoString)),
+    ⦃ True ⦄ BackwardPath parts ⦃ fun _ => True ⦄
+
+/-- `func BackwardLive(a []int) int` (input.go:113) -/
+def BackwardLive (a : (Slice Int64)) : GoM (Int64 × (Slice Int64)) := do
+  let mut a_1 := a
+  let mut s : Int64 := 0
+  let n := a_1.len
+  let mut i : Int64 := 0
+  while i < n
+    invariant done =>
+      (0 ≤ i.toInt ∧ i.toInt ≤ n.toInt) ∧
+        ((a_1.size : Int) = n.toInt) ∧
+        (done → ¬ i < n)
+    decreasing (n.toInt - i.toInt).toNat
+  do
+    let idx := n - 1 - i
+    let v : Int64 := (← a_1.get idx)
+    let i_1 : Int64 := idx
+    i := i + 1
+    if i_1 > 0 then
+      a_1 ← a_1.set (i_1 - (1 : Int64)) i_1
+    s := s + (i_1 + v)
+  return (s, a_1)
+
+/-- The contract of `BackwardLive`. -/
+abbrev BackwardLive.spec : Prop :=
+  ∀ (a : (Slice Int64)),
+    ⦃ True ⦄ BackwardLive a ⦃ fun _ => True ⦄
+
 end seqranges

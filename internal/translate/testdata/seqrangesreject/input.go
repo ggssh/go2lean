@@ -30,3 +30,15 @@ func MapWrite(t *T) int {
 	}
 	return s
 }
+
+func BackwardPtrWrite(t *T) {
+	for _, v := range slices.Backward(t.items) {
+		v.x = 7
+	}
+}
+
+func BackwardSliceChange(a []int) {
+	for range slices.Backward(a) {
+		a = a[:0]
+	}
+}

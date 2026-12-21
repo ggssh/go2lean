@@ -485,7 +485,7 @@ func (c *specCtx) expr(e ast.Expr) specVal {
 			// In a contract, a nil pointer reads as the zero value; guard it with p != nil.
 			base = "(" + base + ".getD default)"
 		}
-		return c.typed(base+"."+leanField(e.Sel.Name), sel.Type())
+		return c.typed(base+"."+modelField(sel.Recv(), e.Sel.Name), sel.Type())
 	case *ast.StarExpr:
 		if isHeapPtr(c.info.Types[e.X].Type) {
 			x := c.expr(e.X)

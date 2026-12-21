@@ -520,6 +520,9 @@ type translator struct {
 
 	funcNames map[string]bool // package-level function names
 
+	// backwardRanges are direct ranges over slices.Backward after rewriting.
+	backwardRanges map[*ast.RangeStmt]bool
+
 	// shared are the facts about each function body that the rules of
 	// shared memory use (see shared.go).
 	shared map[*ast.FuncDecl]*sharedFacts

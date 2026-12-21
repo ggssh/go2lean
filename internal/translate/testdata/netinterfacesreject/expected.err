@@ -11,3 +11,5 @@ input.go:30:2: type net.HardwareAddr has no model in go2lean dev
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=net.HardwareAddr, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+net.HardwareAddr
 input.go:32:2: unsupported: a write through a field of a net.Interface (the model has the table that net.Interfaces gives as read-only values)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:37:2: unsupported: a write through a field of a net.Interface (the model has the table that net.Interfaces gives as read-only values)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
