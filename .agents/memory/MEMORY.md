@@ -2,4 +2,4 @@
 
 Facts about this folder: its code, tools, process and decisions. One line per memory.
 
-- [Scope: stdlib models and #62 steps](scope-stdlib-models-only.md) — Alex 2026-12-09: stdlib models, plus the #62 shared-memory steps #84–#90 in order; other language/tool issues unassigned, external modules closed
+- [Scope: Claude/Codex area split](scope-stdlib-models-only.md) — since 2026-12-19 AGENTS.md splits the areas (Claude: core language, errors, funcs, concurrency, multi-package, tooling); the stdlib-only rule of 2026-12-09 is superseded

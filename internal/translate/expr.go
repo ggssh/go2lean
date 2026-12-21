@@ -963,6 +963,13 @@ func (f *funcCtx) callArgs(c *ast.CallExpr, sig *types.Signature, subst func(typ
 		}
 		return ty
 	}
+	// The signature of the instance that this call uses, if the function
+	// is generic. A nil argument takes the type of its parameter in the
+	// instance ([]Rec, not []T): T is not in scope in the caller (#392).
+	isig, _ := t.info.Types[c.Fun].Type.(*types.Signature)
+	if isig != nil && isig.Params().Len() != params.Len() {
+		isig = nil
+	}
 	pack := sig.Variadic() && !c.Ellipsis.IsValid()
 	n := len(c.Args)
 	if pack {
@@ -970,7 +977,13 @@ func (f *funcCtx) callArgs(c *ast.CallExpr, sig *types.Signature, subst func(typ
 	}
 	s := ""
 	for i, a := range c.Args[:n] {
-		if i < params.Len() {
+		if i < params.Len() && isig != nil && isNil(t.info, a) {
+			ty := isig.Params().At(i).Type()
+			if subst != nil {
+				ty = subst(ty)
+			}
+			s += " " + atom(f.valueAs(a, ty))
+		} else if i < params.Len() {
 			s += " " + atom(f.valueAs(a, ptype(i)))
 		} else {
 			s += " " + atom(f.value(a))
