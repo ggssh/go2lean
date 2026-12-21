@@ -67,8 +67,9 @@ func isGoStringMethod(fn *types.Func) bool {
 }
 
 // fmtHook gives the name of the method that fmt calls on a value of type ty
-// (its method set), "Format" or "GoString", or "" if it has none.
-func fmtHook(ty types.Type) string {
+// (its method set) and that the model drops: "Format", "GoString", or a
+// "String" or "Error" that is not pure (fmtpure.go), or "" if it has none.
+func (t *translator) fmtHook(ty types.Type) string {
 	ms := types.NewMethodSet(ty)
 	for i := 0; i < ms.Len(); i++ {
 		fn, ok := ms.At(i).Obj().(*types.Func)
@@ -80,6 +81,12 @@ func fmtHook(ty types.Type) string {
 			return "Format"
 		case fn.Name() == "GoString" && isGoStringMethod(fn):
 			return "GoString"
+		case (fn.Name() == "String" || fn.Name() == "Error") && isGoStringMethod(fn):
+			// fmtpure.go: fmt calls them too, and the model drops their effects.
+			if why := t.impurity(fn); why != "" {
+				t.fmtWhy = fn.Name() + " method that is not pure: " + why
+				return fn.Name()
+			}
 		}
 	}
 	return ""
@@ -143,15 +150,17 @@ func (t *translator) fmtHookOf(ty types.Type, seen map[types.Type]bool) (hook st
 	}
 	seen[ty] = true
 	if n, ok := ty.(*types.Named); ok {
-		if h := fmtHook(n); h != "" && t.userType(n) {
-			return h, n
+		if t.userType(n) {
+			if h := t.fmtHook(n); h != "" {
+				return h, n
+			}
 		}
 	}
 	switch u := ty.Underlying().(type) {
 	case *types.Pointer:
 		if _, isNamed := ty.(*types.Named); !isNamed {
-			if h := fmtHook(u); h != "" {
-				if n, ok := types.Unalias(u.Elem()).(*types.Named); ok && t.userType(n) {
+			if n, ok := types.Unalias(u.Elem()).(*types.Named); ok && t.userType(n) {
+				if h := t.fmtHook(u); h != "" {
 					return h, u
 				}
 			}
@@ -257,9 +266,16 @@ func (t *translator) checkFmtHooks(n ast.Node) {
 				if h == "GoString" {
 					what = "GoString() string (fmt.GoStringer), which fmt calls for %#v"
 				}
+				if h == "String" || h == "Error" {
+					what = t.fmtWhy
+				}
+				fix := "Print the fields yourself, or give the method another name or one that is not a fmt method, or print the value with a type that has no " + h + " method"
+				if h == "String" || h == "Error" {
+					fix = "Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself"
+				}
 				t.unsupportedFix(a, "fmt."+fn.Name()+" with an argument that has a user-defined "+h+" method",
-					"an argument of "+fn.Pkg().Name()+"."+fn.Name()+" of type "+types.TypeString(at, t.qualifier)+" can be printed by the "+h+" method of "+types.TypeString(holder, t.qualifier)+": "+what+", and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issue #642)",
-					"Print the fields yourself, or give the method another name or one that is not a fmt method, or print the value with a type that has no "+h+" method")
+					"an argument of "+fn.Pkg().Name()+"."+fn.Name()+" of type "+types.TypeString(at, t.qualifier)+" can be printed by the "+h+" method of "+types.TypeString(holder, t.qualifier)+": "+what+", and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)",
+					fix)
 				return true
 			}
 		}

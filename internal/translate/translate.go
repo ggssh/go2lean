@@ -474,6 +474,9 @@ type translator struct {
 	flagUseMap   map[types.Object][]flagUse
 	// fmtTypes are the named types of the program that fmt can print (fmtformat.go).
 	fmtTypes *[]*types.Named
+	fmtWhy   string
+	fmtDecls map[types.Object]*ast.FuncDecl
+	fmtPure  map[*types.Func]*purity
 	// genText is the Lean text of the declarations, for needs (needs.go).
 	genText string
 	// capTaint is the set of the functions of the package that reach a
