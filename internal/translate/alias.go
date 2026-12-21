@@ -208,12 +208,11 @@ func (f *funcCtx) writesPointer() bool {
 	return writes
 }
 
-// writesSliceMem tells whether the function writes the memory of a slice:
-// a function that writes no slice can read through slice expressions,
-// because no write can be seen through the copy.
-func (f *funcCtx) writesSliceMem() bool {
+// writesSliceOrArrayMem tells whether the function changes slice storage
+// or an inline array. An array write restricts views of arrays, while an
+// unrelated slice header can still be re-sliced.
+func (f *funcCtx) writesSliceOrArrayMem() (writesSlice, writesArray bool) {
 	t := f.t
-	writesSlice := false
 	isSlice := func(e ast.Expr) bool {
 		ty := t.info.Types[e].Type
 		if ty == nil {
@@ -228,6 +227,9 @@ func (f *funcCtx) writesSliceMem() bool {
 			for _, l := range n.Lhs {
 				if ix, ok := ast.Unparen(l).(*ast.IndexExpr); ok && isSlice(ix.X) {
 					writesSlice = true
+				}
+				if touchesInlineArray(t, l) {
+					writesArray = true
 				}
 			}
 			for _, r := range n.Rhs {
@@ -248,14 +250,29 @@ func (f *funcCtx) writesSliceMem() bool {
 			if ix, ok := ast.Unparen(n.X).(*ast.IndexExpr); ok && isSlice(ix.X) {
 				writesSlice = true
 			}
+			if touchesInlineArray(t, n.X) {
+				writesArray = true
+			}
 		case *ast.CallExpr:
 			for _, a := range t.inoutArgs(n) {
 				if isSlice(a) {
 					writesSlice = true
 				}
+				// A slice view of an inline array can see a write through
+				// an in-out pointer, including an implicit &a receiver.
+				if ty := t.typeOf(a); ty != nil {
+					if ptr, ok := ty.Underlying().(*types.Pointer); ok && holdsInlineArray(ptr.Elem()) {
+						writesArray = true
+					}
+				}
 				// A place (issue #85) that can hold a slice.
-				if b, _, ok := f.borrowOf(n, a); ok && mayShare(t.typeOf(b.place)) {
-					writesSlice = true
+				if b, _, ok := f.borrowOf(n, a); ok {
+					if mayShare(t.typeOf(b.place)) {
+						writesSlice = true
+					}
+					if touchesInlineArray(t, b.place) {
+						writesArray = true
+					}
 				}
 			}
 			if op := t.stateWrite(n); op != nil && op.typ == "Buffer" && !bufferReads[op.method] {
@@ -264,7 +281,54 @@ func (f *funcCtx) writesSliceMem() bool {
 		}
 		return true
 	})
-	return writesSlice
+	return writesSlice, writesArray
+}
+
+// touchesInlineArray tells if assigning through the place can change
+// storage that an array view sees, including an element of an array.
+func touchesInlineArray(t *translator, e ast.Expr) bool {
+	if holdsInlineArray(t.typeOf(e)) {
+		return true
+	}
+	for {
+		switch x := ast.Unparen(e).(type) {
+		case *ast.IndexExpr:
+			switch u := t.typeOf(x.X).Underlying().(type) {
+			case *types.Array:
+				return true
+			case *types.Pointer:
+				if _, ok := u.Elem().Underlying().(*types.Array); ok {
+					return true
+				}
+			}
+			e = x.X
+		case *ast.SelectorExpr:
+			e = x.X
+		case *ast.StarExpr:
+			e = x.X
+		default:
+			return false
+		}
+	}
+}
+
+// holdsInlineArray tells whether a value can hold the backing storage of
+// an array view. Fields reached through references are not inline.
+func holdsInlineArray(ty types.Type) bool {
+	if ty == nil {
+		return false
+	}
+	switch u := ty.Underlying().(type) {
+	case *types.Array:
+		return true
+	case *types.Struct:
+		for i := 0; i < u.NumFields(); i++ {
+			if holdsInlineArray(u.Field(i).Type()) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // consumedView tells whether the slice expression se, in a function that
@@ -428,7 +492,8 @@ func (t *translator) rewriteOneAlias(fd *ast.FuncDecl) bool {
 	if len(cands) == 0 {
 		return false
 	}
-	writes, writesSlice := f.writesPointer(), f.writesSliceMem()
+	writes := f.writesPointer()
+	writesSlice, _ := f.writesSliceOrArrayMem()
 	for _, a := range cands {
 		switch a.kind {
 		case aliasPtr:

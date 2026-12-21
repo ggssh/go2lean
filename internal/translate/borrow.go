@@ -30,6 +30,9 @@ type borrow struct {
 	addr bool
 	// part is the argument place[lo:hi], or nil.
 	part *ast.SliceExpr
+	// wholeCopy borrows an entire array behind an owned pointer for copy.
+	// If indirect, Go's implicit dereference is part of the place.
+	wholeCopy, indirect bool
 	// reads are the variables that the indexes and bounds of the place read.
 	reads []*types.Var
 }
@@ -49,6 +52,9 @@ func (f *funcCtx) borrowOf(call *ast.CallExpr, a ast.Expr) (borrow, string, bool
 		}
 		b.addr, b.place = true, x.X
 	case *ast.SliceExpr:
+		if copy, ok := f.ownedPointerArrayCopy(call, x); ok {
+			return copy, "", true
+		}
 		switch t.typeOf(x.X).Underlying().(type) {
 		case *types.Slice:
 		case *types.Array:
@@ -94,8 +100,16 @@ func (f *funcCtx) borrowOf(call *ast.CallExpr, a ast.Expr) (borrow, string, bool
 		switch x := p.(type) {
 		case *ast.Ident:
 			v, ok := t.info.Uses[x].(*types.Var)
-			if !ok || isGlobalVar(v) || !f.isLocalVar(v) && !f.isParamVar(v) {
+			if !ok || isGlobalVar(v) {
 				return b, "a place in a variable of the package", false
+			}
+			if !f.isLocalVar(v) && !f.isParamVar(v) {
+				// A named array result is a fresh value of the call.
+				// A borrow of its address can write it back before return.
+				_, array := v.Type().Underlying().(*types.Array)
+				if !array || !b.addr || !isIdent(b.place) || !f.isNamedResult(v) {
+					return b, "a place in a variable of the package", false
+				}
 			}
 			if f.isParamVar(v) && !isRefType(v.Type()) && (shared || !b.addr || mayShare(t.typeOf(b.place))) {
 				// func F(s S) { fill(s.items) }: the caller sees the
@@ -127,6 +141,94 @@ func (f *funcCtx) borrowOf(call *ast.CallExpr, a ast.Expr) (borrow, string, bool
 			return b, "a place that is not in a variable", false
 		}
 	}
+}
+
+// ownedPointerArrayCopy recognizes copy(p[:], src) and a full slice of an
+// array field of *p. The copy has the length of the array it updates, so
+// the whole result can go back to the place. Its source cannot rebind the
+// pointer between the read and the write-back.
+func (f *funcCtx) ownedPointerArrayCopy(call *ast.CallExpr, se *ast.SliceExpr) (borrow, bool) {
+	t := f.t
+	if !isBuiltinCall(t.info, call, "copy") || len(call.Args) != 2 || ast.Unparen(call.Args[0]) != se ||
+		se.Low != nil || se.High != nil || se.Slice3 || hasCall(t.info, call.Args[1]) || f.litOf(se) != nil {
+		return borrow{}, false
+	}
+	switch f.parentOf(call).(type) {
+	case *ast.GoStmt, *ast.DeferStmt:
+		return borrow{}, false
+	}
+	placeType := t.typeOf(se.X)
+	_, indirect := placeType.Underlying().(*types.Pointer)
+	if indirect {
+		if !isIdent(se.X) {
+			return borrow{}, false
+		}
+		placeType = placeType.Underlying().(*types.Pointer).Elem()
+	}
+	if _, ok := placeType.Underlying().(*types.Array); !ok || mayShare(placeType) {
+		return borrow{}, false
+	}
+	root := se.X
+	for {
+		switch x := ast.Unparen(root).(type) {
+		case *ast.SelectorExpr:
+			sel := t.info.Selections[x]
+			if sel == nil || sel.Kind() != types.FieldVal || len(sel.Index()) != 1 {
+				return borrow{}, false
+			}
+			if _, ptr := t.typeOf(x.X).Underlying().(*types.Pointer); ptr && !isIdent(x.X) {
+				return borrow{}, false
+			}
+			root = x.X
+		case *ast.StarExpr:
+			if !isIdent(x.X) {
+				return borrow{}, false
+			}
+			root = x.X
+		case *ast.Ident:
+			v, ok := t.info.Uses[x].(*types.Var)
+			if !ok || isGlobalVar(v) || !f.ownedArrayPointer(v) {
+				return borrow{}, false
+			}
+			return borrow{place: se.X, part: se, wholeCopy: true, indirect: indirect}, true
+		default:
+			return borrow{}, false
+		}
+	}
+}
+
+// ownedArrayPointer uses the in-out ownership rule for parameters and
+// permits locals initialized only with new storage or nil. In particular,
+// a local that points into a package variable is not an owner.
+func (f *funcCtx) ownedArrayPointer(v *types.Var) bool {
+	ptr, ok := v.Type().Underlying().(*types.Pointer)
+	if !ok || isSysPtr(v.Type()) || isHeapPtr(v.Type()) || mayShare(ptr.Elem()) {
+		return false
+	}
+	if f.isParamVar(v) {
+		return true
+	}
+	if !f.isLocalVar(v) || f.facts().odd[v] {
+		return false
+	}
+	for _, src := range f.facts().sources[v] {
+		switch x := ast.Unparen(src).(type) {
+		case *ast.CallExpr:
+			if isBuiltinCall(f.t.info, x, "new") {
+				continue
+			}
+		case *ast.UnaryExpr:
+			if _, literal := ast.Unparen(x.X).(*ast.CompositeLit); x.Op == token.AND && literal {
+				continue
+			}
+		case *ast.Ident:
+			if isNil(f.t.info, src) {
+				continue
+			}
+		}
+		return false
+	}
+	return true
 }
 
 // arrayPartPlace checks that the array e, of which a call writes a part, is
@@ -375,6 +477,10 @@ func (f *funcCtx) writeBack(b borrow, r string, ind int) {
 		// parameter to another pointer is not the same as Go (see
 		// docs/subset.md).
 		v = fmt.Sprintf("(%s.getD default)", atom(r))
+	case b.wholeCopy:
+		if b.indirect {
+			b.place = &ast.StarExpr{Star: b.place.Pos(), X: b.place}
+		}
 	case b.part != nil:
 		x := atom(f.value(b.place))
 		lo, hi := "0", x+".len"

@@ -41,6 +41,18 @@ diff --git a/marshal.go b/marshal.go
 +//lean:ensures len(result0) == 16
 +//lean:ensures result1 == nil
  func (uuid UUID) MarshalBinary() ([]byte, error) {
+@@ -31,2 +41,11 @@
+ // UnmarshalBinary implements encoding.BinaryUnmarshaler.
++//
++//lean:requires uuid != nil
++//lean:requires len(*uuid) == 16
++//lean:ensures uuid != nil
++//lean:ensures len(*uuid) == 16
++//lean:ensures len(data) == 16 ==> result == nil
++//lean:ensures len(data) != 16 ==> result != nil
++//lean:ensures forall i int :: 0 <= i && i < 16 && len(data) == 16 ==> (*uuid)[i] == data[i]
++//lean:ensures forall i int :: 0 <= i && i < 16 && len(data) != 16 ==> (*uuid)[i] == (*old(uuid))[i]
+ func (uuid *UUID) UnmarshalBinary(data []byte) error {
 diff --git a/node.go b/node.go
 --- a/node.go
 +++ b/node.go
@@ -61,7 +73,19 @@ diff --git a/null.go b/null.go
 +//lean:ensures nu.Valid ==> result0 != nil
 +//lean:ensures !nu.Valid ==> result0 == nil
  func (nu NullUUID) Value() (driver.Value, error) {
-@@ -86,6 +91,8 @@
+@@ -69,2 +74,11 @@
+ // UnmarshalBinary implements encoding.BinaryUnmarshaler.
++//
++//lean:requires nu != nil
++//lean:requires len(nu.UUID) == 16
++//lean:ensures nu != nil
++//lean:ensures len(nu.UUID) == 16
++//lean:ensures len(data) == 16 ==> result == nil && nu.Valid
++//lean:ensures len(data) != 16 ==> result != nil && nu.Valid == old(nu).Valid
++//lean:ensures forall i int :: 0 <= i && i < 16 && len(data) == 16 ==> nu.UUID[i] == data[i]
++//lean:ensures forall i int :: 0 <= i && i < 16 && len(data) != 16 ==> nu.UUID[i] == old(nu).UUID[i]
+ func (nu *NullUUID) UnmarshalBinary(data []byte) error {
+@@ -86,6 +100,8 @@
  }
  
  // UnmarshalText implements encoding.TextUnmarshaler.
@@ -200,7 +224,16 @@ index 5232b48..531ba0b 100644
  func MustParse(s string) UUID {
  	uuid, err := Parse(s)
  	if err != nil {
-@@ -179,6 +190,8 @@ func FromBytes(b []byte) (uuid UUID, err error) {
+@@ -175,2 +186,8 @@
+ // does not have a length of 16. The bytes are copied from the slice.
++//
++//lean:ensures len(uuid) == 16
++//lean:ensures len(b) == 16 ==> err == nil
++//lean:ensures len(b) != 16 ==> err != nil
++//lean:ensures forall i int :: 0 <= i && i < 16 && len(b) == 16 ==> uuid[i] == b[i]
++//lean:ensures forall i int :: 0 <= i && i < 16 && len(b) != 16 ==> uuid[i] == 0
+ func FromBytes(b []byte) (uuid UUID, err error) {
+@@ -179,6 +196,8 @@ func FromBytes(b []byte) (uuid UUID, err error) {
  }
  
  // Must returns uuid if err is nil and panics otherwise.
@@ -209,7 +242,7 @@ index 5232b48..531ba0b 100644
  func Must(uuid UUID, err error) UUID {
  	if err != nil {
  		panic(err)
-@@ -192,6 +205,8 @@ func Must(uuid UUID, err error) UUID {
+@@ -192,6 +211,8 @@ func Must(uuid UUID, err error) UUID {
  //   xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
  //   {xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}
  // It returns an error if the format is invalid, otherwise nil.
@@ -218,7 +251,7 @@ index 5232b48..531ba0b 100644
  func Validate(s string) error {
  	switch len(s) {
  	// Standard UUID format
-@@ -213,6 +228,8 @@ func Validate(s string) error {
+@@ -213,6 +234,8 @@ func Validate(s string) error {
  
  	// UUID without hyphens
  	case 32:
@@ -227,7 +260,7 @@ index 5232b48..531ba0b 100644
  		for i := 0; i < len(s); i += 2 {
  			_, ok := xtob(s[i], s[i+1])
  			if !ok {
-@@ -229,6 +246,7 @@ func Validate(s string) error {
+@@ -229,6 +252,7 @@ func Validate(s string) error {
  		if s[8] != '-' || s[13] != '-' || s[18] != '-' || s[23] != '-' {
  			return errors.New("invalid UUID format")
  		}
@@ -235,7 +268,7 @@ index 5232b48..531ba0b 100644
  		for _, x := range []int{0, 2, 4, 6, 9, 11, 14, 16, 19, 21, 24, 26, 28, 30, 32, 34} {
  			if _, ok := xtob(s[x], s[x+1]); !ok {
  				return errors.New("invalid UUID format")
-@@ -241,6 +259,9 @@ func Validate(s string) error {
+@@ -241,6 +265,9 @@ func Validate(s string) error {
  
  // String returns the string form of uuid, xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
  // , or "" if uuid is invalid.
@@ -245,7 +278,7 @@ index 5232b48..531ba0b 100644
  func (uuid UUID) String() string {
  	var buf [36]byte
  	encodeHex(buf[:], uuid)
-@@ -249,6 +270,9 @@ func (uuid UUID) String() string {
+@@ -249,6 +276,9 @@ func (uuid UUID) String() string {
  
  // URN returns the RFC 2141 URN form of uuid,
  // urn:uuid:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx,  or "" if uuid is invalid.
@@ -255,7 +288,7 @@ index 5232b48..531ba0b 100644
  func (uuid UUID) URN() string {
  	var buf [36 + 9]byte
  	copy(buf[:], "urn:uuid:")
-@@ -256,6 +280,9 @@ func (uuid UUID) URN() string {
+@@ -256,6 +286,9 @@ func (uuid UUID) URN() string {
  	return string(buf[:])
  }
  
@@ -265,7 +298,7 @@ index 5232b48..531ba0b 100644
  func encodeHex(dst []byte, uuid UUID) {
  	hex.Encode(dst, uuid[:4])
  	dst[8] = '-'
-@@ -269,6 +296,8 @@ func encodeHex(dst []byte, uuid UUID) {
+@@ -269,6 +302,8 @@ func encodeHex(dst []byte, uuid UUID) {
  }
  
  // Variant returns the variant encoded in uuid.
@@ -274,7 +307,7 @@ index 5232b48..531ba0b 100644
  func (uuid UUID) Variant() Variant {
  	switch {
  	case (uuid[8] & 0xc0) == 0x80:
-@@ -283,6 +312,8 @@ func (uuid UUID) Variant() Variant {
+@@ -283,6 +318,8 @@ func (uuid UUID) Variant() Variant {
  }
  
  // Version returns the version of uuid.
@@ -283,12 +316,12 @@ index 5232b48..531ba0b 100644
  func (uuid UUID) Version() Version {
  	return Version(uuid[6] >> 4)
  }
-@@ -290 +321,4 @@
+@@ -290 +327,4 @@
 +// String gives the decimal version with its prefix.
 +//
 +//lean:ensures len(result) > 0
  func (v Version) String() string {
-@@ -356,8 +390,11 @@ func DisableRandPool() {
+@@ -356,8 +396,11 @@ func DisableRandPool() {
  type UUIDs []UUID
  
  // Strings returns a string slice containing the string form of each UUID in uuids.

@@ -251,6 +251,17 @@ func (f *funcCtx) expr(e ast.Expr) val {
 		if f.pure {
 			return val{s: t.unsupported(e, "a slice expression in a loop condition")}
 		}
+		if f.fd != nil {
+			if call := f.callOfArg(e); call != nil {
+				if b, ok := f.ownedPointerArrayCopy(call, e); ok {
+					x := f.value(e.X)
+					if b.indirect {
+						x = f.deref(x)
+					}
+					return val{s: x}
+				}
+			}
+		}
 		x := atom(f.value(e.X))
 		lo, hi := "0", x+".len"
 		if e.Low != nil {

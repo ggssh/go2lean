@@ -176,6 +176,28 @@ theorem UUID.MarshalBinary.correct : UUID.MarshalBinary.spec := by
   go_verify [UUID.MarshalBinary]
 go_spec UUID.MarshalBinary.correct
 
+theorem UUID.UnmarshalBinary.correct : UUID.UnmarshalBinary.spec := by
+  intro uuid data
+  go_verify [UUID.UnmarshalBinary]
+go_spec UUID.UnmarshalBinary.correct
+
+theorem NullUUID.UnmarshalBinary.correct : NullUUID.UnmarshalBinary.spec := by
+  intro nu data
+  go_verify [NullUUID.UnmarshalBinary]
+go_spec NullUUID.UnmarshalBinary.correct
+
+@[local go_simp] private theorem binaryZeroByte
+    (h : (List.replicate 16 (0 : UInt8)).length < 2 ^ 63) (k : Nat) :
+    (Slice.ofList (List.replicate 16 (0 : UInt8)) h).data[k]! = 0 := by
+  change (List.replicate 16 (0 : UInt8)).toArray[k]! = 0
+  rw [List.toArray_replicate]
+  exact Slice.getElem!_replicate' (α := UInt8) 16 k
+
+theorem FromBytes.correct : FromBytes.spec := by
+  intro b
+  go_verify [FromBytes]
+go_spec FromBytes.correct
+
 theorem UUID.NodeID.correct : UUID.NodeID.spec := by
   intro uuid
   go_verify [UUID.NodeID]

@@ -1621,7 +1621,7 @@ func (f *funcCtx) checkAliasing() {
 	isPtr := t.isPointerExpr
 	fresh, freshAt := f.fresh, f.freshAt
 	writes := f.writesPointer()
-	writesSlice := f.writesSliceMem()
+	writesSlice, writesArray := f.writesSliceOrArrayMem()
 
 	aliasCall := t.aliasCall
 	// returned: the calls of b.Bytes() that a return gives, where b is a
@@ -1836,7 +1836,12 @@ func (f *funcCtx) checkAliasing() {
 		case *ast.SliceExpr:
 			// A part of a slice that a call writes is a borrow (issue #85):
 			// checkBorrows checks it.
-			if !isString(t.info.Types[n.X].Type) && writesSlice && !f.isInoutArg(n) && !f.consumedView(n) && !f.paramView(n) && !f.ownedArrayReturn(n) {
+			base := t.typeOf(n.X).Underlying()
+			if ptr, ok := base.(*types.Pointer); ok {
+				base = ptr.Elem().Underlying()
+			}
+			_, array := base.(*types.Array)
+			if !isString(base) && (writesSlice || writesArray && array) && !f.isInoutArg(n) && !f.consumedView(n) && !f.paramView(n) && !f.ownedArrayReturn(n) {
 				// A move such as a = a[1:] (issue #87): sharedCopies
 				// and checkStores follow it.
 				if rule := f.ruleOfView(n, n.X); rule != RuleMove || !f.localView(n) {

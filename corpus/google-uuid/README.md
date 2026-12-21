@@ -33,9 +33,12 @@ The headline theorems, written in [#255](https://github.com/kitproj/go2lean/issu
 - The marshal methods return 36 text bytes or 16 binary bytes and a nil
   error. `UUID.NodeID` returns six bytes. `Version.String` returns a
   nonempty string for every possible version byte.
+- The binary decoders copy all 16 input bytes on success and preserve the
+  receiver on a length error. `NullUUID.UnmarshalBinary` sets `Valid` on
+  success. `FromBytes` returns a zero UUID on a length error.
 - With no contract but the default one (the function does not panic): `xtob`, `IsInvalidLengthError`, `invalidLengthError.Error`, `Domain.String`, `Variant.String`, `Time.UnixTime` and `EnableRandPool`; `UUID.Domain`, `UUID.Version` and `UUID.Variant` with `//lean:requires len(uuid) == 16`, which every `UUID` satisfies (in the model an array is a slice, so its length is a fact to state). `Must` and `MustParse` panic by design: they have `//lean:may_panic`, and their proofs only say that they return a value when they do not panic.
 
-`run-diff` made 1,240 calls on Go 1.24.11. Go and Lean agreed on all 1,172
+`run-diff` made 1,280 calls on Go 1.24.11. Go and Lean agreed on all 1,212
 comparable results. The harness marked another 68 calls unknown because
 of reader inputs. Its random strings rarely have a length that `Parse`
 accepts. The 13 inputs in `probes.txt` exercise the accepted forms,
@@ -53,6 +56,9 @@ upper case, bad digits and a bad dash through `refute`.
 - The two `Value` methods require a 16-byte UUID and return a nil error.
   `UUID.Value` returns a string. `NullUUID.Value` returns a non-nil value
   exactly when `Valid` is true.
+- Both `UnmarshalBinary` methods require non-nil receivers with a 16-byte
+  UUID. The contracts for those methods and `FromBytes` specify each output
+  byte and whether the error is nil.
 - `MarshalText`, `MarshalBinary` and `NodeID` require a 16-byte UUID and
   specify the length of the returned slice. The `Version.String` proof
   checks all 256 version bytes in the Lean kernel.
@@ -61,7 +67,7 @@ upper case, bad digits and a bad dash through `refute`.
 
 ## What is left
 
-Generation covers 34 of 71 functions. The two `Value` methods use the
+Generation covers 37 of 71 functions. The two `Value` methods use the
 empty interface model for `database/sql/driver.Value`. `UUID.MarshalText`,
 `UUID.MarshalBinary` and `UUID.NodeID` return full slices of owned
 arrays. `Version.String` uses decimal formatting for its named byte.
