@@ -1,0 +1,262 @@
+package translate
+
+import (
+	"go/ast"
+	"go/types"
+)
+
+// Values that cross into code that another package translates (issue #667).
+//
+// The fmt guard (checkFmtHooks) runs on the package that has the print call,
+// and sees the types of that package and of its imports. A generic function
+// of another package of the program, a function of it with an any, error or
+// interface parameter, a function value or an interface method can print a
+// value of a type that it does not see: a type of this package, which
+// imports it. Its guard passes, the model of its print call drops the effect
+// of the method, and a proof in this package uses that model.
+//
+// So the check is at the caller, which sees the type: a value whose type can
+// have a Format, a GoString or a String or Error that is not pure (fmtHook)
+// is rejected where it crosses into such code, whether or not that code
+// prints it, as
+//   - an argument for a parameter whose type is a type parameter, or holds an
+//     interface, a type parameter or a function (a callback can give the
+//     value back to the callee);
+//   - the receiver of a method of another package whose type holds one;
+//   - a type argument of a function or type of another package.
+//
+// The callee is code of another package of the program, a function value,
+// or an interface method; not a function of this package (its body is
+// checked here) and not the standard library (only fmt and log print, and
+// checkFmtHooks covers them).
+
+// checkCrossHooks rejects each value in n that crosses into code of another
+// package with a type that fmt can print with a method that the model drops.
+func (t *translator) checkCrossHooks(n ast.Node) {
+	if n == nil {
+		return
+	}
+	ast.Inspect(n, func(x ast.Node) bool {
+		switch x := x.(type) {
+		case *ast.Ident:
+			t.checkCrossTypeArgs(x)
+		case *ast.CallExpr:
+			t.checkCrossCall(x)
+		}
+		return true
+	})
+}
+
+// crossCallee tells if the target of c is code that this package does not
+// check: a function or method of another package of the program, a function
+// value, or a method of an interface. It gives the signature of the target
+// as it is declared (with its type parameters), or nil.
+func (t *translator) crossCallee(c *ast.CallExpr) (*types.Signature, string, *types.Package) {
+	if tv, ok := t.info.Types[c.Fun]; ok && (tv.IsType() || tv.IsBuiltin()) {
+		return nil, "", nil
+	}
+	fun := ast.Unparen(c.Fun)
+	if sel, ok := fun.(*ast.SelectorExpr); ok {
+		if s := t.info.Selections[sel]; s != nil && s.Kind() == types.MethodVal {
+			if _, isIface := s.Recv().Underlying().(*types.Interface); isIface {
+				sig, _ := s.Obj().Type().(*types.Signature)
+				return sig, "the method " + sel.Sel.Name + " of an interface", nil
+			}
+		}
+	}
+	if fn := t.callee(c); fn != nil {
+		if fn.Pkg() == nil || fn.Pkg() == t.pkg || isStdPath(fn.Pkg().Path()) {
+			return nil, "", nil
+		}
+		sig, _ := fn.Origin().Type().(*types.Signature)
+		return sig, fn.Pkg().Name() + "." + fn.Name() + " of another package", fn.Pkg()
+	}
+	tv, ok := t.info.Types[c.Fun]
+	if !ok {
+		return nil, "", nil
+	}
+	sig, _ := tv.Type.Underlying().(*types.Signature)
+	return sig, "a function value", nil
+}
+
+// checkCrossCall checks the arguments and the receiver of a call of code
+// that this package does not check.
+func (t *translator) checkCrossCall(c *ast.CallExpr) {
+	sig, what, pkg := t.crossCallee(c)
+	if sig == nil {
+		return
+	}
+	params := sig.Params()
+	for i, a := range c.Args {
+		var pt types.Type
+		switch {
+		case params.Len() == 0:
+			continue
+		case sig.Variadic() && i >= params.Len()-1:
+			pt = params.At(params.Len() - 1).Type()
+			if !c.Ellipsis.IsValid() {
+				if sl, ok := pt.Underlying().(*types.Slice); ok {
+					pt = sl.Elem()
+				}
+			}
+		case i < params.Len():
+			pt = params.At(i).Type()
+		default:
+			continue
+		}
+		if !opensType(pt, map[types.Type]bool{}) || isNil(t.info, a) {
+			continue
+		}
+		if at := t.info.Types[a].Type; at != nil {
+			t.crossReject(a, types.Default(at), what, "an argument", pkg)
+		}
+	}
+	// The receiver of a method of another package: its fields can hold a
+	// value of this package.
+	if sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr); ok {
+		if s := t.info.Selections[sel]; s != nil && s.Kind() == types.MethodVal {
+			if _, isIface := s.Recv().Underlying().(*types.Interface); !isIface {
+				if fn, ok := s.Obj().(*types.Func); ok && fn.Pkg() != nil && fn.Pkg() != t.pkg && !isStdPath(fn.Pkg().Path()) {
+					if opensType(s.Recv(), map[types.Type]bool{}) {
+						t.crossReject(sel.X, s.Recv(), what, "the receiver", pkg)
+					}
+				}
+			}
+		}
+	}
+}
+
+// checkCrossTypeArgs checks the type arguments of an instance of a generic
+// function or type of another package.
+func (t *translator) checkCrossTypeArgs(id *ast.Ident) {
+	inst, ok := t.info.Instances[id]
+	if !ok {
+		return
+	}
+	obj := t.info.Uses[id]
+	if obj == nil || obj.Pkg() == nil || obj.Pkg() == t.pkg || isStdPath(obj.Pkg().Path()) {
+		return
+	}
+	for i := 0; i < inst.TypeArgs.Len(); i++ {
+		if t.crossReject(id, inst.TypeArgs.At(i), obj.Pkg().Name()+"."+obj.Name()+" of another package", "a type argument", obj.Pkg()) {
+			return
+		}
+	}
+}
+
+// crossReject records the error if a value of type ty, given to code of
+// another package as what, can be printed with a method that the model
+// drops. A type that holds an interface, a type parameter or a function can
+// carry any type of the program. A type that pkg (the package of the
+// callee, nil if not known) sees is left to the fmt guard of pkg.
+func (t *translator) crossReject(at ast.Node, ty types.Type, callee, what string, pkg *types.Package) bool {
+	h, holder := "", types.Type(nil)
+	if !opensType(ty, map[types.Type]bool{}) {
+		h, holder = t.fmtHookOf(ty, map[types.Type]bool{})
+	}
+	if h == "" || holder == nil || t.seenBy(pkg, holder) {
+		if h == "" && !opensType(ty, map[types.Type]bool{}) {
+			return false
+		}
+		// Any type that pkg does not see.
+		h, holder = "", nil
+		for _, n := range t.userNamedTypes() {
+			if _, isIface := n.Underlying().(*types.Interface); isIface || t.seenBy(pkg, n) {
+				continue
+			}
+			for _, c := range []types.Type{n, types.NewPointer(n)} {
+				if h = t.fmtHook(c); h != "" {
+					holder = c
+					break
+				}
+			}
+			if h != "" {
+				break
+			}
+		}
+		if h == "" {
+			return false
+		}
+	}
+	why := "it has a Format or GoString method"
+	if h == "String" || h == "Error" {
+		why = t.fmtWhy
+	}
+	t.unsupportedFix(at, "a value with a user-defined "+h+" method given to code of another package",
+		what+" of "+callee+" has the type "+types.TypeString(ty, t.qualifier)+", which can be printed by the "+h+" method of "+types.TypeString(holder, t.qualifier)+" ("+why+"). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)",
+		"Make the "+h+" method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package")
+	return true
+}
+
+// opensType tells if a value of type ty can hold a value of a type that the
+// code that receives it does not see: ty is, or holds, an interface, a type
+// parameter or a function.
+func opensType(ty types.Type, seen map[types.Type]bool) bool {
+	ty = types.Unalias(ty)
+	if seen[ty] {
+		return false
+	}
+	seen[ty] = true
+	switch u := ty.(type) {
+	case *types.TypeParam:
+		return true
+	case *types.Named:
+		for i := 0; i < u.TypeArgs().Len(); i++ {
+			if opensType(u.TypeArgs().At(i), seen) {
+				return true
+			}
+		}
+		return opensType(u.Underlying(), seen)
+	case *types.Interface, *types.Signature:
+		return true
+	case *types.Pointer:
+		return opensType(u.Elem(), seen)
+	case *types.Slice:
+		return opensType(u.Elem(), seen)
+	case *types.Array:
+		return opensType(u.Elem(), seen)
+	case *types.Chan:
+		return opensType(u.Elem(), seen)
+	case *types.Map:
+		return opensType(u.Key(), seen) || opensType(u.Elem(), seen)
+	case *types.Struct:
+		for i := 0; i < u.NumFields(); i++ {
+			if opensType(u.Field(i).Type(), seen) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// seenBy tells if the fmt guard of pkg sees the named type of ty (ty or a
+// pointer to it): its package is pkg or one that pkg imports, directly or
+// not. pkg nil (not known) sees nothing.
+func (t *translator) seenBy(pkg *types.Package, ty types.Type) bool {
+	if p, ok := types.Unalias(ty).(*types.Pointer); ok {
+		ty = p.Elem()
+	}
+	n, ok := types.Unalias(ty).(*types.Named)
+	if !ok || pkg == nil || n.Obj().Pkg() == nil {
+		return false
+	}
+	want := n.Obj().Pkg()
+	seen := map[*types.Package]bool{}
+	var visit func(p *types.Package) bool
+	visit = func(p *types.Package) bool {
+		if p == want {
+			return true
+		}
+		if seen[p] {
+			return false
+		}
+		seen[p] = true
+		for _, q := range p.Imports() {
+			if visit(q) {
+				return true
+			}
+		}
+		return false
+	}
+	return visit(pkg)
+}

@@ -25,10 +25,10 @@ import (
 // of a pointer, calling the methods of each exported one, so each is
 // followed. A program with no such method is not affected.
 //
-// Not covered: the translator sees one package at a time. A type that
-// another package defines and passes as an error or an any to a function of
-// this package is not known to it. String and Error methods are not
-// rejected here: see fmtMethodNames below.
+// The translator sees one package at a time: a type that another package
+// defines and passes as an error, an any or a type argument to a function
+// of this package is not known to it. The package that passes it checks it
+// (fmtcross.go, issue #667). String and Error methods: see fmtpure.go.
 
 // fmtPrintFamily is the functions of fmt and log whose ...any arguments are
 // printed with the methods above.
@@ -267,6 +267,7 @@ func (t *translator) checkFmtHooks(n ast.Node) {
 	if n == nil {
 		return
 	}
+	t.checkCrossHooks(n)
 	ast.Inspect(n, func(x ast.Node) bool {
 		c, ok := x.(*ast.CallExpr)
 		if !ok {
