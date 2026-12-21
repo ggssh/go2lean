@@ -1,0 +1,12 @@
+reject.go:11:9: unsupported: a cross-package heap call with a parameter or result that may carry shared memory
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/598
+reject.go:16:2: unsupported: defer of a cross-package heap call
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/598
+reject.go:21:27: unsupported: a call of a function that uses the heap in a function literal
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/90
+reject.go:21:27: unsupported: a cross-package heap call outside a sequential function body
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/598
+reject.go:28:2: unsupported: a function that uses a package-level variable that a function changes, and locks a mutex, uses an atomic or a channel, or starts a goroutine, itself or in a function that it calls (another goroutine can change the variable; see docs/trust.md)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+reject.go:37:2: unsupported: defer of a cross-package heap call
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/598

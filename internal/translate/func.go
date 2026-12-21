@@ -415,6 +415,11 @@ func (f *funcCtx) deferStmt(s *ast.DeferStmt, ind int) {
 		t.unsupported(s, "defer of this call")
 		return
 	}
+	effect := t.heapEff[fn.Origin()]
+	if t.depHeap(fn) != nil || effect != nil && effect.imports {
+		t.unsupportedIn(s, "defer of a cross-package heap call", issuePackageHeap)
+		return
+	}
 	if t.isInputFunc(fn) {
 		f.needIO(call)
 	}

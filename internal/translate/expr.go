@@ -831,7 +831,7 @@ func (f *funcCtx) callTerm(c *ast.CallExpr) string {
 	}
 	t.checkCallTypeArgs(c)
 	t.checkLibElems(c, fn)
-	s := t.funcLeanName(fn)
+	s := t.callableLeanName(fn)
 	if it, m := t.ifaceCall(c); it != nil && m == fn {
 		// A method that the interface embeds (issue #342): the dispatcher
 		// is on the interface of x, not on the one that declares the method.
@@ -839,6 +839,9 @@ func (f *funcCtx) callTerm(c *ast.CallExpr) string {
 	}
 	if suffix := t.callInstance(c, fn); suffix != "" {
 		// An instance of a function with union constraints: no type arguments.
+		if t.depHeap(fn) != nil {
+			return t.unsupportedIn(c, "a cross-package heap call of a generic function", issuePackageHeap)
+		}
 		return f.instanceCall(s+"_"+suffix, c, fn)
 	}
 	if m, ok := t.stdModel(fn); ok {
@@ -895,7 +898,8 @@ func (f *funcCtx) callTerm(c *ast.CallExpr) string {
 			return t.unsupported(c, "f(g()) with a multi-value g")
 		}
 	}
-	return f.dropPacked(s+f.callArgs(c, fn.Type().(*types.Signature), nil), c, fn)
+	term := f.liftPackage(c, fn, s+f.callArgs(c, fn.Type().(*types.Signature), nil))
+	return f.dropPacked(term, c, fn)
 }
 
 // dropPacked takes the final value of the ... parameter out of the results

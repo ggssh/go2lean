@@ -2,7 +2,10 @@ package diff
 
 import (
 	"fmt"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/kitproj/go2lean/internal/translate"
@@ -81,4 +84,46 @@ end %[1]s
 	if out, err := runLeanFile(lean, src, false); err != nil {
 		t.Fatalf("calling stack through its package projection: %v\n%s", err, out)
 	}
+}
+
+// TestGeneratedPackageHeap builds the generated modules without editing their
+// imports. The examples exercise a diamond, a marked store and a shared world.
+func TestGeneratedPackageHeap(t *testing.T) {
+	leanDir := needLean(t)
+	work := t.TempDir()
+	fixture := filepath.Join("..", "translate", "testdata", "pkgstatedep")
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("lake", append([]string{"env", "lean", "--root=" + work}, args...)...)
+		cmd.Dir = leanDir
+		cmd.Env = append(os.Environ(), "LEAN_PATH="+work)
+		out, err := cmd.CombinedOutput()
+		if err != nil || strings.Contains(string(out), "sorry") {
+			t.Fatalf("Lean %v: %v\n%s", args, err, out)
+		}
+	}
+	for _, pkg := range []string{"lib", "left", "right", "app"} {
+		res, err := translate.Dir(filepath.Join(fixture, pkg), translate.Options{Imported: pkg != "app"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		base := filepath.Join(work, filepath.FromSlash(strings.ReplaceAll(res.GenModule, ".", "/")))
+		if err := os.MkdirAll(filepath.Dir(base), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(base+".lean", []byte(res.Gen), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		run("-o", base+".olean", base+".lean")
+	}
+
+	src, err := os.ReadFile(filepath.Join(fixture, "app", "PackageState.lean"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(work, "PackageState.lean")
+	if err := os.WriteFile(file, src, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run(file)
 }

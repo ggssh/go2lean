@@ -1,25 +1,57 @@
 package app
 
-import "example.com/pkgstatedep/lib"
+import (
+	"time"
 
-// Pure uses a function of lib that has no state: fine.
+	"example.com/pkgstatedep/left"
+	"example.com/pkgstatedep/lib"
+	"example.com/pkgstatedep/right"
+)
+
+var local int
+
+// Pure calls a function of lib that has no state.
 //
 //lean:ensures result == 2*x
 func Pure(x int) int {
 	return lib.Twice(x)
 }
 
-// Next calls a function that changes a variable of lib. The state of lib is
-// not a part of the state of app, so this is an error.
+func next() int { return left.Next() }
+
+// BumpAndRead changes local and imported state, then reads the imported
+// variable through a second import path.
 //
 //lean:ensures true
-func Next() int {
-	return lib.Inc()
+func BumpAndRead() int {
+	local++
+	next()
+	return right.Read()
 }
 
-// Read reads it: an error too.
+// Both calls must run against the same state, even with nested arguments.
 //
 //lean:ensures true
-func Read() int {
-	return lib.Count()
+func AddNext() int {
+	return lib.Add(next())
 }
+
+// RoundTrip allocates in lib and reads through a second import path.
+//
+//lean:ensures true
+func RoundTrip(v int) int {
+	left.Save(v)
+	return right.Saved()
+}
+
+// Ticks uses the caller's world on both sides of a call that uses a heap.
+//
+//lean:ensures true
+func Ticks() {
+	_ = time.Now()
+	_ = lib.Tick()
+	_ = time.Now()
+}
+
+//lean:may_panic
+func Fail() { lib.Fail() }

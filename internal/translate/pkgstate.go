@@ -238,7 +238,7 @@ func (t *translator) stateRoot(l ast.Expr) types.Object {
 // hasState tells if the package has a state Mem: a //lean:heap type or a
 // package-level variable that changes.
 func (t *translator) hasState() bool {
-	return len(t.heapStores) > 0 || len(t.stateFields()) > 0
+	return len(t.heapStores) > 0 || len(t.stateFields()) > 0 || len(t.packageViews) > 0
 }
 
 // stateFields gives the variables that are fields of Mem, in the order of
@@ -747,9 +747,6 @@ func (t *translator) syncNode(n ast.Node) bool {
 // a channel, or starts a goroutine, itself or in a function of the package
 // that it calls (a least fixed point, as findHeap).
 func (t *translator) checkStateSync(funcs []*ast.FuncDecl) {
-	if len(t.stateVars) == 0 {
-		return
-	}
 	syncAt := map[*types.Func]ast.Node{}
 	uses := map[*types.Func]bool{}
 	for changed := true; changed; {
@@ -771,12 +768,14 @@ func (t *translator) checkStateSync(funcs []*ast.FuncDecl) {
 				if c, ok := n.(*ast.CallExpr); ok {
 					if callee := t.calledFunc(c); callee != nil {
 						if _, ok := syncAt[fn]; !ok {
-							if _, calleeSync := syncAt[callee.Origin()]; calleeSync {
+							localSync := syncAt[callee.Origin()] != nil
+							importedSync := t.isDep(callee.Pkg()) && t.depModelOf(callee.Origin()).sync[funcKey(callee.Origin())]
+							if localSync || importedSync {
 								syncAt[fn] = c
 								changed = true
 							}
 						}
-						if !uses[fn] && uses[callee.Origin()] {
+						if !uses[fn] && (uses[callee.Origin()] || t.depHeap(callee) != nil) {
 							uses[fn] = true
 							changed = true
 						}
@@ -786,6 +785,7 @@ func (t *translator) checkStateSync(funcs []*ast.FuncDecl) {
 			})
 		}
 	}
+	t.syncFuncs = syncAt
 	var fns []*ast.FuncDecl
 	for _, fd := range funcs {
 		if fn := t.funcObj(fd); uses[fn] && syncAt[fn] != nil {

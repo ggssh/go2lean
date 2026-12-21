@@ -72,6 +72,8 @@ type Options struct {
 	// modules gives the module path of each dependency, by import path
 	// ("" for the standard library). go list fills it with exports.
 	modules map[string]string
+	// goPackages gives source directories and all imports, including blank imports.
+	goPackages map[string]listedPackage
 
 	// depFuncs gives the in-out parameters of the functions of the other
 	// packages, by import path and then by funcKey of the function (two
@@ -163,10 +165,9 @@ type Result struct {
 	// the cases that have a value, with the Go type of each. The differential
 	// test makes inputs of type any from them.
 	Any []AnyCase
-	// State: the package has package-level variables that change (issue
-	// #134), fields of the state Mem. The differential test runs the calls
-	// one after the other from one state, as Go does. MemName is the Lean
-	// name of the state.
+	// State reports persistent state across calls, such as mutable globals
+	// or imported package state. The differential test runs successive
+	// calls from one Mem, as Go does. MemName is its Lean name.
 	State   bool
 	MemName string
 	// Unicode are the models that the code uses whose results depend on the
@@ -617,7 +618,10 @@ type translator struct {
 	// heapFuncs are the functions of the package that run in HeapM (see
 	// heap.go). heapValue is set while the translator makes the value of a
 	// new node, where a value of a marked type is permitted.
-	heapFuncs map[*types.Func]bool
+	heapFuncs    map[*types.Func]bool
+	packageViews map[string]packageView
+	packageSlots map[packageSlot]string
+	syncFuncs    map[*types.Func]ast.Node
 	// heapEff is the effect of each function of the heap (the default
 	// frame), and heapStores the marked types of the package, in the order
 	// of the stores of Mem.
@@ -1264,8 +1268,21 @@ func (t *translator) methodName(named *types.Named, name string) string {
 	return leanName(name)
 }
 
-// funcLeanName gives the Lean name of a function or method: F or T.M.
+// funcLeanName gives a name outside a direct call. Only a direct call
+// can provide the view needed by an imported heap function.
 func (t *translator) funcLeanName(fn *types.Func) string {
+	if t.depHeap(fn) != nil {
+		at := t.cur
+		if at == nil {
+			at = t.files[0]
+		}
+		return t.unsupportedIn(at, "a cross-package heap function used outside a direct call", issuePackageHeap)
+	}
+	return t.callableLeanName(fn)
+}
+
+// callableLeanName gives the Lean name of a function or method: F or T.M.
+func (t *translator) callableLeanName(fn *types.Func) string {
 	sig := fn.Type().(*types.Signature)
 	if m, ok := t.stdModel(fn); ok {
 		if m.lib != "" {
@@ -1275,10 +1292,6 @@ func (t *translator) funcLeanName(fn *types.Func) string {
 	}
 	if t.isDep(fn.Pkg()) {
 		if t.depLeftOut(nil, fn) {
-			return "sorry"
-		}
-		if t.depModelOf(fn).heap[funcKey(fn.Origin())] {
-			t.depStateUse(fn)
 			return "sorry"
 		}
 		t.useDep(fn.Pkg())
@@ -1803,6 +1816,7 @@ func (t *translator) run() (*Result, error) {
 	t.checkStateSync(funcs)
 	vars := t.pkgVars(varDecls, allFuncs, inits)
 	t.dropFailedUnreachable()
+	t.findPackageViews(funcs)
 
 	var b strings.Builder
 	b.WriteString(GenHeader)
@@ -1880,6 +1894,7 @@ func (t *translator) run() (*Result, error) {
 	if t.hasState() {
 		b.WriteString(t.memDecl(t.heapStores, t.stateFields()))
 	}
+	t.checkPackageStartup()
 	b.WriteString(t.leanDefsText())
 
 	t.dispatched = map[string]bool{}
@@ -1998,7 +2013,7 @@ func (t *translator) run() (*Result, error) {
 		imports += "import " + LibRoot + ".Proofs." + l + "\n"
 	}
 	res.Deps = deps
-	res.State = len(t.stateFields()) > 0
+	res.State = len(t.stateFields()) > 0 || len(t.packageViews) > 0
 	res.MemName = t.memName()
 	res.kept, res.why = t.keptNames(res, namedOK), t.whyNames()
 	res.capTaint = t.capTaintNames()

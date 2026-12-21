@@ -304,13 +304,20 @@ func (t *translator) memDecl(heaps []*types.TypeName, vars []types.Object) strin
 	b.WriteString("\n/-- The state of the package (issues #90, #134): the world of the inputs,\none store for each type marked `//lean:heap`, and the package-level\nvariables that a function changes, with their values after the init\nfunctions. -/\n")
 	fmt.Fprintf(&b, "structure %s where\n", mem)
 	b.WriteString("  world : World := {}\n")
+	own := map[packageSlot]string{}
+	path := t.opts.PkgPath
 	for _, tn := range heaps {
-		fmt.Fprintf(&b, "  %s : Store %s := default\n", storeField(tn), t.typeRef(tn.Name()))
+		fld := storeField(tn)
+		own[packageSlot{path, fld}] = fld
+		fmt.Fprintf(&b, "  %s : Store %s := default\n", fld, t.typeRef(tn.Name()))
 	}
 	for _, o := range vars {
 		// stateInit has the type and the initial value: "T := v".
-		fmt.Fprintf(&b, "  %s : %s\n", t.stateVars[o], t.stateInit[o])
+		fld := t.stateVars[o]
+		own[packageSlot{path, fld}] = fld
+		fmt.Fprintf(&b, "  %s : %s\n", fld, t.stateInit[o])
 	}
+	t.packageFields(&b, own)
 	b.WriteString("  deriving Inhabited\n\n")
 	fmt.Fprintf(&b, "instance : HasWorld %s := ⟨%s.world, fun h w => { h with world := w }, fun _ _ => rfl⟩\n", mem, mem)
 	fmt.Fprintf(&b, "@[simp, go_simp, heap_simp] theorem %s.world_eq (h : %s) : HasWorld.world h = h.world := rfl\n", mem, mem)
@@ -321,6 +328,7 @@ func (t *translator) memDecl(heaps []*types.TypeName, vars []types.Object) strin
 		fmt.Fprintf(&b, "@[simp, go_simp, heap_simp] theorem %s.store_%s (h : %s) : HasStore.store (α := %s) h = h.%s := rfl\n", mem, tn.Name(), mem, n, fld)
 		fmt.Fprintf(&b, "@[simp, go_simp, heap_simp] theorem %s.setStore_%s (h : %s) (s : Store %s) :\n    HasStore.setStore h s = { h with %s := s } := rfl\n", mem, tn.Name(), mem, n, fld)
 	}
+	t.packageProjections(&b)
 	return b.String()
 }
 
@@ -379,7 +387,7 @@ func (t *translator) findHeap(funcs []*ast.FuncDecl) {
 					found = true
 				}
 				if c, ok := n.(*ast.CallExpr); ok {
-					if callee := t.calledFunc(c); callee != nil && t.heapFuncs[callee.Origin()] {
+					if callee := t.calledFunc(c); callee != nil && t.usesHeap(callee) {
 						found = true
 					}
 				}
@@ -451,12 +459,12 @@ func (t *translator) checkHeapUses(fd *ast.FuncDecl) {
 					return false
 				}
 			case *ast.Ident:
-				if fn, ok := t.info.Uses[n].(*types.Func); ok && t.heapFuncs[fn.Origin()] && !calls[n] {
+				if fn, ok := t.info.Uses[n].(*types.Func); ok && t.usesHeap(fn) && !calls[n] {
 					t.heapNeeds(n, "a function that uses the heap as a function value")
 				}
 			case *ast.SelectorExpr:
 				if sel, ok := t.info.Selections[n]; ok && sel.Kind() == types.MethodVal && !calls[n] {
-					if fn, ok := sel.Obj().(*types.Func); ok && t.heapFuncs[fn.Origin()] {
+					if fn, ok := sel.Obj().(*types.Func); ok && t.usesHeap(fn) {
 						t.heapNeeds(n, "a method that uses the heap as a function value")
 					}
 				}
@@ -471,7 +479,7 @@ func (t *translator) checkHeapUses(fd *ast.FuncDecl) {
 					return false
 				}
 				if c, ok := n.(*ast.CallExpr); ok {
-					if callee := t.calledFunc(c); callee != nil && t.heapFuncs[callee.Origin()] {
+					if callee := t.calledFunc(c); callee != nil && t.usesHeap(callee) {
 						t.heapNeeds(c, "a call of a function that uses the heap in a function literal")
 						return false
 					}
@@ -777,7 +785,7 @@ func (t *translator) callsHeap(es []ast.Expr) bool {
 	for _, e := range es {
 		ast.Inspect(e, func(n ast.Node) bool {
 			if c, ok := n.(*ast.CallExpr); ok {
-				if callee := t.calledFunc(c); callee != nil && t.heapFuncs[callee.Origin()] {
+				if callee := t.calledFunc(c); callee != nil && t.usesHeap(callee) {
 					found = true
 				}
 			}
@@ -870,7 +878,7 @@ func (t *translator) checkHeapSystem(funcs []*ast.FuncDecl, members map[*ast.Fun
 						found = true
 						return false
 					}
-					if fn, ok := t.info.Uses[id].(*types.Func); ok && t.heapFuncs[fn] {
+					if fn, ok := t.info.Uses[id].(*types.Func); ok && t.usesHeap(fn) {
 						t.heapNeeds(n, "the heap in a concurrent program (//lean:system)")
 						found = true
 						return false
@@ -894,6 +902,8 @@ type heapEffect struct {
 	allocs map[*types.TypeName]bool
 	// vars are the package-level variables that it writes (issue #134).
 	vars map[types.Object]bool
+	// imports records a call that uses an imported package view.
+	imports bool
 }
 
 func newHeapEffect() *heapEffect {
@@ -902,7 +912,8 @@ func newHeapEffect() *heapEffect {
 
 // add adds the effect o to e, and tells if e changed.
 func (e *heapEffect) add(o *heapEffect) bool {
-	changed := false
+	changed := o.imports && !e.imports
+	e.imports = e.imports || o.imports
 	for tn, fs := range o.writes {
 		for f := range fs {
 			changed = e.write(tn, f) || changed
@@ -1024,6 +1035,7 @@ func (t *translator) heapEffectOf(n ast.Node) *heapEffect {
 				}
 			}
 			if callee := t.calledFunc(n); callee != nil {
+				e.imports = e.imports || t.depHeap(callee) != nil
 				if o := t.heapEff[callee.Origin()]; o != nil {
 					e.add(o)
 				}

@@ -1,0 +1,1 @@
+hook.go:5:15: unsupported: a call or imported state reference during package initialization (it may change imported heap state before the caller starts) (issue #598)
