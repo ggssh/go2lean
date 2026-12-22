@@ -490,6 +490,11 @@ type translator struct {
 	fmtWhy   string
 	fmtDecls map[types.Object]*ast.FuncDecl
 	fmtPure  map[*types.Func]*purity
+	// fmtStack is the functions whose purity is being decided, outermost
+	// first, and fmtShrink tells if the call that is being checked is an
+	// Error call on an error field of the receiver (fmtpure.go).
+	fmtStack  []*types.Func
+	fmtShrink bool
 	// genText is the Lean text of the declarations, for needs (needs.go).
 	genText string
 	// sortTaint is the set of the functions of the package that reach a

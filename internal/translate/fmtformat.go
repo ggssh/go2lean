@@ -280,57 +280,78 @@ func (t *translator) checkFmtHooks(n ast.Node) {
 		if p := fn.Pkg().Path(); p != "fmt" && p != "log" {
 			return true
 		}
-		sig, ok := fn.Type().(*types.Signature)
-		if !ok || !sig.Variadic() {
-			return true
-		}
-		first := sig.Params().Len() - 1
-		decimal := t.namedDecimalArg(c)
-		for i, a := range c.Args {
-			if i < first {
-				continue
+		a, at, h, holder := t.fmtCallHook(c, fn, nil)
+		if h != "" {
+			what := t.fmtHookWhat(h)
+			fix := "Print the fields yourself, or give the method another name or one that is not a fmt method, or print the value with a type that has no " + h + " method"
+			if h == "String" || h == "Error" {
+				fix = "Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself"
 			}
-			at := t.info.Types[a].Type
-			if at == nil || isNil(t.info, a) {
-				continue
-			}
-			if c.Ellipsis.IsValid() && i == len(c.Args)-1 {
-				// a... : the elements of the slice.
-				if sl, ok := at.Underlying().(*types.Slice); ok {
-					at = sl.Elem()
-				}
-			}
-			at = types.Default(at)
-			var h string
-			var holder types.Type
-			if decimal != nil {
-				// Plain %d on a named integer can invoke Format but neither
-				// String, Error nor GoString, regardless of their effects.
-				m, _, _ := types.LookupFieldOrMethod(at, false, nil, "Format")
-				if fn, ok := m.(*types.Func); ok && isFormatMethod(fn) {
-					h, holder = "Format", at
-				}
-			} else {
-				h, holder = t.fmtHookOf(at, map[types.Type]bool{})
-			}
-			if h != "" {
-				what := "Format(fmt.State, rune) (fmt.Formatter), which fmt calls for every verb"
-				if h == "GoString" {
-					what = "GoString() string (fmt.GoStringer), which fmt calls for %#v"
-				}
-				if h == "String" || h == "Error" {
-					what = t.fmtWhy
-				}
-				fix := "Print the fields yourself, or give the method another name or one that is not a fmt method, or print the value with a type that has no " + h + " method"
-				if h == "String" || h == "Error" {
-					fix = "Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself"
-				}
-				t.unsupportedFix(a, "fmt."+fn.Name()+" with an argument that has a user-defined "+h+" method",
-					"an argument of "+fn.Pkg().Name()+"."+fn.Name()+" of type "+types.TypeString(at, t.qualifier)+" can be printed by the "+h+" method of "+types.TypeString(holder, t.qualifier)+": "+what+", and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)",
-					fix)
-				return true
-			}
+			t.unsupportedFix(a, "fmt."+fn.Name()+" with an argument that has a user-defined "+h+" method",
+				"an argument of "+fn.Pkg().Name()+"."+fn.Name()+" of type "+types.TypeString(at, t.qualifier)+" can be printed by the "+h+" method of "+types.TypeString(holder, t.qualifier)+": "+what+", and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)",
+				fix)
 		}
 		return true
 	})
+}
+
+// fmtCallHook gives the first argument of c, a call of fn of the print
+// family of fmt or log, that fmt can print with a user-defined Format or
+// GoString method, or with a String or Error method that is not pure
+// (t.fmtWhy says why), with the type of the argument, the method and the
+// type that has it; h is "" if there is none. checkFmtHooks and the purity
+// rule (fmtpure.go, a print call inside a String or Error method) use it;
+// hookOf, if not nil, takes the place of fmtHookOf for an argument.
+func (t *translator) fmtCallHook(c *ast.CallExpr, fn *types.Func, hookOf func(ast.Expr, types.Type) (string, types.Type)) (arg ast.Expr, at types.Type, h string, holder types.Type) {
+	sig, ok := fn.Type().(*types.Signature)
+	if !ok || !sig.Variadic() {
+		return nil, nil, "", nil
+	}
+	first := sig.Params().Len() - 1
+	decimal := t.namedDecimalArg(c)
+	for i, a := range c.Args {
+		if i < first {
+			continue
+		}
+		at := t.info.Types[a].Type
+		if at == nil || isNil(t.info, a) {
+			continue
+		}
+		if c.Ellipsis.IsValid() && i == len(c.Args)-1 {
+			// a... : the elements of the slice.
+			if sl, ok := at.Underlying().(*types.Slice); ok {
+				at = sl.Elem()
+			}
+		}
+		at = types.Default(at)
+		var h string
+		var holder types.Type
+		if decimal != nil {
+			// Plain %d on a named integer can invoke Format but neither
+			// String, Error nor GoString, regardless of their effects.
+			m, _, _ := types.LookupFieldOrMethod(at, false, nil, "Format")
+			if fn, ok := m.(*types.Func); ok && isFormatMethod(fn) {
+				h, holder = "Format", at
+			}
+		} else if hookOf != nil {
+			h, holder = hookOf(a, at)
+		} else {
+			h, holder = t.fmtHookOf(at, map[types.Type]bool{})
+		}
+		if h != "" {
+			return a, at, h, holder
+		}
+	}
+	return nil, nil, "", nil
+}
+
+// fmtHookWhat says what the method h that fmtCallHook found is.
+func (t *translator) fmtHookWhat(h string) string {
+	switch h {
+	case "GoString":
+		return "GoString() string (fmt.GoStringer), which fmt calls for %#v"
+	case "String", "Error":
+		return t.fmtWhy
+	}
+	return "Format(fmt.State, rune) (fmt.Formatter), which fmt calls for every verb"
 }

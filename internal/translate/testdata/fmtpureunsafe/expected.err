@@ -1,0 +1,6 @@
+input.go:14:7: unsupported: conversion from unsafe.Pointer to *[1]byte
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:15:16: unsupported: a slice of an array pointer outside len(p[:]) or an owned copy destination (#391)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:19:14: unsupported: an argument of fmt.Println of type C can be printed by the String method of C: String method that is not pure: it uses an unsafe.Pointer, which can point to memory that a read faults on (a fatal error that fmt does not recover) (input.go:14), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
