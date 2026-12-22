@@ -108,6 +108,12 @@ func TestMultiPkg(t *testing.T) {
 		t.Errorf("lakefile.toml has no root a.a_gen:\n%s", lf)
 	}
 
+	// An instance of a generic struct of another package (issue #146).
+	out, code = go2lean("check", "./usegens")
+	if code != 0 || !strings.Contains(out, "checked 2 contracts, 0 without a proof") {
+		t.Fatalf("check ./usegens = %d:\n%s", code, out)
+	}
+
 	// refute of d, with no model of a yet: it makes it too.
 	for _, f := range []string{"a/a_gen.lean", "a/a_proofs.lean"} {
 		if err := os.Remove(f); err != nil {

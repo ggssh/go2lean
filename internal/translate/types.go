@@ -98,12 +98,23 @@ func (t *translator) leanType(ty types.Type, at ast.Node) string {
 				return t.depModule(ty.Obj().Pkg()) + "." + leanName(ty.Obj().Name())
 			}
 		}
-		if _, ok := ty.Underlying().(*types.Struct); ok && t.isDep(ty.Obj().Pkg()) && ty.TypeArgs().Len() == 0 {
+		if _, ok := ty.Underlying().(*types.Struct); ok && t.isDep(ty.Obj().Pkg()) {
 			if t.depLeftOut(at, ty.Obj()) {
 				return "sorry"
 			}
 			t.useDep(ty.Obj().Pkg())
-			return t.depModule(ty.Obj().Pkg()) + "." + leanName(ty.Obj().Name())
+			name := t.depModule(ty.Obj().Pkg()) + "." + leanName(ty.Obj().Name())
+			if ty.TypeArgs().Len() == 0 {
+				return name
+			}
+			// An instance of a generic struct of another package (issue
+			// #146), as one of the package.
+			args := []string{name}
+			for i := 0; i < ty.TypeArgs().Len(); i++ {
+				t.checkTypeArg(ty.TypeArgs().At(i), at)
+				args = append(args, atom(t.leanType(ty.TypeArgs().At(i), at)))
+			}
+			return "(" + strings.Join(args, " ") + ")"
 		}
 		if isError(ty) {
 			return "(Option Go2Lean.Err)"
