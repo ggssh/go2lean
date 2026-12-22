@@ -1,4 +1,4 @@
-/- Byte-level scanning for reflect.StructTag.Get (#792). -/
+/- Byte-level scanning for reflect.StructTag.Get and Lookup. -/
 import Go2Lean.Unquote
 
 open Std.WP
@@ -93,46 +93,86 @@ theorem scanTag_progress {tag name lit rest : List UInt8}
 
 /-- The first matching key determines the result, even if its literal
 fails to decode. A malformed entry ends the search. -/
-def tagGetBytes (key tag : List UInt8) : List UInt8 :=
+def tagLookupBytes (key tag : List UInt8) : Option (List UInt8) :=
   match _h : scanTag tag with
-  | none => []
+  | none => none
   | some (name, lit, rest) =>
-    if key = name then (Strconv.unquote lit).getD []
-    else tagGetBytes key rest
+    if key = name then Strconv.unquote lit
+    else tagLookupBytes key rest
 termination_by tag.length
 decreasing_by exact scanTag_progress _h
 
+theorem tagLookupBytes_stop {key tag : List UInt8} (h : scanTag tag = none) :
+    tagLookupBytes key tag = none := by
+  rw [tagLookupBytes, h]
+
+theorem tagLookupBytes_match {key tag lit rest : List UInt8}
+    (h : scanTag tag = some (key, lit, rest)) :
+    tagLookupBytes key tag = Strconv.unquote lit := by
+  rw [tagLookupBytes, h]
+  simp
+
+theorem tagLookupBytes_skip {key tag name lit rest : List UInt8}
+    (h : scanTag tag = some (name, lit, rest)) (hne : key ≠ name) :
+    tagLookupBytes key tag = tagLookupBytes key rest := by
+  rw [tagLookupBytes, h]
+  simp [hne]
+
+def tagGetBytes (key tag : List UInt8) : List UInt8 :=
+  (tagLookupBytes key tag).getD []
+
 theorem tagGetBytes_stop {key tag : List UInt8} (h : scanTag tag = none) :
     tagGetBytes key tag = [] := by
-  rw [tagGetBytes, h]
+  rw [tagGetBytes, tagLookupBytes_stop h]
+  rfl
 
 theorem tagGetBytes_match {key tag lit rest : List UInt8}
     (h : scanTag tag = some (key, lit, rest)) :
     tagGetBytes key tag = (Strconv.unquote lit).getD [] := by
-  rw [tagGetBytes, h]
-  simp
+  rw [tagGetBytes, tagLookupBytes_match h]
 
 theorem tagGetBytes_skip {key tag name lit rest : List UInt8}
     (h : scanTag tag = some (name, lit, rest)) (hne : key ≠ name) :
     tagGetBytes key tag = tagGetBytes key rest := by
-  rw [tagGetBytes, h]
-  simp [hne]
+  simp only [tagGetBytes, tagLookupBytes_skip h hne]
 
 /-- A matching first entry with a plain ASCII value returns that value,
 regardless of the bytes that follow the entry. -/
+theorem tagLookupBytes_ascii {spaces name value rest : List UInt8}
+    (hspaces : ∀ b ∈ spaces, b = 32) (hn : name ≠ [])
+    (hname : ∀ b ∈ name, tagNameByte b = true)
+    (hq : (34 : UInt8) ∉ value) (hs : (92 : UInt8) ∉ value)
+    (hlf : (10 : UInt8) ∉ value) (ha : ∀ b ∈ value, b.toNat < 128) :
+    tagLookupBytes name (spaces ++ name ++ 58 :: 34 :: (value ++ 34 :: rest)) = some value := by
+  rw [tagLookupBytes_match (scanTag_entry hspaces hn hname (scanTagQuote_plain value rest hq hs)),
+    Strconv.unquote_ascii value hq hs hlf ha]
+
 theorem tagGetBytes_ascii {spaces name value rest : List UInt8}
     (hspaces : ∀ b ∈ spaces, b = 32) (hn : name ≠ [])
     (hname : ∀ b ∈ name, tagNameByte b = true)
     (hq : (34 : UInt8) ∉ value) (hs : (92 : UInt8) ∉ value)
     (hlf : (10 : UInt8) ∉ value) (ha : ∀ b ∈ value, b.toNat < 128) :
     tagGetBytes name (spaces ++ name ++ 58 :: 34 :: (value ++ 34 :: rest)) = value := by
-  rw [tagGetBytes_match (scanTag_entry hspaces hn hname (scanTagQuote_plain value rest hq hs)),
-    Strconv.unquote_ascii value hq hs hlf ha]
+  rw [tagGetBytes, tagLookupBytes_ascii hspaces hn hname hq hs hlf ha]
   rfl
 
 end Reflect
 
 namespace Std
+
+/-- Go `reflect.StructTag.Lookup`. Status: exact for the Go 1.24.11 scanner,
+including its behavior on malformed tags.
+[Go 1.24.11, reflect/type.go](https://github.com/golang/go/blob/go1.24.11/src/reflect/type.go#L1040-L1099) -/
+def reflectStructTagLookup (tag key : GoString) : GoM (GoString × Bool) :=
+  let value := Reflect.tagLookupBytes key.data.toList tag.data.toList
+  pure (GoString.ofBytes (value.getD []), value.isSome)
+
+@[spec] theorem reflectStructTagLookup_spec (tag key : GoString) :
+    ⦃ True ⦄ reflectStructTagLookup tag key
+    ⦃ fun r =>
+      let value := Reflect.tagLookupBytes key.data.toList tag.data.toList
+      r = (GoString.ofBytes (value.getD []), value.isSome) ⦄ :=
+  triple_pure rfl
 
 /-- Go `reflect.StructTag.Get`. Status: exact for the Go 1.24.11 scanner,
 including its behavior on malformed tags.

@@ -13,7 +13,7 @@ import (
 // Read-only reflect observations (issues #618, #620 and #791).
 // A Value records type identity and carries snapshots of represented scalar
 // payloads. The Type and Kind operations also accept metadata-only values.
-// StructTag.Get operates on tag strings independently of these models.
+// StructTag.Get and Lookup operate on tag strings independently of these models.
 
 // reflectBasic are the Go basic types that Reflect.Ty has, by the name
 // of the Lean constructor. byte and rune are aliases of uint8 and int32 in
@@ -28,22 +28,23 @@ var reflectBasic = map[types.BasicKind]string{
 
 // reflectMethods maps supported reflect methods to their Lean models.
 var reflectMethods = map[string]string{
-	"Value.IsValid": "Std.reflectValueIsValid",
-	"Value.Kind":    "Std.reflectValueKind",
-	"Value.Type":    "Std.reflectValueType",
-	"Value.Bool":    "Std.reflectValueBool",
-	"Value.Int":     "Std.reflectValueInt",
-	"Value.Uint":    "Std.reflectValueUint",
-	"Value.String":  "Std.reflectValueString",
-	"Type.Kind":     "Std.reflectTypeKind",
-	"Type.Elem":     "Std.reflectTypeElem",
-	"Type.Key":      "Std.reflectTypeKey",
-	"Type.Len":      "Std.reflectTypeLen",
-	"Type.Name":     "Std.reflectTypeName",
-	"Type.String":   "Std.reflectTypeString",
-	"Type.PkgPath":  "Std.reflectTypePkgPath",
-	"Kind.String":   "Std.reflectKindString",
-	"StructTag.Get": "Std.reflectStructTagGet",
+	"Value.IsValid":    "Std.reflectValueIsValid",
+	"Value.Kind":       "Std.reflectValueKind",
+	"Value.Type":       "Std.reflectValueType",
+	"Value.Bool":       "Std.reflectValueBool",
+	"Value.Int":        "Std.reflectValueInt",
+	"Value.Uint":       "Std.reflectValueUint",
+	"Value.String":     "Std.reflectValueString",
+	"Type.Kind":        "Std.reflectTypeKind",
+	"Type.Elem":        "Std.reflectTypeElem",
+	"Type.Key":         "Std.reflectTypeKey",
+	"Type.Len":         "Std.reflectTypeLen",
+	"Type.Name":        "Std.reflectTypeName",
+	"Type.String":      "Std.reflectTypeString",
+	"Type.PkgPath":     "Std.reflectTypePkgPath",
+	"Kind.String":      "Std.reflectKindString",
+	"StructTag.Get":    "Std.reflectStructTagGet",
+	"StructTag.Lookup": "Std.reflectStructTagLookup",
 }
 
 // reflectNamed gives the name of a supported named reflect type, or "".
@@ -198,8 +199,6 @@ func (f *funcCtx) reflectCall(c *ast.CallExpr) (string, bool) {
 			why = "the model of a reflect.Type has only the kind, element, key, length, name, string and package path of supported types"
 		case "Kind":
 			why = "the model of a reflect.Kind has only String"
-		case "StructTag":
-			why = "the model of a reflect.StructTag has only Get"
 		}
 		return t.unsupported(c, "reflect."+key+" ("+why+")"), true
 	}
@@ -207,7 +206,7 @@ func (f *funcCtx) reflectCall(c *ast.CallExpr) (string, bool) {
 	if !ok || t.info.Selections[sel] == nil || t.info.Selections[sel].Kind() != types.MethodVal || len(t.info.Selections[sel].Index()) != 1 {
 		return t.unsupported(c, "reflect."+key+" called other than as x."+fn.Name()+"()"), true
 	}
-	if key == "StructTag.Get" {
+	if recv == "StructTag" {
 		return lean + " " + atom(f.valueRecv(sel)) + f.callArgs(c, sig, nil), true
 	}
 	return lean + " " + atom(f.valueRecv(sel)), true

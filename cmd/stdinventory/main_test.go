@@ -192,7 +192,8 @@ func TestReflectRestricted(t *testing.T) {
 		"refl.go": `package refl
  import "reflect"
  type C int
- func f(x any, n int, p *[]byte, c C, t reflect.Type) {
+ type embeddedTag struct { reflect.StructTag }
+ func f(x any, n int, p *[]byte, c C, t reflect.Type, tag reflect.StructTag, embedded embeddedTag) {
  reflect.TypeOf(n).Kind()
  reflect.ValueOf(p).Type().Elem()
  reflect.TypeOf(nil)
@@ -200,6 +201,9 @@ func TestReflectRestricted(t *testing.T) {
  reflect.ValueOf(x).Kind()
  reflect.TypeOf(c)
  t.Kind()
+ tag.Lookup("x")
+ embedded.Lookup("x")
+ reflect.StructTag.Lookup(tag, "x")
  }`,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, path), []byte(src), 0600); err != nil {
@@ -207,7 +211,7 @@ func TestReflectRestricted(t *testing.T) {
 		}
 	}
 	rows := map[string]*row{}
-	for _, k := range []string{"reflect.TypeOf", "reflect.ValueOf", "reflect.Type.Kind", "reflect.Type.Elem", "reflect.Value.Type", "reflect.Value.Kind"} {
+	for _, k := range []string{"reflect.TypeOf", "reflect.ValueOf", "reflect.Type.Kind", "reflect.Type.Elem", "reflect.Value.Type", "reflect.Value.Kind", "reflect.StructTag.Lookup"} {
 		rows[k] = &row{Package: "reflect", Status: "modelled", Fidelity: "exact"}
 	}
 	if err := calls(dir, rows, true); err != nil {
@@ -215,9 +219,9 @@ func TestReflectRestricted(t *testing.T) {
 	}
 	c := summarize(rows, true).Total
 	// TypeOf(n) and its Kind, ValueOf(p) with Type and Elem, TypeOf(nil)
-	// and TypeOf(1) are known (7); ValueOf(x) and its Kind, TypeOf(c) and
-	// t.Kind are restricted (4).
-	if c.Survey != 11 || c.SurveyMapped != 11 || c.SurveyRestricted != 4 || c.SurveyExact != 7 {
+	// TypeOf(1), and tag.Lookup are known (8). ValueOf(x) and its Kind,
+	// TypeOf(c), t.Kind, and the other Lookup forms are restricted (6).
+	if c.Survey != 14 || c.SurveyMapped != 14 || c.SurveyRestricted != 6 || c.SurveyExact != 8 {
 		t.Fatalf("unexpected counts %+v", c)
 	}
 }

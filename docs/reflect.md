@@ -57,6 +57,12 @@ name and runtime import path, with the kind of the underlying scalar. Float
 payloads and open-world boxing remain outside this stage. A known immutable
 package initializer can box an inert operand before calling `TypeOf`.
 
+## Local struct fields
+
+A restricted set of field metadata and live scalar operations lowers to
+ordinary Go field access. The permitted receiver, lifetime, index and
+evaluation rules are documented with [tracked local fields](reflect-fields.md).
+
 ## Rejection boundaries
 
 Unknown dynamic types and unsupported defined or nested type shapes are
@@ -92,9 +98,10 @@ and the effects of evaluating concrete pointer operands.
 ## Tag strings
 
 The [tag scanner](../lean/Go2Lean/ReflectTag.lean) models direct calls to
-`reflect.StructTag.Get` on string values. It follows Go 1.24.11, including
+`reflect.StructTag.Get` and `Lookup` on string values. It follows Go 1.24.11, including
 byte-level key validation, escaped quote scanning and decoding only the
-first matched literal. Missing keys and malformed input that stops the
-scan return the empty string. Tests compare all possible single-byte
-key names, representative malformed and escaped literals, and translated
-calls. [Tag comparison tests](../internal/translate/leanmatrix/reflect_tag_test.go)
+first matched literal. `Lookup` reports a successful decode even for an
+empty value. A missing key or malformed input that stops the scan returns
+the empty string and `false`. `Get` returns the string component. Tests
+compare all possible single-byte key names, representative malformed and
+escaped literals, and translated calls. [Tag comparison tests](../internal/translate/leanmatrix/reflect_tag_test.go)

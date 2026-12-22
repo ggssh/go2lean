@@ -329,7 +329,7 @@ func reflectInitializerCalls(files []*ast.File, info *types.Info) map[*ast.CallE
 	return known
 }
 
-// reflectKnown checks direct StructTag.Get calls, metadata constructors with
+// reflectKnown checks direct StructTag method calls, metadata constructors with
 // represented operands, and metadata methods on the constructors' results.
 func reflectKnown(c *ast.CallExpr, info *types.Info) bool {
 	switch callKey(c.Fun, info) {
@@ -347,7 +347,7 @@ func reflectKnown(c *ast.CallExpr, info *types.Info) bool {
 		ty := types.Default(tv.Type)
 		_, namedPointer := reflectmeta.NamedPointer(ty)
 		return namedPointer || reflectSupported(ty)
-	case "reflect.StructTag.Get":
+	case "reflect.StructTag.Get", "reflect.StructTag.Lookup":
 		sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr)
 		if !ok {
 			return false
