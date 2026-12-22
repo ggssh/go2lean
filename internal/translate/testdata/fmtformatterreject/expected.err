@@ -40,3 +40,5 @@ input.go:79:52: unsupported: an argument of fmt.Sprintf of type G
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:84:25: unsupported: an argument of fmt.Fprintf of type Val can be printed by the Format method of Val: Format(fmt.State, rune) (fmt.Formatter), which fmt calls for every verb, and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
     Print the fields yourself, or give the method another name or one that is not a fmt method, or print the value with a type that has no Format method
+input.go:84:25: unsupported: an argument of fmt.Fprintf of type Val
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

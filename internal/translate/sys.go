@@ -331,8 +331,9 @@ func sinkType(ty types.Type) string {
 	return ""
 }
 
-// sysOutArgs translates the arguments of a function that writes. The text is
-// not in the model, so an argument of any type that the translator knows is
+// sysOutArgs translates the arguments of a function that writes to the
+// system or to an opaque writer (for a buffer, whose text the program can
+// read, see fmtArgs and issue #790). The text is not in the model, so an argument of any type that the translator knows is
 // permitted; it is still evaluated, because it can panic.
 func (f *funcCtx) sysOutArgs(args []ast.Expr) string {
 	t := f.t

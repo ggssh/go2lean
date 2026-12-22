@@ -654,15 +654,24 @@ func (f *funcCtx) stateCall(c *ast.CallExpr) (string, bool) {
 			args = args[1:]
 		}
 		if c.Ellipsis.IsValid() {
-			last := args[len(args)-1]
-			return s + " (" + f.sysOutArgs(args[:len(args)-1]) + " ++ [fmtOpaque " + atom(f.value(last)) + "])", true
+			return t.unsupported(c, "fmt."+op.method+" to a strings.Builder or a bytes.Buffer with args... (the model of the text needs each argument)"), true
 		}
 		if op.method == "Fprint" && len(args) == 1 {
 			if text, ok := t.constantWriterText(args[0]); ok {
 				return s + " [fmtArg \"string\" " + atom(stringLit(text)) + "]", true
 			}
 		}
-		return s + " " + f.sysOutArgs(args), true
+		// The program can read this text, so the model must have each
+		// argument (issue #790): not sysOutArgs, whose text nothing reads.
+		var verbs []fmtVerb
+		if op.method == "Fprintf" {
+			verbs = t.constFmtVerbs(op.args[0])
+		}
+		list, ok := f.fmtArgs(c, op.method, args, verbs, nil)
+		if !ok {
+			return list, true
+		}
+		return s + " " + list, true
 	}
 	sig, _ := t.info.Types[c.Fun].Type.(*types.Signature)
 	if sig != nil {

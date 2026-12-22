@@ -22,12 +22,10 @@ func Show(x string) string {
   ` + tc.call + `
   return b.String()
 }`
-			result, err := Sources(map[string][]byte{"p.go": []byte(src)}, Options{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !strings.Contains(result.Gen, "fmtOpaque") {
-				t.Fatal("argument lost its opaque formatting restriction")
+			// Not a text that is the same for each value (issue #790).
+			_, err := Sources(map[string][]byte{"p.go": []byte(src)}, Options{})
+			if err == nil || !strings.Contains(err.Error(), "an argument of fmt.Fprint") {
+				t.Fatalf("argument with an unknown text is not rejected: %v", err)
 			}
 		})
 	}

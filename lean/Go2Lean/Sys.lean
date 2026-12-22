@@ -63,8 +63,11 @@ open Std.WP
 
 namespace Go2Lean
 
-/-- An argument of a function that writes, of a type that `fmtArg` has no case for. The
-translator still evaluates it, because it can panic. -/
+/-- An argument of a function that writes to the system, of a type that `fmtArg` has no case for.
+The translator still evaluates it, because it can panic. It is the same `FmtArg` for each value, so
+it is not sound where the program can read the text: for `fmt.Fprint*` to a `strings.Builder` or a
+`bytes.Buffer` the translator rejects such an argument, and uses `fmtOpaque ()` only for a nil
+constant (issue #790). -/
 def fmtOpaque {α : Type} (_ : α) : FmtArg := .val "?" ""
 
 /-- A sink that the program writes to: `os.Stdout`, `os.Stderr`, or an `io.Writer` parameter.

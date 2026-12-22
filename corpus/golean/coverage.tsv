@@ -1,12 +1,11 @@
 # Per-model run-diff coverage of the programs of OathTech/golean at d2f88c7a, summed over all the programs: model, calls that reached it, compared with Go, unknown (an opaque value: not compared), differed. scripts/golean-corpus.sh --update writes it; scripts/corpus-regress.sh fails if a model has fewer compared calls.
-Std.bufferFprint	40	40	0	0
-Std.bufferString	80	80	0	0
+Std.bufferString	40	40	0	0
 Std.bufferWriteByte	40	40	0	0
 Std.bufferWriteRune	40	40	0	0
 Std.bufferWriteString	40	40	0	0
-Std.builderFprint	160	120	40	0
+Std.builderFprint	80	80	0	0
 Std.builderFprintf	80	80	0	0
-Std.builderString	280	240	40	0
+Std.builderString	200	200	0	0
 Std.builderWriteByte	40	40	0	0
 Std.builderWriteRune	40	40	0	0
 Std.builderWriteString	40	40	0	0

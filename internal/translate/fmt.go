@@ -10,7 +10,8 @@ import (
 )
 
 // The model does not know the text of fmt.Errorf, fmt.Sprintf and
-// fmt.Sprint: it is an opaque function of the format and the arguments
+// fmt.Sprint, and of fmt.Fprint, Fprintln and Fprintf to a strings.Builder
+// or a bytes.Buffer (stateCall): it is an opaque function of the format and the arguments
 // (lean/Go2Lean/Strings.lean). The proofs are sound if two calls with the
 // same Lean arguments give the same text in Go. So each argument is its Go
 // type and its value (fmtArg), and the translator rejects an argument whose
@@ -46,14 +47,7 @@ func (f *funcCtx) fmtCall(c *ast.CallExpr) (string, bool) {
 				return term, true
 			}
 		}
-		var verbs []fmtVerb
-		verbsOK := false
-		if v := t.info.Types[c.Args[0]].Value; v != nil && v.Kind() == constant.String {
-			verbs, verbsOK = fmtVerbs(constant.StringVal(v))
-		}
-		if !verbsOK {
-			verbs = nil
-		}
+		verbs := t.constFmtVerbs(c.Args[0])
 		errT := types.Universe.Lookup("error").Type()
 		// A %w verb needs its operand: with none Go prints "%!w(MISSING)"
 		// and wraps nothing.
@@ -121,16 +115,35 @@ func (f *funcCtx) fmtCall(c *ast.CallExpr) (string, bool) {
 	return "", false
 }
 
+// constFmtVerbs gives the verbs of a format that is a constant, or nil if it
+// is not one, or has an argument index or a '*'.
+func (t *translator) constFmtVerbs(format ast.Expr) []fmtVerb {
+	if v := t.info.Types[format].Value; v != nil && v.Kind() == constant.String {
+		if verbs, ok := fmtVerbs(constant.StringVal(v)); ok {
+			return verbs
+		}
+	}
+	return nil
+}
+
 // fmtArgs translates the arguments of a fmt function to a Lean list of
-// fmtArg values. verbs are the verbs of a constant format, or nil if the
+// fmtArg values, or gives ok false if the model cannot tell the text of an
+// argument from the text of another value. name is Errorf, Sprintf or Sprint,
+// or Fprintf, Fprint or Fprintln to a buffer. verbs are the verbs of a constant format, or nil if the
 // format is not a constant or has an argument index or a '*'.
 // If bind is not nil, each argument that is not a constant is bound to a
 // name by a let of bind, and the list has the name.
 func (f *funcCtx) fmtArgs(c *ast.CallExpr, name string, args []ast.Expr, verbs []fmtVerb, bind *fmtBind) (string, bool) {
 	t := f.t
 	decimal := t.namedDecimalArg(c)
+	hasFormat := strings.HasSuffix(name, "f")
 	var out []string
 	for i, a := range args {
+		if strings.HasPrefix(name, "F") && isNil(t.info, a) {
+			// The one opaque argument with one text for each verb: nil.
+			out = append(out, "fmtOpaque ()")
+			continue
+		}
 		at := types.Default(t.info.Types[a].Type)
 		if decimal != nil {
 			at = decimal
@@ -140,7 +153,7 @@ func (f *funcCtx) fmtArgs(c *ast.CallExpr, name string, args []ast.Expr, verbs [
 			at = types.Universe.Lookup("error").Type()
 		}
 		if isError(at) {
-			if name != "Sprint" {
+			if hasFormat {
 				// An error argument needs a verb that prints its text.
 				if verbs == nil || len(verbs) != len(args) || !verbs[i].printsText(name == "Errorf") {
 					why := "a format that is not a constant with one %v, %s or %q (or %w in fmt.Errorf) for each argument"
@@ -161,7 +174,7 @@ func (f *funcCtx) fmtArgs(c *ast.CallExpr, name string, args []ast.Expr, verbs [
 		if verbs != nil && i < len(verbs) && verbs[i].verb == 'w' {
 			return t.unsupported(a, "a %w verb with an argument that is not an error"), false
 		}
-		if sl, ok := types.Unalias(at).(*types.Slice); ok && name != "Sprint" && verbs != nil && len(verbs) == len(args) && verbs[i].verb == 'q' && verbs[i].flags == "" {
+		if sl, ok := types.Unalias(at).(*types.Slice); ok && hasFormat && verbs != nil && len(verbs) == len(args) && verbs[i].verb == 'q' && verbs[i].flags == "" {
 			// %q of an unnamed []byte prints the quoted text of the bytes,
 			// as %q of the string of them. A named slice type can have a
 			// String or Format method, so it is not accepted.
