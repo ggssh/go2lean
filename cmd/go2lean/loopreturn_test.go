@@ -230,6 +230,15 @@ func PtrV(xs []*pt) int {
 }
 
 //lean:ensures true
+func Assert1(x any) int {
+	v := 1
+	n := x.(int)
+	v += n
+	v++
+	return v
+}
+
+//lean:ensures true
 func Str(in []string) (string, error) {
 	v := ""
 	for _, x := range in {

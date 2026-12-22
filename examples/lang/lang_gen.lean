@@ -482,7 +482,7 @@ abbrev IntOr.spec : Prop :=
 
 /-- `func MustInt(x any) int` (lang.go:346) -/
 def MustInt (x : GoAny) : GoM Int64 := do
-  return (← match (match x with | .int v => some v | _ => none) with | some v => pure v | none => throw (.panic "interface conversion"))
+  return (← match (match x with | .int v => some v | _ => none) with | some asv => pure asv | none => throw (.panic "interface conversion"))
 
 /-- The contract of `MustInt`. -/
 abbrev MustInt.spec : Prop :=

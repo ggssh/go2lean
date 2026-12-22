@@ -201,7 +201,7 @@ def Remember (name : GoString) (other : GoString) : GoM Int64 := do
   let ok : Bool := r_1.2
   if !ok then
     return 0
-  return (← match (match v with | .int v => some v | _ => none) with | some v => pure v | none => throw (.panic "interface conversion"))
+  return (← match (match v with | .int v => some v | _ => none) with | some asv => pure asv | none => throw (.panic "interface conversion"))
 
 /-- The contract of `Remember`. -/
 abbrev Remember.spec : Prop :=
@@ -217,7 +217,7 @@ def Lookup : GoM Int64 := do
   m := r_1
   let r_2 ← Std.syncMapLoad m (Go2Lean.SyncKey.string (GoString.ofList [97]))
   let v : GoAny := r_2.1
-  return (← match (match v with | .int v => some v | _ => none) with | some v => pure v | none => throw (.panic "interface conversion"))
+  return (← match (match v with | .int v => some v | _ => none) with | some asv => pure asv | none => throw (.panic "interface conversion"))
 
 /-- The contract of `Lookup`. -/
 abbrev Lookup.spec : Prop :=
@@ -231,7 +231,7 @@ def Once (key : GoString) (first : Int64) (second : Int64) : GoM Int64 := do
   let r_1 ← Std.syncMapLoadOrStore m (Go2Lean.SyncKey.string key) (GoAny.int second)
   m := r_1.2.2
   let v : GoAny := r_1.1
-  return (← match (match v with | .int v => some v | _ => none) with | some v => pure v | none => throw (.panic "interface conversion"))
+  return (← match (match v with | .int v => some v | _ => none) with | some asv => pure asv | none => throw (.panic "interface conversion"))
 
 /-- The contract of `Once`. -/
 abbrev Once.spec : Prop :=
@@ -262,7 +262,7 @@ def Take (key : GoString) (v : Int64) : GoM Int64 := do
   let r_1 ← Std.syncMapLoadAndDelete m (Go2Lean.SyncKey.string key)
   m := r_1.2.2
   let w : GoAny := r_1.1
-  return (← match (match w with | .int v => some v | _ => none) with | some v => pure v | none => throw (.panic "interface conversion"))
+  return (← match (match w with | .int v => some v | _ => none) with | some asv => pure asv | none => throw (.panic "interface conversion"))
 
 /-- The contract of `Take`. -/
 abbrev Take.spec : Prop :=

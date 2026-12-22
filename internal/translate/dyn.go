@@ -334,11 +334,14 @@ func (f *funcCtx) assertExpr(e *ast.TypeAssertExpr) string {
 		t.opaqueUse(e, t.info.Types[e.Type].Type)
 		return "sorry"
 	}
-	some := "v"
+	// The pattern variable is a fresh name: a Go local named v is a mutable
+	// variable of Lean, which a pattern inside (← ...) cannot shadow (#775).
+	v := f.tmp("asv")
+	some := v
 	if p.wrap {
-		some = "(some v)"
+		some = "(some " + v + ")"
 	}
-	return fmt.Sprintf("(← match %s with | some v => pure %s | none => throw (.panic \"interface conversion\"))", p.s, some)
+	return fmt.Sprintf("(← match %s with | some %s => pure %s | none => throw (.panic \"interface conversion\"))", p.s, v, some)
 }
 
 // assertOk translates `v, ok := x.(T)` on an any or an error: the value (the

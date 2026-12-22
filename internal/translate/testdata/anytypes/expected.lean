@@ -176,7 +176,7 @@ abbrev AsInt.spec : Prop :=
 
 /-- `func MustString(x any) string` (input.go:46) -/
 def MustString (x : GoAny) : GoM GoString := do
-  return (← match (match x with | .string v => some v | _ => none) with | some v => pure v | none => throw (.panic "interface conversion"))
+  return (← match (match x with | .string v => some v | _ => none) with | some asv => pure asv | none => throw (.panic "interface conversion"))
 
 /-- The contract of `MustString`. -/
 abbrev MustString.spec : Prop :=

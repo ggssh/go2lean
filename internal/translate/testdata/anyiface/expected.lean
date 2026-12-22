@@ -135,7 +135,7 @@ abbrev AreaOf.spec : Prop :=
 
 /-- `func MustArea(x any) int` (input.go:38) -/
 def MustArea (x : GoAny) : GoM Int64 := do
-  return (← Shape.Area (← match (match x with | .Sq v => some (Shape.Sq v) | .Rect v => some (Shape.Rect v) | _ => none) with | some v => pure v | none => throw (.panic "interface conversion")))
+  return (← Shape.Area (← match (match x with | .Sq v => some (Shape.Sq v) | .Rect v => some (Shape.Rect v) | _ => none) with | some asv => pure asv | none => throw (.panic "interface conversion")))
 
 /-- The contract of `MustArea`. -/
 abbrev MustArea.spec : Prop :=

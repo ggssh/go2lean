@@ -84,7 +84,7 @@ def Cache (k : GoString) : GoM Int64 := do
   let v : GoAny := r_1.1
   let ok : Bool := r_1.2
   if ok then
-    return (← match (match v with | .int v => some v | _ => none) with | some v => pure v | none => throw (.panic "interface conversion"))
+    return (← match (match v with | .int v => some v | _ => none) with | some asv => pure asv | none => throw (.panic "interface conversion"))
   return 0
 
 /-- The contract of `Cache`. -/
