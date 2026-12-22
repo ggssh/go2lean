@@ -1827,6 +1827,7 @@ func (t *translator) run() (*Result, error) {
 	t.findAppendRet(funcs)
 	t.findInputs(funcs)
 	t.findStateVars(varDecls, allFuncs)
+	t.checkOmittedStorage(varDecls, allFuncs, funcs, inits)
 	t.findHeap(funcs)
 	t.findHeapEffects(funcs)
 	t.checkHeapSystem(allFuncs, sysMembers)

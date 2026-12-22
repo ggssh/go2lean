@@ -120,6 +120,13 @@ func (t *translator) newScope() *scope {
 			obj := queue[0]
 			queue = queue[1:]
 			node := byObj[obj]
+			// A variable declaration is translated or dropped as a unit. An
+			// error on it matters even if only its second name is used (#723).
+			if vs, ok := node.(*ast.ValueSpec); ok && len(vs.Names) > 1 {
+				for _, id := range vs.Names {
+					mark(t.info.Defs[id])
+				}
+			}
 			if fd, ok := node.(*ast.FuncDecl); ok && fd.Doc != nil {
 				// A contract can name functions, as in //lean:ensures result == f(x).
 				for _, c := range fd.Doc.List {
