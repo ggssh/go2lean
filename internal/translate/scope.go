@@ -153,7 +153,7 @@ func (t *translator) newScope() *scope {
 				}
 			}
 			for _, w := range walk {
-				ast.Inspect(w, func(n ast.Node) bool {
+				t.inspectSortCallbacks(w, func(n ast.Node) bool {
 					if call, ok := n.(*ast.CallExpr); ok && jsonTextCalls {
 						// The encoding/json MarshalText edge has no identifier in Go.
 						if method, _ := t.jsonMarshalTextMethod(call); method != nil {
@@ -332,7 +332,7 @@ func (t *translator) usesDropped(n ast.Node) *ast.Ident {
 		return nil
 	}
 	var found *ast.Ident
-	ast.Inspect(n, func(x ast.Node) bool {
+	t.inspectSortCallbacks(n, func(x ast.Node) bool {
 		if found != nil {
 			return false
 		}

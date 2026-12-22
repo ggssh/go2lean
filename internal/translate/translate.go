@@ -574,7 +574,8 @@ type translator struct {
 
 	// sortTypes are the named slice types with Len, Less and Swap in the
 	// standard form, for sort.Sort and sort.Stable (see sorttype.go).
-	sortTypes map[*types.TypeName]*sortType
+	sortTypes      map[*types.TypeName]*sortType
+	sortLessActive map[*sortType]bool
 
 	// goVersion is the Go version of the module ("go1.24"), or "".
 	goVersion string
@@ -1756,6 +1757,7 @@ func (t *translator) record(e *Error) string {
 func (t *translator) run() (*Result, error) {
 	names := t.names()
 	ns := names.Namespace
+	t.findSortTypes()
 	t.scope = t.newScope()
 	t.checkImportedFlagInits()
 	for _, file := range t.files {
@@ -1776,7 +1778,6 @@ func (t *translator) run() (*Result, error) {
 	var varDecls []*ast.GenDecl
 	var inits []*ast.FuncDecl
 	t.funcNames = map[string]bool{}
-	t.findSortTypes()
 	for _, f := range t.files {
 		if t.fset.Position(f.Pos()).Filename == builtinsFile {
 			continue
@@ -2104,7 +2105,7 @@ func (t *translator) order(funcs []*ast.FuncDecl) []*ast.FuncDecl {
 			return
 		}
 		state[fd] = active
-		ast.Inspect(fd.Body, func(n ast.Node) bool {
+		t.inspectSortCallbacks(fd.Body, func(n ast.Node) bool {
 			// A function or a method as a value (issue #91).
 			if id, ok := n.(*ast.Ident); ok {
 				if fn, ok := t.info.Uses[id].(*types.Func); ok {

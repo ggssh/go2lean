@@ -85,7 +85,7 @@ func (t *translator) lessSorts(n ast.Node) []lessSort {
 // uses, or "".
 func (t *translator) lessSortName(id *ast.Ident) string {
 	fn, ok := t.info.Uses[id].(*types.Func)
-	if !ok || fn.Pkg() == nil {
+	if !ok || fn.Pkg() == nil || fn.Pkg() == t.pkg {
 		return ""
 	}
 	if sig, ok := fn.Type().(*types.Signature); ok && sig.Recv() != nil {
@@ -103,7 +103,7 @@ func (t *translator) lessSortName(id *ast.Ident) string {
 // one of these: their Less cannot panic.
 func (t *translator) stdSortSafe(e ast.Expr) bool {
 	e = ast.Unparen(e)
-	if c, ok := e.(*ast.CallExpr); ok && len(c.Args) == 1 && isSortReverse(t.info, c.Fun) {
+	if c, ok := e.(*ast.CallExpr); ok && len(c.Args) == 1 && t.isSortReverse(c.Fun) {
 		return t.stdSortSafe(c.Args[0])
 	}
 	n, ok := types.Unalias(t.typeOf(e)).(*types.Named)
