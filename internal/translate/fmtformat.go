@@ -210,6 +210,13 @@ func (t *translator) fmtHookOf(ty types.Type, seen map[types.Type]bool) (hook st
 		}
 	}
 	switch u := ty.Underlying().(type) {
+	case *types.Tuple:
+		// fmt.Println(f()) with an f that has several results (issue #808).
+		for i := 0; i < u.Len(); i++ {
+			if h, hv := t.fmtHookOf(u.At(i).Type(), seen); h != "" {
+				return h, hv
+			}
+		}
 	case *types.Pointer:
 		if _, isNamed := ty.(*types.Named); !isNamed {
 			if n, ok := types.Unalias(u.Elem()).(*types.Named); ok && t.userType(n) {
@@ -363,10 +370,18 @@ func (t *translator) fmtCallHook(c *ast.CallExpr, fn *types.Func, hookOf func(as
 	first := sig.Params().Len() - 1
 	decimal := t.namedDecimalArg(c)
 	for i, a := range c.Args {
-		if i < first {
+		at := t.info.Types[a].Type
+		if tup, ok := at.(*types.Tuple); ok && tup.Len() > first {
+			// fmt.Printf(f()), where f gives the format and the arguments:
+			// the results from the first one that is printed (issue #808).
+			vars := make([]*types.Var, 0, tup.Len())
+			for j := first; j < tup.Len(); j++ {
+				vars = append(vars, tup.At(j))
+			}
+			at = types.NewTuple(vars...)
+		} else if i < first {
 			continue
 		}
-		at := t.info.Types[a].Type
 		if at == nil || isNil(t.info, a) {
 			continue
 		}

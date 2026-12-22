@@ -219,6 +219,13 @@ func opensType(ty types.Type, seen map[types.Type]bool) bool {
 		return opensType(u.Elem(), seen)
 	case *types.Map:
 		return opensType(u.Key(), seen) || opensType(u.Elem(), seen)
+	case *types.Tuple:
+		// f(g()) with a g that has several results (issue #808).
+		for i := 0; i < u.Len(); i++ {
+			if opensType(u.At(i).Type(), seen) {
+				return true
+			}
+		}
 	case *types.Struct:
 		for i := 0; i < u.NumFields(); i++ {
 			if opensType(u.Field(i).Type(), seen) {
