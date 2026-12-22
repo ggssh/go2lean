@@ -12,7 +12,7 @@ import (
 // String or Error is not pure is rejected where it crosses into a, whose fmt
 // guard does not see its type. Run with -update to write the expected files.
 func TestFmtCross(t *testing.T) {
-	for _, pkg := range []string{"show", "more", "ok"} {
+	for _, pkg := range []string{"show", "more", "ok", "localtype"} {
 		t.Run(pkg, func(t *testing.T) {
 			dir := filepath.Join("testdata", "fmtcross", pkg)
 			var gen string

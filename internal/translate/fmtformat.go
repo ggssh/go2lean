@@ -2,6 +2,7 @@ package translate
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
 	"sort"
 )
@@ -158,6 +159,40 @@ func (t *translator) userNamedTypes() []*types.Named {
 	return out
 }
 
+// depLocalHooks gives the types local to a function of the packages that
+// the package imports, directly or not, that are not the standard library,
+// that fmt can print with a method that the model drops (issue #809). The
+// importer reads export data, which does not have these types, so they
+// come from the model of each package (depModel).
+func (t *translator) depLocalHooks() []localHook {
+	if t.localHooks != nil {
+		return *t.localHooks
+	}
+	out := []localHook{}
+	t.localHooks = &out
+	seen := map[*types.Package]bool{t.pkg: true}
+	var visit func(p *types.Package)
+	visit = func(p *types.Package) {
+		for _, q := range p.Imports() {
+			if seen[q] {
+				continue
+			}
+			seen[q] = true
+			if !isStdPath(q.Path()) && t.opts.depModels != nil {
+				at := token.NoPos
+				if names := q.Scope().Names(); len(names) > 0 {
+					at = q.Scope().Lookup(names[0]).Pos()
+				}
+				out = append(out, t.depModelOfPkg(q, at).localHooks...)
+			}
+			visit(q)
+		}
+	}
+	visit(t.pkg)
+	t.localHooks = &out
+	return out
+}
+
 // fmtHookOf tells if fmt can call Format or GoString of a user-defined type
 // when it prints a value of type ty, and gives the method and the type that
 // has it, or "" if not.
@@ -225,6 +260,24 @@ func (t *translator) fmtHookOfInterface(ty types.Type, u *types.Interface, seen 
 					return h, hv
 				}
 			}
+		}
+	}
+	// A type local to a function of another package (issue #809). Each
+	// method of u must be a method of it; the names are enough, as the
+	// type is of another type check.
+	for _, lh := range t.depLocalHooks() {
+		ok := true
+		for i := 0; i < u.NumMethods(); i++ {
+			if !lh.methods[u.Method(i).Name()] {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			if lh.hook == "String" || lh.hook == "Error" {
+				t.fmtWhy = lh.why
+			}
+			return lh.hook, lh.ty
 		}
 	}
 	return "", nil

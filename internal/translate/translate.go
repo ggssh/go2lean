@@ -487,9 +487,12 @@ type translator struct {
 	flagUseMap   map[types.Object][]flagUse
 	// fmtTypes are the named types of the program that fmt can print (fmtformat.go).
 	fmtTypes *[]*types.Named
-	fmtWhy   string
-	fmtDecls map[types.Object]*ast.FuncDecl
-	fmtPure  map[*types.Func]*purity
+	// localHooks are the types local to a function of another package that
+	// fmt can print with a method that the model drops (depLocalHooks).
+	localHooks *[]localHook
+	fmtWhy     string
+	fmtDecls   map[types.Object]*ast.FuncDecl
+	fmtPure    map[*types.Func]*purity
 	// fmtStack is the functions whose purity is being decided, outermost
 	// first, and fmtShrink tells if the call that is being checked is an
 	// Error call on an error field of the receiver (fmtpure.go).

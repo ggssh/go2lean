@@ -3,8 +3,10 @@ package translate
 import (
 	"fmt"
 	"go/ast"
+	"go/token"
 	"go/types"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -48,6 +50,59 @@ type depModel struct {
 	// varWhy gives the reason that a package-level variable is not a
 	// constant of the model, by name.
 	varWhy map[string]string
+	// localHooks are the types local to a function of the package that fmt
+	// can print with a method that the model drops (issue #809). A value
+	// of such a type can leave its function in an interface, and the
+	// importer of the package does not see the type.
+	localHooks []localHook
+}
+
+// localHook is a type local to a function of another package (or a pointer
+// to it), with the method that fmt calls on it and that the model drops.
+type localHook struct {
+	ty      types.Type
+	hook    string
+	why     string
+	methods map[string]bool // the names of the methods of ty
+}
+
+// findLocalHooks gives the types local to a function of the package of dt
+// that fmt can print with a method that the model drops (issue #809).
+func (dt *translator) findLocalHooks() (out []localHook) {
+	defer func() {
+		if r := recover(); r != nil {
+			out = nil
+		}
+	}()
+	var objs []types.Object
+	for _, o := range dt.info.Defs {
+		if tn, ok := o.(*types.TypeName); ok && !tn.IsAlias() && tn.Parent() != nil && tn.Parent() != dt.pkg.Scope() {
+			objs = append(objs, o)
+		}
+	}
+	sort.Slice(objs, func(i, j int) bool { return objs[i].Pos() < objs[j].Pos() })
+	for _, o := range objs {
+		n, ok := o.Type().(*types.Named)
+		if !ok || types.IsInterface(n) {
+			continue
+		}
+		for _, c := range []types.Type{n, types.NewPointer(n)} {
+			if h := dt.fmtHook(c); h != "" {
+				why := "it has a Format or GoString method"
+				if h == "String" || h == "Error" {
+					why = dt.fmtWhy
+				}
+				ms := types.NewMethodSet(c)
+				names := map[string]bool{}
+				for i := 0; i < ms.Len(); i++ {
+					names[ms.At(i).Obj().Name()] = true
+				}
+				out = append(out, localHook{ty: c, hook: h, why: why, methods: names})
+				break
+			}
+		}
+	}
+	return out
 }
 
 // keptNames gives the types and the functions of a translation, by name.
@@ -85,7 +140,12 @@ func (t *translator) whyNames() map[string]string {
 // gives what its model has. obj is a declaration of the package, whose file
 // gives the directory.
 func (t *translator) depModelOf(obj types.Object) *depModel {
-	p := obj.Pkg()
+	return t.depModelOfPkg(obj.Pkg(), obj.Pos())
+}
+
+// depModelOfPkg is depModelOf for the package p; at is the place of a
+// declaration of p, to find its directory if go list did not give it.
+func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
 	if m, ok := t.opts.depModels[p.Path()]; ok {
 		return m
 	}
@@ -94,7 +154,11 @@ func (t *translator) depModelOf(obj types.Object) *depModel {
 	t.opts.depModels[p.Path()] = m
 	dir := t.opts.goPackages[p.Path()].Dir
 	if dir == "" {
-		dir = filepath.Dir(t.fset.Position(obj.Pos()).Filename)
+		if !at.IsValid() {
+			m.err = fmt.Errorf("the directory of package %s is not known", p.Path())
+			return m
+		}
+		dir = filepath.Dir(t.fset.Position(at).Filename)
 	}
 	srcs, err := readDir(dir)
 	if err != nil {
@@ -117,6 +181,7 @@ func (t *translator) depModelOf(obj types.Object) *depModel {
 		}()
 		return dt.run()
 	}()
+	m.localHooks = dt.findLocalHooks()
 	m.sync = map[string]bool{}
 	for fn := range dt.syncFuncs {
 		m.sync[funcKey(fn)] = true
