@@ -732,6 +732,7 @@ var stdModels = map[string]stdModel{
 	"math/big.Int.IsInt64":             {lean: "Std.bigIntIsInt64"},
 	"math/big.Int.Int64":               {lean: "Std.bigIntInt64"},
 	"math/big.Int.String":              {lean: "Std.bigIntString"},
+	"html.EscapeString":                {lean: "Std.htmlEscapeString"},
 	"strings.Split":                    {lean: "Std.stringsSplit", contract: "Strings.splitSlice"},
 	"strings.SplitN":                   {lean: "Std.stringsSplitN"},
 	"strings.HasPrefix":                {lean: "Std.stringsHasPrefix", contract: "Strings.hasPrefix"},

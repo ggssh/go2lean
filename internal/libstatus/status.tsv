@@ -176,6 +176,7 @@ hash.Hash.BlockSize	not yet	unreviewed	HashState.lean:hashBlockSize	Owned standa
 hash.Hash.Reset	not yet	unreviewed	HashState.lean:hashReset	Owned standard hashes only, dispatch pending (#449)
 hash.Hash.Size	not yet	unreviewed	HashState.lean:hashSize	Owned standard hashes only, dispatch pending (#449)
 hash.Hash.Sum	not yet	unreviewed	HashState.lean:hashSum	Owned standard hashes only, dispatch pending (#449)
+html.EscapeString	modelled	exact	Html.lean:htmlEscapeString	Five byte substitutions in order, preserving invalid UTF-8, with a representable output length
 io.Copy	modelled	assumption	WriterResults.lean:ioCopyResult	Fresh outcome per call, full Int64 range; can panic (//lean:may_panic); a buffer or reader source has its own model
 io.EOF	modelled	exact	Errors.lean:eof	Package sentinel identity for the supported error tree
 io.ErrClosedPipe	modelled	exact	Errors.lean:errClosedPipe	Package sentinel identity for the supported error tree

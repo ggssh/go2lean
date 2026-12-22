@@ -28,6 +28,7 @@ import Go2Lean.MapsFunc
 import Go2Lean.MapsSeq
 import Go2Lean.Unquote
 import Go2Lean.Quote
+import Go2Lean.Html
 import Go2Lean.Json
 import Go2Lean.JsonCollections
 import Go2Lean.JsonText
