@@ -445,7 +445,16 @@ func (lc *localCopies) findCopies() {
 			}
 			break
 		}
-		if i < 0 || !copyType(t.typeOf(e)) {
+		if i < 0 {
+			return true
+		}
+		// types.Info.Types has no entry for an identifier that is assigned
+		// to or declared; its type is the type of the variable.
+		ety := t.typeOf(e)
+		if ety == nil && e == ast.Expr(id) {
+			ety = t.substType(v.Type())
+		}
+		if !copyType(ety) {
 			return true
 		}
 		rule := ""

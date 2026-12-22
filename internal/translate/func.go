@@ -947,7 +947,7 @@ func (f *funcCtx) assignStmt(s *ast.AssignStmt, ind int) {
 			mt := t.info.Types[ix.X].Type.Underlying().(*types.Map)
 			find := fmt.Sprintf("%s.find %s", m, k)
 			if !t.defaultIsZero(mt.Elem()) {
-				find = strings.TrimSuffix(strings.TrimPrefix(t.mapFind(m, k, mt), "("), ")")
+				find = strings.TrimSuffix(strings.TrimPrefix(t.mapFind(m, k, mt, ix), "("), ")")
 			}
 			f.line(ind, fmt.Sprintf("let %s := (%s, %s.has %s)", r, find, m, k))
 			for i, l := range s.Lhs {

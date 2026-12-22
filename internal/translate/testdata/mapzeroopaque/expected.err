@@ -1,0 +1,20 @@
+input.go:8:1: type net/http.Handler has no model in go2lean dev
+    Until it has one, use the type only in functions with //lean:trusted, whose parameters and results have types that go2lean translates.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=net%2Fhttp.Handler, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+net%2Fhttp.Handler
+input.go:9:2: type net/http.Handler has no model in go2lean dev
+    Until it has one, use the type only in functions with //lean:trusted, whose parameters and results have types that go2lean translates.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=net%2Fhttp.Handler, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+net%2Fhttp.Handler
+input.go:9:7: unsupported: zero value of http.Handler
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:10:9: unsupported: comparison of http.Handler
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:13:1: type net/http.Handler has no model in go2lean dev
+    Until it has one, use the type only in functions with //lean:trusted, whose parameters and results have types that go2lean translates.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=net%2Fhttp.Handler, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+net%2Fhttp.Handler
+input.go:14:2: type net/http.Handler has no model in go2lean dev
+    Until it has one, use the type only in functions with //lean:trusted, whose parameters and results have types that go2lean translates.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=net%2Fhttp.Handler, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+net%2Fhttp.Handler
+input.go:14:11: unsupported: zero value of http.Handler
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:15:15: unsupported: comparison of http.Handler
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

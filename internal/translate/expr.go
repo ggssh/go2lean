@@ -242,7 +242,7 @@ func (f *funcCtx) expr(e ast.Expr) val {
 		case *types.Slice, *types.Array:
 		case *types.Map:
 			// m[k] is the value of k, or the zero value: it does not panic.
-			return val{s: t.mapFind(atom(f.value(e.X)), atom(f.value(e.Index)), xt.(*types.Map))}
+			return val{s: t.mapFind(atom(f.value(e.X)), atom(f.value(e.Index)), xt.(*types.Map), e)}
 		default:
 			if !isString(xt) {
 				return val{s: t.unsupported(e, "index of "+types.TypeString(xt, t.qualifier))}
@@ -1350,11 +1350,11 @@ func (t *translator) checkCallTypeArgs(c *ast.CallExpr) {
 
 // mapFind gives the value of key k in map m, or the zero value of the value
 // type: m[k] does not panic.
-func (t *translator) mapFind(m, k string, mt *types.Map) string {
+func (t *translator) mapFind(m, k string, mt *types.Map, at ast.Node) string {
 	if t.defaultIsZero(mt.Elem()) {
 		return fmt.Sprintf("(%s.find %s)", m, k)
 	}
-	return fmt.Sprintf("((%s.get? %s).getD %s)", m, k, atom(t.zero(mt.Elem(), nil)))
+	return fmt.Sprintf("((%s.get? %s).getD %s)", m, k, atom(t.zero(mt.Elem(), at)))
 }
 
 // floatTypeArg tells if a call of a generic function has a type argument

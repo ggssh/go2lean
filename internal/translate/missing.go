@@ -3,6 +3,7 @@ package translate
 import (
 	"fmt"
 	"go/ast"
+	"go/token"
 	"go/types"
 	"net/url"
 	"strings"
@@ -43,7 +44,13 @@ func (t *translator) unsupportedIn(n ast.Node, what string, issue int) string {
 	if issue != 0 {
 		next = fmt.Sprintf("add a 👍 to its issue: %s/%d", issuesURL, issue)
 	}
-	return t.record(&Error{Pos: t.fset.Position(n.Pos()), Kind: Unsupported, Name: what, Issue: issue,
+	pos := token.NoPos
+	if n != nil {
+		pos = n.Pos()
+	} else if t.cur != nil {
+		pos = t.cur.Pos()
+	}
+	return t.record(&Error{Pos: t.fset.Position(pos), Kind: Unsupported, Name: what, Issue: issue,
 		Msg: fmt.Sprintf("unsupported: %s\n    Upgrade go2lean: %s. If it is still unsupported, %s", what, upgradeCmd, next)})
 }
 

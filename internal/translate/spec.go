@@ -444,7 +444,7 @@ func (c *specCtx) expr(e ast.Expr) specVal {
 		x, i := c.expr(e.X), c.expr(e.Index)
 		c.raw = raw
 		if mt, ok := c.info.Types[e.X].Type.Underlying().(*types.Map); ok {
-			return c.typed(c.f.t.mapFind(atom(x.s), atom(c.mapKey(i, mt)), mt), mt.Elem())
+			return c.typed(c.f.t.mapFind(atom(x.s), atom(c.mapKey(i, mt)), mt, nil), mt.Elem())
 		}
 		if x.kind != kSlice || i.kind != kInt {
 			return c.errorf("unsupported index expression")
@@ -726,7 +726,7 @@ func (c *specCtx) call(e *ast.CallExpr) specVal {
 			return c.errorf("a call of the function %s in a contract needs one result", name)
 		}
 		rt := sig.Results().At(0).Type()
-		return c.typed("(GoM.valueD "+call+" "+atom(c.f.t.zero(rt, e))+")", rt)
+		return c.typed("(GoM.valueD "+call+" "+atom(c.f.t.zero(rt, nil))+")", rt)
 	}
 	id, ok := ast.Unparen(e.Fun).(*ast.Ident)
 	if !ok {
