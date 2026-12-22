@@ -58,12 +58,22 @@ type depModel struct {
 }
 
 // localHook is a type local to a function of another package (or a pointer
-// to it), with the method that fmt calls on it and that the model drops.
+// to it), with the method that fmt calls on it, or on a value inside it
+// (issue #816), and that the model drops.
 type localHook struct {
-	ty      types.Type
+	ty      types.Type // the type that has the method hook
 	hook    string
 	why     string
-	methods map[string]bool // the names of the methods of ty
+	methods map[string]bool // the names of the methods of the local type
+	unknown bool            // the types are not known: it can implement any interface
+}
+
+// unknownLocalHooks stands for the types local to a function of package p,
+// if go2lean cannot find them: any of them can have a String that is not
+// pure, and can implement any interface.
+func unknownLocalHooks(p *types.Package, why string) []localHook {
+	ty := types.NewNamed(types.NewTypeName(token.NoPos, p, "(a type local to a function)", nil), types.NewStruct(nil, nil), nil)
+	return []localHook{{ty: ty, hook: "String", why: "go2lean does not know the types that are local to a function of package " + p.Path() + " (" + why + ")", unknown: true}}
 }
 
 // findLocalHooks gives the types local to a function of the package of dt
@@ -71,7 +81,7 @@ type localHook struct {
 func (dt *translator) findLocalHooks() (out []localHook) {
 	defer func() {
 		if r := recover(); r != nil {
-			out = nil
+			out = unknownLocalHooks(dt.pkg, dt.internalError(r).Error())
 		}
 	}()
 	var objs []types.Object
@@ -87,7 +97,7 @@ func (dt *translator) findLocalHooks() (out []localHook) {
 			continue
 		}
 		for _, c := range []types.Type{n, types.NewPointer(n)} {
-			if h := dt.fmtHook(c); h != "" {
+			if h, holder := dt.fmtHookOf(c, map[types.Type]bool{}); h != "" {
 				why := "it has a Format or GoString method"
 				if h == "String" || h == "Error" {
 					why = dt.fmtWhy
@@ -97,8 +107,7 @@ func (dt *translator) findLocalHooks() (out []localHook) {
 				for i := 0; i < ms.Len(); i++ {
 					names[ms.At(i).Obj().Name()] = true
 				}
-				out = append(out, localHook{ty: c, hook: h, why: why, methods: names})
-				break
+				out = append(out, localHook{ty: holder, hook: h, why: why, methods: names})
 			}
 		}
 	}
@@ -152,26 +161,31 @@ func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
 	m := &depModel{}
 	// Set first, so that a cycle that go list would reject cannot loop.
 	t.opts.depModels[p.Path()] = m
+	// fail is for a package that go2lean cannot read or type-check. Go can
+	// compile it, so its types that this package does not see can still
+	// reach a print call.
+	fail := func(err error) *depModel {
+		m.err = err
+		m.localHooks = unknownLocalHooks(p, err.Error())
+		return m
+	}
 	dir := t.opts.goPackages[p.Path()].Dir
 	if dir == "" {
 		if !at.IsValid() {
-			m.err = fmt.Errorf("the directory of package %s is not known", p.Path())
-			return m
+			return fail(fmt.Errorf("the directory of package %s is not known", p.Path()))
 		}
 		dir = filepath.Dir(t.fset.Position(at).Filename)
 	}
 	srcs, err := readDir(dir)
 	if err != nil {
-		m.err = err
-		return m
+		return fail(err)
 	}
 	opts := Options{PkgPath: p.Path(), sourcePkgPath: p.Path(), ModulePath: t.opts.modules[p.Path()], Dir: dir, Version: t.opts.Version, Imported: true, shared: t.opts.shared,
 		exports: t.opts.exports, modules: t.opts.modules, goPackages: t.opts.goPackages, depFuncs: t.opts.depFuncs, depDeep: t.opts.depDeep,
 		depRes: t.opts.depRes, depSum: t.opts.depSum, depInputs: t.opts.depInputs, depModels: t.opts.depModels}
 	dt, err := check(srcs, opts)
 	if err != nil {
-		m.err = err
-		return m
+		return fail(err)
 	}
 	res, err := func() (res *Result, err error) {
 		defer func() {
