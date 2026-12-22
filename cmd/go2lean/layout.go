@@ -236,7 +236,7 @@ func (p *project) genOne(pkg *goPackage, stdout io.Writer, imported bool) (*tran
 	fmt.Fprintf(stdout, "%s → %s\n", displayPath(pkg.Dir), displayPath(genPath))
 	if len(res.ExportedVars) > 0 {
 		// Another module can write an exported variable (issue #721).
-		fmt.Fprintf(stdout, "  note: this model takes the exported variables %s as constants: no package of this module writes them, and the proofs assume that no package of another module does (docs/trust.md).\n", strings.Join(res.ExportedVars, ", "))
+		fmt.Fprintf(stdout, "  note: this model takes the exported variables %s as constants: no package of this module writes them outside its _test.go files, and the proofs assume that no package of another module does; they do not cover a test binary (docs/trust.md).\n", strings.Join(res.ExportedVars, ", "))
 	}
 	if note := translate.AssumptionNote(res.Unicode); note != "" {
 		// The proof is about the Unicode tables of the target Go, whatever Go

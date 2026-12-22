@@ -20,5 +20,8 @@ func Bump() {
 	f()
 	a.Rec.N = 5
 	copy(a.Arr[:], []int{1})
+	for a.Ranged = range 3 {
+	}
+	fmt.Println(a.Bag, a.ErrP, a.Cfg, a.Errs, a.ErrNone)
 	fmt.Println(len(a.Table), a.ErrX.Error(), a.Name)
 }

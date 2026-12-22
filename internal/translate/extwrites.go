@@ -37,14 +37,17 @@ import (
 //   - the receiver of a method call (N.v.M(), N.v.f.M()): a method with a
 //     pointer receiver writes it, unless v is an interface value;
 //   - any use of a variable whose value holds memory (a slice, a map, a
-//     pointer, a channel, or an interface other than error): the importer
-//     can keep it and write the memory later.
+//     pointer, a channel, an interface, error included, or a struct or an
+//     array that holds one; a variable of type error whose value is
+//     errors.New with a constant is the one exception): the importer can
+//     keep it and write the memory later.
 //
 // The files of the module are the .go files under the directory of its
-// go.mod file, not _test.go files (a test is not a part of the program),
-// and not the directories vendor and testdata, hidden ones, ones that start
-// with _, and nested modules. A package of another module that imports this
-// one, go:linkname, reflection and assembly can write a variable too: that
+// go.mod file, also in testdata and in directories whose names start with _
+// or . (go build ./... leaves them out, but a package there can be imported
+// by its path) and in symlinked directories, but not _test.go files (a test
+// is not a part of the program), vendor and nested modules (other
+// modules). A package of another module that imports this one, go:linkname, reflection and assembly can write a variable too: that
 // is an assumption of the model (docs/trust.md), the same as for the
 // variables of the standard library (io.EOF).
 
@@ -80,44 +83,74 @@ func (t *translator) moduleFiles(root string) ([]*ast.File, *token.FileSet) {
 // file that does not parse is skipped: go build rejects it.
 func parseModuleFiles(root string, fset *token.FileSet) []*ast.File {
 	var out []*ast.File
-	_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	seen := map[string]bool{}
+	var walk func(dir string)
+	walk = func(dir string) {
+		// A symlinked directory is read once, by its real path (issue
+		// #740): a package in it can be imported by its path.
+		real, err := filepath.EvalSymlinks(dir)
+		if err != nil || seen[real] {
+			return
+		}
+		seen[real] = true
+		entries, err := os.ReadDir(dir)
 		if err != nil {
-			return nil
+			return
 		}
-		name := d.Name()
-		if d.IsDir() {
-			if path == root {
-				return nil
+		for _, e := range entries {
+			path := filepath.Join(dir, e.Name())
+			isDir := e.IsDir()
+			if e.Type()&os.ModeSymlink != 0 {
+				st, err := os.Stat(path)
+				if err != nil {
+					continue
+				}
+				isDir = st.IsDir()
 			}
-			if name == "vendor" || name == "testdata" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
-				return filepath.SkipDir
+			if isDir {
+				// vendor holds other modules, and so does a directory with
+				// a go.mod file. A directory that go build ./... leaves out
+				// (testdata, _x, .x) is read: a package in it can still be
+				// imported by its path (issue #740).
+				if e.Name() == "vendor" {
+					continue
+				}
+				if st, err := os.Stat(filepath.Join(path, "go.mod")); err == nil && !st.IsDir() {
+					continue
+				}
+				walk(path)
+				continue
 			}
-			if st, err := os.Stat(filepath.Join(path, "go.mod")); err == nil && !st.IsDir() {
-				return filepath.SkipDir // a nested module
+			if f := parseModuleFile(fset, path, e.Name()); f != nil {
+				out = append(out, f)
 			}
-			return nil
 		}
-		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
-			return nil
-		}
-		src, err := os.ReadFile(path)
-		if err != nil {
-			return nil
-		}
-		// Only the files that import a package of the module are read in
-		// full; the imports are enough to skip the others.
-		f, err := parser.ParseFile(fset, path, src, parser.ImportsOnly)
-		if err != nil || len(f.Imports) == 0 {
-			return nil
-		}
-		f, err = parser.ParseFile(fset, path, src, parser.SkipObjectResolution)
-		if err != nil {
-			return nil
-		}
-		out = append(out, f)
-		return nil
-	})
+	}
+	walk(root)
 	return out
+}
+
+// parseModuleFile parses the Go file path if go build reads it (not a test,
+// and not a name that starts with _ or .) and it imports a package.
+func parseModuleFile(fset *token.FileSet, path, name string) *ast.File {
+	if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
+		return nil
+	}
+	src, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	// Only the files that import a package are read in full; the imports
+	// are enough to skip the others.
+	f, err := parser.ParseFile(fset, path, src, parser.ImportsOnly)
+	if err != nil || len(f.Imports) == 0 {
+		return nil
+	}
+	f, err = parser.ParseFile(fset, path, src, parser.SkipObjectResolution)
+	if err != nil {
+		return nil
+	}
+	return f
 }
 
 // externalWrites gives, for each package-level variable of the package
@@ -271,7 +304,7 @@ func (t *translator) scanWrites(f *ast.File, fset *token.FileSet, name string, v
 				}
 			}
 		case *ast.SelectorExpr, *ast.Ident:
-			if v := varOf(n.(ast.Expr)); v != "" && holdsMemory(vars[v].Type(), map[types.Type]bool{}) {
+			if v := varOf(n.(ast.Expr)); v != "" && t.varHoldsMemory(vars[v]) {
 				add(v, n, "a use of its memory")
 			}
 			if sel, ok := n.(*ast.SelectorExpr); ok {
@@ -287,7 +320,9 @@ func (t *translator) scanWrites(f *ast.File, fset *token.FileSet, name string, v
 }
 
 // holdsMemory tells if a value of type ty holds memory that a copy shares:
-// a slice, a map, a pointer, a channel, or an interface other than error.
+// a slice, a map, a pointer, a channel, or an interface (error too: its
+// dynamic value can be a pointer, issue #741), or an array or a struct that
+// holds one.
 func holdsMemory(ty types.Type, seen map[types.Type]bool) bool {
 	ty = types.Unalias(ty)
 	if seen[ty] {
@@ -298,7 +333,9 @@ func holdsMemory(ty types.Type, seen map[types.Type]bool) bool {
 	case *types.Slice, *types.Map, *types.Pointer, *types.Chan:
 		return true
 	case *types.Interface:
-		return !isError(ty)
+		// error too: an error type of the package can be a pointer (issue
+		// #741); varHoldsMemory exempts a sentinel of errors.New.
+		return true
 	case *types.Array:
 		return holdsMemory(u.Elem(), seen)
 	case *types.Struct:
@@ -427,4 +464,35 @@ func methodOnVar(sel *ast.SelectorExpr, rootVar func(ast.Expr) string, vars map[
 func fieldOrMethod(ty types.Type, pkg *types.Package, name string) types.Object {
 	obj, _, _ := types.LookupFieldOrMethod(ty, true, pkg, name)
 	return obj
+}
+
+// varHoldsMemory tells if the value of the package-level variable v can hold
+// memory that another package can write: its type does (holdsMemory),
+// except for a variable of type error whose value is errors.New with a
+// constant (issue #741). An error type of the package can be a pointer,
+// which a type assertion or errors.As gives to the importer; the dynamic
+// type of errors.New, *errors.errorString, has no field that another
+// package can write. The exception is for the variable's own type only: an
+// error in a field or an element counts as memory.
+func (t *translator) varHoldsMemory(v *types.Var) bool {
+	if !isError(v.Type()) {
+		return holdsMemory(v.Type(), map[types.Type]bool{})
+	}
+	for _, f := range t.files {
+		for _, d := range f.Decls {
+			gd, ok := d.(*ast.GenDecl)
+			if !ok || gd.Tok != token.VAR {
+				continue
+			}
+			for _, sp := range gd.Specs {
+				vs := sp.(*ast.ValueSpec)
+				for i, n := range vs.Names {
+					if t.info.Defs[n] == v {
+						return len(vs.Values) != len(vs.Names) || !isSentinelInit(t.info, vs.Values[i])
+					}
+				}
+			}
+		}
+	}
+	return true
 }

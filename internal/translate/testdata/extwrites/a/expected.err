@@ -4,7 +4,7 @@ a.go:12:5: unsupported: the package-level variable Count, which another package 
     Change it only through a function of package a (then it is a variable that changes, issue #134), or make it a constant
 a.go:15:5: unsupported: the package-level variable Ptrd, which another package of the module can write (its address at w/w.go:16:8). The model of package a would take it as a constant, and a proof about it would not hold for Go (issue #721)
     Change it only through a function of package a (then it is a variable that changes, issue #134), or make it a constant
-a.go:18:5: unsupported: the package-level variable Table, which another package of the module can write (a use of its memory at w/w.go:23:18). The model of package a would take it as a constant, and a proof about it would not hold for Go (issue #721)
+a.go:18:5: unsupported: the package-level variable Table, which another package of the module can write (a use of its memory at w/w.go:26:18). The model of package a would take it as a constant, and a proof about it would not hold for Go (issue #721)
     Change it only through a function of package a (then it is a variable that changes, issue #134), or make it a constant
 a.go:21:5: unsupported: the package-level variable Dotted, which another package of the module can write (an assignment at dot/dot.go:7:14). The model of package a would take it as a constant, and a proof about it would not hold for Go (issue #721)
     Change it only through a function of package a (then it is a variable that changes, issue #134), or make it a constant
@@ -15,4 +15,26 @@ a.go:28:5: unsupported: the package-level variable Box2, which another package o
 a.go:31:5: unsupported: the package-level variable Rec, which another package of the module can write (an assignment at w/w.go:21:2). The model of package a would take it as a constant, and a proof about it would not hold for Go (issue #721)
     Change it only through a function of package a (then it is a variable that changes, issue #134), or make it a constant
 a.go:34:5: unsupported: the package-level variable Arr, which another package of the module can write (a slice of it at w/w.go:22:7). The model of package a would take it as a constant, and a proof about it would not hold for Go (issue #721)
+    Change it only through a function of package a (then it is a variable that changes, issue #134), or make it a constant
+a.go:37:5: unsupported: the package-level variable Ranged, which another package of the module can write (an assignment at w/w.go:23:6). The model of package a would take it as a constant, and a proof about it would not hold for Go (issue #721)
+    Change it only through a function of package a (then it is a variable that changes, issue #134), or make it a constant
+a.go:40:5: unsupported: the package-level variable Bag, which another package of the module can write (a use of its memory at w/w.go:25:14). The model of package a would take it as a constant, and a proof about it would not hold for Go (issue #721)
+    Change it only through a function of package a (then it is a variable that changes, issue #134), or make it a constant
+a.go:51:5: unsupported: the package-level variable ErrP, which another package of the module can write (a use of its memory at w/w.go:25:21). The model of package a would take it as a constant, and a proof about it would not hold for Go (issue #721)
+    Change it only through a function of package a (then it is a variable that changes, issue #134), or make it a constant
+a.go:54:5: unsupported: the package-level variable Cfg, which another package of the module can write (a use of its memory at w/w.go:25:29). The model of package a would take it as a constant, and a proof about it would not hold for Go (issue #721)
+    Change it only through a function of package a (then it is a variable that changes, issue #134), or make it a constant
+a.go:60:5: unsupported: the package-level variable Errs, which another package of the module can write (a use of its memory at w/w.go:25:36). The model of package a would take it as a constant, and a proof about it would not hold for Go (issue #721)
+    Change it only through a function of package a (then it is a variable that changes, issue #134), or make it a constant
+a.go:63:5: unsupported: the package-level variable ErrNone, which another package of the module can write (a use of its memory at w/w.go:25:44). The model of package a would take it as a constant, and a proof about it would not hold for Go (issue #721)
+    Change it only through a function of package a (then it is a variable that changes, issue #134), or make it a constant
+a.go:66:5: unsupported: the package-level variable Dotdir, which another package of the module can write (an assignment at .x/x.go:6:15). The model of package a would take it as a constant, and a proof about it would not hold for Go (issue #721)
+    Change it only through a function of package a (then it is a variable that changes, issue #134), or make it a constant
+a.go:69:5: unsupported: the package-level variable Filed, which another package of the module can write (an assignment at fl/fl.go:7:15). The model of package a would take it as a constant, and a proof about it would not hold for Go (issue #721)
+    Change it only through a function of package a (then it is a variable that changes, issue #134), or make it a constant
+a.go:72:5: unsupported: the package-level variable Hidden, which another package of the module can write (an assignment at testdata/tw/tw.go:7:15). The model of package a would take it as a constant, and a proof about it would not hold for Go (issue #721)
+    Change it only through a function of package a (then it is a variable that changes, issue #134), or make it a constant
+a.go:75:5: unsupported: the package-level variable Under, which another package of the module can write (an assignment at _u/u.go:6:15). The model of package a would take it as a constant, and a proof about it would not hold for Go (issue #721)
+    Change it only through a function of package a (then it is a variable that changes, issue #134), or make it a constant
+a.go:78:5: unsupported: the package-level variable Linked, which another package of the module can write (an assignment at linked/s.go:7:15). The model of package a would take it as a constant, and a proof about it would not hold for Go (issue #721)
     Change it only through a function of package a (then it is a variable that changes, issue #134), or make it a constant
