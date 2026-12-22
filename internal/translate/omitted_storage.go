@@ -132,6 +132,16 @@ func (t *translator) mayExposeStorage(e ast.Expr, stack []ast.Node, analyzed, in
 				return false
 			}
 		case *ast.CallExpr:
+			if id, ok := ast.Unparen(e).(*ast.Ident); ok {
+				if obj := t.stateIdent(id); obj != nil && isIOReader(obj.Type()) {
+					if capturesReader(stack[:i]) {
+						return true
+					}
+					if t.isModeledReaderUse(x, e) {
+						return false
+					}
+				}
+			}
 			if t.stateRoot(e) != nil && len(x.Args) > 0 && x.Args[0] == e {
 				if isBuiltinCall(t.info, x, "delete") {
 					return false
@@ -192,4 +202,90 @@ func (t *translator) returnsFreshError(parent ast.Node, ret *ast.ReturnStmt, e a
 	}
 	c, ok := a.Rhs[0].(*ast.CallExpr)
 	return ok && isErrorsNew(t.info, c)
+}
+
+// isModeledReaderUse admits only consumption of an opaque package reader.
+// Reading itself is already modeled as a new outcome. Returning or storing
+// the interface, passing it to an unchecked reader, or calling a method on it
+// is an escape for this guard.
+func (t *translator) isModeledReaderUse(call *ast.CallExpr, e ast.Expr) bool {
+	id, ok := ast.Unparen(e).(*ast.Ident)
+	if !ok {
+		return false
+	}
+	obj := t.stateIdent(id)
+	if obj == nil || !isIOReader(obj.Type()) {
+		return false
+	}
+	if t.isReaderReadArgument(call, e) {
+		return true
+	}
+	fn := t.calledFunc(call)
+	if fn == nil || fn.Pkg() != t.pkg {
+		return false
+	}
+	sig := fn.Type().(*types.Signature)
+	if fn != fn.Origin() || sig.Recv() != nil || sig.Variadic() || sig.TypeParams().Len() != 0 {
+		return false
+	}
+	fd := t.declOf(fn)
+	if fd == nil || fd.Body == nil {
+		return false
+	}
+	for i, arg := range call.Args {
+		if arg == e && i < sig.Params().Len() {
+			param := sig.Params().At(i)
+			return isIOReader(param.Type()) && t.onlyReadsReader(fd.Body, param)
+		}
+	}
+	return false
+}
+
+func (t *translator) isReaderReadArgument(call *ast.CallExpr, e ast.Expr) bool {
+	return len(call.Args) > 0 && call.Args[0] == e &&
+		(isPkgFunc(t.info, call, "io", "ReadFull") || isPkgFunc(t.info, call, "io", "ReadAll"))
+}
+
+// An opaque reader may be consumed directly by one local helper, as in
+// UUID's NewRandomFromReader. Every use must be the first argument of a
+// modeled read, checked by the parameter object rather than its spelling.
+func (t *translator) onlyReadsReader(body *ast.BlockStmt, param *types.Var) bool {
+	var stack []ast.Node
+	ok := true
+	ast.Inspect(body, func(n ast.Node) bool {
+		if n == nil {
+			stack = stack[:len(stack)-1]
+			return true
+		}
+		if id, isID := n.(*ast.Ident); isID && t.info.Uses[id] == param {
+			var e ast.Expr = id
+			read := false
+			for i := len(stack) - 1; i >= 0; i-- {
+				if p, isParen := stack[i].(*ast.ParenExpr); isParen {
+					e = p
+					continue
+				}
+				if call, isCall := stack[i].(*ast.CallExpr); isCall {
+					read = t.isReaderReadArgument(call, e)
+				}
+				break
+			}
+			ok = ok && read && !capturesReader(stack)
+		}
+		stack = append(stack, n)
+		return true
+	})
+	return ok
+}
+
+// A reader used in a closure, goroutine or deferred call can be retained
+// for a later read. The exception is only for synchronous use.
+func capturesReader(stack []ast.Node) bool {
+	for _, n := range stack {
+		switch n.(type) {
+		case *ast.FuncLit, *ast.GoStmt, *ast.DeferStmt:
+			return true
+		}
+	}
+	return false
 }
