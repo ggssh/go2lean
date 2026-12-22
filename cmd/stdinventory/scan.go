@@ -355,6 +355,7 @@ func reflectKnown(c *ast.CallExpr, info *types.Info) bool {
 		s := info.Selections[sel]
 		return s != nil && s.Kind() == types.MethodVal && len(s.Index()) == 1
 	case "reflect.Value.IsValid", "reflect.Value.Kind", "reflect.Value.Type",
+		"reflect.Value.Bool", "reflect.Value.Int", "reflect.Value.Uint", "reflect.Value.String",
 		"reflect.Type.Kind", "reflect.Type.Elem", "reflect.Type.Key", "reflect.Type.Len",
 		"reflect.Type.Name", "reflect.Type.String", "reflect.Type.PkgPath", "reflect.Kind.String":
 		sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr)

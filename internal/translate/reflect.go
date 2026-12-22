@@ -10,16 +10,10 @@ import (
 	"github.com/kitproj/go2lean/internal/reflectmeta"
 )
 
-// Read-only reflect metadata (issues #618, #620; docs/reflect.md).
-//
-// A reflect.Value is Go2Lean.Reflect.Value, a reflect.Type is
-// Option Go2Lean.Reflect.Ty (none is the nil Type) and a reflect.Kind is
-// UInt64. The model of a Value keeps only the dynamic type of what it holds,
-// so the translator dispatches only the operations that read that type:
-// ValueOf and TypeOf of an operand whose dynamic type the translator knows,
-// Value.IsValid, Kind and Type, the metadata methods of a Type, Kind.String,
-// and == and != of two Types. StructTag.Get operates on a tag string
-// independently of the metadata model.
+// Read-only reflect observations (issues #618, #620 and #791).
+// A Value records type identity and carries snapshots of represented scalar
+// payloads. The Type and Kind operations also accept metadata-only values.
+// StructTag.Get operates on tag strings independently of these models.
 
 // reflectBasic are the Go basic types that Reflect.Ty has, by the name
 // of the Lean constructor. byte and rune are aliases of uint8 and int32 in
@@ -37,6 +31,10 @@ var reflectMethods = map[string]string{
 	"Value.IsValid": "Std.reflectValueIsValid",
 	"Value.Kind":    "Std.reflectValueKind",
 	"Value.Type":    "Std.reflectValueType",
+	"Value.Bool":    "Std.reflectValueBool",
+	"Value.Int":     "Std.reflectValueInt",
+	"Value.Uint":    "Std.reflectValueUint",
+	"Value.String":  "Std.reflectValueString",
 	"Type.Kind":     "Std.reflectTypeKind",
 	"Type.Elem":     "Std.reflectTypeElem",
 	"Type.Key":      "Std.reflectTypeKey",
@@ -144,6 +142,22 @@ func (t *translator) reflectOperandTag(ty types.Type) (string, string) {
 		return "(.ptr (." + constructor + " " + stringLit(path) + " " +
 			stringLit(obj.Name()) + " " + stringLit(obj.Pkg().Name()+"."+obj.Name()) + "))", ""
 	}
+	if n, ok := types.Unalias(ty).(*types.Named); ok {
+		if b, ok := n.Underlying().(*types.Basic); ok && scalarSnapshotKind(b) != "" {
+			obj := n.Obj()
+			pkg := obj.Pkg()
+			if pkg != nil && pkg.Name() != "main" && pkg.Scope().Lookup(obj.Name()) == obj && n.TypeArgs().Len() == 0 && n.TypeParams().Len() == 0 {
+				path := pkg.Path()
+				if pkg == t.pkg {
+					if t.opts.sourcePkgPath == "" || t.opts.Lib {
+						return "", "a named scalar without a verified runtime package path"
+					}
+					path = t.opts.sourcePkgPath
+				}
+				return "(.namedScalar " + stringLit(path) + " " + stringLit(obj.Name()) + " " + stringLit(pkg.Name()+"."+obj.Name()) + " ." + reflectBasic[b.Kind()] + ")", ""
+			}
+		}
+	}
 	return reflectTag(ty)
 }
 
@@ -162,6 +176,11 @@ func (f *funcCtx) reflectCall(c *ast.CallExpr) (string, bool) {
 			if len(c.Args) != 1 {
 				return t.unsupported(c, "reflect."+fn.Name()+" of a multi-value call"), true
 			}
+			if fn.Name() == "ValueOf" {
+				if term, ok := f.reflectScalarSnapshot(c.Args[0]); ok {
+					return term, true
+				}
+			}
 			return "Std.reflect" + fn.Name() + " " + atom(f.reflectOperand(c, c.Args[0])), true
 		}
 		return t.unsupported(c, "reflect."+fn.Name()+" (go2lean has only the type metadata of reflect: ValueOf, TypeOf, Value.IsValid, Kind and Type, Type.Kind, Elem, Key, Len, Name, String and PkgPath, and Kind.String)"), true
@@ -173,7 +192,7 @@ func (f *funcCtx) reflectCall(c *ast.CallExpr) (string, bool) {
 	key := recv + "." + fn.Name()
 	lean, ok := reflectMethods[key]
 	if !ok {
-		why := "the model of a reflect.Value has only the type of what it holds, not the value"
+		why := "the model of a reflect.Value supports metadata and copied scalar getters"
 		switch recv {
 		case "Type":
 			why = "the model of a reflect.Type has only the kind, element, key, length, name, string and package path of supported types"
@@ -185,16 +204,63 @@ func (f *funcCtx) reflectCall(c *ast.CallExpr) (string, bool) {
 		return t.unsupported(c, "reflect."+key+" ("+why+")"), true
 	}
 	sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr)
-	if !ok {
+	if !ok || t.info.Selections[sel] == nil || t.info.Selections[sel].Kind() != types.MethodVal || len(t.info.Selections[sel].Index()) != 1 {
 		return t.unsupported(c, "reflect."+key+" called other than as x."+fn.Name()+"()"), true
 	}
 	if key == "StructTag.Get" {
-		if s := t.info.Selections[sel]; s == nil || len(s.Index()) != 1 {
-			return t.unsupported(c, "a promoted reflect.StructTag.Get method"), true
-		}
 		return lean + " " + atom(f.valueRecv(sel)) + f.callArgs(c, sig, nil), true
 	}
-	return lean + " " + atom(f.value(sel.X)), true
+	return lean + " " + atom(f.valueRecv(sel)), true
+}
+
+// scalarSnapshotKind selects values that have a lossless representation
+// independent of their Go type identity. Float observations are separate.
+func scalarSnapshotKind(b *types.Basic) string {
+	if b.Info()&types.IsUntyped != 0 {
+		return ""
+	}
+	switch {
+	case b.Kind() == types.Bool:
+		return "Bool"
+	case b.Kind() == types.String:
+		return "String"
+	case b.Info()&types.IsUnsigned != 0:
+		return "Uint"
+	case b.Info()&types.IsInteger != 0:
+		return "Int"
+	}
+	return ""
+}
+
+// The constructor receives the entire evaluated scalar. Narrow signed and
+// unsigned integer kinds widen exactly as Go's Value.Int and Value.Uint do.
+func (f *funcCtx) reflectScalarSnapshot(a ast.Expr) (string, bool) {
+	t := f.t
+	a = reflectmeta.ConcreteOperand(t.info, a)
+	ty := types.Default(t.info.TypeOf(a))
+	if ty == nil {
+		return "", false
+	}
+	b, ok := ty.Underlying().(*types.Basic)
+	if !ok {
+		return "", false
+	}
+	kind := scalarSnapshotKind(b)
+	if kind == "" {
+		return "", false
+	}
+	tag, why := t.reflectOperandTag(ty)
+	if why != "" {
+		return "", false
+	}
+	v := atom(f.valueAs(a, ty))
+	switch b.Kind() {
+	case types.Int8, types.Int16, types.Int32:
+		v = "((" + v + " : " + t.leanType(b, a) + ").toInt64)"
+	case types.Uint8, types.Uint16, types.Uint32:
+		v = "((" + v + " : " + t.leanType(b, a) + ").toUInt64)"
+	}
+	return "Std.reflectValueOf" + kind + " (" + tag + " : Go2Lean.Reflect.Ty) " + v, true
 }
 
 // reflectOperand gives the Option Reflect.Ty of the operand of ValueOf or
@@ -243,7 +309,7 @@ func (t *translator) reflectInitializer(obj types.Object, e ast.Expr) (string, b
 	if c == nil {
 		return "", false
 	}
-	a := c.Args[0]
+	a := reflectmeta.ConcreteOperand(t.info, c.Args[0])
 	if isNil(t.info, a) {
 		return "none", true
 	}
@@ -267,7 +333,7 @@ func (f *funcCtx) reflectCompare(e *ast.BinaryExpr) (val, bool) {
 	xt, yt := t.info.Types[e.X].Type, t.info.Types[e.Y].Type
 	xr, yr := reflectNamed(xt), reflectNamed(yt)
 	if holdsReflectValue(xt) || holdsReflectValue(yt) {
-		return val{s: t.unsupported(e, "comparison of reflect.Values (Go compares the values that they hold, and the model of a reflect.Value has only their type)")}, true
+		return val{s: t.unsupported(e, "comparison of reflect.Values (Go compares the values that they hold, and the model of a reflect.Value does not preserve its Go identity)")}, true
 	}
 	if xr != "Type" && yr != "Type" {
 		return val{}, false
@@ -448,7 +514,7 @@ func (f *funcCtx) checkReflectSwitch(s *ast.SwitchStmt) {
 	t := f.t
 	tt := t.info.Types[s.Tag].Type
 	if holdsReflectValue(tt) {
-		t.unsupported(s.Tag, "a switch on reflect.Values (Go compares the values that they hold, and the model of a reflect.Value has only their type)")
+		t.unsupported(s.Tag, "a switch on reflect.Values (Go compares the values that they hold, and the model of a reflect.Value does not preserve its Go identity)")
 		return
 	}
 	if reflectNamed(tt) != "Type" {

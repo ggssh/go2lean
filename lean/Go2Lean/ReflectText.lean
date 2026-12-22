@@ -1,6 +1,6 @@
 /-
 Reflection text for built-in Go types, unnamed composites and supported
-named struct and interface types (#618, #688).
+named types (#618, #688, #791).
 -/
 import Go2Lean.Reflect
 import Go2Lean.Strings
@@ -45,14 +45,14 @@ theorem kindBytes_length_le (k : UInt64) : (kindBytes k).length ≤ 25 := by
       show "kind".toUTF8.toList.length = 4 by decide +kernel]
     split <;> (try simp only [List.length_cons]) <;> omega
 
-/-- Predeclared types have names. Unnamed composites do not. -/
+/-- Predeclared and defined types have names. Unnamed composites do not. -/
 def Ty.name : Ty → GoString
-  | .namedStruct _ n _ | .namedInterface _ n _ => n
+  | .namedScalar _ n _ _ | .namedStruct _ n _ | .namedInterface _ n _ => n
   | .ptr .. | .slice .. | .array .. | .map .. => default
   | t => GoString.ofBytes (kindBytes t.kind)
 
 def Ty.pkgPath : Ty → GoString
-  | .namedStruct p _ _ | .namedInterface p _ _ => p
+  | .namedScalar p _ _ _ | .namedStruct p _ _ | .namedInterface p _ _ => p
   | _ => default
 
 /-- The Go spelling of an unnamed composite includes its element type
@@ -62,13 +62,38 @@ def Ty.stringBytes : Ty → List UInt8
   | .slice t => [91, 93] ++ t.stringBytes
   | .array n t => [91] ++ Strconv.natDigits n ++ [93] ++ t.stringBytes
   | .map k v => "map[".toUTF8.toList ++ k.stringBytes ++ [93] ++ v.stringBytes
-  | .namedStruct _ _ text | .namedInterface _ _ text => text.data.toList
+  | .namedScalar _ _ text _ | .namedStruct _ _ text | .namedInterface _ _ text => text.data.toList
   | t => kindBytes t.kind
+
+/-- A string snapshot returns its original bytes. The invalid Value and
+other kinds have distinct display strings. -/
+def Value.string? (v : Value) : Option GoString :=
+  match v.ty with
+  | none => some (GoString.ofBytes "<invalid Value>".toUTF8.toList)
+  | some t =>
+    if t.kind = 24 then do
+      let .string x ← v.scalar | none
+      pure x
+    else
+      let bytes := [60] ++ t.stringBytes ++ " Value>".toUTF8.toList
+      if h : bytes.length < 2 ^ 63 then some (GoString.ofList bytes h) else none
 
 end Reflect
 
 namespace Std
 open Reflect
+
+/-- Go `reflect.Value.String`. Status: exact for snapshots of string
+kind, the invalid Value, and other supported kinds with representable text.
+[Go 1.24.11, reflect/value.go](https://github.com/golang/go/blob/go1.24.11/src/reflect/value.go) -/
+def reflectValueString (v : Value) : GoM GoString :=
+  match v.string? with
+  | some s => pure s
+  | none => throw (.panic "invalid reflect.Value.String")
+
+@[spec] theorem reflectValueString_spec (v : Value) :
+    ⦃ v.string? ≠ none ⦄ reflectValueString v ⦃ fun r => some r = v.string? ⦄ := by
+  vcgen [reflectValueString] <;> simp_all
 
 /-- Go `reflect.Kind.String`. Status: exact, including unknown uint64 kinds.
 [Go 1.24.11, reflect/type.go:460–465](https://github.com/golang/go/blob/go1.24.11/src/reflect/type.go#L460-L465) -/

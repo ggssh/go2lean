@@ -88,7 +88,7 @@ func Initializer(info *types.Info, pkg *types.Package, e ast.Expr) (from *ast.Ca
 			elem = true
 		}
 	}
-	if len(c.Args) != 1 || !InertOperand(info, c.Args[0]) {
+	if len(c.Args) != 1 || !InertOperand(info, ConcreteOperand(info, c.Args[0])) {
 		return nil, false
 	}
 	var obj types.Object
@@ -103,7 +103,7 @@ func Initializer(info *types.Info, pkg *types.Package, e ast.Expr) (from *ast.Ca
 		return nil, false
 	}
 	if elem {
-		if _, ok := types.Unalias(info.TypeOf(c.Args[0])).(*types.Pointer); !ok {
+		if _, ok := types.Unalias(info.TypeOf(ConcreteOperand(info, c.Args[0]))).(*types.Pointer); !ok {
 			return nil, false
 		}
 	}

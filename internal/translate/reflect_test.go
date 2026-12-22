@@ -63,7 +63,7 @@ func Kind() int {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(r.Gen, "Std.reflectValueOf (some (.int8") || !strings.Contains(r.Gen, "Std.reflectTypeOf (some (.int8") {
+	if !strings.Contains(r.Gen, "Std.reflectValueOfInt (.int8") || !strings.Contains(r.Gen, "Std.reflectTypeOf (some (.int8") {
 		t.Errorf("lost the dynamic int8 type in a known box:\n%s", r.Gen)
 	}
 }

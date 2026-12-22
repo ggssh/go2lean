@@ -17,7 +17,7 @@ instance : Inhabited entry := ⟨{}⟩
 
 /-- `func Kinds(x int64, p *int, b []byte) (reflect.Kind, reflect.Kind, bool)` (input.go:6) -/
 def Kinds (x : Int64) (p : (Option Int64)) (b : (Slice UInt8)) : GoM (UInt64 × UInt64 × Bool) := do
-  let v : Go2Lean.Reflect.Value := (← Std.reflectValueOf (some (.int64 : Go2Lean.Reflect.Ty)))
+  let v : Go2Lean.Reflect.Value := (← Std.reflectValueOfInt (.int64 : Go2Lean.Reflect.Ty) x)
   let t : (Option Go2Lean.Reflect.Ty) := (← Std.reflectTypeOf (some ((.ptr .int) : Go2Lean.Reflect.Ty)))
   return ((← Std.reflectValueKind v), (← Std.reflectTypeKind t), decide ((← Std.reflectTypeOf (some ((.slice .uint8) : Go2Lean.Reflect.Ty))) = (← Std.reflectTypeOf (some ((.slice .uint8) : Go2Lean.Reflect.Ty)))))
 
@@ -73,7 +73,7 @@ abbrev Composite.spec : Prop :=
 
 /-- `func Operand(s []int, i int) reflect.Kind` (input.go:33) -/
 def Operand (s : (Slice Int64)) (i : Int64) : GoM UInt64 := do
-  return (← Std.reflectValueKind (← Std.reflectValueOf ((fun _ => (some (.int : Go2Lean.Reflect.Ty))) (← s.get i))))
+  return (← Std.reflectValueKind (← Std.reflectValueOfInt (.int : Go2Lean.Reflect.Ty) (← s.get i)))
 
 /-- The contract of `Operand`. -/
 abbrev Operand.spec : Prop :=
@@ -82,7 +82,7 @@ abbrev Operand.spec : Prop :=
 
 /-- `func ValueType(x uintptr) reflect.Type` (input.go:37) -/
 def ValueType (x : UInt64) : GoM (Option Go2Lean.Reflect.Ty) := do
-  return (← Std.reflectValueType (← Std.reflectValueOf (some (.uintptr : Go2Lean.Reflect.Ty))))
+  return (← Std.reflectValueType (← Std.reflectValueOfUint (.uintptr : Go2Lean.Reflect.Ty) x))
 
 /-- The contract of `ValueType`. -/
 abbrev ValueType.spec : Prop :=
@@ -124,7 +124,7 @@ abbrev describe.spec : Prop :=
 
 /-- `func Describe() string` (input.go:66) -/
 def Describe : GoM GoString := do
-  let kinds : (Slice entry) := (Slice.ofList [({ t := (← Std.reflectTypeOf (some (.int : Go2Lean.Reflect.Ty))), v := (← Std.reflectValueOf (some (.string : Go2Lean.Reflect.Ty))) } : entry), ({} : entry)] : (Slice entry))
+  let kinds : (Slice entry) := (Slice.ofList [({ t := (← Std.reflectTypeOf (some (.int : Go2Lean.Reflect.Ty))), v := (← Std.reflectValueOfString (.string : Go2Lean.Reflect.Ty) (default : GoString)) } : entry), ({} : entry)] : (Slice entry))
   return (← describe (← kinds.get 0))
 
 /-- The contract of `Describe`. -/
