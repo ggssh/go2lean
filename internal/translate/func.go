@@ -2347,7 +2347,9 @@ func hasTopLevelColon(s string) bool {
 }
 
 func atom(s string) string {
-	if !strings.ContainsAny(s, " \n") {
+	// A negative literal has no space, but `some -1` is `some - 1` in Lean
+	// (issue #739): a leading minus is never an atom.
+	if !strings.ContainsAny(s, " \n") && !strings.HasPrefix(s, "-") {
 		return s
 	}
 	if strings.HasPrefix(s, "(") && strings.HasSuffix(s, ")") && balanced(s[1:len(s)-1]) {
@@ -2688,8 +2690,11 @@ func (f *funcCtx) afterLoop(body *ast.BlockStmt, ind int) {
 		f.line(ind+1, "break")
 		return
 	}
+	// The pattern variable is a fresh name: a Go local named v is a mutable
+	// variable of Lean, which a pattern cannot shadow (issue #736).
+	rv := f.tmp("retv")
 	f.line(ind, fmt.Sprintf("match %s with", f.retVar))
-	f.line(ind, "| some v => return v")
+	f.line(ind, fmt.Sprintf("| some %s => return %s", rv, rv))
 	f.line(ind, "| none => pure ()")
 }
 

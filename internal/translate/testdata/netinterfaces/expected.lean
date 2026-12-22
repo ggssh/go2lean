@@ -30,7 +30,7 @@ def Hardware (name : GoString) : GoIO (GoString × (Slice UInt8)) := do
       ret := some (i_1.name, i_1.hardwareAddr)
       break
   match ret with
-  | some v => return v
+  | some retv => return retv
   | none => pure ()
   return ((default : GoString), (default : (Slice UInt8)))
 

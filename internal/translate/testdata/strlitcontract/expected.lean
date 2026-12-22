@@ -69,7 +69,7 @@ def NoColon (s : GoString) : GoM Bool := do
       break
     i := i + 1
   match ret with
-  | some v => return v
+  | some retv => return retv
   | none => pure ()
   return decide ((← Std.stringsIndex s (GoString.ofList [58, 58, 41])) < 0)
 

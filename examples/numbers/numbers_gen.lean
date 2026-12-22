@@ -50,7 +50,7 @@ def IsPrime (n : Int64) : GoM Bool := do
       break
     i := i + 1
   match ret with
-  | some v => return v
+  | some retv => return retv
   | none => pure ()
   return true
 

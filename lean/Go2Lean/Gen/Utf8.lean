@@ -126,7 +126,7 @@ def DecodeRune (p : (Slice UInt8)) : GoM (Int32 × Int64) := do
       break
     break
   match ret with
-  | some v => return v
+  | some retv => return retv
   | none => pure ()
   let r_1 ← decodeRuneSlow p
   r := r_1.1
@@ -407,7 +407,7 @@ def RuneCount (p : (Slice UInt8)) : GoM Int64 := do
       break
     n := n + 1
   match ret with
-  | some v => return v
+  | some retv => return retv
   | none => pure ()
   return n
 
@@ -487,7 +487,7 @@ def Valid (p : (Slice UInt8)) : GoM Bool := do
       ret := some false
       break
   match ret with
-  | some v => return v
+  | some retv => return retv
   | none => pure ()
   return true
 
@@ -544,7 +544,7 @@ def ValidString (s : GoString) : GoM Bool := do
       ret := some false
       break
   match ret with
-  | some v => return v
+  | some retv => return retv
   | none => pure ()
   return true
 

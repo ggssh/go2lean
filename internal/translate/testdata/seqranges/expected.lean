@@ -70,7 +70,7 @@ def FirstNeg (a : (Slice Int64)) : GoM Int64 := do
       ret := some v
       break
   match ret with
-  | some v => return v
+  | some retv => return retv
   | none => pure ()
   return 0
 

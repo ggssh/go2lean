@@ -119,7 +119,7 @@ def is16 (ranges : (Slice Range16)) (r : UInt16) : GoM Bool := do
         ret := some (← if (range_.Stride = 1) then pure true else (do return decide ((← goMod (r - range_.Lo) range_.Stride) = 0)))
         break
     match ret with
-    | some v => return v
+    | some retv => return retv
     | none => pure ()
     return false
   let mut lo : Int64 := 0
@@ -140,7 +140,7 @@ def is16 (ranges : (Slice Range16)) (r : UInt16) : GoM Bool := do
     else
       lo := m + (1 : Int64)
   match ret with
-  | some v => return v
+  | some retv_1 => return retv_1
   | none => pure ()
   return false
 
@@ -172,7 +172,7 @@ def is32 (ranges : (Slice Range32)) (r : UInt32) : GoM Bool := do
         ret := some (← if (range_.Stride = 1) then pure true else (do return decide ((← goMod (r - range_.Lo) range_.Stride) = 0)))
         break
     match ret with
-    | some v => return v
+    | some retv => return retv
     | none => pure ()
     return false
   let mut lo : Int64 := 0
@@ -193,7 +193,7 @@ def is32 (ranges : (Slice Range32)) (r : UInt32) : GoM Bool := do
     else
       lo := m + (1 : Int64)
   match ret with
-  | some v => return v
+  | some retv_1 => return retv_1
   | none => pure ()
   return false
 
@@ -277,7 +277,7 @@ def lookupCaseRange (r : Int32) (caseRange : (Slice CaseRange)) : GoM Int64 := d
     else
       lo := m + (1 : Int64)
   match ret with
-  | some v => return v
+  | some retv => return retv
   | none => pure ()
   return -1
 

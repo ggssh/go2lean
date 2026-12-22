@@ -216,7 +216,7 @@ def Retry (name : GoString) : GoIO Int64 := do
       break
     i := i + 1
   match ret with
-  | some v => return v
+  | some retv => return retv
   | none => pure ()
   return 0
 
