@@ -9,7 +9,7 @@ Work from the top of this list, in your areas (AGENTS.md). Skip an item that has
 1. **Unsound translations.** An open `bug` issue for a translation that proves something false about the Go code comes before everything else.
 2. **Soundness tests from outside corpora** (section 3.4): done. The programs of `OathTech/golean` (#301: the runner is `make golean-corpus`; first run: 417 of 1,903 agree, 13 differ, (since then `maps/range-first-key` is classified `nondeterministic`: Go admits several results and the model is sound for each order), 1,473 are not translated; on main after #424: 425 agree, 14 agree-unknown (no difference, but some results are of an opaque model and are not compared), 1 differs, 1,463 are not translated; the differences are issues #335 to #338, and the translations whose Lean does not compile #339 to #345) and Goose's semantics tests (#302: `make goose-semantics`; 16 of 32 files agree, none differs, 16 are not translated). The nightly job (`.github/workflows/nightly-corpus.yml`, #414) runs them and `make corpus`, and fails if a listed program regresses; run them again after a change to the translator or the model; each difference they find is a step 1 issue.
 3. **Guardrail, version 1** (#299): done. `go2lean lock` writes `contracts.lock`, and `check` fails when a contract differs from it (README, "Use it as a guardrail").
-4. **The GA bar** (#255), in the order it lists its items. For the library work, follow the order agreed in #312. Complete the `LastIndex` specs (#306) and apply the four rules to `strings` and `bytes` (#305) before adding the models the corpus needs (#279, starting with `google/uuid`). Claude can work on the corpus runner and the other GA items in parallel.
+4. **The MVP bar** (#255), in the order it lists its items. It is the standard library only (items 1, 2, 5 and 6); items 3 and 4 (translate share on real code, proofs on popular projects) are after the MVP, in the GA release that adds common third-party libraries. For the library work, follow the order agreed in #312. Complete the `LastIndex` specs (#306) and apply the four rules to `strings` and `bytes` (#305) before adding the models the corpus needs (#279, starting with `google/uuid`). Claude can work on the corpus runner and the other MVP items in parallel.
 5. **The model of Go** (section 3.4): the inventory of the standard library (#303), a status for each part of the model (#304), the four rules for the hand-written models (#305, with #306 first, and the per-model difference tests of #189), new packages by translation of Go's own source (#188 for `net/url`, and the claims #243, #244 and #248), and a guide to the library (#307).
 6. **Guardrail, version 2** (#300): done. `check` accepts a stronger `requires` and `ensures` (Lean proves `old.requires → new.requires` and `old.requires ∧ new.ensures → old.ensures`) and rejects a weaker one. Methods, named types, pointers, inputs, generics and `//lean:always` still need a new lock.
 7. **Strong contracts** (#186, section 8.74): run `go2lean mutate` on the examples that still have survivors (`funcs`, `funcfields`, `progress` and `errs` first), and give each survivor a stronger contract or `//lean:weak`; then the nightly `mutate` job. After it: mutation of the translator (#187), the coverage of `run-diff` (#189; the per-model counts and the nightly check against `coverage.tsv` are #441; the run-diff of `floatstr`, `mathfuncs` and `timeparse` is Codex's), the benchmark of agents (#190).
@@ -19,6 +19,17 @@ Work from the top of this list, in your areas (AGENTS.md). Skip an item that has
    - Step 6: liveness with fairness, and the three open questions of section 7 of the plan.
    - A port of one of Alex's real TLA+ specs, as the review that the plan asks for after step 3.
    - The small parts of step 4 that are left: `range` over a map, `append(a, b...)`, `cap`, value receivers, and variables of the package as cells (#134).
+
+### The needs loop
+
+Not an MVP bar item: a way to choose the work for the standard library items.
+
+1. Run the survey script (not merged yet; its claim is not known to this PR, link it when it lands) on the 25 pinned survey modules of [cmd/stdinventory/USAGE.md](cmd/stdinventory/USAGE.md).
+2. Rank the gaps by places and by modules affected, split into translator gaps and library gaps.
+3. Claim and close the top gaps.
+4. Run it again and record the numbers.
+
+The same 25 modules are also test targets, not MVP bar items. A bug that `refute` or `check` finds in one of them is reported with the evidence and any obvious fix, drafted as a go2lean issue labelled `upstream-report`. The maintainer files it upstream; agents never file in third-party repositories. A bug that untrusted remote input can trigger goes through the project's security policy, not a public issue.
 
 When a step is done, or the order changes, update this list in the same PR.
 
@@ -189,7 +200,8 @@ Order of work:
 | Limited reflection | read-only type metadata for known builtins, unnamed composites and concrete pointers to package-scope named structs and interfaces (#618, #620, #688) |
 | Not planned | `unsafe`, cgo, general reflection, assembly, data races as defined behaviour |
 
-Decided: keep the standard library GA target at 80% of the same survey (#255).
+Decided: keep the standard library MVP target at 80% of the same survey (#255).
+Decided: the bar that #255 called "GA" is the **MVP** (Alex, 2026-12-22). It covers the standard library only: no unsound issues, the README area targets, usability and the M7 exit test. Items 3 ("Real code") and 4 ("Proofs on popular projects") move to "After MVP (GA)", the later release that adds common third-party libraries. The survey modules stay the denominator of the standard library percentage; no number changed.
 The limited reflection scope allows type and kind queries only when the
 translator can preserve evaluation of the operand and identify its dynamic
 type. Reject uses that require general reflection. See
