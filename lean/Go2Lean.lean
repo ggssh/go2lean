@@ -10,6 +10,7 @@ import Go2Lean.StringsMore
 import Go2Lean.Replacer
 import Go2Lean.Reflect
 import Go2Lean.ReflectText
+import Go2Lean.ReflectTag
 import Go2Lean.Slices
 import Go2Lean.Bytes
 import Go2Lean.Bufio

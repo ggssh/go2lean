@@ -455,6 +455,8 @@ path/filepath.Split	modelled	exact	Path.lean:pathSplit	Unix only, splits after l
 path/filepath.ToSlash	modelled	exact	Path.lean:filepathSlash	Unix only, native separator is already slash
 reflect.Kind	modelled	exact	Reflect.lean:Ty.kind	A uint (UInt64) with the Go numbering; the constants, conversions, arithmetic, order and switch are those of uint; fmt of a Kind is rejected (#620)
 reflect.Kind.String	modelled	exact	ReflectText.lean:reflectKindString	Every value, unknown kinds as kindN (#620)
+reflect.StructTag	modelled	exact	Str.lean:GoString	A defined string type with byte semantics (#792)
+reflect.StructTag.Get	modelled	exact	ReflectTag.lean:reflectStructTagGet	Direct receiver calls; Go 1.24.11 scanning and unquoting, including malformed tags (#792)
 reflect.Type	modelled	exact	Reflect.lean:Ty	Option Ty: predeclared types other than complex, unnamed pointers, slices, arrays and maps of them, and package-scope non-generic named struct and interface descriptors reached through a concrete pointer; == and != (and switch) are type identity, with another Type or nil only; not a parameter of an exported function or a method, not an exported variable, not in an any or fmt (#620, #688)
 reflect.Type.Elem	modelled	exact	Reflect.lean:reflectTypeElem	Of a pointer, slice, array or map type; panics otherwise (#620)
 reflect.Type.Key	modelled	exact	Reflect.lean:reflectTypeKey	Of a map type; panics otherwise (#620)

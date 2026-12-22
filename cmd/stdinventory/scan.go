@@ -326,8 +326,8 @@ func reflectInitializerCalls(files []*ast.File, info *types.Info) map[*ast.CallE
 	return known
 }
 
-// reflectKnown covers constructors with represented operands and methods
-// on their direct results. It does not follow variables into other calls.
+// reflectKnown checks direct StructTag.Get calls, metadata constructors with
+// represented operands, and metadata methods on the constructors' results.
 func reflectKnown(c *ast.CallExpr, info *types.Info) bool {
 	switch callKey(c.Fun, info) {
 	case "reflect.ValueOf", "reflect.TypeOf":
@@ -344,6 +344,13 @@ func reflectKnown(c *ast.CallExpr, info *types.Info) bool {
 		ty := types.Default(tv.Type)
 		_, namedPointer := reflectmeta.NamedPointer(ty)
 		return namedPointer || reflectSupported(ty)
+	case "reflect.StructTag.Get":
+		sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr)
+		if !ok {
+			return false
+		}
+		s := info.Selections[sel]
+		return s != nil && s.Kind() == types.MethodVal && len(s.Index()) == 1
 	case "reflect.Value.IsValid", "reflect.Value.Kind", "reflect.Value.Type",
 		"reflect.Type.Kind", "reflect.Type.Elem", "reflect.Type.Key", "reflect.Type.Len",
 		"reflect.Type.Name", "reflect.Type.String", "reflect.Type.PkgPath", "reflect.Kind.String":

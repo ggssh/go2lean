@@ -74,3 +74,13 @@ value of a byte and large ones, type identity, switches, and the panics of
 Value.Type, the nil Type and Elem, Key and Len. They also check nominal
 identity across packages with equal display names, immutable initializers,
 and the effects of evaluating concrete pointer operands.
+
+## Tag strings
+
+The [tag scanner](../lean/Go2Lean/ReflectTag.lean) models direct calls to
+`reflect.StructTag.Get` on string values. It follows Go 1.24.11, including
+byte-level key validation, escaped quote scanning and decoding only the
+first matched literal. Missing keys and malformed input that stops the
+scan return the empty string. Tests compare all possible single-byte
+key names, representative malformed and escaped literals, and translated
+calls. [Tag comparison tests](../internal/translate/leanmatrix/reflect_tag_test.go)

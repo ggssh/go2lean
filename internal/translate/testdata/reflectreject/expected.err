@@ -44,9 +44,8 @@ input.go:53:1: unsupported: the parameter t of type reflect.Type of an exported 
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:54:9: unsupported: reflect.Type.NumField (the model of a reflect.Type has only the kind, element, key, length, name, string and package path of supported types)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:54:23: reflect.StructTag.Get has no model in go2lean dev
-    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=reflect.StructTag.Get, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+reflect.StructTag.Get
+input.go:54:23: unsupported: reflect.Type.Field (the model of a reflect.Type has only the kind, element, key, length, name, string and package path of supported types)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:54:51: unsupported: reflect.Type.Size (the model of a reflect.Type has only the kind, element, key, length, name, string and package path of supported types)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:54:61: unsupported: reflect.Type.Comparable (the model of a reflect.Type has only the kind, element, key, length, name, string and package path of supported types)

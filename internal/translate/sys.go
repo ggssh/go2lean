@@ -101,6 +101,10 @@ func sysType(ty types.Type) (string, bool) {
 		if !ptr {
 			return "UInt64", true
 		}
+	case "reflect.StructTag":
+		if !ptr {
+			return "GoString", true
+		}
 	case "math/big.Int":
 		if !ptr {
 			return "Go2Lean.BigInt", true
