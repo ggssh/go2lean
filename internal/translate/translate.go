@@ -2088,6 +2088,14 @@ func (t *translator) order(funcs []*ast.FuncDecl) []*ast.FuncDecl {
 				}
 			}
 			if c, ok := n.(*ast.CallExpr); ok {
+				// encoding/json.Marshal calls the statically selected MarshalText.
+				if method := t.json.marshalText[c]; method != nil {
+					if callee := byObj[method]; callee != nil {
+						visit(callee)
+					} else {
+						t.rejectJSONMarshalText(c, "the selected MarshalText method has no translated body")
+					}
+				}
 				if fn := t.calledFunc(c); fn != nil {
 					if callee, ok := byObj[fn]; ok {
 						visit(callee)

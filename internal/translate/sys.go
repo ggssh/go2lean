@@ -450,6 +450,9 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 			if shape := t.json.marshal[c]; shape != "" {
 				return "Std.jsonMarshal" + shape + " " + atom(f.value(c.Args[0])), sysValue, true
 			}
+			if method := t.json.marshalText[c]; method != nil {
+				return f.jsonMarshalTextTerm(c, method), sysValue, true
+			}
 		case "net.ParseIP":
 			return "Std.netParseIP " + atom(f.valueAs(c.Args[0], types.Typ[types.String])), sysValue, true
 		case "net.ParseCIDR":

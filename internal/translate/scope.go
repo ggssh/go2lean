@@ -142,7 +142,9 @@ func (t *translator) newScope() *scope {
 				}
 			}
 			walk := []ast.Node{node}
-			if fd, ok := node.(*ast.FuncDecl); ok && t.defDirective(fd) != nil {
+			fd, isFunc := node.(*ast.FuncDecl)
+			jsonTextCalls := isFunc && t.jsonMarshalTextHasBody(fd) && (fd.Recv != nil || fd.Name.Name != "init")
+			if isFunc && t.defDirective(fd) != nil {
 				// A //lean:def function: go2lean does not translate its Go
 				// body, so the body reaches nothing (defs.go).
 				walk = []ast.Node{fd.Type}
@@ -152,6 +154,12 @@ func (t *translator) newScope() *scope {
 			}
 			for _, w := range walk {
 				ast.Inspect(w, func(n ast.Node) bool {
+					if call, ok := n.(*ast.CallExpr); ok && jsonTextCalls {
+						// The encoding/json MarshalText edge has no identifier in Go.
+						if method, _ := t.jsonMarshalTextMethod(call); method != nil {
+							mark(method)
+						}
+					}
 					id, ok := n.(*ast.Ident)
 					if !ok {
 						return true
