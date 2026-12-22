@@ -1258,14 +1258,16 @@ func isErrorsNew(info *types.Info, c *ast.CallExpr) bool {
 	return isPkgFunc(info, c, "errors", "New")
 }
 
-// isPkgFunc tells if c is a call of the function name of the package path.
+// isPkgFunc tells if c is a call of the function name of the package path: not
+// of a method of a type of the package that has the same name.
 func isPkgFunc(info *types.Info, c *ast.CallExpr, path, name string) bool {
 	sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr)
 	if !ok {
 		return false
 	}
 	fn, ok := info.Uses[sel.Sel].(*types.Func)
-	return ok && fn.Pkg() != nil && fn.Pkg().Path() == path && fn.Name() == name
+	return ok && fn.Pkg() != nil && fn.Pkg().Path() == path && fn.Name() == name &&
+		fn.Type().(*types.Signature).Recv() == nil
 }
 
 // instanceCall translates a call of an instance of a generic function with

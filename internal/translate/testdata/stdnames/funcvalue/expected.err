@@ -1,0 +1,4 @@
+funcvalue.go:13:7: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+funcvalue.go:14:16: unsupported: a pointer as an error that is not &T{…} (a variable is a second name for the value; a nil pointer in an error is not a nil error)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40

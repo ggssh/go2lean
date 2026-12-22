@@ -345,10 +345,28 @@ func (t *translator) internalError(r any) error {
 	return fmt.Errorf("internal error%s: %v (a bug of go2lean: please open an issue)", where, r)
 }
 
+// typesPath gives the path that the type checker gives the package. The
+// package's own functions and types have it, and the translator tells the
+// ones of the standard library by their path: with the name of the package
+// as its path, a method As of a local package errors was errors.As (issue
+// #841). So it is the import path. The go command does not build a package of
+// a module that has the path of a package of the standard library. If the
+// import path is not known, it is the name of the package, or, for a name
+// that is a path of the standard library, a path that no package has.
+func typesPath(sourcePath, pkgName string) string {
+	switch {
+	case sourcePath != "":
+		return sourcePath
+	case isStdPath(pkgName):
+		return "local.invalid/" + pkgName
+	}
+	return pkgName
+}
+
 // checkTypes type-checks the package. The reader of export data panics on
 // the export data of a newer Go; that panic is an error that says how to
 // fix it.
-func checkTypes(conf *types.Config, pkgName string, fset *token.FileSet, files []*ast.File, info *types.Info, dir string) (pkg *types.Package, err error) {
+func checkTypes(conf *types.Config, pkgPath string, fset *token.FileSet, files []*ast.File, info *types.Info, dir string) (pkg *types.Package, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			if !strings.Contains(fmt.Sprint(r), "export data") {
@@ -357,7 +375,7 @@ func checkTypes(conf *types.Config, pkgName string, fset *token.FileSet, files [
 			pkg, err = nil, exportDataError(r, dir)
 		}
 	}()
-	return conf.Check(pkgName, fset, files, info)
+	return conf.Check(pkgPath, fset, files, info)
 }
 
 // check parses and type-checks one package and makes a translator for it.
@@ -406,8 +424,9 @@ func check(srcs map[string][]byte, opts Options) (*translator, error) {
 		}
 	}
 	info := newInfo()
+	pkgPath := typesPath(opts.sourcePkgPath, pkgName)
 	conf := types.Config{Importer: newImporter(fset, &opts)}
-	pkg, err := checkTypes(&conf, pkgName, fset, files, info, opts.Dir)
+	pkg, err := checkTypes(&conf, pkgPath, fset, files, info, opts.Dir)
 	if err != nil {
 		return nil, err
 	}
@@ -418,7 +437,7 @@ func check(srcs map[string][]byte, opts Options) (*translator, error) {
 		loweredInfo := newInfo()
 		loweredConf := conf
 		loweredConf.DisableUnusedImportCheck = true
-		if loweredPkg, err := checkTypes(&loweredConf, pkgName, fset, files, loweredInfo, opts.Dir); err == nil {
+		if loweredPkg, err := checkTypes(&loweredConf, pkgPath, fset, files, loweredInfo, opts.Dir); err == nil {
 			pkg, info = loweredPkg, loweredInfo
 		} else {
 			undo()

@@ -1,0 +1,2 @@
+flagparse.go:16:15: unsupported: flag.Parse changes the value (and can exit), so a value read before it is not the value after it; the model gives one value, so two reads would be equal in the model and not in Go
+    Register each flag once, with a constant name, in main, init or a function that main calls once; call flag.Parse() in the same function, after the registrations, before the first use of the flag values; and use the value only by reading it (issue #527)

@@ -1,0 +1,2 @@
+flag.go:4:5: unsupported: the package-level variable Limit, which another package of the module can write (an assignment at setter/setter.go:5:14). The model of package flag would take it as a constant, and a proof about it would not hold for Go (issue #721)
+    Change it only through a function of package flag (then it is a variable that changes, issue #134), or make it a constant
