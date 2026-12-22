@@ -45,6 +45,7 @@ inductive Ty where
   | slice (elem : Ty)
   | array (length : Nat) (elem : Ty)
   | map (key elem : Ty)
+  | emptyInterface
   | namedScalar (pkgPath name text : GoString) (underlying : ScalarKind)
   | namedStruct (pkgPath name text : GoString)
   | namedInterface (pkgPath name text : GoString)
@@ -59,7 +60,7 @@ def Ty.kind : Ty → UInt64
   | .uint32 => ScalarKind.uint32.kind | .uint64 => ScalarKind.uint64.kind
   | .uintptr => ScalarKind.uintptr.kind | .float32 => ScalarKind.float32.kind
   | .float64 => ScalarKind.float64.kind | .complex64 => 15 | .complex128 => 16
-  | .array .. => 17 | .namedInterface .. => 20 | .map .. => 21
+  | .array .. => 17 | .emptyInterface | .namedInterface .. => 20 | .map .. => 21
   | .ptr .. => 22 | .slice .. => 23 | .string => ScalarKind.string.kind | .namedStruct .. => 25
   | .namedScalar _ _ _ k => k.kind
 

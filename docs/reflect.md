@@ -37,13 +37,21 @@ requires an array. Type.Name returns the declared or builtin name and is empty f
 unnamed composite. Type.PkgPath carries the import path of a named
 declaration and is empty for builtins and unnamed composites.
 
+A closed `TypeOf` operand may also have the type of a package-scope
+non-generic named struct or scalar, or an unnamed pointer, slice, array
+or map involving those types. A composite descriptor may contain the
+empty interface, as in `TypeOf(map[string]any{})` or
+`TypeOf(new(any)).Elem()`. The empty interface has kind Interface, the
+display text `interface {}`, and empty name and package path.
+
 An unexported package variable that no code writes or takes the address of
 can have a closed `TypeOf` initializer. The operand can be a constant,
-untyped nil, a conversion of untyped nil, or the builtin `new(T)`, provided
-its metadata is represented. A direct `.Elem()` is also supported when
+untyped nil, a conversion of untyped nil, the builtin `new(T)`, an empty
+composite literal or the address of one, provided its metadata is
+represented. A direct `.Elem()` is also supported when
 `TypeOf` has a concrete pointer operand. These expressions have no
 observable effects or panics, so the translator emits a type descriptor
-directly. Ordinary local calls preserve the operand's effects and panics.
+directly. Ordinary operands still run with their effects and panics.
 
 
 ## Copied scalars

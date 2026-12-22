@@ -71,6 +71,15 @@ func Kind() int {
 func TestReflectUnknownBoundaries(t *testing.T) {
 	for _, test := range []struct{ name, body, want string }{
 		{"opaque box", `func Read(x any) reflect.Kind {return reflect.ValueOf(any(x)).Kind()}`, "dynamic type is not known"},
+		{"opaque TypeOf", `func Read(x any) reflect.Kind {return reflect.TypeOf(any(x)).Kind()}`, "dynamic type is not known"},
+		{"effectful new shape", `type S struct{ N int }
+func Count() int {return 1}
+func Read() reflect.Kind {return reflect.TypeOf(S{N: Count()}).Kind()}`, "the defined type"},
+		{"runtime map size", `func Read(n int) reflect.Kind {
+ return reflect.TypeOf(make(map[string]any, n)).Kind()
+}`, "dynamic type is not known"},
+		{"ValueOf struct literal", `type S struct{}
+func Read() reflect.Kind {return reflect.ValueOf(S{}).Kind()}`, "the defined type"},
 		{"function value", `func observe(v reflect.Value) bool {return v.IsValid()}
 func Call() bool {f:=observe;return f(reflect.ValueOf(0))}`, "reflection helper used as a function value"},
 		{"exported metadata parameter", `func Read(t reflect.Type) reflect.Kind {return t.Kind()}`, "outside the represented metadata"},

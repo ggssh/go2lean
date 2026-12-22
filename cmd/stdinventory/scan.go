@@ -332,12 +332,17 @@ func reflectInitializerCalls(files []*ast.File, info *types.Info) map[*ast.CallE
 // reflectKnown checks direct StructTag method calls, metadata constructors with
 // represented operands, and metadata methods on the constructors' results.
 func reflectKnown(c *ast.CallExpr, info *types.Info) bool {
-	switch callKey(c.Fun, info) {
+	key := callKey(c.Fun, info)
+	switch key {
 	case "reflect.ValueOf", "reflect.TypeOf":
 		if len(c.Args) != 1 {
 			return false
 		}
-		tv := info.Types[reflectmeta.ConcreteOperand(info, c.Args[0])]
+		operand := reflectmeta.ConcreteOperand(info, c.Args[0])
+		if key == "reflect.TypeOf" && reflectmeta.ClosedTypeOf(info, operand) != nil {
+			return true
+		}
+		tv := info.Types[operand]
 		if tv.IsNil() {
 			return true
 		}

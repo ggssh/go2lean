@@ -126,40 +126,81 @@ func reflectTag(ty types.Type) (string, string) {
 // in nominal type identity.
 func (t *translator) reflectOperandTag(ty types.Type) (string, string) {
 	if n, ok := reflectmeta.NamedPointer(ty); ok {
-		obj := n.Obj()
-		path := obj.Pkg().Path()
-		if obj.Pkg() == t.pkg {
-			// checkTypes gives this package its short name as the go/types
-			// path. The nominal descriptor must use the Go build's path.
-			if t.opts.sourcePkgPath == "" || t.opts.Lib {
-				return "", "a pointer to a named type without a verified runtime package path"
-			}
-			path = t.opts.sourcePkgPath
+		tag, why := t.reflectNamedTag(n)
+		if why != "" {
+			return "", why
 		}
-		constructor := "namedStruct"
-		if _, ok := n.Underlying().(*types.Interface); ok {
-			constructor = "namedInterface"
-		}
-		return "(.ptr (." + constructor + " " + stringLit(path) + " " +
-			stringLit(obj.Name()) + " " + stringLit(obj.Pkg().Name()+"."+obj.Name()) + "))", ""
+		return "(.ptr " + tag + ")", ""
 	}
 	if n, ok := types.Unalias(ty).(*types.Named); ok {
 		if b, ok := n.Underlying().(*types.Basic); ok && scalarSnapshotKind(b) != "" {
 			obj := n.Obj()
 			pkg := obj.Pkg()
 			if pkg != nil && pkg.Name() != "main" && pkg.Scope().Lookup(obj.Name()) == obj && n.TypeArgs().Len() == 0 && n.TypeParams().Len() == 0 {
-				path := pkg.Path()
-				if pkg == t.pkg {
-					if t.opts.sourcePkgPath == "" || t.opts.Lib {
-						return "", "a named scalar without a verified runtime package path"
-					}
-					path = t.opts.sourcePkgPath
-				}
-				return "(.namedScalar " + stringLit(path) + " " + stringLit(obj.Name()) + " " + stringLit(pkg.Name()+"."+obj.Name()) + " ." + reflectBasic[b.Kind()] + ")", ""
+				return t.reflectNamedTag(n)
 			}
 		}
 	}
 	return reflectTag(ty)
+}
+
+func (t *translator) reflectNamedTag(n *types.Named) (string, string) {
+	obj := n.Obj()
+	pkg := obj.Pkg()
+	path := pkg.Path()
+	if pkg == t.pkg {
+		// checkTypes uses the short package name. The nominal descriptor
+		// needs the import path used by the Go build.
+		if t.opts.sourcePkgPath == "" || t.opts.Lib {
+			return "", "a named type without a verified runtime package path"
+		}
+		path = t.opts.sourcePkgPath
+	}
+	identity := " " + stringLit(path) + " " + stringLit(obj.Name()) + " " + stringLit(pkg.Name()+"."+obj.Name())
+	switch u := n.Underlying().(type) {
+	case *types.Basic:
+		return "(.namedScalar" + identity + " ." + reflectBasic[u.Kind()] + ")", ""
+	case *types.Interface:
+		return "(.namedInterface" + identity + ")", ""
+	default:
+		return "(.namedStruct" + identity + ")", ""
+	}
+}
+
+func (t *translator) reflectStaticTypeTag(desc *reflectmeta.StaticType) (string, string) {
+	switch ty := desc.Type.(type) {
+	case *types.Named:
+		return t.reflectNamedTag(ty)
+	case *types.Basic:
+		return "." + reflectBasic[ty.Kind()], ""
+	case *types.Interface:
+		return ".emptyInterface", ""
+	}
+	elem, why := t.reflectStaticTypeTag(desc.Elem)
+	if why != "" {
+		return "", why
+	}
+	switch ty := desc.Type.(type) {
+	case *types.Pointer:
+		return "(.ptr " + elem + ")", ""
+	case *types.Slice:
+		return "(.slice " + elem + ")", ""
+	case *types.Array:
+		return fmt.Sprintf("(.array %d %s)", ty.Len(), elem), ""
+	default:
+		key, why := t.reflectStaticTypeTag(desc.Key)
+		if why != "" {
+			return "", why
+		}
+		return "(.map " + key + " " + elem + ")", ""
+	}
+}
+
+func (t *translator) reflectTypeOfTag(operand ast.Expr, ty types.Type) (string, string) {
+	if desc := reflectmeta.ClosedTypeOf(t.info, operand); desc != nil {
+		return t.reflectStaticTypeTag(desc)
+	}
+	return t.reflectOperandTag(ty)
 }
 
 // reflectCall translates a call of reflect to a GoM term. It gives ok false
@@ -280,12 +321,19 @@ func (f *funcCtx) reflectOperand(c *ast.CallExpr, a ast.Expr) string {
 	if b, ok := ty.(*types.Basic); ok && b.Info()&types.IsUntyped != 0 {
 		ty = types.Default(ty)
 	}
-	tag, why := t.reflectOperandTag(ty)
+	name := t.callee(c).Name()
+	typeOf := name == "TypeOf"
+	var tag, why string
+	if typeOf {
+		tag, why = t.reflectTypeOfTag(a, ty)
+	} else {
+		tag, why = t.reflectOperandTag(ty)
+	}
 	if why != "" {
-		return t.unsupported(a, "reflect."+t.callee(c).Name()+" of "+why)
+		return t.unsupported(a, "reflect."+name+" of "+why)
 	}
 	tag = "(some (" + tag + " : Go2Lean.Reflect.Ty))"
-	if reflectmeta.InertOperand(t.info, a) {
+	if reflectmeta.InertOperand(t.info, a) || typeOf && reflectmeta.InertTypeOperand(t.info, a) {
 		// No observed value, effect or panic is lost. In particular the
 		// model may have no nil slice or no value of the pointed-to type.
 		return tag
@@ -312,7 +360,7 @@ func (t *translator) reflectInitializer(obj types.Object, e ast.Expr) (string, b
 	if isNil(t.info, a) {
 		return "none", true
 	}
-	tag, why := t.reflectOperandTag(types.Default(t.info.TypeOf(a)))
+	tag, why := t.reflectTypeOfTag(a, types.Default(t.info.TypeOf(a)))
 	if why != "" {
 		return "", false
 	}

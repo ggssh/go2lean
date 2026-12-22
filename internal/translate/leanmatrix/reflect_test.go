@@ -56,6 +56,87 @@ def panics (x : Go2Lean.GoM Bool) : Bool :=
 	}
 }
 
+func TestClosedTypeOfComposites(t *testing.T) {
+	if testing.Short() {
+		t.Skip("short")
+	}
+	if _, err := exec.LookPath("lake"); err != nil {
+		t.Skip("lake is not installed")
+	}
+	dir := t.TempDir()
+	src := `package metadata
+import (
+ "reflect"
+ "time"
+)
+type Local struct { n int }
+type Other struct { n int }
+type F float64
+var mapType = reflect.TypeOf(map[any][]any{})
+var ifaceType = reflect.TypeOf(new(any)).Elem()
+var structType = reflect.TypeOf(Local{})
+var timeType = reflect.TypeOf(&time.Time{})
+func Check() bool {
+ return mapType.String() == "map[interface {}][]interface {}" &&
+   mapType.Key() == ifaceType && mapType.Elem().Elem() == ifaceType &&
+   ifaceType.Kind() == reflect.Interface && ifaceType.Name() == "" &&
+   ifaceType.PkgPath() == "" && ifaceType.String() == "interface {}" &&
+   structType != reflect.TypeOf(Other{}) &&
+   reflect.TypeOf([]byte{}) == reflect.TypeOf([]uint8{}) &&
+   structType.PkgPath() == "example.org/metadata" && structType.String() == "metadata.Local" &&
+   structType == reflect.TypeOf((*Local)(nil)).Elem() &&
+   timeType.Elem() == reflect.TypeOf(time.Time{}) && timeType.Elem().PkgPath() == "time" &&
+   reflect.TypeOf(F(0)).Kind() == reflect.Float64 && reflect.TypeOf(F(0)) != reflect.TypeOf(float64(0))
+}
+func At(i int) reflect.Kind {
+ a := [1]int{}
+ return reflect.TypeOf(a[i]).Kind()
+}
+`
+	for p, s := range map[string]string{
+		"go.mod":   "module example.org/metadata\n\ngo 1.24\n",
+		"input.go": src,
+		"input_test.go": `package metadata
+import "testing"
+func TestMetadata(t *testing.T) {
+ if !Check() { t.Fatal("unexpected metadata") }
+ if At(0).String() != "int" { t.Fatal("unexpected indexed metadata") }
+ defer func() {
+  if recover() == nil { t.Fatal("missing operand panic") }
+ }()
+ At(1)
+}
+`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, p), []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.Command("go", "test", "./...")
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("checked metadata in Go: %v\n%s", err, out)
+	}
+	res, err := translate.Dir(dir, translate.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	leanFile := filepath.Join(dir, "closed_type_of.lean")
+	check := `
+#guard match metadata.Check with | .ok true => true | _ => false
+#guard match metadata.At 0 with | .ok 2 => true | _ => false
+#guard match metadata.At 1 with | .error (.panic _) => true | _ => false
+`
+	if err := os.WriteFile(leanFile, []byte(res.Gen+check), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd = exec.Command("lake", "env", "lean", leanFile)
+	cmd.Dir = "../../.."
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("checked metadata in Lean: %v\n%s", err, out)
+	}
+}
+
 func TestCopiedReflectScalars(t *testing.T) {
 	if testing.Short() {
 		t.Skip("short")

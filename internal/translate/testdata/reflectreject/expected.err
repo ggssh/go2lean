@@ -2,7 +2,7 @@ input.go:13:25: unsupported: reflect.ValueOf of an operand of interface type any
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:13:51: unsupported: reflect.TypeOf of an operand of interface type error (its dynamic type is not known to the translator)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:22:24: unsupported: reflect.TypeOf of a named scalar without a verified runtime package path
+input.go:22:24: unsupported: reflect.TypeOf of a named type without a verified runtime package path
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:22:78: unsupported: reflect.TypeOf of the defined type reflectreject.Celsius (the model of reflect supports predeclared types and their unnamed composites, and a direct pointer to a package-scope non-generic named struct or interface of a library package)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

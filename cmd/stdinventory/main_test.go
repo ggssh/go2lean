@@ -266,3 +266,39 @@ func f(n *S) {
 		t.Fatalf("unexpected counts %+v", c)
 	}
 }
+
+func TestReflectClosedTypeOf(t *testing.T) {
+	dir := t.TempDir()
+	for path, src := range map[string]string{
+		"go.mod": "module example.org/refl\n\ngo 1.24\n",
+		"refl.go": `package refl
+import "reflect"
+type S struct{ N int }
+type F float64
+var model = reflect.TypeOf(map[any][]any{})
+var iface = reflect.TypeOf(new(any)).Elem()
+var open = reflect.TypeOf(S{N: get()})
+func get() int { return 1 }
+func f(x any) {
+ reflect.TypeOf(S{}).Name()
+ reflect.TypeOf(F(0)).Kind()
+ reflect.TypeOf(x).Kind()
+ reflect.ValueOf(S{}).Type()
+}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, path), []byte(src), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows := map[string]*row{}
+	for _, key := range []string{"reflect.TypeOf", "reflect.ValueOf", "reflect.Type.Elem", "reflect.Type.Kind", "reflect.Type.Name", "reflect.Value.Type"} {
+		rows[key] = &row{Package: "reflect", Status: "modelled", Fidelity: "exact"}
+	}
+	if err := calls(dir, rows, true); err != nil {
+		t.Fatal(err)
+	}
+	c := summarize(rows, false).Total
+	if c.Survey != 12 || c.SurveyRestricted != 5 || c.SurveyExact != 7 {
+		t.Fatalf("unexpected counts %+v", c)
+	}
+}

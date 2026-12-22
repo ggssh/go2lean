@@ -48,7 +48,7 @@ theorem kindBytes_length_le (k : UInt64) : (kindBytes k).length ≤ 25 := by
 /-- Predeclared and defined types have names. Unnamed composites do not. -/
 def Ty.name : Ty → GoString
   | .namedScalar _ n _ _ | .namedStruct _ n _ | .namedInterface _ n _ => n
-  | .ptr .. | .slice .. | .array .. | .map .. => default
+  | .ptr .. | .slice .. | .array .. | .map .. | .emptyInterface => default
   | t => GoString.ofBytes (kindBytes t.kind)
 
 def Ty.pkgPath : Ty → GoString
@@ -62,6 +62,7 @@ def Ty.stringBytes : Ty → List UInt8
   | .slice t => [91, 93] ++ t.stringBytes
   | .array n t => [91] ++ Strconv.natDigits n ++ [93] ++ t.stringBytes
   | .map k v => "map[".toUTF8.toList ++ k.stringBytes ++ [93] ++ v.stringBytes
+  | .emptyInterface => "interface {}".toUTF8.toList
   | .namedScalar _ _ text _ | .namedStruct _ _ text | .namedInterface _ _ text => text.data.toList
   | t => kindBytes t.kind
 
