@@ -60,6 +60,11 @@ func (t *translator) findStateVars(decls []*ast.GenDecl, funcs []*ast.FuncDecl) 
 	t.stateVars = map[types.Object]string{}
 	t.stateOrder = nil
 	t.stateRejected = map[*ast.ValueSpec]bool{}
+	// A variable that another package writes is neither a constant nor a
+	// variable of the state of this package (issue #721).
+	for vs := range t.checkExternalWrites(decls) {
+		t.stateRejected[vs] = true
+	}
 	written := map[types.Object]bool{}
 	for _, fd := range funcs {
 		if fd.Body == nil {

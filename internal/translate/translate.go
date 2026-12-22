@@ -178,6 +178,10 @@ type Result struct {
 	// Unicode are the models that the code uses whose results depend on the
 	// Unicode tables (TargetUnicode); see toolchain.go.
 	Unicode []string
+	// ExportedVars are the exported package-level variables that the model
+	// takes as constants: no package of the module writes them, and the
+	// model assumes that no package outside it does (issue #721).
+	ExportedVars []string
 
 	// kept and why are what the model has and why it leaves out the
 	// others (see depModel).
@@ -558,6 +562,9 @@ type translator struct {
 	// pkgVarNames are the package-level variables that no function changes:
 	// constants in the model, with their Lean names.
 	pkgVarNames map[types.Object]string
+	// extWrites are the variables of the package that another package of
+	// the module can write, with the place (extwrites.go, issue #721).
+	extWrites map[string]extWrite
 
 	// sentinels are the package-level variables with an errors.New value
 	// (see errors.go).
@@ -2041,6 +2048,7 @@ func (t *translator) run() (*Result, error) {
 	if t.usesAny {
 		res.Any = t.anyCases(res.Structs, namedOK)
 	}
+	res.ExportedVars = t.exportedConstVars(res.Gen)
 	return res, nil
 }
 

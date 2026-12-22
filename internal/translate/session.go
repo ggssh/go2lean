@@ -1,6 +1,7 @@
 package translate
 
 import (
+	"go/ast"
 	"go/token"
 	"go/types"
 	"os"
@@ -40,6 +41,11 @@ type sharedDeps struct {
 	fset    *token.FileSet
 	exports map[string]string
 	imp     types.Importer
+
+	// modFiles are the Go files of each module, by the directory of its
+	// go.mod file, with their positions in modFset (extwrites.go).
+	modFiles map[string][]*ast.File
+	modFset  *token.FileSet
 }
 
 // NewSession makes a session with nothing analysed yet.
