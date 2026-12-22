@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -277,6 +278,7 @@ func (r *Report) compare(leanDir string, res *translate.Result, calls []call, go
 		if !lok {
 			l = "<no result>"
 		}
+		l, stop := cutStop(l)
 		name := callString(c.fn, c.args)
 		ph, in := phs[i], inputs[i]
 		// The compiler can reuse a pure call and print its placeholders
@@ -300,6 +302,7 @@ func (r *Report) compare(leanDir string, res *translate.Result, calls []call, go
 				earlierIn[key] = in
 			}
 		}
+		ph = mergeNames(ph, stop)
 		ph = mergeNames(ph, fixedOfModels(leanDir, reach[c.fn.Name]))
 		ph = mergeNames(ph, tieOrderOfModels(reach[c.fn.Name]))
 		for _, f := range goFails[i] {
@@ -321,10 +324,11 @@ func (r *Report) compare(leanDir string, res *translate.Result, calls []call, go
 		var kind int // 0: compared and agrees, 1: differs, 2: unknown
 		switch {
 		case agree:
-		case !gok || !lok || len(ph) == 0 || (outcomeDiffers(g, l) && !inputStop(g, l, in)):
+		case !gok || !lok || len(ph) == 0 || (outcomeDiffers(g, l) && !inputStop(g, l, in) && !recursionStop(ph)):
 			// Go panics and the model returns, or the reverse: a
 			// difference (issue #660), unless the model stopped where Go
-			// returned and this call read an input.
+			// returned and this call read an input, or it reached a
+			// recursive call whose measure does not get smaller.
 			kind = 1
 			r.Mismatches = append(r.Mismatches, Mismatch{Call: name, Go: g, Lean: l})
 		default:
@@ -354,6 +358,25 @@ func (r *Report) compare(leanDir string, res *translate.Result, calls []call, go
 			}
 		}
 	}
+}
+
+// cutStop splits the result of the model that diffResult' printed: a panic
+// of a recursive call whose measure does not get smaller has the name of its
+// placeholder after translate.StopPrefix, which no panic of the program has,
+// and no string: the harness escapes its control characters. The panic is part of the value, so the name is there also in
+// a call that uses a value that Lean computed before (a function with no
+// parameters, or a closed term of another package), where the placeholder is
+// not printed again.
+//
+// It does not see such a value in a call that returns, which takes an Error
+// method that stops (see recursionStop). If Go does not return there, that
+// call is reported as a difference: run-diff does not guess that a call
+// reached the recursion, since that would hide a true difference.
+func cutStop(l string) (string, []string) {
+	if name, ok := strings.CutPrefix(l, "panic "+translate.StopPrefix); ok {
+		return "panic", []string{name}
+	}
+	return l, nil
 }
 
 // Untested gives the models that the package reaches and that no call
@@ -839,6 +862,15 @@ func outcomeDiffers(g, l string) bool {
 // and it is the difference that can make a proof unsound.
 func inputStop(g, l string, in []string) bool {
 	return len(in) > 0 && abnormal(l) && !abnormal(g)
+}
+
+// recursionStop tells if the model reached a recursive call whose
+// //lean:decreases measure does not get smaller (issue #797). Go can return,
+// panic or never end there, and the model does not say: a proof must show
+// that there is no such call. The model can also return after it: the text of
+// an error is a default value if its Error method stops (GoM.valueD).
+func recursionStop(ph []string) bool {
+	return slices.ContainsFunc(ph, translate.IsNotDecreasing)
 }
 
 // inputPlaceholders are the stand-ins of an input at a tick: what a program

@@ -121,7 +121,8 @@ func (t *translator) funcStatuses(errs []*Error) []FuncStatus {
 					e.Cause = cause
 					continue
 				}
-				if cause == nil {
+				// A measure that is missing leaves no name without a value.
+				if cause == nil && e.Msg != noMeasure {
 					cause = e
 				}
 				fs.Blockers = append(fs.Blockers, e)

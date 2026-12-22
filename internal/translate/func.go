@@ -84,6 +84,12 @@ type funcCtx struct {
 	// defs: the //lean:def functions that the contract calls, for the
 	// default proof (ProofStub unfolds them).
 	defs []string
+	// recMeasure is the //lean:decreases measure of a recursive function, a
+	// Nat, or "" (recursion.go).
+	recMeasure string
+	// recOwn is the measure of a recursive function at its call, as the
+	// Lean term F.measure args.
+	recOwn string
 	// curLoop is the loop whose contracts are read now.
 	curLoop ast.Node
 	// rangeCounter is the Lean name of the iteration counter of the range
@@ -132,6 +138,9 @@ type funcOut struct {
 	// The binders of the parameters and the type of the result, so that
 	// go2lean check can state that one contract implies another (Func).
 	binders, resultType string
+	// rec has the parts of the text of a recursive function, which text
+	// does not have (recursion.go).
+	rec recParts
 }
 
 func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
@@ -233,6 +242,7 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 	f.checkNetInterfaceWrites()
 	f.checkReslice()
 	f.checkSortLess()
+	f.checkRecursionPanic()
 	f.checkFlags()
 	if !f.trusted {
 		f.t.checkFmtHooks(f.fd.Body)
@@ -253,6 +263,7 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 	// Contracts. They must be read before the body, because the results
 	// are added to the function scope.
 	requires, ensures := f.contracts()
+	f.checkRecursive()
 	if f.trusted {
 		return f.trustedDecl(name, tbinders, binders, tparams, params, resultType, requires, ensures)
 	}
@@ -320,6 +331,9 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 		b.WriteString("  let old_h ← get\n")
 	}
 	b.WriteString(f.b.String())
+	if t.rec[obj] != nil {
+		return f.withContract(funcOut{name: name, params: params, rec: f.recText(name, b.String(), binders, params, resultType, requires, ensures)}, requires, ensures)
+	}
 
 	b.WriteString(f.specText(name, tbinders, binders, tparams, params, requires, ensures))
 	return f.withContract(funcOut{name: name, params: append(tparams, params...), text: b.String()}, requires, ensures)

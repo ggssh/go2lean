@@ -203,7 +203,7 @@ func Refute(dir, name string, args []string, leanDir string, cells ...string) (*
 		r.LeanPanic = true
 		r.Holds = fn.MayPanic
 		if m, ok := lines["PANIC"]; ok {
-			r.Lean = "panic: " + m
+			r.Lean = "panic: " + strings.Replace(m, translate.StopPrefix, "", 1)
 		} else {
 			r.Lean = "exit " + lines["EXIT"]
 		}
@@ -387,6 +387,7 @@ func leanEvalFile(res *translate.Result, fn translate.Func, vals []value, scn *h
 	if len(res.Any) > 0 {
 		b.WriteString(leanShowAny(res.Any))
 	}
+	b.WriteString(leanResult)
 	b.WriteString("\ndef go2leanRefute : IO Unit := do\n")
 	vars := make([]value, len(vals))
 	for i, v := range vals {

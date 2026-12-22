@@ -7,7 +7,7 @@ This guide is for a coding agent, or a person, who adds contracts and proofs to 
 1. **Set up once.** Run `go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest`, then `go tool go2lean init`.
 2. **Choose what to verify.** Pick small functions where a bug is costly: parsing, validation, authorization checks, arithmetic on sizes and offsets, state machines. Don't start with the whole program.
 3. **Check what go2lean can translate.** Run `go tool go2lean needs ./...` (see below) before you write proofs.
-4. **Write the contract from the intent, not from the code.** Base it on the doc comment, the documentation or the tests. A contract copied from the code proves nothing. Start with `//lean:requires` and `//lean:ensures`. Add a `//lean:invariant` and a `//lean:decreases` to each `for` loop.
+4. **Write the contract from the intent, not from the code.** Base it on the doc comment, the documentation or the tests. A contract copied from the code proves nothing. Start with `//lean:requires` and `//lean:ensures`. Add a `//lean:invariant` and a `//lean:decreases` to each `for` loop, and a `//lean:decreases` to the doc comment of each function that calls itself.
 5. **Run `go tool go2lean check ./...`.** The default proof often succeeds with no change.
 6. **When a proof fails, find out why** (see below). The contract can be wrong, the code can be wrong, or the proof can need help.
 7. **When you think the code is wrong, prove it** with `go2lean refute` (see below), and report the input.

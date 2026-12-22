@@ -1,4 +1,4 @@
-input.go:3:1: unsupported: recursive functions
+input.go:3:1: unsupported: recursive functions through a go statement (the model has only calls that name the function)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:4:2: unsupported: go statements
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

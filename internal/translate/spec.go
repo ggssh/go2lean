@@ -105,6 +105,8 @@ func (f *funcCtx) contracts() (requires, ensures []string) {
 			} else {
 				ensures = append(ensures, s)
 			}
+		case "decreases":
+			f.measure(d)
 		case "trusted":
 			f.trusted = true
 		case "may_panic":
@@ -120,7 +122,7 @@ func (f *funcCtx) contracts() (requires, ensures []string) {
 		case "always":
 			t.errorf(d.pos, "//lean:always is permitted only on a //lean:system function")
 		default:
-			t.errorf(d.pos, "//lean:%s is not permitted on a function; use requires, ensures, trusted, may_panic or weak", d.kind)
+			t.errorf(d.pos, "//lean:%s is not permitted on a function; use requires, ensures, decreases, trusted, may_panic or weak", d.kind)
 		}
 	}
 	return requires, ensures
@@ -410,6 +412,9 @@ func (c *specCtx) expr(e ast.Expr) specVal {
 				return c.errorf("old cannot name the result")
 			}
 			return c.typed(n, obj.Type())
+		}
+		if v, ok := obj.(*types.Var); ok && c.d.kind == "decreases" && c.f.curLoop == nil && c.f.isNamedResult(v) {
+			return c.errorf("the measure of a function is its value at the call, which has no result %s", e.Name)
 		}
 		if n, ok := c.name(obj); ok {
 			return c.typed(n, obj.Type())

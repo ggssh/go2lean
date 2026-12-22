@@ -148,9 +148,17 @@ func ProofFile(res *Result, existing string) string {
 		if fn.Trusted {
 			continue // the generated file has the axiom
 		}
-		if !strings.Contains(existing, "theorem "+fn.Name+".correct ") {
-			missing = append(missing, ProofStub(fn))
+		if strings.Contains(existing, "theorem "+fn.Name+".correct ") {
+			continue
 		}
+		if len(fn.Cycle) > 0 {
+			// The proofs of the functions that call each other are one.
+			if stub := cycleStub(res, fn, existing); stub != "" {
+				missing = append(missing, stub)
+			}
+			continue
+		}
+		missing = append(missing, ProofStub(fn))
 	}
 	if existing == "" {
 		var b strings.Builder

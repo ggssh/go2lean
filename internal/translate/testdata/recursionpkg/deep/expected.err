@@ -1,0 +1,2 @@
+deep.go:10:16: unsupported: the proof of a function with //lean:may_panic need not show that the //lean:decreases measure of a recursive call gets smaller, so a contract could be proved of a call that does not end (issue #797)
+    Do not use it in a function with //lean:may_panic

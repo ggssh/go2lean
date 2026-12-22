@@ -182,6 +182,40 @@ func (t *translator) taintFrom(seed func(ast.Node) bool, dep func(types.Object) 
 	return taint
 }
 
+// depErrorMethods gives the Error methods of the types of the other packages
+// of the program that the package imports, also through another package.
+func (t *translator) depErrorMethods() []types.Object {
+	var out []types.Object
+	seen := map[*types.Package]bool{}
+	var walk func(p *types.Package)
+	walk = func(p *types.Package) {
+		for _, im := range p.Imports() {
+			if seen[im] || !t.isDep(im) {
+				continue
+			}
+			seen[im] = true
+			walk(im)
+			for _, name := range im.Scope().Names() {
+				tn, ok := im.Scope().Lookup(name).(*types.TypeName)
+				if !ok || tn.IsAlias() {
+					continue
+				}
+				named, ok := tn.Type().(*types.Named)
+				if !ok {
+					continue
+				}
+				for i := range named.NumMethods() {
+					if m := named.Method(i); m.Name() == "Error" {
+						out = append(out, m)
+					}
+				}
+			}
+		}
+	}
+	walk(t.pkg)
+	return out
+}
+
 // stdCalled are the methods that a function of the standard library can call
 // on a value that it is given.
 var stdCalled = map[string]bool{"Less": true, "Swap": true, "Len": true, "Error": true, "String": true,
@@ -190,7 +224,8 @@ var stdCalled = map[string]bool{"Less": true, "Swap": true, "Len": true, "Error"
 
 // capUses gives the declarations of the package that the identifier id uses:
 // a function, a method (each method of that name for an interface), or a
-// variable; or a function of another package of the program.
+// variable; or a function of another package of the program. A use of the
+// Error method of the type error is a use of each Error method of the program.
 func (t *translator) capUses(id *ast.Ident) []types.Object {
 	switch u := t.info.Uses[id].(type) {
 	case *types.Func:
@@ -198,6 +233,9 @@ func (t *translator) capUses(id *ast.Ident) []types.Object {
 		if u.Pkg() != t.pkg {
 			if t.isDep(u.Pkg()) {
 				return []types.Object{u}
+			}
+			if u.Pkg() == nil && u.Name() == "Error" {
+				return append(t.depErrorMethods(), t.capByName["Error"]...)
 			}
 			return nil
 		}
@@ -216,7 +254,8 @@ func (t *translator) capUses(id *ast.Ident) []types.Object {
 // capUsesIn is capUses for a node of a body: an identifier, or a call of a
 // function of the standard library, which can call the methods that the
 // standard library calls (stdCalled) on its arguments: sort.Sort(byLen(x))
-// calls Less, fmt.Sprintf("%v", x) calls String.
+// calls Less, fmt.Sprintf("%v", x) calls String, and json.Marshal(x) calls
+// MarshalText.
 func (t *translator) capUsesIn(n ast.Node) []types.Object {
 	switch n := n.(type) {
 	case *ast.Ident:
@@ -227,6 +266,9 @@ func (t *translator) capUsesIn(n ast.Node) []types.Object {
 			return nil
 		}
 		var out []types.Object
+		if m := t.json.marshalText[n]; m != nil {
+			out = append(out, m.Origin())
+		}
 		for _, a := range n.Args {
 			ty := types.Unalias(t.typeOf(a))
 			if p, ok := ty.(*types.Pointer); ok {

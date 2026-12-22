@@ -32,7 +32,7 @@ go2lean translates the Go constructs in the first table. For any other construct
 | Strings: literals, `len(s)`, `s[i]` (a byte), `==`, `<` and the other comparisons, `range` over the runes, `+` | See "Strings" below. |
 | `error` values: `nil`, `errors.New`, `fmt.Errorf` (also with `%w`), `err == nil`, `err != nil`, `err == ErrX` for a sentinel, `err.Error()`, `errors.Is`, `errors.As`, `errors.Unwrap`, `errors.Join`, error types of the package | Lean models with proved specs (`lean/Go2Lean/Errors.lean`). See "Errors" below. |
 | `if`, `switch` (with and without a tag, with calls in the cases), `for` with `//lean:decreases`, `range` over slices, arrays, integers, maps and strings (also the result of a call), `break`, `continue`, `return` | No labels, `goto` or `fallthrough`. `range` over a function (`iter.Seq`) only for the iterators of the standard library listed under "Range over a function" below. See "Switch" and "Loops" below. |
-| Functions, multiple and named results, methods with value and pointer receivers | No recursion yet. |
+| Functions, multiple and named results, methods with value and pointer receivers, recursion with `//lean:decreases` | A recursive function needs a measure in its doc comment, and some recursion is an error: see "Recursion". |
 | Variadic functions, methods, function literals and function types (`func f(xs ...T)`), and their calls: `f(a, b)`, `f()` and `f(s...)` | The `...` parameter is a slice. See "Variadic functions" below. |
 | Pointers to values of the package: `&T{…}`, `new(T)`, `nil`, `*p`, `p.f`, `p == nil`, `p != nil`, writes through pointers | See "Pointers" below. |
 | Generic functions, types and methods with the constraints `any`, `comparable` and `cmp.Ordered` | Lean implicit type parameters with `Inhabited` (and `DecidableEq`; for `cmp.Ordered` also `GoOrdered`, the order of Go). A contract can use `==` only where Go can, and `<` on a `cmp.Ordered` type parameter. A `cmp.Ordered` type argument must be an integer type or `string`; a type argument with a float is an error. A type argument that is a fixed array (`[2]byte`, a named array, or an array of arrays) is an error too: the generic code takes the zero value of `T` (`var z T`, `make([]T, n)`, a missing key of a map) from `Inhabited T`, whose `default` for a Lean slice has no element (issue #388). A struct with an array field is fine: its `Inhabited` instance is the zero value `{}`. |
@@ -419,6 +419,31 @@ Write the element through its index instead (`for i := range t.ptrs { t.ptrs[i].
 
 A `return` in the body of a loop becomes `ret := some v` and `break` in the model, and the function returns `v` after the loop. The translator adds to each loop invariant that a value in `ret` satisfies the contract (`//lean:ensures`), so the proof of the return is at the `return`. This needs a function with no `defer` that writes no slice parameter; in other functions the invariant cannot name the value, so set a variable, `break`, and return after the loop (see `DigitSum` in `examples/parse`).
 
+## Recursion
+
+A function that calls itself, directly or through other functions of its package, needs `//lean:decreases e` in its doc comment, as a `for` loop needs it before the loop (issue #797). `e` is an integer expression of the parameters, with their values at the call. In a set of functions that call each other, each function has its own `e`, and the measures of all of them are compared: for `Even` that calls `Odd` with `n-1`, and `Odd` that calls `Even` with `n`, use `2 * n` and `2*n + 1`.
+
+```go
+// Sum returns 0 + 1 + … + n.
+//
+//lean:requires 0 <= n && n <= 1000000
+//lean:ensures  2 * result == n * (n+1)
+//lean:decreases n
+func Sum(n int) int {
+	if n == 0 {
+		return 0
+	}
+	return n + Sum(n-1)
+}
+```
+
+- **The model.** Each recursive call asks if the measure at the call is less than the measure of the function that makes it (a negative measure counts as 0). If it is, the model makes the call, and this is Lean's proof that the definition ends. If not, the result is `F.notDecreasing`, an opaque value: the model does not say what Go does.
+- **The proof.** The contract says that `F.notDecreasing` is not reached, so the proof has to show that the measure gets smaller at each recursive call. A wrong measure can't make the model wrong; it makes the proof fail. `gen` writes the start of the proof: an induction on a bound of the measure, for all the functions of the cycle together (`F.correct_below`), where `ih` is the contract for the recursive calls.
+- **`run-diff`** reports a call that reaches `F.notDecreasing` as a result that the model does not know, not as a difference.
+- **`//lean:may_panic`** is an error on a recursive function, and on a function that reaches one, also in another package, through the `MarshalText` that `json.Marshal` calls, or through `err.Error()` (which can call each `Error` method of the program). Its proof can ignore a panic, so it could ignore a call that does not end.
+
+These are errors: a recursion through a function value, an interface method, a deferred call, a `go` statement or the `MarshalText` that `json.Marshal` calls; a cycle with a `//lean:trusted` function, a function with type parameters, a function with no parameters, or an `Error` or `Unwrap` method of an error type; a method that calls a function of its cycle with the name of a method or a field of its type (`T.Eval` and `Eval` that call each other: Lean has no name for that function there, so rename one); and a recursive function that uses `//lean:heap` nodes or package-level variables that change, or that reads an input. A function literal that calls itself (`var f func(int) int; f = …`) is an error too (see "Function values"). A pointer with one owner is fine: `//lean:decreases length(p)` is the measure of a recursion along a linked list.
+
 ## Input, output, exit and mutexes
 
 These models are in `lean/Go2Lean/Sys.lean`.
@@ -789,7 +814,8 @@ Limits: values are integers and booleans (no overflow); the number of reachable 
 | The other functions of `unicode` (such as `IsPunct` and `SimpleFold`), `math/bits` (`Div` and `Rem`) and `path` (`Match`) | not in an issue yet |
 | `context` and timers in a concurrent program | #358, #710 |
 | Liveness of programs that do not terminate (fairness, general `eventually` and `leads_to` contracts) | not in an issue yet: step 6 of [design/tla.md](design/tla.md) |
-| Recursion, labels, `goto`, `fallthrough` | not in an issue yet |
+| The recursion that "Recursion" rejects | #745 |
+| Labels, `goto`, `fallthrough` | not in an issue yet |
 | `range` over a function (`iter.Seq`, `iter.Seq2`) that is not a standard library iterator over a value (see "Range over a function") | #68 (PLAN.md 8.54) |
 | Package-level variables that a function changes and that a function with a mutex, an atomic, a channel or a goroutine uses; a variable that changes in a function literal; the forms that "Package-level variables that change" rejects | #134 |
 | `s == nil` for a slice, the value of an assertion to an interface of another package | #61 |

@@ -1,0 +1,4 @@
+input.go:17:1: unsupported: recursive functions where a method calls a function that has the name of a method or a field of its type
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:27:1: unsupported: recursive functions where a method calls a function that has the name of a method or a field of its type
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

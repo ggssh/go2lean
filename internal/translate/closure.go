@@ -66,6 +66,7 @@ func (f *funcCtx) funcLit(lit *ast.FuncLit, sub *elemSub) val {
 		mut:        f.mut,
 		paramNames: map[types.Object]string{},
 		elemSub:    sub,
+		recOwn:     f.recOwn,
 	}
 	var binders []string
 	if sub != nil {
