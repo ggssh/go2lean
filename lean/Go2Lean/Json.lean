@@ -154,7 +154,7 @@ theorem decode_length (data : Slice UInt8) (bs : List UInt8) (h : decode data = 
 /-- The error is observable only as non-nil. Concrete error types, positions
 and pointer identity are outside this model. -/
 opaque decodeError : Slice UInt8 → Err :=
-  fun _ => placeholder "jsonDecodeError" fun _ => .new none default
+  fun a0 => placeholderOn "jsonDecodeError" a0 fun _ => .new none default
 
 end Go2Lean.Json
 

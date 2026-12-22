@@ -174,6 +174,7 @@ interfaces/assert-imported-interface
 interfaces/call-assign-boxing
 interfaces/embedded-interface
 interfaces/embedded-interface-duplicate-method
+interfaces/error-interface
 interfaces/method-set-signature-mismatch
 interfaces/method-set-variadic-mismatch
 interfaces/type-assert-interface

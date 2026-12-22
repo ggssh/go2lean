@@ -113,16 +113,16 @@ instance : GoShow Mutex := ⟨fun _ => "{}"⟩
 instance : GoShow RWMutex := ⟨fun _ => "{}"⟩
 
 /-- An opaque input. The model does not know it. -/
-opaque envText : GoString → GoString := fun _ => placeholder "envText" fun _ => default
+opaque envText : GoString → GoString := fun a0 => placeholderOn "envText" a0 fun _ => default
 
 /-- The value of the flag `name` after `flag.Parse()`. The model does not know it. -/
-opaque flagText : GoString → GoString := fun _ => placeholder "flagText" fun _ => default
+opaque flagText : GoString → GoString := fun a0 => placeholderOn "flagText" a0 fun _ => default
 
 /-- The value of the integer flag `name`. The model does not know it. -/
-opaque flagNumber : GoString → Int64 := fun _ => placeholder "flagNumber" fun _ => 0
+opaque flagNumber : GoString → Int64 := fun a0 => placeholderOn "flagNumber" a0 fun _ => 0
 
 /-- The value of the boolean flag `name`. The model does not know it. -/
-opaque flagSwitch : GoString → Bool := fun _ => placeholder "flagSwitch" fun _ => false
+opaque flagSwitch : GoString → Bool := fun a0 => placeholderOn "flagSwitch" a0 fun _ => false
 
 /-- The value of `time.Now()` at the tick of the call (`World`). The model does not know it. -/
 opaque nowTime : Nat → Time := fun k => placeholderAt "nowTime" k fun _ => {}

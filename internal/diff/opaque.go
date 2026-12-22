@@ -158,9 +158,9 @@ type Coverage struct {
 var stdName = regexp.MustCompile(`\bStd\.[A-Za-z0-9_]+`)
 var identRe = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_.']*`)
 
-// modelsReached gives, for each function of the package, the models of the
-// library (Std.xxx) that it uses, with the functions that it calls.
-func modelsReached(res *translate.Result) map[string][]string {
+// funcBodies gives the Lean definition of each function of the package in
+// the model: from "def Name" up to the next doc comment.
+func funcBodies(res *translate.Result) map[string]string {
 	body := map[string]string{}
 	gen := res.Gen
 	for _, fn := range res.Funcs {
@@ -186,6 +186,36 @@ func modelsReached(res *translate.Result) map[string][]string {
 		}
 		body[fn.Name] = gen[start : start+1+end]
 	}
+	return body
+}
+
+// ignoresParams tells if the Lean definition of fn uses none of its
+// parameters (the receiver included). The compiler then evaluates its body
+// once for all the calls (it reduces it to a function of a dummy argument,
+// and the interpreter of the harness computes that once), so a placeholder
+// that it reaches is printed at the first call only. Every call of such a
+// function computes the same model, so run-diff gives each call the
+// placeholders of the first one (issue #660).
+func ignoresParams(body string, fn translate.Func) bool {
+	if i := strings.Index(body, ":="); i >= 0 {
+		body = body[i:]
+	}
+	used := map[string]bool{}
+	for _, id := range identRe.FindAllString(body, -1) {
+		used[id[:strings.IndexByte(id+".", '.')]] = true
+	}
+	for _, p := range fn.Params {
+		if used[p] || (strings.ContainsAny(p, "«»") && strings.Contains(body, p)) {
+			return false
+		}
+	}
+	return true
+}
+
+// modelsReached gives, for each function of the package, the models of the
+// library (Std.xxx) that it uses, with the functions that it calls.
+func modelsReached(res *translate.Result) map[string][]string {
+	body := funcBodies(res)
 	direct := map[string]map[string]bool{}
 	calls := map[string][]string{}
 	for name, b := range body {
@@ -231,6 +261,7 @@ func modelsReached(res *translate.Result) map[string][]string {
 // compare fills the report from the results of Go and of Lean.
 func (r *Report) compare(leanDir string, res *translate.Result, calls []call, goOut, leanOut map[int]string, goFails map[int][]string, phs, inputs [][]string) {
 	reach := modelsReached(res)
+	bodies := funcBodies(res)
 	if r.Coverage == nil {
 		r.Coverage = map[string]*Coverage{}
 	}
@@ -253,6 +284,11 @@ func (r *Report) compare(leanDir string, res *translate.Result, calls []call, go
 		// different branch even with the same arguments.
 		if !res.State || (!c.fn.Heap && c.scn == nil) {
 			key := c.fn.Name + "\x00" + name
+			if b, ok := bodies[c.fn.Name]; ok && ignoresParams(b, c.fn) {
+				// One model for all the arguments: the placeholders of
+				// the first call are those of each call.
+				key = c.fn.Name
+			}
 			if len(ph) == 0 {
 				ph = earlier[key]
 			} else {
@@ -518,15 +554,24 @@ func (r *Report) printUnknown(w io.Writer) {
 }
 
 // The compiled model prints a placeholder when it computes it, but the
-// compiler computes a placeholder that does not depend on the arguments
-// (parseFloatError) once, so the lines of the Lean side do not say which
-// calls reached it. libOpaque finds them in the source of the library:
-// the models (Std.xxx) that use a placeholder directly or through the
-// definitions that they use, with the names of the placeholders, and which
-// placeholders are fixed. A call of a function that uses a fixed one is
-// unknown even if it skips the branch. Argument-dependent placeholders
-// count only when printed for the call. For example, exact %d formatting
-// does not print the sprintfOther marker (#660, #674).
+// compiler computes a closed term once, when the program starts, before the
+// first call, so the lines of the Lean side do not say which calls reached
+// it. A stand-in that ignores the arguments of its definition uses
+// placeholderOn, whose compiled code reads them, so it is printed at each
+// call that reaches it (#660), as long as the code that calls it is not a
+// closed term: the harness turns those off in the model of the package
+// under test (noClosedTerms), but not in the packages that it imports
+// (#761), and a function that uses none of its parameters is computed once
+// (ignoresParams). What is left closed in the library are the constants of the
+// library (osArgs, environList, flagArgList, flagParseExit), which have no
+// arguments: the fixed placeholders. libOpaque finds them in the source of
+// the library: the models (Std.xxx) that use a placeholder directly or
+// through the definitions that they use, with the names of the
+// placeholders, and which placeholders are fixed. A call of a function that
+// uses a fixed one is unknown even if it skips the branch. The other
+// placeholders count only when printed for the call. For example, exact %d
+// formatting does not print the sprintfOther marker (#660, #674), and a call
+// that skips strconv.ParseFloat does not print parseFloatValue.
 // A call where Go panics and the model returns, or the reverse, is a
 // difference unless the model stopped where Go returned and the call read an
 // input at run time (inputStop).
@@ -541,16 +586,17 @@ var (
 type libInfo struct {
 	reach map[string][]string
 	// fixed are the placeholders that do not depend on the arguments of
-	// the definition that has them (fun _ _ => placeholder "x" fun _ => c):
-	// the compiled model computes them once, and prints the name at the
-	// first call that reaches them only, so the lines of the Lean side do
-	// not say which other calls reached them (parseFloatError).
+	// the definition that has them (opaque c : T := placeholder "x" ...):
+	// the compiled model computes them once, when the program starts, so
+	// the lines of the Lean side do not say which calls reached them
+	// (osArgs). TestFixedPlaceholders lists them: a stand-in of a function
+	// uses placeholderOn instead (#660).
 	fixed map[string]bool
 }
 
 var declStart = regexp.MustCompile(`^(?:@\[[^\]]*\]\s*)*(?:private\s+|protected\s+|noncomputable\s+|partial\s+|unsafe\s+)*(def|opaque|abbrev|theorem|lemma|instance|structure|inductive|class|axiom|example|namespace|end|section)\b\s*([A-Za-z_«][^\s:({\[]*)?`)
 var simpleIdent = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_']*(?:\.[A-Za-z_][A-Za-z0-9_']*)*`)
-var placeholderName = regexp.MustCompile(`placeholder(?:At\s+)?\s*"([^"]+)"`)
+var placeholderName = regexp.MustCompile(`placeholder(?:At|On)?\s*"([^"]+)"`)
 
 // libOpaque gives, by the last part of the name of a definition of the
 // library in leanDir, the placeholders that it reaches (not the exact ones).

@@ -39,6 +39,13 @@ func F(s string) float64 { v, _ := strconv.ParseFloat(s, 64); return v }
 
 func E(k string) string { return os.Getenv(k)[:1] }
 
+func Env(i int) int {
+	if i < 0 {
+		return len(os.Environ())
+	}
+	return 1
+}
+
 func R(name string) int {
 	b, err := os.ReadFile(name)
 	if err != nil {
@@ -61,7 +68,7 @@ func R(name string) int {
 		{fn: fn["B"], args: arg("0")},      // 1: Go panics, Lean returns "0"
 		{fn: fn["P"], args: arg("3")},      // 2: differs, printed powValue
 		{fn: fn["P"], args: arg("4")},      // 3: differs, printed nothing
-		{fn: fn["F"], args: arg(`"x"`)},    // 4: differs, parseFloatValue is fixed
+		{fn: fn["F"], args: arg(`"x"`)},    // 4: differs, printed nothing: parseFloatValue is printed at each call that reaches it
 		{fn: fn["F"], args: arg(`"1"`)},    // 5: Lean panics, Go returns
 		{fn: fn["B"], args: arg("1")},      // 6: agrees, exact %d
 		{fn: fn["P"], args: arg("5")},      // 7: agrees, printed powValue
@@ -75,14 +82,16 @@ func R(name string) int {
 		{fn: fn["B"], args: arg("5")},      // 15: Go 5, Lean 6: must not be hidden by sprintfOther (#674)
 		{fn: fn["R"], args: arg(`"f"`)},    // 16: Lean panics, Go returns; the read is on a branch not taken
 		{fn: fn["U"], args: arg("1")},      // 17: unsupported format reached its fallback
+		{fn: fn["F"], args: arg(`"y"`)},    // 18: differs, printed parseFloatValue
+		{fn: fn["Env"], args: arg("1")},    // 19: differs; environList is a constant, printed before the first call
 	}
-	goOut := map[int]string{0: "panic", 1: "panic", 2: "9.000000000000002", 3: "16.000000000000004", 4: "1", 5: "1", 6: "1", 7: "25", 8: "/", 9: "3", 10: "panic", 11: "3", 12: "0", 13: "panic", 14: "panic", 15: "5", 16: "1", 17: "1"}
-	leanOut := map[int]string{0: "", 1: "0", 2: "9", 3: "16", 4: "0", 5: "panic", 6: "1", 7: "25", 8: "panic", 9: "panic", 10: "-1", 11: "-1", 12: "0", 13: "2", 14: unknownText, 15: "6", 16: "panic", 17: unknownText}
+	goOut := map[int]string{0: "panic", 1: "panic", 2: "9.000000000000002", 3: "16.000000000000004", 4: "1", 5: "1", 6: "1", 7: "25", 8: "/", 9: "3", 10: "panic", 11: "3", 12: "0", 13: "panic", 14: "panic", 15: "5", 16: "1", 17: "1", 18: "1.5", 19: "1"}
+	leanOut := map[int]string{0: "", 1: "0", 2: "9", 3: "16", 4: "0", 5: "panic", 6: "1", 7: "25", 8: "panic", 9: "panic", 10: "-1", 11: "-1", 12: "0", 13: "2", 14: unknownText, 15: "6", 16: "panic", 17: unknownText, 18: "0", 19: "2"}
 	// The standard error of the Lean side: the placeholders that each call
 	// printed. fileBytes is printed at each call that reads a file
 	// (placeholderAt); only its first print counts for a call that agrees.
 	stderr := ""
-	printed := map[int][]string{2: {"powValue"}, 7: {"powValue"}, 9: {"fileBytes"}, 11: {"fileBytes"}, 12: {"fileBytes"}, 13: {"fileBytes"}, 14: {"sprintfOther"}, 17: {"sprintfOther"}}
+	printed := map[int][]string{2: {"powValue"}, 7: {"powValue"}, 9: {"fileBytes"}, 11: {"fileBytes"}, 12: {"fileBytes"}, 13: {"fileBytes"}, 14: {"sprintfOther"}, 17: {"sprintfOther"}, 18: {"parseFloatValue"}}
 	for i := range calls {
 		stderr += callMarker + strconv.Itoa(i) + "\n"
 		for _, p := range printed[i] {
@@ -107,7 +116,7 @@ func R(name string) int {
 	// Test the library directory, a downstream module and the repository
 	// root. Only U(1) reaches a formatting fallback and returns on both sides.
 	for _, leanDir := range []string{lib, mod, filepath.Join("..", "..")} {
-		wantUnknown := []string{"P(3)", `F("x")`, "P(5)", `R("a")`, `R("c")`, "U(1)"}
+		wantUnknown := []string{"P(3)", "P(5)", `R("a")`, `R("c")`, "U(1)", `F("y")`, "Env(1)"}
 		r := &Report{}
 		r.compare(leanDir, res, calls, goOut, leanOut, nil, phs, inputs)
 		var differ, unknown []string
@@ -125,7 +134,12 @@ func R(name string) int {
 		// that a static lookup excused it), but this call printed no input.
 		// U(0): same matches unknownText with "panic", but a panic is not a
 		// result.
-		wantDiffer := []string{"A(0)", "B(0)", "P(4)", `F("1")`, `E("HOME")`, `R("b")`, `R("e")`, "U(0)", "B(5)", `R("f")`}
+		// F("x"): the function can parse a float, but this call printed no
+		// placeholder (before the end of #660, parseFloatValue was computed
+		// once, when the program started, and a static lookup excused it).
+		// Env(1) stays model unknown: environList is a constant, which no
+		// call can show that it read (the static lookup is left for them).
+		wantDiffer := []string{"A(0)", "B(0)", "P(4)", `F("x")`, `F("1")`, `E("HOME")`, `R("b")`, `R("e")`, "U(0)", "B(5)", `R("f")`}
 		if !slices.Equal(differ, wantDiffer) {
 			t.Errorf("%s: differences %v, want %v", leanDir, differ, wantDiffer)
 		}
@@ -140,14 +154,33 @@ func R(name string) int {
 // reached them. The others are known only from what a call printed.
 func TestFixedPlaceholders(t *testing.T) {
 	lib := computeLibOpaque(filepath.Join("..", "..", "lean"))
-	for _, p := range []string{"parseFloatError", "parseFloatValue", "envText", "nanBits64", "extremeDate"} {
-		if !lib.fixed[p] {
-			t.Errorf("%s is not fixed", p)
-		}
+	var fixed []string
+	for p := range lib.fixed {
+		fixed = append(fixed, p)
 	}
-	for _, p := range []string{"sprintfOther", "sprintOther", "sprintlnOther", "errorfOther", "powValue", "hypotValue", "writerCount", "unstableOrder", "hashDigest", "readerAbort", "fileBytes"} {
+	slices.Sort(fixed)
+	// Only the constants: a stand-in that ignores the arguments of its
+	// function uses placeholderOn, which is printed at each call (#660).
+	if want := []string{"environList", "flagArgList", "flagParseExit", "osArgs"}; !slices.Equal(fixed, want) {
+		t.Errorf("fixed placeholders %v, want %v", fixed, want)
+	}
+	for _, p := range []string{"parseFloatError", "parseFloatValue", "envText", "nanBits64", "extremeDate", "erfValue", "bytes.Buffer.Grow", "sprintfOther", "sprintOther", "sprintlnOther", "errorfOther", "powValue", "hypotValue", "writerCount", "unstableOrder", "hashDigest", "readerAbort", "fileBytes"} {
 		if lib.fixed[p] {
 			t.Errorf("%s is fixed", p)
+		}
+	}
+	// libOpaque reads the stand-ins of placeholderOn too: otherwise one
+	// whose argument is a constant (placeholderOn "x" ()) would be computed
+	// once and missing from the fixed list above, with no test failing.
+	seen := map[string]bool{}
+	for _, ps := range lib.reach {
+		for _, p := range ps {
+			seen[p] = true
+		}
+	}
+	for _, p := range []string{"parseFloatValue", "erfValue", "nanBits64", "envText", "bytes.Buffer.Grow", "jsonDecodeError", "extremeJoinPath"} {
+		if !seen[p] {
+			t.Errorf("libOpaque does not read the placeholderOn stand-in %s", p)
 		}
 	}
 }

@@ -105,7 +105,7 @@ opaque ioError : Nat → GoString → GoString → Option Err :=
 Unix rejects a NUL in the value independently of the validity of the key.
 [Go 1.24.11, syscall/env_unix.go:91–124](https://github.com/golang/go/blob/go1.24.11/src/syscall/env_unix.go#L91-L124) -/
 opaque envError : GoString → GoString → GoString → Option Err :=
-  fun _ _ _ => placeholder "envError" fun _ => errorsNew (GoString.ofString "input/output error")
+  fun a0 a1 a2 => placeholderOn "envError" (a0, a1, a2) fun _ => errorsNew (GoString.ofString "input/output error")
 
 /-- The bytes of the file `name` at a tick. -/
 opaque fileBytes : Nat → GoString → Slice UInt8 := fun k _ => placeholderAt "fileBytes" k fun _ => default
@@ -137,7 +137,7 @@ opaque uidAt : Nat → Int64 := fun k => placeholderAt "uidAt" k fun _ => -1
 opaque gidAt : Nat → Int64 := fun k => placeholderAt "gidAt" k fun _ => -1
 
 /-- Whether the environment variable `key` is set. -/
-opaque envSet : GoString → Bool := fun _ => placeholder "envSet" fun _ => false
+opaque envSet : GoString → Bool := fun a0 => placeholderOn "envSet" a0 fun _ => false
 
 /-- The variables of the environment, as `os.Environ()` gives them. -/
 opaque environList : Slice GoString := placeholder "environList" fun _ => default

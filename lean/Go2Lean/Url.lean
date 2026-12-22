@@ -615,7 +615,7 @@ theorem joinPathSize_le_of_parseURL (s : GoString) (u : URL) (elem : Slice GoStr
 /-- For extreme lengths the initial append, path.Join or re-escaping
 can panic. Retain the full inputs and the possibility of a panic. -/
 opaque extremeJoinPath : URL → Slice GoString → GoM (Option URL) :=
-  fun _ _ => placeholder "extremeJoinPath" fun _ => .ok none
+  fun a0 a1 => placeholderOn "extremeJoinPath" (a0, a1) fun _ => .ok none
 
 @[spec] theorem extremeJoinPath_spec (u : URL) (elem : Slice GoString) :
     ⦃ True ⦄ extremeJoinPath u elem ⦃ fun _ => True; fun _ => True ⦄ :=

@@ -156,6 +156,20 @@ The text is the same for each `k`. -/
 @[noinline] def placeholderAt {α : Type} (name : String) (k : Nat) (x : Unit → α) : α :=
   dbgTrace ("GO2LEAN-PLACEHOLDER " ++ name ++ (if k == 0xFFFFFFFFFFFFFFFFFFFF then " " else "")) x
 
+unsafe def placeholderOnImpl {α β : Type} (name : String) (arg : β) (x : Unit → α) : α :=
+  dbgTrace ("GO2LEAN-PLACEHOLDER " ++ name ++ (if ptrAddrUnsafe arg == 0 then " " else "")) x
+
+/-- `placeholder` for the stand-in of a model at the arguments `arg` (a tuple
+of them), when the stand-in itself does not use them (`parseFloatValue`,
+`erfValue`). Such a stand-in is a closed term, which the compiler computes
+once, when the program starts, so the line would be printed before any call
+and `go2lean run-diff` could not tell which calls reached it. The compiled
+code reads the address of `arg`, so it is computed, and printed, at each call
+(issue #660). The text is the same for each `arg`; the value is `x ()`. -/
+@[implemented_by placeholderOnImpl]
+def placeholderOn {α β : Type} (name : String) (_arg : β) (x : Unit → α) : α :=
+  placeholder name x
+
 end Go2Lean
 
 namespace Go2Lean

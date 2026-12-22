@@ -311,16 +311,16 @@ def Time.format (t : Time) (layout : GoString) : GoString :=
     (t.ns % 1000000000) t.weekday t.yearDay (layout.data.size + 1) layout.data.toList)
 
 /-- The value of `time.Parse(layout, value)`: `opaque`. The model does not parse. -/
-opaque parseTimeValue : GoString → GoString → Time := fun _ _ => placeholder "parseTimeValue" fun _ => {}
+opaque parseTimeValue : GoString → GoString → Time := fun a0 a1 => placeholderOn "parseTimeValue" (a0, a1) fun _ => {}
 
 /-- The error of `time.Parse(layout, value)`: `opaque`. -/
-opaque parseTimeError : GoString → GoString → Option Err := fun _ _ => placeholder "parseTimeError" fun _ => none
+opaque parseTimeError : GoString → GoString → Option Err := fun a0 a1 => placeholderOn "parseTimeError" (a0, a1) fun _ => none
 
 /-- The value of `time.ParseDuration(s)`: `opaque`. -/
-opaque parseDurationValue : GoString → Int64 := fun _ => placeholder "parseDurationValue" fun _ => 0
+opaque parseDurationValue : GoString → Int64 := fun a0 => placeholderOn "parseDurationValue" a0 fun _ => 0
 
 /-- The error of `time.ParseDuration(s)`: `opaque`. -/
-opaque parseDurationError : GoString → Option Err := fun _ => placeholder "parseDurationError" fun _ => none
+opaque parseDurationError : GoString → Option Err := fun a0 => placeholderOn "parseDurationError" a0 fun _ => none
 
 /-- Go 1.24.11 [Time.Add](https://github.com/golang/go/blob/go1.24.11/src/time/time.go#L1166-L1188)
 and [addSec](https://github.com/golang/go/blob/go1.24.11/src/time/time.go#L192-L214).
@@ -348,7 +348,7 @@ theorem Time.addNs_in_range (t : Time) (delta : Int)
 Keep every input to the opaque result, since different normalizations may
 have the same mathematical timestamp before overflow. -/
 opaque extremeDate : Int → Int → Int → Int → Int → Int → Int → Time :=
-  fun _ _ _ _ _ _ _ => placeholder "extremeDate" fun _ => default
+  fun a0 a1 a2 a3 a4 a5 a6 => placeholderOn "extremeDate" (a0, a1, a2, a3, a4, a5, a6) fun _ => default
 
 /-- A trillion bounds each field independently so a carry during normalization
 cannot overflow a Go int even if large fields cancel each other. -/
@@ -821,7 +821,7 @@ def timeDateNew (y mo d h mi s ns : Int64) (_loc : Location) : GoM Time :=
 /-- Outside the calendar range the source date itself may have wrapped.
 Keep the original instant and the offsets as separate inputs. -/
 opaque extremeAddDate : Time → Int64 → Int64 → Int64 → Time :=
-  fun _ _ _ _ => placeholder "extremeAddDate" fun _ => default
+  fun a0 a1 a2 a3 => placeholderOn "extremeAddDate" (a0, a1, a2, a3) fun _ => default
 
 def addDateValue (t : Time) (y mo d : Int64) : Time :=
   if -timeLimit < t.ns ∧ t.ns < timeLimit then

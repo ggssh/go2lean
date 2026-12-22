@@ -180,13 +180,13 @@ def floatToUInt8 (f : Float) : UInt8 :=
 abbrev floatEq (a b : Float) : Bool := a == b
 
 /-- The text of `strconv.FormatFloat(f, fmt, prec, bitSize)`. -/
-opaque formatFloatText : Float → UInt8 → Int64 → Int64 → GoString := fun _ _ _ _ => placeholder "formatFloatText" fun _ => unknownText
+opaque formatFloatText : Float → UInt8 → Int64 → Int64 → GoString := fun a0 a1 a2 a3 => placeholderOn "formatFloatText" (a0, a1, a2, a3) fun _ => unknownText
 
 /-- The value that `strconv.ParseFloat(s, bitSize)` gives. -/
-opaque parseFloatValue : GoString → Int64 → Float := fun _ _ => placeholder "parseFloatValue" fun _ => 0.0
+opaque parseFloatValue : GoString → Int64 → Float := fun a0 a1 => placeholderOn "parseFloatValue" (a0, a1) fun _ => 0.0
 
 /-- The error of `strconv.ParseFloat` outside the decimal case handled below. -/
-opaque parseFloatError : GoString → Int64 → Option Err := fun _ _ => placeholder "parseFloatError" fun _ => none
+opaque parseFloatError : GoString → Int64 → Option Err := fun a0 a1 => placeholderOn "parseFloatError" (a0, a1) fun _ => none
 
 /-- The value of `math.Pow(x, y)`. Go computes `Pow`, `Exp` and `Log` in its own code
 (`Exp` in assembly on `amd64`), and its result can differ from the C library in
@@ -253,13 +253,13 @@ opaque expm1Value : Float → Float := fun x => placeholder "expm1Value" fun _ =
 
 /-- The value of `math.Erf(x)`: `opaque`, see `powValue`. Lean has no `erf`, so the
 compiled stand-in is NaN, and `run-diff` does not compare it. -/
-opaque erfValue : Float → Float := fun _ => placeholder "erfValue" fun _ => 0.0 / 0.0
+opaque erfValue : Float → Float := fun a0 => placeholderOn "erfValue" a0 fun _ => 0.0 / 0.0
 
 /-- The value of `math.Erfc(x)`: `opaque`, see `erfValue`. -/
-opaque erfcValue : Float → Float := fun _ => placeholder "erfcValue" fun _ => 0.0 / 0.0
+opaque erfcValue : Float → Float := fun a0 => placeholderOn "erfcValue" a0 fun _ => 0.0 / 0.0
 
 /-- The value of `math.Gamma(x)`: `opaque`, see `erfValue`. -/
-opaque gammaValue : Float → Float := fun _ => placeholder "gammaValue" fun _ => 0.0 / 0.0
+opaque gammaValue : Float → Float := fun a0 => placeholderOn "gammaValue" a0 fun _ => 0.0 / 0.0
 
 /-- The value of `math.Log1p(x)`: `opaque`, see `powValue`. Lean has no `log1p`, so
 the compiled stand-in is `log (1 + x)`, which is less exact near 0. -/
@@ -277,15 +277,15 @@ opaque sincosValue : Float → Float × Float := fun x => placeholder "sincosVal
 /-- The values of `math.Lgamma(x)` (the logarithm of `|Γ(x)|` and the sign of `Γ(x)`),
 `Erfinv`, `Erfcinv` and the Bessel functions `J0`, `J1`, `Jn`, `Y0`, `Y1` and `Yn`, which
 the model does not know. -/
-opaque lgammaValue : Float → Float × Int64 := fun _ => placeholder "lgammaValue" fun _ => (0.0 / 0.0, 1)
-opaque erfinvValue : Float → Float := fun _ => placeholder "erfinvValue" fun _ => 0.0 / 0.0
-opaque erfcinvValue : Float → Float := fun _ => placeholder "erfcinvValue" fun _ => 0.0 / 0.0
-opaque j0Value : Float → Float := fun _ => placeholder "j0Value" fun _ => 0.0 / 0.0
-opaque j1Value : Float → Float := fun _ => placeholder "j1Value" fun _ => 0.0 / 0.0
-opaque jnValue : Int64 → Float → Float := fun _ _ => placeholder "jnValue" fun _ => 0.0 / 0.0
-opaque y0Value : Float → Float := fun _ => placeholder "y0Value" fun _ => 0.0 / 0.0
-opaque y1Value : Float → Float := fun _ => placeholder "y1Value" fun _ => 0.0 / 0.0
-opaque ynValue : Int64 → Float → Float := fun _ _ => placeholder "ynValue" fun _ => 0.0 / 0.0
+opaque lgammaValue : Float → Float × Int64 := fun a0 => placeholderOn "lgammaValue" a0 fun _ => (0.0 / 0.0, 1)
+opaque erfinvValue : Float → Float := fun a0 => placeholderOn "erfinvValue" a0 fun _ => 0.0 / 0.0
+opaque erfcinvValue : Float → Float := fun a0 => placeholderOn "erfcinvValue" a0 fun _ => 0.0 / 0.0
+opaque j0Value : Float → Float := fun a0 => placeholderOn "j0Value" a0 fun _ => 0.0 / 0.0
+opaque j1Value : Float → Float := fun a0 => placeholderOn "j1Value" a0 fun _ => 0.0 / 0.0
+opaque jnValue : Int64 → Float → Float := fun a0 a1 => placeholderOn "jnValue" (a0, a1) fun _ => 0.0 / 0.0
+opaque y0Value : Float → Float := fun a0 => placeholderOn "y0Value" a0 fun _ => 0.0 / 0.0
+opaque y1Value : Float → Float := fun a0 => placeholderOn "y1Value" a0 fun _ => 0.0 / 0.0
+opaque ynValue : Int64 → Float → Float := fun a0 a1 => placeholderOn "ynValue" (a0, a1) fun _ => 0.0 / 0.0
 
 /-- Whether the sign bit of `x` is set (`math.Signbit`). -/
 def floatSignbit (x : Float) : Bool := (x.toBits >>> 63) != 0
@@ -576,10 +576,10 @@ sign and payload from a Float. Each observation needs a fresh input (#337).
 The pure entry points remain for older generated code and use tick zero.
 Only the GoIO entry points distinguish multiple observations. -/
 
-opaque nanBits64 : Nat → UInt64 := fun _ =>
-  placeholder "nanBits64" fun _ => 0x7ff8000000000000
-opaque nanBits32 : Nat → UInt32 := fun _ =>
-  placeholder "nanBits32" fun _ => 0x7fc00000
+opaque nanBits64 : Nat → UInt64 := fun a0 =>
+  placeholderOn "nanBits64" a0 fun _ => 0x7ff8000000000000
+opaque nanBits32 : Nat → UInt32 := fun a0 =>
+  placeholderOn "nanBits32" a0 fun _ => 0x7fc00000
 
 /-- [Go Float64bits](https://github.com/golang/go/blob/go1.24.11/src/math/unsafe.go#L35).
 Exact for non-NaNs, opaque for a NaN. -/
@@ -1096,7 +1096,7 @@ def mathNaN : GoM Float := pure (0.0 / 0.0)
 /-- Status: havoc. When the padded output exceeds all allocation limits
 we cannot promise even a normal return or a recoverable panic. -/
 opaque extremeFormatFloat : Float → UInt8 → Int64 → Int64 → GoM GoString :=
-  fun _ _ _ _ => placeholder "extremeFormatFloat" fun _ => .ok unknownText
+  fun a0 a1 a2 a3 => placeholderOn "extremeFormatFloat" (a0, a1, a2, a3) fun _ => .ok unknownText
 
 /-- At the four largest precisions the signed addition `prec+4` wraps.
 The initial capacity then falls back to 24. Some formats can still

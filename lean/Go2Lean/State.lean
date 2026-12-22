@@ -354,7 +354,7 @@ def bufferReset (_b : Buffer) : GoM Buffer := pure {}
 Equal unread bytes and read history can hide different capacities (#482).
 A separate input per call prevents equating the two decisions. -/
 opaque bufferGrowMovesAt : Nat → Buffer → Int64 → Bool :=
-  fun _ _ _ => placeholder "bytes.Buffer.Grow" fun _ => false
+  fun a0 a1 a2 => placeholderOn "bytes.Buffer.Grow" (a0, a1, a2) fun _ => false
 
 /-- On an empty buffer, grow resets a nonzero offset before reslicing.
 On a nonempty buffer moving the bytes clears the offset but keeps lastRead.
@@ -401,7 +401,7 @@ theorem bufferGrowIO_run (b : Buffer) (n : Int64) (w : World)
 front of new or old memory (Go's read offset becomes 0). That depends on the capacity,
 which the model does not know, so this is `opaque`. It matters only to an `UnreadByte`
 or `UnreadRune` just after the `Grow`: Go then puts back no byte. -/
-opaque bufferGrowMoves : Buffer → Int64 → Bool := fun _ _ => placeholder "bufferGrowMoves" fun _ => false
+opaque bufferGrowMoves : Buffer → Int64 → Bool := fun a0 a1 => placeholderOn "bufferGrowMoves" (a0, a1) fun _ => false
 
 /-- Legacy entry, unsafe if UnreadByte or UnreadRune can observe the read history
 (#482, #484). New translations must use bufferGrowIO. On an empty

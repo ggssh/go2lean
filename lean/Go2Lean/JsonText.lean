@@ -19,7 +19,7 @@ namespace Go2Lean.Json
 
 /-- Marshal wraps a text-method error in a non-nil *json.MarshalerError. -/
 opaque textMarshalError : Err → Err :=
-  fun _ => placeholder "jsonTextMarshalError" fun _ => .new none default
+  fun a0 => placeholderOn "jsonTextMarshalError" a0 fun _ => .new none default
 
 end Go2Lean.Json
 
