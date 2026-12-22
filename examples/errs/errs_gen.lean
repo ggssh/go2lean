@@ -30,11 +30,11 @@ structure PtrError where
 
 /-- `var ErrNotFound = errors.New(…)` (no function changes it): a sentinel error. -/
 @[go_simp] def ErrNotFound : Option Go2Lean.Err :=
-  errorsSentinel "examples.errs.ErrNotFound" (GoString.ofList [110, 111, 116, 32, 102, 111, 117, 110, 100])
+  errorsSentinel "github.com/kitproj/go2lean/examples/errs.ErrNotFound" (GoString.ofList [110, 111, 116, 32, 102, 111, 117, 110, 100])
 
 /-- `var ErrEmpty = errors.New(…)` (no function changes it): a sentinel error. -/
 @[go_simp] def ErrEmpty : Option Go2Lean.Err :=
-  errorsSentinel "examples.errs.ErrEmpty" (GoString.ofList [101, 109, 112, 116, 121, 32, 107, 101, 121])
+  errorsSentinel "github.com/kitproj/go2lean/examples/errs.ErrEmpty" (GoString.ofList [101, 109, 112, 116, 121, 32, 107, 101, 121])
 
 /-- `func (e KeyError) Error() string` (errs.go:34) -/
 def KeyError.Error (e : KeyError) : GoM GoString := do
@@ -56,7 +56,7 @@ abbrev KeyError.Unwrap.spec : Prop :=
 
 /-- `KeyError` is an error type: a value of it can be an `error`, and `errors.As` can find it. -/
 instance : ErrType KeyError where
-  name := "examples.errs.KeyError"
+  name := "github.com/kitproj/go2lean/examples/errs.KeyError"
   fields x := [.str x.Key, .int64 x.Code]
   errs x := [x.Err]
   ofFields fs es := match fs, es with
@@ -66,7 +66,7 @@ instance : ErrType KeyError where
   error x := (KeyError.Error x).valueD default
   unwrap x := (KeyError.Unwrap x).valueD none
 
-@[simp, go_simp] theorem KeyError.errType_name : ErrType.name KeyError = "examples.errs.KeyError" := rfl
+@[simp, go_simp] theorem KeyError.errType_name : ErrType.name KeyError = "github.com/kitproj/go2lean/examples/errs.KeyError" := rfl
 
 @[simp, go_simp] theorem KeyError.errType_error (x : KeyError) :
     ErrType.error x = (KeyError.Error x).valueD default := rfl
@@ -85,7 +85,7 @@ abbrev CodeError.Error.spec : Prop :=
 
 /-- `CodeError` is an error type: a value of it can be an `error`, and `errors.As` can find it. -/
 instance : ErrType CodeError where
-  name := "examples.errs.CodeError"
+  name := "github.com/kitproj/go2lean/examples/errs.CodeError"
   fields x := [.int64 x.Code, .str x.Msg]
   errs x := []
   ofFields fs es := match fs, es with
@@ -95,7 +95,7 @@ instance : ErrType CodeError where
   error x := (CodeError.Error x).valueD default
   unwrap x := none
 
-@[simp, go_simp] theorem CodeError.errType_name : ErrType.name CodeError = "examples.errs.CodeError" := rfl
+@[simp, go_simp] theorem CodeError.errType_name : ErrType.name CodeError = "github.com/kitproj/go2lean/examples/errs.CodeError" := rfl
 
 @[simp, go_simp] theorem CodeError.errType_error (x : CodeError) :
     ErrType.error x = (CodeError.Error x).valueD default := rfl
@@ -123,7 +123,7 @@ abbrev PtrError.Unwrap.spec : Prop :=
 
 /-- `PtrError` is an error type: a value of it can be an `error`, and `errors.As` can find it. -/
 instance : ErrType PtrError where
-  name := "examples.errs.PtrError"
+  name := "github.com/kitproj/go2lean/examples/errs.PtrError"
   fields x := [.int64 x.Code, .str x.Msg]
   errs x := [x.Err]
   ofFields fs es := match fs, es with
@@ -133,7 +133,7 @@ instance : ErrType PtrError where
   error x := (PtrError.Error (some x)).valueD default
   unwrap x := (PtrError.Unwrap (some x)).valueD none
 
-@[simp, go_simp] theorem PtrError.errType_name : ErrType.name PtrError = "examples.errs.PtrError" := rfl
+@[simp, go_simp] theorem PtrError.errType_name : ErrType.name PtrError = "github.com/kitproj/go2lean/examples/errs.PtrError" := rfl
 
 @[simp, go_simp] theorem PtrError.errType_error (x : PtrError) :
     ErrType.error x = (PtrError.Error (some x)).valueD default := rfl
@@ -154,7 +154,7 @@ def Find (key : GoString) : GoM (Int64 × (Option Go2Lean.Err)) := do
 /-- The contract of `Find`. -/
 abbrev Find.spec : Prop :=
   ∀ (key : GoString),
-    ⦃ True ⦄ Find key ⦃ fun (n, err) => ((err = none) ↔ (key = (GoString.ofList [97]))) ∧ ((err = none) → (n.toInt = 1)) ∧ ((key = (default : GoString)) ↔ (errorsIs err ErrEmpty = true)) ∧ (((key ≠ (default : GoString)) ∧ (key ≠ (GoString.ofList [97]))) ↔ (errorsIs err ErrNotFound = true)) ∧ ((key = (default : GoString)) ↔ (Err.isSentinel err "examples.errs.ErrEmpty" = true)) ⦄
+    ⦃ True ⦄ Find key ⦃ fun (n, err) => ((err = none) ↔ (key = (GoString.ofList [97]))) ∧ ((err = none) → (n.toInt = 1)) ∧ ((key = (default : GoString)) ↔ (errorsIs err ErrEmpty = true)) ∧ (((key ≠ (default : GoString)) ∧ (key ≠ (GoString.ofList [97]))) ↔ (errorsIs err ErrNotFound = true)) ∧ ((key = (default : GoString)) ↔ (Err.isSentinel err "github.com/kitproj/go2lean/examples/errs.ErrEmpty" = true)) ⦄
 
 /-- `func Lookup(key string, code int) (int, error)` (errs.go:67) -/
 def Lookup (key : GoString) (code : Int64) : GoM (Int64 × (Option Go2Lean.Err)) := do
@@ -283,7 +283,7 @@ abbrev Joined.spec : Prop :=
 /-- `func UnwrapOnce(key string) bool` (errs.go:177) -/
 def UnwrapOnce (key : GoString) : GoM Bool := do
   let err : (Option Go2Lean.Err) := errorfW (GoString.ofList [107, 101, 121, 32, 37, 113, 58, 32, 37, 119]) [fmtArg "string" key, fmtErrArg ErrNotFound] ErrNotFound
-  return Err.isSentinel (← Std.errorsUnwrap err) "examples.errs.ErrNotFound"
+  return Err.isSentinel (← Std.errorsUnwrap err) "github.com/kitproj/go2lean/examples/errs.ErrNotFound"
 
 /-- The contract of `UnwrapOnce`. -/
 abbrev UnwrapOnce.spec : Prop :=
@@ -744,7 +744,7 @@ def Build (n : Int64) (s : GoString) : GoM (Option Go2Lean.Err) := do
 /-- The contract of `Build`. -/
 abbrev Build.spec : Prop :=
   ∀ (n : Int64) (s : GoString),
-    ⦃ True ⦄ Build n s ⦃ fun result => (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 0)) → (result = none)) ∧ (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 1)) → (Err.isSentinel result "io.EOF" = true)) ∧ (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 3)) → (Err.isSentinel result "io/fs.ErrNotExist" = true)) ∧ (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 13)) → (Err.isSentinel result "examples.errs.ErrEmpty" = true)) ∧ (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 2)) → ((errorsIs result Io.eof = true) ∧ (¬ (Err.isSentinel result "io.EOF" = true)))) ∧ (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 4)) → ((errorsIs result Fs.errNotExist = true) ∧ (¬ (Err.isSentinel result "io/fs.ErrNotExist" = true)))) ∧ (((n.toInt ≥ 0) ∧ (((((((Int.tmod n.toInt 14) = 5) ∨ ((Int.tmod n.toInt 14) = 6)) ∨ ((Int.tmod n.toInt 14) = 7)) ∨ ((Int.tmod n.toInt 14) = 10)) ∨ ((Int.tmod n.toInt 14) = 11)) ∨ ((Int.tmod n.toInt 14) = 12))) → (result ≠ none)) ⦄
+    ⦃ True ⦄ Build n s ⦃ fun result => (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 0)) → (result = none)) ∧ (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 1)) → (Err.isSentinel result "io.EOF" = true)) ∧ (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 3)) → (Err.isSentinel result "io/fs.ErrNotExist" = true)) ∧ (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 13)) → (Err.isSentinel result "github.com/kitproj/go2lean/examples/errs.ErrEmpty" = true)) ∧ (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 2)) → ((errorsIs result Io.eof = true) ∧ (¬ (Err.isSentinel result "io.EOF" = true)))) ∧ (((n.toInt ≥ 0) ∧ ((Int.tmod n.toInt 14) = 4)) → ((errorsIs result Fs.errNotExist = true) ∧ (¬ (Err.isSentinel result "io/fs.ErrNotExist" = true)))) ∧ (((n.toInt ≥ 0) ∧ (((((((Int.tmod n.toInt 14) = 5) ∨ ((Int.tmod n.toInt 14) = 6)) ∨ ((Int.tmod n.toInt 14) = 7)) ∨ ((Int.tmod n.toInt 14) = 10)) ∨ ((Int.tmod n.toInt 14) = 11)) ∨ ((Int.tmod n.toInt 14) = 12))) → (result ≠ none)) ⦄
 
 /-- `func SentinelBits(err error) (kind int)` (errs.go:621) -/
 def SentinelBits (err : (Option Go2Lean.Err)) : GoM Int64 := do
@@ -764,7 +764,7 @@ def SentinelBits (err : (Option Go2Lean.Err)) : GoM Int64 := do
 /-- The contract of `SentinelBits`. -/
 abbrev SentinelBits.spec : Prop :=
   ∀ (err : (Option Go2Lean.Err)),
-    ⦃ True ⦄ SentinelBits err ⦃ fun kind => ((err = none) → (kind.toInt = 0)) ∧ ((Err.isSentinel err "io.EOF" = true) → (kind.toInt = 17)) ∧ ((Err.isSentinel err "io/fs.ErrNotExist" = true) → (kind.toInt = 2)) ∧ ((Err.isSentinel err "io.ErrUnexpectedEOF" = true) → (kind.toInt = 4)) ∧ ((Err.isSentinel err "io/fs.ErrExist" = true) → (kind.toInt = 8)) ∧ ((Err.isSentinel err "examples.errs.ErrEmpty" = true) → (kind.toInt = 0)) ⦄
+    ⦃ True ⦄ SentinelBits err ⦃ fun kind => ((err = none) → (kind.toInt = 0)) ∧ ((Err.isSentinel err "io.EOF" = true) → (kind.toInt = 17)) ∧ ((Err.isSentinel err "io/fs.ErrNotExist" = true) → (kind.toInt = 2)) ∧ ((Err.isSentinel err "io.ErrUnexpectedEOF" = true) → (kind.toInt = 4)) ∧ ((Err.isSentinel err "io/fs.ErrExist" = true) → (kind.toInt = 8)) ∧ ((Err.isSentinel err "github.com/kitproj/go2lean/examples/errs.ErrEmpty" = true) → (kind.toInt = 0)) ⦄
 
 /-- `func TypeBits(err error) (kind int, code int, num string)` (errs.go:644) -/
 def TypeBits (err : (Option Go2Lean.Err)) : GoM (Int64 × Int64 × GoString) := do

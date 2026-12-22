@@ -15,7 +15,8 @@ import (
 // The model of an error value is in lean/Go2Lean/Errors.lean. It keeps the
 // errors that an error wraps, and the identity of a sentinel: a
 // package-level `var ErrX = errors.New("…")` that no function changes. Its
-// identity is its full Lean name. Each other call
+// identity is its Go import path and its name (sentinelID, issue #776).
+// Each other call
 // of errors.New makes an error with no identity, so the translator permits
 // only nil and sentinels as the target of errors.Is and as an operand of ==:
 // then the model is exact.
@@ -75,10 +76,29 @@ func isSentinelInit(info *types.Info, e ast.Expr) bool {
 }
 
 // sentinelID gives the identity of a sentinel or an error type of the
-// package: its full Lean name. Two packages of a Lean project have two
-// Lean modules, so no other sentinel or type has it.
+// package: its Go import path and its name, as for the standard library
+// ("io.EOF", "strconv.NumError"). The Lean namespace is not enough: it
+// follows the directory, so a package in a directory io of the module
+// would have the identity of io.EOF (issue #776). Two packages of a
+// program have two import paths, and a package of a module cannot have the
+// path of a package of the standard library. If the import path is not
+// known, the identity starts with "local:", which no path has. With -lib
+// (a copy of a package in std/ translated into the library), the path is
+// the one of the copy (github.com/kitproj/go2lean/std/x), not x: a sentinel
+// that a library model gets that way would not be the one of the standard
+// library, whose identities are fixed in stdSentinels.
 func (t *translator) sentinelID(obj types.Object) string {
-	return t.names().Namespace + "." + obj.Name()
+	return pkgIdentity(t.opts.sourcePkgPath, t.names().Namespace) + "." + obj.Name()
+}
+
+// pkgIdentity gives the part of an identity for a package: its import
+// path (from go list), or "local:" and its Lean namespace if the path is
+// not known (Options.PkgPath is a layout option, not always the path).
+func pkgIdentity(sourcePath, namespace string) string {
+	if sourcePath != "" {
+		return sourcePath
+	}
+	return "local:" + namespace
 }
 
 // sentinel gives the Lean value and the identity of e if e names a

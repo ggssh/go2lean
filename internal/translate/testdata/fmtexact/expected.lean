@@ -26,7 +26,7 @@ structure KeyError where
 
 /-- `var ErrEmpty = errors.New(…)` (no function changes it): a sentinel error. -/
 @[go_simp] def ErrEmpty : Option Go2Lean.Err :=
-  errorsSentinel "fmtexact.ErrEmpty" (GoString.ofList [101, 109, 112, 116, 121])
+  errorsSentinel "local:fmtexact.ErrEmpty" (GoString.ofList [101, 109, 112, 116, 121])
 
 /-- `func (e CodeError) Error() string` (input.go:12) -/
 def CodeError.Error (e : CodeError) : GoM GoString := do
@@ -39,7 +39,7 @@ abbrev CodeError.Error.spec : Prop :=
 
 /-- `CodeError` is an error type: a value of it can be an `error`, and `errors.As` can find it. -/
 instance : ErrType CodeError where
-  name := "fmtexact.CodeError"
+  name := "local:fmtexact.CodeError"
   fields x := [.int64 x.Code]
   errs x := []
   ofFields fs es := match fs, es with
@@ -49,7 +49,7 @@ instance : ErrType CodeError where
   error x := (CodeError.Error x).valueD default
   unwrap x := none
 
-@[simp, go_simp] theorem CodeError.errType_name : ErrType.name CodeError = "fmtexact.CodeError" := rfl
+@[simp, go_simp] theorem CodeError.errType_name : ErrType.name CodeError = "local:fmtexact.CodeError" := rfl
 
 @[simp, go_simp] theorem CodeError.errType_error (x : CodeError) :
     ErrType.error x = (CodeError.Error x).valueD default := rfl
@@ -68,7 +68,7 @@ abbrev PtrError.Error.spec : Prop :=
 
 /-- `PtrError` is an error type: a value of it can be an `error`, and `errors.As` can find it. -/
 instance : ErrType PtrError where
-  name := "fmtexact.PtrError"
+  name := "local:fmtexact.PtrError"
   fields x := [.str x.Msg]
   errs x := []
   ofFields fs es := match fs, es with
@@ -78,7 +78,7 @@ instance : ErrType PtrError where
   error x := (PtrError.Error (some x)).valueD default
   unwrap x := none
 
-@[simp, go_simp] theorem PtrError.errType_name : ErrType.name PtrError = "fmtexact.PtrError" := rfl
+@[simp, go_simp] theorem PtrError.errType_name : ErrType.name PtrError = "local:fmtexact.PtrError" := rfl
 
 @[simp, go_simp] theorem PtrError.errType_error (x : PtrError) :
     ErrType.error x = (PtrError.Error (some x)).valueD default := rfl
@@ -97,7 +97,7 @@ abbrev KeyError.Error.spec : Prop :=
 
 /-- `KeyError` is an error type: a value of it can be an `error`, and `errors.As` can find it. -/
 instance : ErrType KeyError where
-  name := "fmtexact.KeyError"
+  name := "local:fmtexact.KeyError"
   fields x := [.str x.Key]
   errs x := [x.Err]
   ofFields fs es := match fs, es with
@@ -107,7 +107,7 @@ instance : ErrType KeyError where
   error x := (KeyError.Error x).valueD default
   unwrap x := none
 
-@[simp, go_simp] theorem KeyError.errType_name : ErrType.name KeyError = "fmtexact.KeyError" := rfl
+@[simp, go_simp] theorem KeyError.errType_name : ErrType.name KeyError = "local:fmtexact.KeyError" := rfl
 
 @[simp, go_simp] theorem KeyError.errType_error (x : KeyError) :
     ErrType.error x = (KeyError.Error x).valueD default := rfl

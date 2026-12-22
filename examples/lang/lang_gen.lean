@@ -91,7 +91,7 @@ inductive Shape where
 
 /-- `var ErrNone = errors.New(…)` (no function changes it): a sentinel error. -/
 @[go_simp] def ErrNone : Option Go2Lean.Err :=
-  errorsSentinel "examples.lang.ErrNone" (GoString.ofList [110, 111, 110, 101])
+  errorsSentinel "github.com/kitproj/go2lean/examples/lang.ErrNone" (GoString.ofList [110, 111, 110, 101])
 
 /-- `func (e CodeErr) Error() string` (lang.go:395) -/
 def CodeErr.Error (e : CodeErr) : GoM GoString := do
@@ -104,7 +104,7 @@ abbrev CodeErr.Error.spec : Prop :=
 
 /-- `CodeErr` is an error type: a value of it can be an `error`, and `errors.As` can find it. -/
 instance : ErrType CodeErr where
-  name := "examples.lang.CodeErr"
+  name := "github.com/kitproj/go2lean/examples/lang.CodeErr"
   fields x := [.int64 x.Code]
   errs x := []
   ofFields fs es := match fs, es with
@@ -114,7 +114,7 @@ instance : ErrType CodeErr where
   error x := (CodeErr.Error x).valueD default
   unwrap x := none
 
-@[simp, go_simp] theorem CodeErr.errType_name : ErrType.name CodeErr = "examples.lang.CodeErr" := rfl
+@[simp, go_simp] theorem CodeErr.errType_name : ErrType.name CodeErr = "github.com/kitproj/go2lean/examples/lang.CodeErr" := rfl
 
 @[simp, go_simp] theorem CodeErr.errType_error (x : CodeErr) :
     ErrType.error x = (CodeErr.Error x).valueD default := rfl

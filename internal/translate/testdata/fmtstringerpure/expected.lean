@@ -38,7 +38,7 @@ abbrev NotFound.Error.spec : Prop :=
 
 /-- `NotFound` is an error type: a value of it can be an `error`, and `errors.As` can find it. -/
 instance : ErrType NotFound where
-  name := "fmtstringerpure.NotFound"
+  name := "local:fmtstringerpure.NotFound"
   fields x := [.str x.Name]
   errs x := []
   ofFields fs es := match fs, es with
@@ -48,7 +48,7 @@ instance : ErrType NotFound where
   error x := (NotFound.Error (some x)).valueD default
   unwrap x := none
 
-@[simp, go_simp] theorem NotFound.errType_name : ErrType.name NotFound = "fmtstringerpure.NotFound" := rfl
+@[simp, go_simp] theorem NotFound.errType_name : ErrType.name NotFound = "local:fmtstringerpure.NotFound" := rfl
 
 @[simp, go_simp] theorem NotFound.errType_error (x : NotFound) :
     ErrType.error x = (NotFound.Error (some x)).valueD default := rfl

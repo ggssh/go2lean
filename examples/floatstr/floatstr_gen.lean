@@ -10,7 +10,7 @@ namespace examples.floatstr
 
 /-- `var ErrNotNumber = errors.New(…)` (no function changes it): a sentinel error. -/
 @[go_simp] def ErrNotNumber : Option Go2Lean.Err :=
-  errorsSentinel "examples.floatstr.ErrNotNumber" (GoString.ofList [110, 111, 116, 32, 97, 32, 110, 117, 109, 98, 101, 114])
+  errorsSentinel "github.com/kitproj/go2lean/examples/floatstr.ErrNotNumber" (GoString.ofList [110, 111, 116, 32, 97, 32, 110, 117, 109, 98, 101, 114])
 
 /-- `func Parse(s string) (float64, bool)` (floatstr.go:15) -/
 def Parse (s : GoString) : GoM (Float × Bool) := do

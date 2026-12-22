@@ -28,7 +28,7 @@ abbrev Plain.Error.spec : Prop :=
 
 /-- `Plain` is an error type: a value of it can be an `error`, and `errors.As` can find it. -/
 instance : ErrType Plain where
-  name := "fmtnoformat.Plain"
+  name := "local:fmtnoformat.Plain"
   fields x := [.str x.Msg]
   errs x := []
   ofFields fs es := match fs, es with
@@ -38,7 +38,7 @@ instance : ErrType Plain where
   error x := (Plain.Error (some x)).valueD default
   unwrap x := none
 
-@[simp, go_simp] theorem Plain.errType_name : ErrType.name Plain = "fmtnoformat.Plain" := rfl
+@[simp, go_simp] theorem Plain.errType_name : ErrType.name Plain = "local:fmtnoformat.Plain" := rfl
 
 @[simp, go_simp] theorem Plain.errType_error (x : Plain) :
     ErrType.error x = (Plain.Error (some x)).valueD default := rfl

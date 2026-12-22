@@ -65,7 +65,7 @@ inductive GoAny where
 
 /-- `var ErrOther = errors.New(…)` (no function changes it): a sentinel error. -/
 @[go_simp] def ErrOther : Option Go2Lean.Err :=
-  errorsSentinel "anytypes.ErrOther" (GoString.ofList [111, 116, 104, 101, 114])
+  errorsSentinel "local:anytypes.ErrOther" (GoString.ofList [111, 116, 104, 101, 114])
 
 /-- `func (e CodeErr) Error() string` (input.go:11) -/
 def CodeErr.Error (e : CodeErr) : GoM GoString := do
@@ -78,7 +78,7 @@ abbrev CodeErr.Error.spec : Prop :=
 
 /-- `CodeErr` is an error type: a value of it can be an `error`, and `errors.As` can find it. -/
 instance : ErrType CodeErr where
-  name := "anytypes.CodeErr"
+  name := "local:anytypes.CodeErr"
   fields x := [.int64 x.Code]
   errs x := []
   ofFields fs es := match fs, es with
@@ -88,7 +88,7 @@ instance : ErrType CodeErr where
   error x := (CodeErr.Error x).valueD default
   unwrap x := none
 
-@[simp, go_simp] theorem CodeErr.errType_name : ErrType.name CodeErr = "anytypes.CodeErr" := rfl
+@[simp, go_simp] theorem CodeErr.errType_name : ErrType.name CodeErr = "local:anytypes.CodeErr" := rfl
 
 @[simp, go_simp] theorem CodeErr.errType_error (x : CodeErr) :
     ErrType.error x = (CodeErr.Error x).valueD default := rfl
@@ -107,7 +107,7 @@ abbrev PtrErr.Error.spec : Prop :=
 
 /-- `PtrErr` is an error type: a value of it can be an `error`, and `errors.As` can find it. -/
 instance : ErrType PtrErr where
-  name := "anytypes.PtrErr"
+  name := "local:anytypes.PtrErr"
   fields x := [.int64 x.Code]
   errs x := []
   ofFields fs es := match fs, es with
@@ -117,7 +117,7 @@ instance : ErrType PtrErr where
   error x := (PtrErr.Error (some x)).valueD default
   unwrap x := none
 
-@[simp, go_simp] theorem PtrErr.errType_name : ErrType.name PtrErr = "anytypes.PtrErr" := rfl
+@[simp, go_simp] theorem PtrErr.errType_name : ErrType.name PtrErr = "local:anytypes.PtrErr" := rfl
 
 @[simp, go_simp] theorem PtrErr.errType_error (x : PtrErr) :
     ErrType.error x = (PtrErr.Error (some x)).valueD default := rfl

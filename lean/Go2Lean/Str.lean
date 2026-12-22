@@ -350,8 +350,8 @@ def errorsNew (msg : GoString) : Option Err := some (.new none msg)
 @[simp, go_simp] theorem errorsNew_isSome (msg : GoString) : (errorsNew msg).isSome = true := rfl
 
 /-- `var ErrX = errors.New(msg)` at the package level: a sentinel. `id` is
-the full Lean name of the variable (or "strconv.ErrSyntax" and the like for
-the standard library), so that no other error has it. -/
+the Go import path and the name of the variable (as "strconv.ErrSyntax" and
+the like for the standard library), so that no other error has it. -/
 def errorsSentinel (id : String) (msg : GoString) : Option Err := some (.new (some id) msg)
 
 @[simp, go_simp] theorem errorsSentinel_ne_none (id : String) (msg : GoString) :

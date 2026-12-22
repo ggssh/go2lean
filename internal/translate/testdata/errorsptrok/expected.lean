@@ -33,7 +33,7 @@ abbrev PtrErr.Unwrap.spec : Prop :=
 
 /-- `PtrErr` is an error type: a value of it can be an `error`, and `errors.As` can find it. -/
 instance : ErrType PtrErr where
-  name := "errorsptrok.PtrErr"
+  name := "local:errorsptrok.PtrErr"
   fields x := [.int64 x.Code]
   errs x := [x.Err]
   ofFields fs es := match fs, es with
@@ -43,7 +43,7 @@ instance : ErrType PtrErr where
   error x := (PtrErr.Error (some x)).valueD default
   unwrap x := (PtrErr.Unwrap (some x)).valueD none
 
-@[simp, go_simp] theorem PtrErr.errType_name : ErrType.name PtrErr = "errorsptrok.PtrErr" := rfl
+@[simp, go_simp] theorem PtrErr.errType_name : ErrType.name PtrErr = "local:errorsptrok.PtrErr" := rfl
 
 @[simp, go_simp] theorem PtrErr.errType_error (x : PtrErr) :
     ErrType.error x = (PtrErr.Error (some x)).valueD default := rfl

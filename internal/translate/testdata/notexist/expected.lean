@@ -9,7 +9,7 @@ namespace notexist
 
 /-- `var ErrGone = errors.New(…)` (no function changes it): a sentinel error. -/
 @[go_simp] def ErrGone : Option Go2Lean.Err :=
-  errorsSentinel "notexist.ErrGone" (GoString.ofList [103, 111, 110, 101])
+  errorsSentinel "local:notexist.ErrGone" (GoString.ofList [103, 111, 110, 101])
 
 /-- `func Sentinel() bool` (input.go:12) -/
 def Sentinel : GoM Bool := do

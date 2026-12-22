@@ -58,7 +58,7 @@ abbrev NotFound.Error.spec : Prop :=
 
 /-- `NotFound` is an error type: a value of it can be an `error`, and `errors.As` can find it. -/
 instance : ErrType NotFound where
-  name := "madenames.NotFound"
+  name := "local:madenames.NotFound"
   fields x := [.str x.key]
   errs x := []
   ofFields fs es := match fs, es with
@@ -68,7 +68,7 @@ instance : ErrType NotFound where
   error x := (NotFound.Error x).valueD default
   unwrap x := none
 
-@[simp, go_simp] theorem NotFound.errType_name : ErrType.name NotFound = "madenames.NotFound" := rfl
+@[simp, go_simp] theorem NotFound.errType_name : ErrType.name NotFound = "local:madenames.NotFound" := rfl
 
 @[simp, go_simp] theorem NotFound.errType_error (x : NotFound) :
     ErrType.error x = (NotFound.Error x).valueD default := rfl

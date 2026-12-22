@@ -17,9 +17,11 @@ Models of the `errors` package: `errors.Is`, `errors.As`, `errors.Unwrap` and
 Identity. In Go, `errors.New` gives a new pointer, and `errors.Is` compares
 pointers. The model has no pointers. It gives an identity only to a sentinel:
 `var ErrX = errors.New(msg)` at the package level, which no function
-changes. Its identity is its full Lean name, such as
-`"examples.errs.ErrX"` (the namespace comes from the path of the package),
-so each use of `ErrX` has it and no other error has it. An `errors.New` in a function makes an error with no identity
+changes. Its identity is its Go import path and its name, such as
+`"github.com/kitproj/go2lean/examples/errs.ErrX"`, as for the standard
+library (`"io.EOF"`), so each use of `ErrX` has it and no other error has
+it (issue #776: the Lean namespace follows the directory, so it is not
+used). An `errors.New` in a function makes an error with no identity
 (`.new none msg`): each call makes a new pointer, which no later
 `errors.Is` target can be, because the translator permits only sentinels (and
 nil) as targets. So `errorsIs` is exact on each target that the translator
@@ -47,7 +49,8 @@ proof of each method shows it for every value (the translator rejects
 `//lean:may_panic` on them, and any `//lean:requires` other than that a
 pointer receiver is not nil, issue #657). -/
 class ErrType (α : Type) where
-  /-- The full Lean name of the type: no other type has it. -/
+  /-- The Go import path and the name of the type (`"strconv.NumError"`):
+  no other type has it (issue #776). -/
   name : String
   fields : α → List ErrField
   errs : α → List (Option Err)

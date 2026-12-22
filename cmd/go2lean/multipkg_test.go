@@ -114,6 +114,19 @@ func TestMultiPkg(t *testing.T) {
 		t.Fatalf("check ./usegens = %d:\n%s", code, out)
 	}
 
+	// A sentinel or an error type of a package in a directory named as a
+	// package of the standard library is not that package's (issue #776).
+	out, code = go2lean("check", "-no-lock", "./io", "./flag", "./bufio", "./strconv", "./sub/sent")
+	if code != 0 || !strings.Contains(out, "checked 9 contracts, 0 without a proof") {
+		t.Fatalf("check of the std-named packages = %d:\n%s", code, out)
+	}
+	if gen := readFile(t, "io/myio_gen.lean"); !strings.Contains(gen, `errorsSentinel "example.com/multipkg/io.EOF"`) {
+		t.Errorf("the identity of myio.EOF is not its import path:\n%s", gen)
+	}
+	if gen := readFile(t, "strconv/mystrconv_gen.lean"); !strings.Contains(gen, `name := "example.com/multipkg/strconv.NumError"`) {
+		t.Errorf("the identity of mystrconv.NumError is not its import path:\n%s", gen)
+	}
+
 	// refute of d, with no model of a yet: it makes it too.
 	for _, f := range []string{"a/a_gen.lean", "a/a_proofs.lean"} {
 		if err := os.Remove(f); err != nil {

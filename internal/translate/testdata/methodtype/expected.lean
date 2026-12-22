@@ -60,7 +60,7 @@ def limit : Int64 :=
 
 /-- `var ErrFar = errors.New(…)` (no function changes it): a sentinel error. -/
 @[go_simp] def ErrFar : Option Go2Lean.Err :=
-  errorsSentinel "methodtype.ErrFar" (GoString.ofList [102, 97, 114])
+  errorsSentinel "local:methodtype.ErrFar" (GoString.ofList [102, 97, 114])
 
 /-- `func (l *List) Iter() Iter` (input.go:19) -/
 def List.Iter' (l : (Option List)) : GoM _root_.methodtype.Iter := do
