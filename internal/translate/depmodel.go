@@ -6,7 +6,6 @@ import (
 	"go/token"
 	"go/types"
 	"path/filepath"
-	"sort"
 	"strings"
 )
 
@@ -50,66 +49,71 @@ type depModel struct {
 	// varWhy gives the reason that a package-level variable is not a
 	// constant of the model, by name.
 	varWhy map[string]string
-	// localHooks are the types local to a function of the package that fmt
-	// can print with a method that the model drops (issue #809). A value
-	// of such a type can leave its function in an interface, and the
-	// importer of the package does not see the type.
-	localHooks []localHook
+	// localTypes are the named types of the package, also those local to a
+	// function, and its structs with no name (issues #809, #819, #843). A
+	// value of a type that the importer of the package does not see can
+	// reach it in an interface.
+	localTypes []localType
 }
 
-// localHook is a type local to a function of another package (or a pointer
-// to it), with the method that fmt calls on it, or on a value inside it
-// (issue #816), and that the model drops.
-type localHook struct {
-	ty      types.Type // the type that has the method hook
-	hook    string
-	why     string
-	methods map[string]bool // the names of the methods of the local type
+// localType is a type of another package, or a pointer to one. Its importers
+// may not see it: a type local to a function, a struct with no name, or an
+// unexported type.
+type localType struct {
+	ty      types.Type
+	hook    string          // the method that fmt calls on it, or on a value inside it (issue #816), and that the model drops, or ""
+	holder  types.Type      // the type that has the method hook
+	why     string          // why the model drops it
+	methods map[string]bool // the names of the methods of ty
 	unknown bool            // the types are not known: it can implement any interface
 }
 
-// unknownLocalHooks stands for the types local to a function of package p,
-// if go2lean cannot find them: any of them can have a String that is not
+// unknownLocalTypes stands for the types of package p that its importers do
+// not see, if go2lean cannot find them: any of them can have a String that is not
 // pure, and can implement any interface.
-func unknownLocalHooks(p *types.Package, why string) []localHook {
-	ty := types.NewNamed(types.NewTypeName(token.NoPos, p, "(a type local to a function)", nil), types.NewStruct(nil, nil), nil)
-	return []localHook{{ty: ty, hook: "String", why: "go2lean does not know the types that are local to a function of package " + p.Path() + " (" + why + ")", unknown: true}}
+func unknownLocalTypes(p *types.Package, why string) []localType {
+	ty := types.NewNamed(types.NewTypeName(token.NoPos, p, "(a type that only its package sees)", nil), types.NewStruct(nil, nil), nil)
+	return []localType{{ty: ty, hook: "String", holder: ty, why: "go2lean does not know the types that only package " + p.Path() + " sees (" + why + ")", unknown: true}}
 }
 
-// findLocalHooks gives the types local to a function of the package of dt
-// that fmt can print with a method that the model drops (issue #809).
-func (dt *translator) findLocalHooks() (out []localHook) {
-	defer func() {
-		if r := recover(); r != nil {
-			out = unknownLocalHooks(dt.pkg, dt.internalError(r).Error())
-		}
-	}()
-	var objs []types.Object
-	for _, o := range dt.info.Defs {
-		if tn, ok := o.(*types.TypeName); ok && !tn.IsAlias() && tn.Parent() != nil && tn.Parent() != dt.pkg.Scope() {
-			objs = append(objs, o)
+// implements tells if l has each method of u. The names decide, as the type
+// is of another type check.
+func (l localType) implements(u *types.Interface) bool {
+	for i := 0; i < u.NumMethods() && !l.unknown; i++ {
+		if !l.methods[u.Method(i).Name()] {
+			return false
 		}
 	}
-	sort.Slice(objs, func(i, j int) bool { return objs[i].Pos() < objs[j].Pos() })
-	for _, o := range objs {
-		n, ok := o.Type().(*types.Named)
-		if !ok || types.IsInterface(n) {
+	return true
+}
+
+// findLocalTypes gives the types of the package of dt, for its importers
+// (issues #809, #819). Export data has no type that is local to a function
+// and no struct with no name, and it has an unexported type only if something
+// exported, or a body that can be inlined, uses it (issue #843). So each type
+// is here, also one that an importer sees.
+func (dt *translator) findLocalTypes() (out []localType) {
+	defer func() {
+		if r := recover(); r != nil {
+			out = unknownLocalTypes(dt.pkg, dt.internalError(r).Error())
+		}
+	}()
+	for _, m := range dt.methodTypes() {
+		if m.named != nil && m.named.Obj().Pkg() != dt.pkg {
 			continue
 		}
-		for _, c := range []types.Type{n, types.NewPointer(n)} {
-			if h, holder := dt.fmtHookOf(c, map[types.Type]bool{}); h != "" {
-				why := "it has a Format or GoString method"
-				if h == "String" || h == "Error" {
-					why = dt.fmtWhy
-				}
-				ms := types.NewMethodSet(c)
-				names := map[string]bool{}
-				for i := 0; i < ms.Len(); i++ {
-					names[ms.At(i).Obj().Name()] = true
-				}
-				out = append(out, localHook{ty: holder, hook: h, why: why, methods: names})
+		l := localType{ty: m.ty, methods: map[string]bool{}}
+		if l.hook, l.holder = dt.fmtHookOf(m.ty, map[types.Type]bool{}); l.hook != "" {
+			l.why = "it has a Format or GoString method"
+			if l.hook == "String" || l.hook == "Error" {
+				l.why = dt.fmtWhy
 			}
 		}
+		ms := types.NewMethodSet(m.ty)
+		for i := 0; i < ms.Len(); i++ {
+			l.methods[ms.At(i).Obj().Name()] = true
+		}
+		out = append(out, l)
 	}
 	return out
 }
@@ -166,7 +170,7 @@ func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
 	// reach a print call.
 	fail := func(err error) *depModel {
 		m.err = err
-		m.localHooks = unknownLocalHooks(p, err.Error())
+		m.localTypes = unknownLocalTypes(p, err.Error())
 		return m
 	}
 	dir := t.opts.goPackages[p.Path()].Dir
@@ -195,7 +199,7 @@ func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
 		}()
 		return dt.run()
 	}()
-	m.localHooks = dt.findLocalHooks()
+	m.localTypes = dt.findLocalTypes()
 	m.sync = map[string]bool{}
 	for fn := range dt.syncFuncs {
 		m.sync[funcKey(fn)] = true

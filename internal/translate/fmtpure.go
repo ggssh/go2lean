@@ -280,23 +280,18 @@ func (t *translator) recvVar(fn *types.Func) types.Object {
 // errors that it wraps, which are among these). The calls go down the
 // error (fmtShrink).
 func (t *translator) errorHook(errType *types.Interface) (string, types.Type) {
-	for _, n := range t.userNamedTypes() {
-		if _, isIface := n.Underlying().(*types.Interface); isIface {
+	for _, m := range t.methodTypes() {
+		if !m.implements(errType) {
 			continue
 		}
-		for _, c := range []types.Type{n, types.NewPointer(n)} {
-			if !mayImplement(c, n, errType) {
-				continue
-			}
-			t.fmtShrink = true
-			h := t.fmtHook(c)
-			t.fmtShrink = false
-			if h != "" {
-				return h, c
-			}
+		t.fmtShrink = true
+		h := t.fmtHook(m.ty)
+		t.fmtShrink = false
+		if h != "" {
+			return h, m.ty
 		}
 	}
-	return "", nil
+	return t.depLocalHook(errType)
 }
 
 // funcLabel names a function or a method of the package for a message:

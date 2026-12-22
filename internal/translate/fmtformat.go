@@ -114,7 +114,8 @@ func (t *translator) fmtHook(ty types.Type) string {
 // userNamedTypes gives the named types of the package and of the packages
 // that it imports, directly or not, that are not the standard library
 // (isStdPath: a module path need not have a dot, issue #658), in a fixed
-// order.
+// order. Export data does not have each type of an imported package: see
+// depLocalTypes.
 func (t *translator) userNamedTypes() []*types.Named {
 	if t.fmtTypes != nil {
 		return *t.fmtTypes
@@ -159,17 +160,80 @@ func (t *translator) userNamedTypes() []*types.Named {
 	return out
 }
 
-// depLocalHooks gives the types local to a function of the packages that
-// the package imports, directly or not, that are not the standard library,
-// that fmt can print with a method that the model drops (issue #809). The
-// importer reads export data, which does not have these types, so they
-// come from the model of each package (depModel).
-func (t *translator) depLocalHooks() []localHook {
-	if t.localHooks != nil {
-		return *t.localHooks
+// methodType is a type that is not an interface and that can have methods.
+type methodType struct {
+	ty    types.Type
+	named *types.Named // ty, or what ty points to; nil for a struct with no name
+}
+
+// implements is mayImplement for m. The method names decide for a struct
+// with no name, as it can have type parameters of its function.
+func (m methodType) implements(u *types.Interface) bool {
+	if m.named != nil {
+		return mayImplement(m.ty, m.named, u)
 	}
-	out := []localHook{}
-	t.localHooks = &out
+	return hasMethodsOf(m.ty, u)
+}
+
+// methodTypes gives the types that can implement an interface: the types of
+// userNamedTypes and the structs with no name of the package that have
+// methods, through an embedded field (issue #819), each as a value and
+// through a pointer. The structs with no name of the packages that it
+// imports are in depLocalTypes.
+func (t *translator) methodTypes() []methodType {
+	if t.fmtMethodTypes != nil {
+		return *t.fmtMethodTypes
+	}
+	out := []methodType{}
+	for _, n := range t.userNamedTypes() {
+		if !types.IsInterface(n) {
+			out = append(out, methodType{n, n}, methodType{types.NewPointer(n), n})
+		}
+	}
+	for _, s := range t.unnamedStructs() {
+		out = append(out, methodType{s, nil}, methodType{types.NewPointer(s), nil})
+	}
+	t.fmtMethodTypes = &out
+	return out
+}
+
+// unnamedStructs gives the struct types with no name that the code of the
+// package writes and that have methods. That is each one that a value made in
+// the package can have: a struct type that has no name is written where it is
+// used, or in the generic function or type that gives it.
+func (t *translator) unnamedStructs() (out []*types.Struct) {
+	for _, f := range t.files {
+		named := map[ast.Expr]bool{}
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.TypeSpec:
+				if !n.Assign.IsValid() {
+					named[ast.Unparen(n.Type)] = true
+				}
+			case *ast.StructType:
+				st, ok := t.info.Types[n].Type.(*types.Struct)
+				if ok && !named[n] && types.NewMethodSet(types.NewPointer(st)).Len() > 0 {
+					out = append(out, st)
+				}
+			}
+			return true
+		})
+	}
+	return out
+}
+
+// depLocalTypes gives the types of the packages that the package imports,
+// directly or not, that are not the standard library, with the method that
+// fmt can call and that the model drops (issues #809, #819, #843). The
+// importer reads export data, which does not have each of these types, so
+// they come from the model of each package (depModel). A package that only
+// the bodies of an imported package use can be missing (issue #845).
+func (t *translator) depLocalTypes() []localType {
+	if t.localTypes != nil {
+		return *t.localTypes
+	}
+	out := []localType{}
+	t.localTypes = &out
 	seen := map[*types.Package]bool{t.pkg: true}
 	var visit func(p *types.Package)
 	visit = func(p *types.Package) {
@@ -183,13 +247,13 @@ func (t *translator) depLocalHooks() []localHook {
 				if names := q.Scope().Names(); len(names) > 0 {
 					at = q.Scope().Lookup(names[0]).Pos()
 				}
-				out = append(out, t.depModelOfPkg(q, at).localHooks...)
+				out = append(out, t.depModelOfPkg(q, at).localTypes...)
 			}
 			visit(q)
 		}
 	}
 	visit(t.pkg)
-	t.localHooks = &out
+	t.localTypes = &out
 	return out
 }
 
@@ -207,6 +271,12 @@ func (t *translator) fmtHookOf(ty types.Type, seen map[types.Type]bool) (hook st
 			if h := t.fmtHook(n); h != "" {
 				return h, n
 			}
+		}
+	}
+	if t.unnamedStruct(ty) {
+		// An embedded field gives its methods to it (issue #819).
+		if h := t.fmtHook(ty); h != "" {
+			return h, ty
 		}
 	}
 	switch u := ty.Underlying().(type) {
@@ -243,6 +313,15 @@ func (t *translator) fmtHookOf(ty types.Type, seen map[types.Type]bool) (hook st
 	return "", nil
 }
 
+// unnamedStruct tells if ty is a struct type with no name, or a pointer to one.
+func (t *translator) unnamedStruct(ty types.Type) bool {
+	if p, ok := ty.(*types.Pointer); ok {
+		ty = types.Unalias(p.Elem())
+	}
+	_, ok := ty.(*types.Struct)
+	return ok
+}
+
 // fmtHookOfFields is fmtHookOf for the fields of a struct. fmt does not call
 // a method of an unexported field, nor of a value inside it, except: package
 // reflect gives access to the exported fields of a struct that is embedded,
@@ -267,41 +346,32 @@ func (t *translator) fmtHookOfFields(u *types.Struct, seen map[types.Type]bool) 
 }
 
 // fmtHookOfInterface follows an interface: any type of the program that
-// implements it, as a value or through a pointer. An empty interface is any
-// type, so it also covers a type that has no name (a struct that embeds one).
+// implements it, as a value or through a pointer, with a name or without
+// (methodTypes). For an empty interface, the named types are enough: what
+// fmt calls on a struct with no name is a method of a type in it.
 // A type parameter is the interface of its constraint. A generic type is
 // followed by its origin (issue #659): any instantiation of it can reach
 // the interface, through a type parameter, and the methods of the origin are
 // those of each instantiation.
 func (t *translator) fmtHookOfInterface(ty types.Type, u *types.Interface, seen map[types.Type]bool) (string, types.Type) {
-	for _, n := range t.userNamedTypes() {
-		if _, isIface := n.Underlying().(*types.Interface); isIface {
-			continue
-		}
-		for _, c := range []types.Type{n, types.NewPointer(n)} {
-			if u.NumMethods() == 0 || mayImplement(c, n, u) {
-				if h, hv := t.fmtHookOf(c, seen); h != "" {
-					return h, hv
-				}
+	for _, m := range t.methodTypes() {
+		if u.NumMethods() == 0 && m.named != nil || u.NumMethods() > 0 && m.implements(u) {
+			if h, hv := t.fmtHookOf(m.ty, seen); h != "" {
+				return h, hv
 			}
 		}
 	}
-	// A type local to a function of another package (issue #809). Each
-	// method of u must be a method of it; the names are enough, as the
-	// type is of another type check.
-	for _, lh := range t.depLocalHooks() {
-		ok := true
-		for i := 0; i < u.NumMethods() && !lh.unknown; i++ {
-			if !lh.methods[u.Method(i).Name()] {
-				ok = false
-				break
+	return t.depLocalHook(u)
+}
+
+// depLocalHook gives the hook of a type of depLocalTypes that implements u.
+func (t *translator) depLocalHook(u *types.Interface) (string, types.Type) {
+	for _, l := range t.depLocalTypes() {
+		if l.hook != "" && l.implements(u) {
+			if l.hook == "String" || l.hook == "Error" {
+				t.fmtWhy = l.why
 			}
-		}
-		if ok {
-			if lh.hook == "String" || lh.hook == "Error" {
-				t.fmtWhy = lh.why
-			}
-			return lh.hook, lh.ty
+			return l.hook, l.holder
 		}
 	}
 	return "", nil
@@ -309,11 +379,18 @@ func (t *translator) fmtHookOfInterface(ty types.Type, u *types.Interface, seen 
 
 // mayImplement tells if c (n or a pointer to n) implements u, or, if n is
 // generic, if an instantiation of it can: it has a method of each name of u
-// (the types of a method of the origin can be type parameters).
+// (the types of a method of the origin can be type parameters). A type that
+// is local to a function can use the type parameters of the function (issue
+// #844), so its method names decide too.
 func mayImplement(c types.Type, n *types.Named, u *types.Interface) bool {
-	if n.TypeParams().Len() == 0 {
+	if o := n.Obj(); n.TypeParams().Len() == 0 && (o.Pkg() == nil || o.Parent() == o.Pkg().Scope()) {
 		return types.Implements(c, u)
 	}
+	return hasMethodsOf(c, u)
+}
+
+// hasMethodsOf tells if c has a method of each name of u.
+func hasMethodsOf(c types.Type, u *types.Interface) bool {
 	for i := 0; i < u.NumMethods(); i++ {
 		m := u.Method(i)
 		obj, _, _ := types.LookupFieldOrMethod(c, false, m.Pkg(), m.Name())

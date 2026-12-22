@@ -160,17 +160,12 @@ func (t *translator) crossReject(at ast.Node, ty types.Type, callee, what string
 		}
 		// Any type that pkg does not see.
 		h, holder = "", nil
-		for _, n := range t.userNamedTypes() {
-			if _, isIface := n.Underlying().(*types.Interface); isIface || t.seenBy(pkg, n) {
+		for _, m := range t.methodTypes() {
+			if t.seenBy(pkg, m.ty) {
 				continue
 			}
-			for _, c := range []types.Type{n, types.NewPointer(n)} {
-				if h = t.fmtHook(c); h != "" {
-					holder = c
-					break
-				}
-			}
-			if h != "" {
+			if h = t.fmtHook(m.ty); h != "" {
+				holder = m.ty
 				break
 			}
 		}
