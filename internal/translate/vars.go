@@ -3,6 +3,7 @@ package translate
 import (
 	"fmt"
 	"go/ast"
+	"go/constant"
 	"go/token"
 	"go/types"
 	"sort"
@@ -108,7 +109,8 @@ func (t *translator) pkgVars(decls []*ast.GenDecl, funcs []*ast.FuncDecl, inits 
 				if len(vs.Values) > 0 {
 					value := vs.Values[i]
 					_, reflectInit := t.reflectInitializer(obj, value)
-					if hasCall(t.info, value) && !isSentinelInit(t.info, value) && !isReplacerInit(t.info, value) && !reflectInit {
+					_, headerInit := httpHeaderKeyInit(t.info, n, value)
+					if hasCall(t.info, value) && !isSentinelInit(t.info, value) && !isReplacerInit(t.info, value) && !reflectInit && !headerInit {
 						ok = false
 					}
 				}
@@ -284,6 +286,10 @@ func (t *translator) pkgVarDecl(vs *ast.ValueSpec) string {
 			fmt.Fprintf(&b, "/-- `var %s` (no function changes it) -/\ndef %s : %s :=\n  %s\n", n.Name, leanName(n.Name), t.leanType(obj.Type(), n), descriptor)
 			continue
 		}
+		if key, ok := httpHeaderKeyInit(t.info, n, value); ok {
+			fmt.Fprintf(&b, "/-- `var %s` (no function changes it) -/\ndef %s : GoString :=\n  HttpHeader.canonicalKey %s\n", n.Name, leanName(n.Name), atom(stringLit(key)))
+			continue
+		}
 		if a, ok := obj.Type().Underlying().(*types.Array); ok && a.Len() > 32 {
 			// The proof of the length of a long literal is deep.
 			b.WriteString("set_option maxRecDepth 20000 in\n")
@@ -299,6 +305,20 @@ func (t *translator) pkgVarDecl(vs *ast.ValueSpec) string {
 		}
 	}
 	return b.String()
+}
+
+// httpHeaderKeyInit recognizes a closed string initializer whose evaluation
+// cannot panic or observe package state.
+func httpHeaderKeyInit(info *types.Info, name *ast.Ident, e ast.Expr) (string, bool) {
+	c, ok := ast.Unparen(e).(*ast.CallExpr)
+	if !ok || name.IsExported() || len(c.Args) != 1 || !isPkgFunc(info, c, "net/http", "CanonicalHeaderKey") {
+		return "", false
+	}
+	value := info.Types[c.Args[0]].Value
+	if value == nil || value.Kind() != constant.String {
+		return "", false
+	}
+	return constant.StringVal(value), true
 }
 
 // isReplacerInit tells if e is strings.NewReplacer with an even number of
