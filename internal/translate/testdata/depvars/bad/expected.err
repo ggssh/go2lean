@@ -1,0 +1,11 @@
+bad.go:14:26: unsupported: the variable lib.Hits is not a constant of the model of package example.com/depvars/lib: a function of its package changes it (issue #134)
+    Read it through a function of package lib, or use it only in the bodies of functions with //lean:trusted
+bad.go:19:26: unsupported: the variable lib.Mode is not a constant of the model of package example.com/depvars/lib: another package of the module can write it (an assignment at w/w.go:6:15, issue #721)
+    Read it through a function of package lib, or use it only in the bodies of functions with //lean:trusted
+bad.go:24:16: //lean:ensures: lib.Cap is left out of the model of package example.com/depvars/lib (lib.go:40:5: unsupported: package-level variables that a function changes, or with no value or a call in the value). Read it through a function of package lib, or use it only in the bodies of functions with //lean:trusted
+bad.go:24:16: //lean:ensures: == needs two values of the same kind
+bad.go:24:16: //lean:ensures needs a condition
+bad.go:30:50: unsupported: the variable lib.ErrW is not a constant of the model of package example.com/depvars/lib: another package of the module can write it (an assignment at w/w.go:6:29, issue #721)
+    Read it through a function of package lib, or use it only in the bodies of functions with //lean:trusted
+bad.go:30:50: unsupported: a target of errors.Is that is not nil or a package-level variable with an errors.New value (each errors.New makes a new error, which the model cannot compare)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40

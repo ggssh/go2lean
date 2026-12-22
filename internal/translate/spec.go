@@ -467,6 +467,14 @@ func (c *specCtx) expr(e ast.Expr) specVal {
 			if l, _, ok := c.f.t.sentinelIn(c.info, e); ok {
 				return specVal{s: l, kind: kOther}
 			}
+			// A constant variable of another package of the program.
+			if v, ok := c.info.Uses[e.Sel].(*types.Var); ok && sel == nil && c.f.t.isDep(v.Pkg()) {
+				l, _, why := c.f.t.depVarOf(v)
+				if why != "" {
+					return c.errorf("%s. %s", why, depVarFix(v))
+				}
+				return c.typed(l, v.Type())
+			}
 			return c.errorf("unsupported selector")
 		}
 		if isHeapPtr(c.info.Types[e.X].Type) {

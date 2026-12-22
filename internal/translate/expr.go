@@ -199,6 +199,14 @@ func (f *funcCtx) expr(e ast.Expr) val {
 			if s, ok := t.unsupportedPkgObj(e, obj); ok {
 				return val{s: s}
 			}
+			// A variable of another package of the program: the constant
+			// of its model (issue #146).
+			if v, ok := obj.(*types.Var); ok && t.isDep(v.Pkg()) {
+				if l, _, _, ok := t.depVar(e, v); ok {
+					return val{s: l}
+				}
+				return val{s: "sorry"} // depVar gave the error
+			}
 		}
 		return val{s: t.unsupported(e, "this selector")}
 	case *ast.CompositeLit:

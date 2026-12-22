@@ -133,6 +133,22 @@ func (t *translator) sentinelIn(info *types.Info, e ast.Expr) (lean, id string, 
 	if ss, ok := stdSentinels[key]; ok {
 		return ss.lean, ss.id, true
 	}
+	// A sentinel of another package of the program, which the model of
+	// that package has (issue #146).
+	if v, isV := obj.(*types.Var); isV && t.isDep(obj.Pkg()) {
+		m := t.depModelOf(v)
+		if m.err == nil && m.sentinels[v.Name()] != "" {
+			if l, id, _, ok := t.depVar(e, v); ok {
+				return l, id, true
+			}
+		}
+		if info == t.info && isError(v.Type()) && m.varWhy[v.Name()] != "" {
+			// An error variable that is not a constant: say why (the
+			// place of the write), before the caller says that it is not
+			// a sentinel.
+			t.depVar(e, v)
+		}
+	}
 	return "", "", false
 }
 

@@ -127,6 +127,20 @@ func TestMultiPkg(t *testing.T) {
 		t.Errorf("the identity of mystrconv.NumError is not its import path:\n%s", gen)
 	}
 
+	// A sentinel of another package is the constant of its model, with
+	// the same identity (issue #146): the proofs of usesent go through.
+	out, code = go2lean("check", "-no-lock", "./usesent")
+	if code != 0 || !strings.Contains(out, "checked 4 contracts, 0 without a proof") {
+		t.Fatalf("check ./usesent = %d:\n%s", code, out)
+	}
+
+	// Across packages too, a sentinel of a package in a directory io is
+	// not io.EOF (issue #776).
+	out, code = go2lean("check", "-no-lock", "./useio")
+	if code != 0 || !strings.Contains(out, "checked 2 contracts, 0 without a proof") {
+		t.Fatalf("check ./useio = %d:\n%s", code, out)
+	}
+
 	// refute of d, with no model of a yet: it makes it too.
 	for _, f := range []string{"a/a_gen.lean", "a/a_proofs.lean"} {
 		if err := os.Remove(f); err != nil {
