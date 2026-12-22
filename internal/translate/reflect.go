@@ -154,7 +154,7 @@ func (t *translator) reflectOperandTag(ty types.Type) (string, string) {
 func (f *funcCtx) reflectCall(c *ast.CallExpr) (string, bool) {
 	t := f.t
 	fn := t.callee(c)
-	if fn == nil || fn.Pkg() == nil || fn.Pkg().Path() != "reflect" {
+	if fn == nil || fn.Pkg() == nil || fn.Pkg() == t.pkg || fn.Pkg().Path() != "reflect" {
 		return "", false
 	}
 	sig := fn.Type().(*types.Signature)
@@ -197,6 +197,7 @@ func (f *funcCtx) reflectCall(c *ast.CallExpr) (string, bool) {
 // interface. An untyped nil is the nil interface.
 func (f *funcCtx) reflectOperand(c *ast.CallExpr, a ast.Expr) string {
 	t := f.t
+	a = reflectmeta.ConcreteOperand(t.info, a)
 	if isNil(t.info, a) {
 		return "none"
 	}
@@ -232,7 +233,7 @@ func (t *translator) reflectInitializer(obj types.Object, e ast.Expr) (string, b
 	if obj.Exported() || !reflectmeta.IsType(obj.Type()) {
 		return "", false
 	}
-	c, elem := reflectmeta.Initializer(t.info, e)
+	c, elem := reflectmeta.Initializer(t.info, obj.Pkg(), e)
 	if c == nil {
 		return "", false
 	}
@@ -331,16 +332,22 @@ func holdsReflect(ty types.Type, seen map[types.Type]bool) bool {
 // proved for every Reflect.Ty says nothing about unrepresented Go types.
 const reflectInputReason = " (a caller can pass a Type or Value outside the represented metadata: make the Type or the Value in the function with reflect.TypeOf or reflect.ValueOf)"
 
-// checkReflectParams rejects a parameter or a receiver whose type has a
-// reflect.Type or a reflect.Value in it, of a function that another package
-// can call: an exported function or a method. In the package, every Type and
-// Value comes from a call that the translator dispatches, so an unexported
-// function gets only those. A function value in a result that takes one is
-// rejected too.
+// A parameter holding metadata is permitted only on a private function
+// whose callers are direct calls in the checked package. A function value
+// could be stored or passed to Go code outside that boundary.
 func (t *translator) checkReflectParams(fd *ast.FuncDecl, sig *types.Signature, ps []*types.Var) {
 	if !fd.Name.IsExported() && sig.Recv() == nil {
+		for _, p := range ps {
+			if holdsReflect(p.Type(), map[types.Type]bool{}) {
+				if !t.reflectDirectCallsOnly(t.funcObj(fd)) {
+					t.unsupported(fd, "a reflection helper used as a function value"+reflectInputReason)
+				}
+				break
+			}
+		}
 		return
 	}
+
 	for _, p := range ps {
 		if holdsReflect(p.Type(), map[types.Type]bool{}) {
 			t.unsupported(fd, "the parameter "+p.Name()+" of type "+types.TypeString(p.Type(), t.qualifier)+" of an exported function or a method"+reflectInputReason)
@@ -352,6 +359,30 @@ func (t *translator) checkReflectParams(fd *ast.FuncDecl, sig *types.Signature, 
 			t.unsupported(fd, "the result of type "+types.TypeString(r, t.qualifier)+" of an exported function or a method, a function or a callback with a reflect.Type or a reflect.Value in it"+reflectInputReason)
 		}
 	}
+}
+
+// Compare typed identifier uses with the identifiers serving as call heads.
+// This includes unreachable source, which can execute in Go. Generic
+// instantiations remain outside this first closed boundary.
+func (t *translator) reflectDirectCallsOnly(fn *types.Func) bool {
+	for _, file := range t.files {
+		direct := map[*ast.Ident]bool{}
+		for n := range ast.Preorder(file) {
+			if call, ok := n.(*ast.CallExpr); ok {
+				if id, ok := ast.Unparen(call.Fun).(*ast.Ident); ok {
+					direct[id] = true
+				}
+			}
+		}
+		for n := range ast.Preorder(file) {
+			if id, ok := n.(*ast.Ident); ok && !direct[id] {
+				if use, ok := t.info.Uses[id].(*types.Func); ok && use.Origin() == fn.Origin() {
+					return false
+				}
+			}
+		}
+	}
+	return true
 }
 
 // holdsReflectFunc tells if a type has a function type in it that has a

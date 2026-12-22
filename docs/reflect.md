@@ -48,7 +48,14 @@ directly. Ordinary local calls preserve the operand's effects and panics.
 
 Unknown dynamic types and unsupported defined or nested type shapes are
 rejected. A static interface operand alone cannot determine its dynamic
-type. The named interface descriptor is the static element of a concrete
+type. An immediate conversion to an empty interface preserves the dynamic
+type of its operand. For example, `reflect.ValueOf(any(int8(3)))` keeps the
+`int8` type, and the operand runs once before reflection. Private, package-local
+helpers can take modeled Values or Types when every use of the helper is a
+direct call. Other entries and function values have an unchecked caller
+boundary.
+
+The named interface descriptor is the static element of a concrete
 pointer and has no method or field metadata.
 A reflected Value stores only its type metadata. It must never escape to
 an observer that can compare values, inspect or change the payload, test

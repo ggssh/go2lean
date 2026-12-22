@@ -45,3 +45,55 @@ func TestReflectLocalPathIgnoresLayoutOverride(t *testing.T) {
 		t.Fatalf("generated descriptor did not use the Go package's import path:\n%s", res.Gen)
 	}
 }
+
+func TestReflectClosedMetadataHelper(t *testing.T) {
+	src := `package p
+import "reflect"
+func observe(v reflect.Value, t reflect.Type) int {
+ if v.IsValid() && v.Type() == t { return 1 }
+ return 0
+}
+func Kind() int {
+ v := reflect.ValueOf(any(int8(22)))
+ t := reflect.TypeOf(any(any(int8(12))))
+ return observe(v,t)
+}
+`
+	r, err := Sources(map[string][]byte{"input.go": []byte(src)}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(r.Gen, "Std.reflectValueOf (some (.int8") || !strings.Contains(r.Gen, "Std.reflectTypeOf (some (.int8") {
+		t.Errorf("lost the dynamic int8 type in a known box:\n%s", r.Gen)
+	}
+}
+
+func TestReflectUnknownBoundaries(t *testing.T) {
+	for _, test := range []struct{ name, body, want string }{
+		{"opaque box", `func Read(x any) reflect.Kind {return reflect.ValueOf(any(x)).Kind()}`, "dynamic type is not known"},
+		{"function value", `func observe(v reflect.Value) bool {return v.IsValid()}
+func Call() bool {f:=observe;return f(reflect.ValueOf(0))}`, "reflection helper used as a function value"},
+		{"exported metadata parameter", `func Read(t reflect.Type) reflect.Kind {return t.Kind()}`, "outside the represented metadata"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := Sources(map[string][]byte{"input.go": []byte("package p\nimport \"reflect\"\n" + test.body)}, Options{})
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("want %q, got %v", test.want, err)
+			}
+		})
+	}
+}
+func TestReflectInitializerUsesImportedConstructor(t *testing.T) {
+	src := `package reflect
+
+import r "reflect"
+
+func TypeOf(int) r.Type { return r.TypeOf("") }
+var typ = TypeOf(0)
+func Name() string { return typ.Name() }
+`
+	res, err := Sources(map[string][]byte{"input.go": []byte(src)}, Options{})
+	if err == nil {
+		t.Fatalf("folded a local TypeOf call in a package initializer:\n%s", res.Gen)
+	}
+}

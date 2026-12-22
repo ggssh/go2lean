@@ -504,6 +504,11 @@ The model is in `lean/Go2Lean/Reflect.lean` and `lean/Go2Lean/ReflectText.lean` 
 
 For a supported named type, `Elem` of its pointer yields a descriptor with the declared name, package import path and Go display text. Package variables can use a closed `TypeOf` initializer of a constant, untyped nil, typed nil or builtin `new(T)`, optionally followed by `.Elem()` on a concrete pointer. The variable must be unexported and its value must never be assigned to or its address taken.
 
+An immediate empty-interface conversion of a represented operand keeps
+the operand's dynamic type. Private functions with metadata parameters
+can be called directly inside the package. Taking such a function as a
+value is rejected because its callers cannot be checked at that boundary.
+
 These are errors, with the reason:
 
 - an operand whose dynamic type is not known: an interface (`any`, `error`) or a type parameter;
