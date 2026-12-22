@@ -381,6 +381,10 @@ func (f *funcCtx) sysCallTerm(c *ast.CallExpr) (term string, kind sysKind, ok bo
 	}
 	sig := fn.Type().(*types.Signature)
 	path := fn.Pkg().Path()
+	// The type checker uses the current package's short name as its path.
+	if path == "flag" && fn.Pkg() == t.pkg {
+		return "", 0, false
+	}
 	name := fn.Name()
 	if s, ok := f.bigCall(c); ok {
 		return s, sysValue, true

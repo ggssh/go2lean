@@ -241,14 +241,17 @@ func calls(dir string, rows map[string]*row, survey bool) error {
 	return nil
 }
 
-// The system translator rejects promoted calls and non-io.Writer sinks
-// (internal/translate/sys.go). An embedded io.Writer in hash.Hash is a
-// common example. This diagnostic is not a complete translation check.
+// restrictedCall approximates restrictions on mapped calls using syntax and
+// types. Examples include promoted writer calls and receiver ownership.
 func restrictedCall(key string, c *ast.CallExpr, info *types.Info) bool {
 	if strings.HasPrefix(key, "reflect.") {
 		return !reflectKnown(c, info)
 	}
 	switch key {
+	case "flag.FlagSet.Var":
+		// The scan cannot establish ownership of the set and destination or
+		// validate the String and Set method bodies.
+		return true
 	case "io.Writer.Write", "os.File.Write", "io.StringWriter.WriteString", "os.File.WriteString":
 		sel, _ := ast.Unparen(c.Fun).(*ast.SelectorExpr)
 		if s := info.Selections[sel]; s != nil {

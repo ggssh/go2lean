@@ -22,6 +22,8 @@ import (
 //   - fs.IntVar, fs.BoolVar and fs.StringVar, as statements of the same block
 //     as the NewFlagSet, with the address of a distinct local variable of
 //     exactly int, bool or string, and a constant name and usage;
+//   - fs.Var can also register a distinct local named string, if its
+//     callbacks have exactly the behavior of the built-in string flag;
 //   - at most one Parse in that block, with a variable of []string that the
 //     function only reads (the set shares the memory of its argument: fs.Args
 //     would see a write), or a literal. No other statement between the
@@ -59,6 +61,21 @@ func newFlagMutInfo() *flagMutInfo {
 
 var flagMutReaders = map[string]bool{"Args": true, "NArg": true, "Arg": true, "Parsed": true, "Name": true, "NFlag": true}
 
+// isImportedSelector checks the package object denoted by the qualifier.
+func isImportedSelector(info *types.Info, e ast.Expr, path, name string) bool {
+	sel, ok := ast.Unparen(e).(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != name {
+		return false
+	}
+	id, ok := sel.X.(*ast.Ident)
+	if !ok {
+		return false
+	}
+	pkg, ok := info.Uses[id].(*types.PkgName)
+	obj := info.Uses[sel.Sel]
+	return ok && pkg.Imported().Path() == path && obj != nil && obj.Pkg() == pkg.Imported()
+}
+
 // flagMethod gives the method name if c is a call of a method of *flag.FlagSet
 // on a selector of the receiver.
 func (t *translator) flagMethod(c *ast.CallExpr) (string, *ast.SelectorExpr, bool) {
@@ -67,7 +84,7 @@ func (t *translator) flagMethod(c *ast.CallExpr) (string, *ast.SelectorExpr, boo
 		return "", nil, false
 	}
 	s := t.info.Selections[sel]
-	if s == nil || s.Kind() != types.MethodVal || len(s.Index()) != 1 {
+	if s == nil || s.Kind() != types.MethodVal || len(s.Index()) != 1 || s.Obj().Pkg() == t.pkg {
 		return "", nil, false
 	}
 	if path, name, ptr := sysNamed(t.info.Types[sel.X].Type); path == "flag" && name == "FlagSet" && ptr {
@@ -90,8 +107,13 @@ func (t *translator) checkFlagMut() {
 		return
 	}
 	reject := func(n ast.Node, what string) {
-		t.unsupportedFix(n, "flag.FlagSet registration or Parse "+what, what,
-			"Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)")
+		fix := "Use a local fs := flag.NewFlagSet(name, flag.ContinueOnError), fs.IntVar, fs.BoolVar or fs.StringVar with the address of a local variable and constant name and usage, then one fs.Parse(args) in the same block, and compare its error only with nil or flag.ErrHelp (issue #475)"
+		if c, ok := n.(*ast.CallExpr); ok {
+			if name, _, ok := t.flagMethod(c); ok && name == "Var" {
+				fix = "Use fs.Var(&x, name, usage) in the block of a local flag.NewFlagSet with flag.ContinueOnError, before its Parse. Give it constant name and usage strings and a distinct local x of a named string type T. Implement String as a conversion of the receiver contents to string, and Set(s) as *x = T(s) followed by return nil. Leave IsBoolFlag undefined."
+			}
+		}
+		t.unsupportedFix(n, "flag.FlagSet registration or Parse "+what, what, fix)
 	}
 	for _, file := range t.files {
 		for _, d := range file.Decls {
@@ -118,7 +140,7 @@ func (t *translator) checkFlagMut() {
 				}
 				switch m, _, ok := t.flagMethod(c); {
 				case !ok:
-				case m == "IntVar" || m == "BoolVar" || m == "StringVar":
+				case m == "IntVar" || m == "BoolVar" || m == "StringVar" || m == "Var":
 					if t.flagMut.regs[c] == nil {
 						reject(c, "of "+m+" that is not a statement of the block of a local flag.NewFlagSet(name, flag.ContinueOnError) before its Parse")
 					}
@@ -141,7 +163,7 @@ func (t *translator) flagList(fd *ast.FuncDecl, list []ast.Stmt, reject func(ast
 			continue
 		}
 		c, ok := ast.Unparen(as.Rhs[0]).(*ast.CallExpr)
-		if !ok || !isPkgFunc(t.info, c, "flag", "NewFlagSet") || len(c.Args) != 2 {
+		if !ok || !isImportedSelector(t.info, c.Fun, "flag", "NewFlagSet") || len(c.Args) != 2 {
 			continue
 		}
 		id, ok := as.Lhs[0].(*ast.Ident)
@@ -215,12 +237,17 @@ loop:
 			continue
 		}
 		switch name {
-		case "IntVar", "BoolVar", "StringVar":
-			if _, isExpr := s.(*ast.ExprStmt); !isExpr || len(call.Args) != 4 {
-				reject(call, "of "+name+" whose result is used or whose arguments are not (&x, name, value, usage)")
+		case "IntVar", "BoolVar", "StringVar", "Var":
+			custom := name == "Var"
+			usageArg := 3
+			if custom {
+				usageArg = 2
+			}
+			if _, isExpr := s.(*ast.ExprStmt); !isExpr || len(call.Args) != usageArg+1 {
+				reject(call, "of "+name+" that is not a statement with separate registration arguments")
 				return
 			}
-			kind := name[:len(name)-3]
+			kind := name[:len(name)-len("Var")]
 			u, isAddr := ast.Unparen(call.Args[0]).(*ast.UnaryExpr)
 			if !isAddr || u.Op != token.AND {
 				reject(call, "of "+name+" whose destination is not the address of a local variable")
@@ -231,21 +258,32 @@ loop:
 			if isID {
 				dobj = t.info.Uses[did]
 			}
-			bt, _ := types.Unalias(types.Default(t.info.Types[u.X].Type)).(*types.Basic)
-			want := map[string]types.BasicKind{"Int": types.Int, "Bool": types.Bool, "String": types.String}[kind]
-			if dobj == nil || !local(dobj) || bt == nil || bt.Kind() != want || t.info.Types[u.X].Type != types.Type(bt) || destObjs[dobj] {
-				reject(call, "of "+name+" whose destination is not a distinct local variable of exactly type "+map[string]string{"Int": "int", "Bool": "bool", "String": "string"}[kind])
-				return
+			var def ast.Expr
+			if custom {
+				kind = "String"
+				if !local(dobj) || destObjs[dobj] || !t.flagStringValue(dobj.Type()) {
+					reject(call, "of Var without a distinct local named string whose String returns its contents and Set only stores the argument and returns nil, with no IsBoolFlag method")
+					return
+				}
+				def = did // Var records String() and leaves the destination unchanged.
+			} else {
+				bt, _ := types.Unalias(types.Default(t.info.TypeOf(u.X))).(*types.Basic)
+				want := map[string]types.BasicKind{"Int": types.Int, "Bool": types.Bool, "String": types.String}[kind]
+				if !local(dobj) || bt == nil || bt.Kind() != want || t.info.TypeOf(u.X) != bt || destObjs[dobj] {
+					reject(call, "of "+name+" whose destination is not a distinct local variable of exactly type "+map[string]string{"Int": "int", "Bool": "bool", "String": "string"}[kind])
+					return
+				}
+				def = call.Args[2]
+				if mentions(def, watch) {
+					reject(call, "of "+name+" with a default that uses the set or a destination")
+					return
+				}
 			}
-			if t.info.Types[call.Args[1]].Value == nil || t.info.Types[call.Args[3]].Value == nil {
+			if t.info.Types[call.Args[1]].Value == nil || t.info.Types[call.Args[usageArg]].Value == nil {
 				reject(call, "of "+name+" with a name or usage that is not a constant")
 				return
 			}
-			if mentions(call.Args[2], watch) || mentions(call.Args[2], destObjs) {
-				reject(call, "of "+name+" with a default that uses the set or a destination")
-				return
-			}
-			r := &flagReg{kind: kind, fs: sel.X, dest: u.X, name: call.Args[1], def: call.Args[2], usage: call.Args[3]}
+			r := &flagReg{kind: kind, fs: sel.X, dest: did, name: call.Args[1], def: def, usage: call.Args[usageArg]}
 			regs = append(regs, r)
 			destObjs[dobj] = true
 			watch[dobj] = true
@@ -323,10 +361,29 @@ loop:
 				reject(id, "that uses the error of Parse other than to compare it with nil or flag.ErrHelp (its text is not modelled)")
 			}
 		default: // a destination
-			if u, ok := parent(1).(*ast.UnaryExpr); ok && u.Op == token.AND {
-				c, isCall := parent(2).(*ast.CallExpr)
+			k := 1
+			for _, paren := parent(k).(*ast.ParenExpr); paren; _, paren = parent(k).(*ast.ParenExpr) {
+				k++
+			}
+			switch u := parent(k).(type) {
+			case *ast.UnaryExpr:
+				if u.Op != token.AND {
+					break
+				}
+				k++
+				for _, paren := parent(k).(*ast.ParenExpr); paren; _, paren = parent(k).(*ast.ParenExpr) {
+					k++
+				}
+				c, isCall := parent(k).(*ast.CallExpr)
 				if !isCall || t.flagMut.regs[c] == nil || t.flagMut.regs[c].dest != n {
 					reject(id, "that takes the address of "+id.Name+" other than in the registration")
+				}
+			case *ast.SelectorExpr:
+				if sel := t.info.Selections[u]; sel != nil && sel.Kind() == types.MethodVal {
+					recv := sel.Obj().Type().(*types.Signature).Recv()
+					if _, ptr := types.Unalias(recv.Type()).(*types.Pointer); ptr {
+						reject(id, "that takes the address of "+id.Name+" as a method receiver")
+					}
 				}
 			}
 		}
@@ -404,12 +461,7 @@ func (t *translator) flagErrUse(parent ast.Node, id *ast.Ident) bool {
 		if isNil(t.info, e) {
 			return true
 		}
-		sel, ok := ast.Unparen(e).(*ast.SelectorExpr)
-		if !ok {
-			return false
-		}
-		o := t.info.Uses[sel.Sel]
-		return o != nil && o.Pkg() != nil && o.Pkg().Path() == "flag" && o.Name() == "ErrHelp"
+		return isImportedSelector(t.info, e, "flag", "ErrHelp")
 	}
 	switch p := parent.(type) {
 	case *ast.BinaryExpr:
@@ -421,7 +473,7 @@ func (t *translator) flagErrUse(parent ast.Node, id *ast.Ident) bool {
 		}
 		return help(p.X)
 	case *ast.CallExpr:
-		return isPkgFunc(t.info, p, "errors", "Is") && len(p.Args) == 2 && p.Args[0] == ast.Expr(id) && help(p.Args[1])
+		return isImportedSelector(t.info, p.Fun, "errors", "Is") && len(p.Args) == 2 && p.Args[0] == ast.Expr(id) && help(p.Args[1])
 	}
 	return false
 }

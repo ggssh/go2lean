@@ -20,23 +20,24 @@ The tool uses `go list -deps -export` and the selected toolchain's
 
 ## Reference measurement
 
-With the pinned toolchain, 803 of 11,123 declarations have mappings.
-The table counts 77 translations, 621 hand models and 105 entries with
-unknown results. In the survey below, 4,556 of 6,133 direct call sites
-target a mapped declaration (74.28%). Of those same 6,133 calls, 1,503
+With the pinned toolchain, 804 of 11,123 declarations have mappings.
+The table counts 77 translations, 622 hand models and 105 entries with
+unknown results. In the survey below, 4,570 of 6,133 direct call sites
+target a mapped declaration (74.51%). Of those same 6,133 calls, 1,503
 target entries marked exact after excluding known restrictions (24.50%),
 including seven `html.EscapeString` calls and 20 `reflect.StructTag.Get` calls.
-The 18 read-only `reflect` mappings account for 768 mapped sites, of which
+The 18 `reflect` mappings account for 768 mapped sites, of which
 697 are restricted. The scan accepts represented concrete operands,
 methods on their direct results, and closed immutable package initializers.
 It restricts unknown interface operands, unsupported defined or nested
-types and receivers it cannot trace. This leaves 3,859 sites (62.92%)
-targeting a mapped declaration after subtracting the restricted
-`reflect` sites. The README uses this figure. The two other restricted
-calls stay in the bar, and the scan does not detect most other argument
-shapes that the translator rejects. The named pointer and closed
+types and receivers it cannot trace.
+The scan treats all 14 `flag.FlagSet.Var` sites as restricted because it
+cannot verify ownership or callback behavior.
+The README uses 3,859 sites (62.92%) after subtracting the restricted
+`reflect` and `flag.FlagSet.Var` sites. Two restricted `hash.Hash.Write` calls
+stay in the bar. The scan checks selected argument shapes. The named pointer and closed
 initializer forms in #688 account for the increase from 19 to 51 counted
-`reflect` sites.
+reflection metadata sites.
 These counts measure declarations and static uses, not runtime test
 coverage. The UUID module is also in the survey, so its separate corpus
 count must not be added to the survey.
