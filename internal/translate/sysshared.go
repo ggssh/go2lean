@@ -26,8 +26,8 @@ import (
 //
 // A struct, and a pointer to a struct, is one local for each field (the
 // fields of a field that is a struct come in its place): the address of the
-// cell of the field, or the handle of a field that is a sync.Mutex or a
-// sync.WaitGroup. So p := &c copies the locals, and both names use the
+// cell of the field, or the handle of a field that is a wait group or lock.
+// So p := &c copies the locals, and both names use the
 // same cells.
 
 // sysLit gives the function of a system for a function literal that a go
@@ -283,8 +283,9 @@ func sysAtomic(ty types.Type) bool {
 // sysStruct gives the struct type of a struct or of a pointer to a struct,
 // or nil. The types of sync and sync/atomic are not structs here.
 func sysStruct(ty types.Type) *types.Struct {
+	ty = types.Unalias(ty)
 	if p, ok := ty.(*types.Pointer); ok {
-		ty = p.Elem()
+		ty = types.Unalias(p.Elem())
 	}
 	if n, ok := ty.(*types.Named); ok && n.Obj().Pkg() != nil {
 		if p := n.Obj().Pkg().Path(); p == "sync" || p == "sync/atomic" {
@@ -299,7 +300,7 @@ func sysStruct(ty types.Type) *types.Struct {
 }
 
 // fieldKind says what the local of a field of a struct holds: "cell" (the
-// address of its cell), "handle" (a sync.Mutex or a sync.WaitGroup),
+// address of its cell), "handle" (a wait group or lock),
 // "struct" (the locals of its fields come in its place) or "bad" (a type
 // that the model does not have).
 func (sf *sysFunc) fieldKind(ty types.Type) string {
@@ -310,7 +311,7 @@ func (sf *sysFunc) fieldKind(ty types.Type) string {
 		return "bad"
 	}
 	switch sf.kind(ty) {
-	case "wg", "mutex":
+	case "wg", "mutex", "rwmutex":
 		return "handle"
 	case "chan":
 		return "cell"
@@ -448,7 +449,7 @@ func (sf *sysFunc) addr(e ast.Expr) (string, bool) {
 				return fmt.Sprintf("(.var %d)", slot), true
 			}
 			if kind == "bad" {
-				sf.errorf(e, "the field "+e.Sel.Name+" (a field is an integer, a boolean, a string, a channel, an array, a slice, a map, a pointer to an integer, a sync.Mutex, a sync.WaitGroup, an atomic type or a struct of these)")
+				sf.errorf(e, "the field "+e.Sel.Name+" (a field is an integer, a boolean, a string, a channel, an array, a slice, a map, a pointer to an integer, a sync.Mutex, a sync.RWMutex, a sync.WaitGroup, an atomic type or a struct of these)")
 				return "(.lit 0)", true
 			}
 		}
@@ -522,6 +523,13 @@ func (sf *sysFunc) plain(obj types.Object, at ast.Node, what string) int {
 
 // assign translates l = r and l := r for one variable.
 func (sf *sysFunc) assign(l, r ast.Expr, at ast.Node) {
+	if sf.rwMutexValue(sf.t.info.TypeOf(l)) {
+		id, ok := ast.Unparen(l).(*ast.Ident)
+		if !ok || sf.t.info.Defs[id] == nil {
+			sf.errorf(l, "an assignment to an existing RWMutex")
+			return
+		}
+	}
 	if id, ok := ast.Unparen(l).(*ast.Ident); ok && id.Name != "_" {
 		if obj := sf.obj(id); obj != nil && sf.flat(obj) {
 			sf.assignStruct(obj, r, at)
@@ -620,13 +628,9 @@ func (sf *sysFunc) allocStruct(base int, st *types.Struct, lit *ast.CompositeLit
 				continue
 			case "handle":
 				if val != nil {
-					sf.errorf(val, "a value for a sync.Mutex or a sync.WaitGroup field")
+					sf.errorf(val, "a value for a wait group or lock field")
 				}
-				if sf.kind(f.Type()) == "wg" {
-					sf.emit(at, fmt.Sprintf(".makeWG %d", base+off))
-				} else {
-					sf.emit(at, fmt.Sprintf(".makeMutex %d", base+off))
-				}
+				sf.makeSync(at, sf.kind(f.Type()), base+off)
 			case "cell":
 				init := "(.lit 0)"
 				if !sysAtomic(f.Type()) {

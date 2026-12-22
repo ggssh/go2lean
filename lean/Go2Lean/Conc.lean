@@ -166,6 +166,11 @@ inductive Instr where
   | makeMutex (dst : Nat)
   | lock (mu : Expr)
   | unlock (mu : Expr)
+  | makeRWMutex (dst : Nat)
+  | rwLock (mu : Expr)
+  | rwUnlock (mu : Expr)
+  | rlock (mu : Expr)
+  | runlock (mu : Expr)
   /-- `go f(args)`: start a goroutine that runs function `fn`. -/
   | spawn (fid : Nat) (args : List Expr)
   /-- `panic(v)`: the program panics. -/
@@ -232,11 +237,28 @@ structure Chan where
   closed : Bool
   deriving Repr, DecidableEq, Inhabited, Lean.ToExpr
 
+/-- A writer first closes the lock to new readers, then waits for the
+readers admitted before it. Other writers wait outside that gate. -/
+inductive RWWriter where
+  | idle
+  | waiting (goroutine : Nat)
+  | held
+  deriving Repr, DecidableEq, Inhabited, Lean.ToExpr
+
+structure RWMutex where
+  writer : RWWriter := .idle
+  readers : Nat := 0
+  waitingReaders : List Nat := []
+  /-- Readers woken by Unlock count as readers before RLock returns. -/
+  grantedReaders : List Nat := []
+  deriving Repr, DecidableEq, Inhabited, Lean.ToExpr
+
 structure St where
   procs : List Proc
   chans : List Chan
   wgs : List Int
   mutexes : List Bool
+  rwMutexes : List RWMutex := []
   /-- The shared memory: the cell at the address `a` is `cells[a - 1]`. -/
   cells : List Val := []
   panicked : Bool
@@ -382,6 +404,55 @@ def stepProc (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
     if s.mutexes.getD (idx (ev mu)) false then
       [setProc { s with mutexes := s.mutexes.set (idx (ev mu)) false } i (advanceIn sys p)]
     else [{ s with panicked := true }]
+  | .makeRWMutex dst =>
+    [setProc { s with rwMutexes := s.rwMutexes ++ [default] } i
+      (advanceIn sys (setLocal p dst (.int s.rwMutexes.length)))]
+  | .rwLock mu =>
+    let m := idx (ev mu)
+    let rw := s.rwMutexes.getD m default
+    match rw.writer with
+    | .idle =>
+      if rw.readers = 0 then
+        [setProc { s with rwMutexes := s.rwMutexes.set m { rw with writer := .held } } i
+          (advanceIn sys p)]
+      else [{ s with rwMutexes := s.rwMutexes.set m { rw with writer := .waiting i } }]
+    | .waiting j =>
+      if i = j && rw.readers = 0 then
+        [setProc { s with rwMutexes := s.rwMutexes.set m { rw with writer := .held } } i
+          (advanceIn sys p)]
+      else []
+    | .held => []
+  | .rwUnlock mu =>
+    let m := idx (ev mu)
+    let rw := s.rwMutexes.getD m default
+    if rw.writer == .held then
+      let rw' : RWMutex := {
+        writer := .idle
+        readers := rw.waitingReaders.length
+        grantedReaders := rw.grantedReaders ++ rw.waitingReaders
+      }
+      [setProc { s with rwMutexes := s.rwMutexes.set m rw' } i (advanceIn sys p)]
+    else [{ s with panicked := true }]
+  | .rlock mu =>
+    let m := idx (ev mu)
+    let rw := s.rwMutexes.getD m default
+    if rw.grantedReaders.contains i then
+      let rw' := { rw with grantedReaders := rw.grantedReaders.erase i }
+      [setProc { s with rwMutexes := s.rwMutexes.set m rw' } i (advanceIn sys p)]
+    else if rw.writer == .idle then
+      let rw' := { rw with readers := rw.readers + 1 }
+      [setProc { s with rwMutexes := s.rwMutexes.set m rw' } i (advanceIn sys p)]
+    else if rw.waitingReaders.contains i then []
+    else
+      let rw' := { rw with waitingReaders := rw.waitingReaders ++ [i] }
+      [{ s with rwMutexes := s.rwMutexes.set m rw' }]
+  | .runlock mu =>
+    let m := idx (ev mu)
+    let rw := s.rwMutexes.getD m default
+    if rw.readers = 0 then [{ s with panicked := true }]
+    else
+      let rw' := { rw with readers := rw.readers - 1 }
+      [setProc { s with rwMutexes := s.rwMutexes.set m rw' } i (advanceIn sys p)]
   | .panic => [{ s with panicked := true }]
   | .alloc dst inits =>
     [setProc { s with cells := s.cells ++ inits.map val } i
@@ -737,11 +808,13 @@ theorem checkTerm_sound (sys : Sys) (fuel : Nat) (h : checkTerm sys fuel = true)
   | none => simp [decreases, hr] at hd
   | some r => exact key r s hm hr
 
-/-- Goroutine `i` waits at a `Lock`. -/
+/-- Goroutine `i` waits at a `Lock` or `RLock`. -/
 def waitingLock (sys : Sys) (s : St) (i : Nat) : Prop :=
-  i < s.procs.length ∧ ∃ mu, instrOf sys (s.procs.getD i default) = .lock mu
+  i < s.procs.length ∧ ∃ mu,
+    let inst := instrOf sys (s.procs.getD i default)
+    inst = .lock mu ∨ inst = .rwLock mu ∨ inst = .rlock mu
 
-/-- If every execution ends, a goroutine that waits at a `Lock` gets the lock:
+/-- If every execution ends, a goroutine that waits for a lock gets it:
 it does not wait there forever. -/
 theorem lock_leadsTo (sys : Sys) (hterm : Terminates sys) (i : Nat) :
     LeadsTo sys (fun s => waitingLock sys s i) (fun s => ¬ waitingLock sys s i) := by
@@ -751,8 +824,7 @@ theorem lock_leadsTo (sys : Sys) (hterm : Terminates sys) (i : Nat) :
   rintro ⟨hi, mu, hmu⟩
   simp only [allDone, List.all_eq_true] at hdone
   have := hdone (t.procs.getD i default) (by simp [List.getD_eq_getElem?_getD, hi])
-  rw [hmu] at this
-  simp at this
+  rcases hmu with h | h | h <;> rw [h] at this <;> simp at this
 
 /-! ## Certificates
 

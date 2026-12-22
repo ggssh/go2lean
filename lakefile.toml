@@ -100,6 +100,8 @@ roots = [
   "examples.replog.replog_proofs",
   "examples.ring.ring_gen",
   "examples.ring.ring_proofs",
+  "examples.rwmutex.rwmutex_gen",
+  "examples.rwmutex.rwmutex_proofs",
   "examples.scanners.scanners_gen",
   "examples.scanners.scanners_proofs",
   "examples.semantics.semantics_gen",

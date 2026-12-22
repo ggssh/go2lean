@@ -20,7 +20,7 @@ import (
 // state is deadlocked or panicked (see lean/Go2Lean/Conc.lean).
 //
 // The goroutines communicate with channels, and synchronize with
-// sync.WaitGroup and sync.Mutex. A variable that two goroutines can use is a
+// sync.WaitGroup, sync.Mutex and sync.RWMutex. A variable that two goroutines can use is a
 // cell of the state, and a data race on it is a bad state (sysshared.go).
 // Values are integers, and lists of values for structs, arrays, slices and
 // maps (sysvalues.go).
@@ -39,7 +39,7 @@ type sysFunc struct {
 	invEnv  []types.Object        // the variables of the quantifiers around a condition
 	nlocals int
 	loops   []loopLabels
-	defers  [][]string // instructions of the deferred calls
+	defers  []sysDefer
 	t       *translator
 	fixups  []fixup
 	labelAt map[int]int
@@ -49,6 +49,11 @@ type sysFunc struct {
 // loopLabels are the targets of break and continue in a loop. A select has
 // a target for break only (cont is 0): continue is for the loop around it.
 type loopLabels struct{ brk, cont int }
+
+type sysDefer struct {
+	code  []string
+	guard string // a local set when the defer executes
+}
 
 // fixup is an instruction with labels that are set later: render gives the
 // instruction, with the instruction number of each label.
@@ -547,6 +552,9 @@ func (sf *sysFunc) compile(index map[*ast.FuncDecl]int) {
 	var params []types.Object
 	for i := 0; i < sig.Params().Len(); i++ {
 		p := sig.Params().At(i)
+		if sf.rwMutexValue(p.Type()) {
+			sf.errorf(sf.fd, "an RWMutex passed by value (use a pointer)")
+		}
 		if _, ptr := p.Type().(*types.Pointer); !ptr && sysStruct(p.Type()) != nil && sf.flat(p) {
 			sf.errorf(sf.fd, "a parameter that is a struct with a lock in it, or one that the function shares (use a pointer to it)")
 		}
@@ -561,6 +569,9 @@ func (sf *sysFunc) compile(index map[*ast.FuncDecl]int) {
 	}
 	for i := 0; i < sig.Results().Len(); i++ {
 		r := sig.Results().At(i)
+		if sf.rwMutexValue(r.Type()) {
+			sf.errorf(sf.fd, "an RWMutex returned by value (use a pointer)")
+		}
 		if flatType(r.Type()) {
 			sf.errorf(sf.fd, "a result that is a pointer to a struct, or a struct with a lock in it")
 		}
@@ -593,13 +604,22 @@ func (sf *sysFunc) compile(index map[*ast.FuncDecl]int) {
 // ret runs the deferred calls, the last one first, and returns the values
 // to the caller. With no caller, the goroutine is at its end. In Go the
 // values of a return are computed before the deferred calls run; the
-// deferred calls of the model (the methods of sync.WaitGroup and sync.Mutex)
+// deferred calls of the model (wait group and mutex methods)
 // do not change a variable, so the order makes no difference.
 func (sf *sysFunc) ret(at token.Pos, vals []string) {
 	n := &ast.Ident{NamePos: at}
 	for i := len(sf.defers) - 1; i >= 0; i-- {
-		for _, in := range sf.defers[i] {
+		d := sf.defers[i]
+		var skip int
+		if d.guard != "" {
+			skip = sf.newLabel()
+			sf.jz(n, d.guard, skip)
+		}
+		for _, in := range d.code {
 			sf.emit(n, in)
+		}
+		if d.guard != "" {
+			sf.setLabel(skip)
 		}
 	}
 	sf.emit(n, fmt.Sprintf(".ret [%s]", strings.Join(vals, ", ")))
@@ -667,9 +687,9 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 					sf.emit(s, fmt.Sprintf(".alloc %d [%s]", sf.local(obj), z))
 					continue
 				}
-				if _, ok := obj.Type().(*types.Pointer); ok && sf.kind(obj.Type()) != "" {
+				if _, ok := types.Unalias(obj.Type()).(*types.Pointer); ok && sf.kind(obj.Type()) != "" {
 					// In Go the pointer is nil, and a call of its methods panics.
-					sf.errorf(s, "a pointer to a sync.WaitGroup or a sync.Mutex with no value")
+					sf.errorf(s, "a pointer to a synchronization primitive with no value")
 					sf.local(obj)
 					continue
 				}
@@ -677,10 +697,8 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 				case "chan":
 					// A nil channel (issue #185).
 					sf.emit(s, fmt.Sprintf(".assign %d (.lit (-1))", sf.local(obj)))
-				case "wg":
-					sf.emit(s, fmt.Sprintf(".makeWG %d", sf.local(obj)))
-				case "mutex":
-					sf.emit(s, fmt.Sprintf(".makeMutex %d", sf.local(obj)))
+				case "wg", "mutex", "rwmutex":
+					sf.makeSync(s, sf.kind(obj.Type()), sf.local(obj))
 				default:
 					z := "(.lit 0)"
 					if _, ptr := obj.Type().(*types.Pointer); !ptr {
@@ -738,6 +756,12 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 		}
 		sf.emit(s, fmt.Sprintf(".spawn %d [%s]", index[callee], strings.Join(args, ", ")))
 	case *ast.DeferStmt:
+		if sel, ok := ast.Unparen(s.Call.Fun).(*ast.SelectorExpr); ok {
+			if op := rwMutexOp(sel.Sel.Name); sf.kind(t.info.Types[sel.X].Type) == "rwmutex" && op != "" {
+				sf.deferRWMutex(s, sel, op)
+				return
+			}
+		}
 		if sf.callee(s.Call) != nil {
 			// Go computes the arguments at the defer; the model would
 			// compute them at the return.
@@ -772,7 +796,7 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 		}
 		instrs := append([]string{}, sf.code[before:]...)
 		sf.code, sf.pos = saved[:before], savedPos[:before]
-		sf.defers = append(sf.defers, instrs)
+		sf.defers = append(sf.defers, sysDefer{code: instrs})
 	case *ast.ReturnStmt:
 		var vals []string
 		if len(s.Results) == 0 {
@@ -1060,10 +1084,14 @@ func (sf *sysFunc) rangeStmt(s *ast.RangeStmt, index map[*ast.FuncDecl]int) {
 	sf.setLabel(end)
 }
 
-// kind gives "chan", "wg", "mutex" or "" for a type.
+// kind gives the synchronization primitive represented by a handle.
 func (sf *sysFunc) kind(ty types.Type) string {
+	if ty == nil {
+		return ""
+	}
+	ty = types.Unalias(ty)
 	if p, ok := ty.(*types.Pointer); ok {
-		ty = p.Elem()
+		ty = types.Unalias(p.Elem())
 	}
 	if _, ok := ty.Underlying().(*types.Chan); ok {
 		return "chan"
@@ -1074,9 +1102,58 @@ func (sf *sysFunc) kind(ty types.Type) string {
 			return "wg"
 		case "Mutex":
 			return "mutex"
+		case "RWMutex":
+			return "rwmutex"
 		}
 	}
 	return ""
+}
+
+func (sf *sysFunc) rwMutexValue(ty types.Type) bool {
+	_, ptr := types.Unalias(ty).(*types.Pointer)
+	return !ptr && sf.kind(ty) == "rwmutex"
+}
+
+func (sf *sysFunc) makeSync(at ast.Node, kind string, dst int) {
+	switch kind {
+	case "wg":
+		sf.emit(at, fmt.Sprintf(".makeWG %d", dst))
+	case "mutex":
+		sf.emit(at, fmt.Sprintf(".makeMutex %d", dst))
+	case "rwmutex":
+		sf.emit(at, fmt.Sprintf(".makeRWMutex %d", dst))
+	}
+}
+
+func rwMutexOp(method string) string {
+	switch method {
+	case "Lock":
+		return "rwLock"
+	case "Unlock":
+		return "rwUnlock"
+	case "RLock":
+		return "rlock"
+	case "RUnlock":
+		return "runlock"
+	default:
+		return ""
+	}
+}
+
+func (sf *sysFunc) deferRWMutex(s *ast.DeferStmt, sel *ast.SelectorExpr, op string) {
+	for _, loop := range sf.loops {
+		if loop.cont != 0 {
+			sf.errorf(s, "a deferred RWMutex method in a loop (the model has no unbounded defer stack)")
+			return
+		}
+	}
+	receiver, active := sf.tmp(), sf.tmp()
+	sf.emit(s, fmt.Sprintf(".assign %d %s", receiver, sf.expr(sel.X)))
+	sf.emit(s, fmt.Sprintf(".assign %d (.lit 1)", active))
+	sf.defers = append(sf.defers, sysDefer{
+		code:  []string{fmt.Sprintf(".%s (.var %d)", op, receiver)},
+		guard: fmt.Sprintf("(.var %d)", active),
+	})
 }
 
 func (sf *sysFunc) varOf(e ast.Expr) types.Object {
@@ -1156,6 +1233,10 @@ func (sf *sysFunc) assignStmt(s *ast.AssignStmt) {
 				}
 			}
 			for i, r := range s.Rhs {
+				if sf.rwMutexValue(sf.t.info.Types[r].Type) {
+					sf.errorf(r, "a copy of an RWMutex (use a pointer)")
+					return
+				}
 				if flatType(sf.t.info.Types[r].Type) {
 					sf.errorf(s, "an assignment of more than one variable with a struct")
 					return
@@ -1227,6 +1308,10 @@ func (sf *sysFunc) assignStmt(s *ast.AssignStmt) {
 func (sf *sysFunc) assignTo(dst int, e ast.Expr, at ast.Node) {
 	t := sf.t
 	e = ast.Unparen(e)
+	if sf.kind(t.info.Types[e].Type) == "rwmutex" && sf.newRWMutex(e) {
+		sf.makeSync(at, "rwmutex", dst)
+		return
+	}
 	if c, ok := e.(*ast.CallExpr); ok {
 		if id, ok := ast.Unparen(c.Fun).(*ast.Ident); ok {
 			if b, ok := t.info.Uses[id].(*types.Builtin); ok && b.Name() == "make" {
@@ -1244,7 +1329,7 @@ func (sf *sysFunc) assignTo(dst int, e ast.Expr, at ast.Node) {
 					return
 				}
 				if ch, ok := t.info.Types[c].Type.Underlying().(*types.Chan); ok && sf.kind(ch.Elem()) != "" {
-					sf.errorf(c, "a channel of channels, or of pointers to a sync.WaitGroup or a sync.Mutex")
+					sf.errorf(c, "a channel of channels or synchronization primitives")
 					return
 				}
 				capacity := int64(0)
@@ -1274,6 +1359,23 @@ func (sf *sysFunc) assignTo(dst int, e ast.Expr, at ast.Node) {
 	sf.emit(at, fmt.Sprintf(".assign %d %s", dst, sf.expr(e)))
 }
 
+// newRWMutex recognizes the zero value and its two allocation forms.
+func (sf *sysFunc) newRWMutex(e ast.Expr) bool {
+	switch e := ast.Unparen(e).(type) {
+	case *ast.CompositeLit:
+		return len(e.Elts) == 0
+	case *ast.UnaryExpr:
+		_, lit := ast.Unparen(e.X).(*ast.CompositeLit)
+		return e.Op == token.AND && lit && sf.newRWMutex(e.X)
+	case *ast.CallExpr:
+		if id, ok := ast.Unparen(e.Fun).(*ast.Ident); ok {
+			b, ok := sf.t.info.Uses[id].(*types.Builtin)
+			return ok && b.Name() == "new"
+		}
+	}
+	return false
+}
+
 // nilOf gives the nil of a type: the nil channel is -1 and the nil pointer
 // is 0 (the address of no cell).
 func (sf *sysFunc) nilOf(ty types.Type, at ast.Node) string {
@@ -1296,7 +1398,7 @@ func (sf *sysFunc) nilOf(ty types.Type, at ast.Node) string {
 }
 
 // callStmt translates a call statement: close, panic, <-ch, and the methods of
-// sync.WaitGroup and sync.Mutex.
+// sync.WaitGroup, sync.Mutex and sync.RWMutex.
 func (sf *sysFunc) callStmt(e ast.Expr, at ast.Node) {
 	t := sf.t
 	if u, ok := ast.Unparen(e).(*ast.UnaryExpr); ok && u.Op == token.ARROW {
@@ -1335,7 +1437,12 @@ func (sf *sysFunc) callStmt(e ast.Expr, at ast.Node) {
 		}
 	case *ast.SelectorExpr:
 		recv := sf.expr(fn.X)
-		switch sf.kind(t.info.Types[fn.X].Type) + "." + fn.Sel.Name {
+		kind := sf.kind(t.info.Types[fn.X].Type)
+		if op := rwMutexOp(fn.Sel.Name); kind == "rwmutex" && op != "" {
+			sf.emit(at, fmt.Sprintf(".%s %s", op, recv))
+			return
+		}
+		switch kind + "." + fn.Sel.Name {
 		case "wg.Add":
 			sf.emit(at, fmt.Sprintf(".wgAdd %s %s", recv, sf.expr(c.Args[0])))
 			return
@@ -1353,7 +1460,7 @@ func (sf *sysFunc) callStmt(e ast.Expr, at ast.Node) {
 			return
 		}
 	}
-	sf.errorf(at, "a call other than go, close, panic, delete, a function of the package and the methods of sync.WaitGroup, sync.Mutex and the atomic types")
+	sf.errorf(at, "a call other than go, close, panic, delete, a function of the package and the methods of sync.WaitGroup, sync.Mutex, sync.RWMutex and the atomic types")
 }
 
 // expr translates an expression to a Conc.Expr. A condition is 1 or 0.
@@ -1417,8 +1524,8 @@ func (sf *sysFunc) expr(e ast.Expr) string {
 			if a, ok := sf.addr(e.X); ok {
 				return a
 			}
-			// &wg: the handle of the WaitGroup or Mutex.
-			if k := sf.kind(t.info.Types[e.X].Type); k != "wg" && k != "mutex" {
+			// &wg: the handle of a wait group or lock.
+			if k := sf.kind(t.info.Types[e.X].Type); k != "wg" && k != "mutex" && k != "rwmutex" {
 				sf.errorf(e, "& of this expression")
 				return "(.lit 0)"
 			}

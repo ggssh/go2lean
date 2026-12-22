@@ -14,6 +14,29 @@ func lean(t *testing.T) string {
 	return filepath.Join("..", "..", "lean")
 }
 
+func TestRWMutex(t *testing.T) {
+	res, err := Run(filepath.Join("testdata", "rwmutex"), lean(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"OverlappingReaders":    "no deadlock, no panic and no data race",
+		"PendingWriter":         "DEADLOCK",
+		"WriteUnlockOfReadLock": "PANIC",
+		"ReadUnlockOfWriteLock": "PANIC",
+		"MissingReadLock":       "DATA RACE",
+		"DeferredReceiver":      "no deadlock, no panic and no data race",
+	}
+	if len(res) != len(want) {
+		t.Fatalf("%d systems, want %d", len(res), len(want))
+	}
+	for _, r := range res {
+		if expected := want[r.System]; expected == "" || !strings.Contains(r.Output, expected) {
+			t.Errorf("%s: want %q:\n%s", r.System, expected, r.Output)
+		}
+	}
+}
+
 // TestFindsDeadlock is the first half of the exit test of issue #7: the
 // bounded check finds the seeded deadlock, with the Go positions.
 func TestFindsDeadlock(t *testing.T) {

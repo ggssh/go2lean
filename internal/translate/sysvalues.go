@@ -28,6 +28,7 @@ func sysVal(ty types.Type) bool {
 }
 
 func sysValSeen(ty types.Type, seen map[types.Type]bool) bool {
+	ty = types.Unalias(ty)
 	if seen[ty] {
 		return false // a type that has itself as a part
 	}
@@ -376,6 +377,12 @@ func (sf *sysFunc) cloneCall(c *ast.CallExpr) bool {
 // b := a, Go has two names for the same elements, and the model two values.
 func (sf *sysFunc) copyCheck(e ast.Expr) {
 	tv, ok := sf.t.info.Types[e]
+	if ok && tv.Type != nil && sf.rwMutexValue(tv.Type) {
+		if !sf.newRWMutex(e) {
+			sf.errorf(e, "a copy of an RWMutex (use a pointer)")
+		}
+		return
+	}
 	if !ok || tv.Type == nil || !sysHasRef(tv.Type) || sf.owned(e) {
 		return
 	}
