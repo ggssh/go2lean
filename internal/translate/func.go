@@ -1021,6 +1021,7 @@ func (f *funcCtx) assignStmt(s *ast.AssignStmt, ind int) {
 		}
 		r := f.tmp("r")
 		f.line(ind, fmt.Sprintf("let %s ← %s", r, f.callTerm(call)))
+		res, _ := t.info.Types[call].Type.(*types.Tuple)
 		for i, l := range s.Lhs {
 			v := r + proj(i, len(s.Lhs))
 			switch {
@@ -1028,6 +1029,14 @@ func (f *funcCtx) assignStmt(s *ast.AssignStmt, ind int) {
 			case isNew(l) != nil:
 				f.let(isNew(l), l, v, ind)
 			default:
+				// A result for a variable of an interface type (issue #805).
+				if lt := t.lhsType(l); lt != nil && res != nil && i < res.Len() && types.IsInterface(lt) && !types.Identical(t.substType(res.At(i).Type()), lt) {
+					if t.ifaceOf(lt) == nil {
+						t.unsupported(l, "a result of type "+types.TypeString(res.At(i).Type(), t.qualifier)+" for a variable of type "+types.TypeString(lt, t.qualifier)+" in a multi-value assignment")
+						return
+					}
+					v = t.convertInterface(l, v, res.At(i).Type(), lt)
+				}
 				f.assign(l, v, ind)
 			}
 		}
@@ -1067,10 +1076,18 @@ func (f *funcCtx) assignStmt(s *ast.AssignStmt, ind int) {
 	}
 
 	// a, b = b, a: Go evaluates all the right-hand sides first.
+	// A value for a variable that is not new has the type of the variable:
+	// an interface variable takes a value of a concrete type (issue #805).
 	vals := make([]string, len(s.Rhs))
 	for i, r := range s.Rhs {
 		tn := f.tmp("t")
-		f.line(ind, fmt.Sprintf("let %s := %s", tn, f.value(r)))
+		v := f.value(r)
+		if l := s.Lhs[i]; !isBlank(l) && isNew(l) == nil {
+			if lt := t.lhsType(l); lt != nil {
+				v = f.valueAs(r, lt)
+			}
+		}
+		f.line(ind, fmt.Sprintf("let %s := %s", tn, v))
 		vals[i] = tn
 	}
 	for i, l := range s.Lhs {
@@ -2983,4 +3000,20 @@ func (f *funcCtx) checkNetInterfaceWrites() {
 		}
 		return true
 	})
+}
+
+// lhsType gives the type of the variable or the place that l, the left side
+// of an assignment, names, or nil if it is not known. The left side of :=
+// that names a variable that is not new has no type in info.Types.
+func (t *translator) lhsType(l ast.Expr) types.Type {
+	lt := t.info.Types[l].Type
+	if id, ok := ast.Unparen(l).(*ast.Ident); ok && lt == nil {
+		if obj := t.info.ObjectOf(id); obj != nil {
+			lt = obj.Type()
+		}
+	}
+	if lt == nil {
+		return nil
+	}
+	return t.substType(lt)
 }
