@@ -41,6 +41,9 @@ type depModel struct {
 	mem   string
 	slots map[packageSlot]string
 	sync  map[string]bool
+	// impure gives, for each String and Error method of the package, why it
+	// is not pure, or "" (depPurity), by funcKey. Read it with fmtImpurity.
+	impure map[string]string
 	// stateUses is what each function can do to the state, also if the model
 	// does not have it (trustedstate.go).
 	stateUses map[string]*stateUse
@@ -270,6 +273,7 @@ func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
 		return m
 	}
 	m.kept, m.why, m.capTaint, m.sortTaint, m.recTaint = res.kept, res.why, res.capTaint, res.sortTaint, res.recTaint
+	m.impure = dt.depPurity()
 	m.consts, m.sentinels = map[string]bool{}, map[string]string{}
 	for obj, l := range dt.pkgVarNames {
 		if strings.Contains(res.Gen, "def "+l+" :") {
