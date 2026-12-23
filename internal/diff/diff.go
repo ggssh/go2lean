@@ -439,11 +439,30 @@ func supportedIn(t types.Type, floats bool) bool { return supportedPtr(t, floats
 // supportedPtr is supportedIn; with ptrs, a pointer to a struct that the
 // model owns (not a //lean:heap node) is a value too: nil or &T{...}, an
 // Option in the model. Only refute makes them.
+//
+// A type that contains itself (type T struct{ Kids []T }, or two types that
+// contain each other) is not supported: the inputs are made without a bound
+// on their depth, and the walk of the type would not end. A named type is
+// recursive if it is met again on the path from the root to it; the same type
+// in two fields is not.
 func supportedPtr(t types.Type, floats, ptrs bool) bool {
+	return supportedPath(t, floats, ptrs, nil)
+}
+
+// supportedPath is supportedPtr, with the named types on the path to t.
+func supportedPath(t types.Type, floats, ptrs bool, path []types.Type) bool {
 	if stateKind(t) != "" {
 		return true
 	}
-	supported := func(t types.Type) bool { return supportedPtr(t, floats, ptrs) }
+	if n, ok := types.Unalias(t).(*types.Named); ok {
+		for _, p := range path {
+			if types.Identical(p, n) {
+				return false // a recursive type
+			}
+		}
+		path = append(path[:len(path):len(path)], n)
+	}
+	supported := func(t types.Type) bool { return supportedPath(t, floats, ptrs, path) }
 	if n, ok := types.Unalias(t).(*types.Named); ok && n.Obj().Pkg() != nil {
 		switch n.Obj().Pkg().Path() {
 		case "sync", "sync/atomic":
@@ -453,7 +472,7 @@ func supportedPtr(t types.Type, floats, ptrs bool) bool {
 	switch u := t.Underlying().(type) {
 	case *types.Pointer:
 		if _, ok := u.Elem().Underlying().(*types.Struct); ptrs && ok && translate.HeapPtrElem(t) == nil {
-			return supportedPtr(u.Elem(), floats, false) || isOwnedSelf(u.Elem())
+			return supportedPath(u.Elem(), floats, false, path) || isOwnedSelf(u.Elem())
 		}
 		return false
 	case *types.Basic:
