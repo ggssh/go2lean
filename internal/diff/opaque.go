@@ -523,24 +523,18 @@ func goHolds(sig *types.Signature, holds []string) string {
 	if len(holds) == 0 {
 		return ""
 	}
-	q := func(p *types.Package) string {
-		if p == testPkg {
-			return ""
-		}
-		return p.Name()
-	}
 	var decl, call []string
 	for i, p := range allParams(sig) {
 		n := p.Name()
 		if n == "" || n == "_" {
 			n = fmt.Sprintf("_p%d", i)
 		}
-		t := types.TypeString(p.Type(), q)
+		t := types.TypeString(p.Type(), qualifier)
 		decl = append(decl, n+" "+t)
 		call = append(call, fmt.Sprintf("a%d", i))
 	}
 	for i := 0; i < sig.Results().Len(); i++ {
-		decl = append(decl, fmt.Sprintf("r%d %s", i, types.TypeString(sig.Results().At(i).Type(), q)))
+		decl = append(decl, fmt.Sprintf("r%d %s", i, types.TypeString(sig.Results().At(i).Type(), qualifier)))
 		call = append(call, fmt.Sprintf("r%d", i))
 	}
 	var b strings.Builder

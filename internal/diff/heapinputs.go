@@ -296,7 +296,7 @@ func heapInputWhy1(n *types.Named, visiting map[*types.TypeName]bool) string {
 			continue
 		}
 		if !heapScalar(f.Type()) {
-			return fmt.Sprintf("the field %s of %s is %s, which the test cannot make or print in a node (it makes integers, booleans, strings, and slices, arrays and maps of them, pointers to //lean:heap types, and slices of those pointers)", f.Name(), n.Obj().Name(), types.TypeString(f.Type(), qualifier))
+			return fmt.Sprintf("the field %s of %s is %s, which the test cannot make or print in a node (it makes integers, booleans, strings, and slices, arrays and maps of them, pointers to //lean:heap types, and slices of those pointers)", f.Name(), n.Obj().Name(), types.TypeString(f.Type(), messageQualifier))
 		}
 	}
 	return ""

@@ -151,4 +151,57 @@ func TestMultiPkg(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "Lean proved Next.refuted : ¬ Next.spec, by decide.") {
 		t.Errorf("refute ./d.Next 150 = %d:\n%s", code, out)
 	}
+
+	// refute and run-diff of a package whose struct has fields of a struct
+	// of another package, and whose function takes a named type of it
+	// (issue #146): the Lean side prints them, the Go side imports the
+	// package, and a literal can name its types.
+	// The contract holds, so refute fails (1) and says so.
+	out, code = go2lean("refute", "./usebox.Area", "Pair{A: shapes.Box{W: 2, H: 3}}")
+	if code != 1 || !strings.Contains(out, "it is not a counterexample") || !strings.Contains(out, "Lean: 6") || !strings.Contains(out, "Go:   6") {
+		t.Errorf("refute ./usebox.Area = %d:\n%s", code, out)
+	}
+	out, code = go2lean("refute", "./usebox.Sides", "shapes.Kind(3)")
+	if code != 0 || !strings.Contains(out, "Lean proved Sides.refuted : ¬ Sides.spec, by decide.") || !strings.Contains(out, "Go:   3") {
+		t.Errorf("refute ./usebox.Sides = %d:\n%s", code, out)
+	}
+	out, code = go2lean("run-diff", "./usebox")
+	if code != 0 || !strings.Contains(out, "0 with different results") {
+		t.Errorf("run-diff ./usebox = %d:\n%s", code, out)
+	}
+
+	// A function that the test does not call, with a struct that it cannot
+	// print, does not stop the others.
+	out, code = go2lean("refute", "./regr.Next", "4")
+	if code != 0 || !strings.Contains(out, "Lean proved Next.refuted : ¬ Next.spec, by decide.") {
+		t.Errorf("refute ./regr.Next 4 = %d:\n%s", code, out)
+	}
+	// run-diff does not make or build the models of the other packages.
+	pkgs := []string{"regs", "nest", "v2", "same", "anyq"}
+	build := []string{"build"}
+	for _, p := range pkgs {
+		if out, code := go2lean("gen", "./"+p); code != 0 {
+			t.Fatalf("gen ./%s = %d:\n%s", p, code, out)
+		}
+		build = append(build, p+"."+p+"_gen")
+	}
+	if out, err := exec.Command("lake", build...).CombinedOutput(); err != nil {
+		t.Fatalf("lake %s: %v\n%s", strings.Join(build, " "), err, out)
+	}
+	for _, p := range pkgs {
+		out, code := go2lean("run-diff", "-cases", "8", "./"+p)
+		if p == "anyq" {
+			// Each call of F gives a value that the model side cannot print.
+			if code != 1 || !strings.Contains(out, "16 calls, 8 with different results") || !strings.Contains(out, "«no instance»") {
+				t.Errorf("run-diff ./anyq = %d:\n%s", code, out)
+			}
+			continue
+		}
+		if code != 0 || !strings.Contains(out, " calls, 0 with different results") || strings.Contains(out, ": 0 calls") {
+			t.Errorf("run-diff ./%s = %d:\n%s", p, code, out)
+		}
+		if skipped := strings.Contains(out, "skipped"); skipped != (p == "regs") {
+			t.Errorf("run-diff ./%s: skipped = %v:\n%s", p, skipped, out)
+		}
+	}
 }

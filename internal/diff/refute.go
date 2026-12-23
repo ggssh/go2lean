@@ -131,7 +131,7 @@ func Refute(dir, name string, args []string, leanDir string, cells ...string) (*
 	// included.
 	testPkgMu.Lock()
 	defer testPkgMu.Unlock()
-	testPkg = res.Package
+	setTestPkg(res)
 	var fn *translate.Func
 	var names []string
 	for i := range res.Funcs {
@@ -154,7 +154,7 @@ func Refute(dir, name string, args []string, leanDir string, cells ...string) (*
 	// The initial heap: the nodes that the pointer arguments reach. A
 	// function whose contract reads the heap runs from it too, from the empty
 	// one when it has no pointer argument.
-	lc := &litConv{scn: &heapScenario{lit: true}}
+	lc := &litConv{scn: &heapScenario{lit: true}, at: fn.Obj.Pos()}
 	for _, d := range cells {
 		if err := lc.declare(res.Package, d); err != nil {
 			return nil, err
@@ -214,11 +214,10 @@ func Refute(dir, name string, args []string, leanDir string, cells ...string) (*
 	// Go.
 	var goTest strings.Builder
 	fmt.Fprintf(&goTest, "package %s\n\nimport (\n\t\"bytes\"\n\t\"fmt\"\n\t\"math\"\n\t\"strings\"\n\t\"testing\"\n\t\"time\"\n)\n\n", res.Package.Name())
-	goTest.WriteString(goHelpers)
-	goTest.WriteString(goShowHelper)
-	goTest.WriteString(goHeapHelpers(res))
-	goTest.WriteString(goRefuteHelper)
-	fmt.Fprintf(&goTest, "func TestGo2LeanDiff(t *testing.T) {\n\tgo2leanRefute(func() string {\n%s\t})\n}\n", goCall(*fn, vals, nil, scn))
+	body := goHelpers + goShowHelper + goHeapHelpers(res) + goRefuteHelper +
+		fmt.Sprintf("func TestGo2LeanDiff(t *testing.T) {\n\tgo2leanRefute(func() string {\n%s\t})\n}\n", goCall(*fn, vals, nil, scn))
+	goTest.WriteString(goDepImports(body))
+	goTest.WriteString(body)
 	goOut, err := runGo(dir, goTest.String(), nil)
 	if err != nil {
 		return nil, err
@@ -293,7 +292,7 @@ func refuteArgs(pkg *types.Package, name string, sig *types.Signature, args []st
 	params := allParams(sig)
 	var ps []string
 	for _, p := range params {
-		ps = append(ps, types.TypeString(p.Type(), qualifier))
+		ps = append(ps, types.TypeString(p.Type(), messageQualifier))
 	}
 	n := len(params)
 	if sig.Variadic() {
@@ -379,11 +378,7 @@ func leanEvalFile(res *translate.Result, fn translate.Func, vals []value, scn *h
 	var b strings.Builder
 	b.WriteString(leanHeader(res))
 	b.WriteString(leanStateShow)
-	for _, s := range res.Structs {
-		if supported(s.Type()) {
-			b.WriteString(leanShowInstance(s))
-		}
-	}
+	b.WriteString(leanShowInstances(res, []translate.Func{fn}))
 	if len(res.Any) > 0 {
 		b.WriteString(leanShowAny(res.Any))
 	}
@@ -494,11 +489,7 @@ func leanEvalFileHeap(res *translate.Result, fn translate.Func, vals []value, sc
 	var b strings.Builder
 	b.WriteString(leanHeader(res))
 	b.WriteString(leanStateShow)
-	for _, s := range res.Structs {
-		if supported(s.Type()) {
-			b.WriteString(leanShowInstance(s))
-		}
-	}
+	b.WriteString(leanShowInstances(res, []translate.Func{fn}))
 	if len(res.Any) > 0 {
 		b.WriteString(leanShowAny(res.Any))
 	}

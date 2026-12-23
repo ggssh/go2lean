@@ -52,6 +52,9 @@ func stdPackages() map[string]bool {
 // PATH.
 func addStdPackage(path string) { stdExtra.Store(path, true) }
 
+// IsStdPath is isStdPath, for the tests of package diff.
+func IsStdPath(path string) bool { return isStdPath(path) }
+
 // isStdPath tells if an import path is of the standard library. If go list
 // std failed, it falls back to the old rule: its first element has no dot.
 func isStdPath(path string) bool {

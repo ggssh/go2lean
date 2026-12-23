@@ -134,13 +134,7 @@ func Run(dir string, opts Options) (*Report, error) {
 	lean.WriteString("\n")
 	lean.WriteString(leanStateShow)
 	lean.WriteString(leanResult)
-	for _, s := range res.Structs {
-		// A struct with a pointer or a function field has no inputs and no
-		// instance.
-		if supported(s.Type()) {
-			lean.WriteString(leanShowInstance(s))
-		}
-	}
+	lean.WriteString(leanShowInstances(res, calledFuncs(calls)))
 	if len(res.Any) > 0 {
 		lean.WriteString(leanShowAny(res.Any))
 	}
@@ -257,12 +251,12 @@ type call struct {
 func makeCalls(res *translate.Result, opts Options, only string) (calls []call, skipped []string, reasons map[string]string) {
 	reasons = map[string]string{}
 	rng := rand.New(rand.NewSource(opts.Seed))
-	testPkg = res.Package
+	setTestPkg(res)
 	var anyCases []translate.AnyCase
 	for _, c := range res.Any {
 		// Only the types that the test can make: a struct with a pointer
-		// field has no inputs.
-		if supported(c.Type) {
+		// field has no inputs, and one with no Lean name has no literal.
+		if leanPrints(c.Type) {
 			anyCases = append(anyCases, c)
 		}
 	}
@@ -339,7 +333,16 @@ func goTestSource(res *translate.Result, calls []call, holds map[string][]string
 		maxStack = "func init() { debug.SetMaxStack(1 << 27) }\n\n"
 	}
 	fmt.Fprintf(&goTest, "package %s\n\nimport (\n\t\"bufio\"\n\t\"bytes\"\n\t\"errors\"\n\t\"fmt\"\n\t\"math\"\n\t\"os\"\n\t\"os/exec\"\n"+debug+"\t\"strconv\"\n\t\"strings\"\n\t\"testing\"\n\t\"time\"\n)\n\n", res.Package.Name())
+	body := goTestBody(res, calls, holds)
+	goTest.WriteString(goDepImports(body))
 	goTest.WriteString(maxStack)
+	goTest.WriteString(body)
+	return goTest.String()
+}
+
+// goTestBody is goTestSource without the package clause and the imports.
+func goTestBody(res *translate.Result, calls []call, holds map[string][]string) string {
+	var goTest strings.Builder
 	goTest.WriteString(goHelpers)
 	goTest.WriteString(goChildHelpers)
 	goTest.WriteString(goShowHelper)
@@ -926,7 +929,19 @@ var (
 	testPkg   *types.Package
 )
 
+// qualifier qualifies a type in the Go test.
 func qualifier(p *types.Package) string {
+	if p == testPkg {
+		return ""
+	}
+	if goTestImports[p.Path()] {
+		return p.Name()
+	}
+	return goDepAlias(p.Path())
+}
+
+// messageQualifier qualifies a type in a message, as Go does.
+func messageQualifier(p *types.Package) string {
 	if p == testPkg {
 		return ""
 	}
@@ -980,7 +995,12 @@ func leanTypeName(t types.Type) string {
 	if n, ok := types.Unalias(t).(*types.Named); ok && n.Obj().Pkg() == testPkg && n.TypeArgs().Len() == 0 {
 		return translate.LeanName(n.Obj().Name())
 	}
-	return types.TypeString(t, qualifier)
+	if n, ok := types.Unalias(t).(*types.Named); ok {
+		if name := depNamed(n); name != "" {
+			return name
+		}
+	}
+	return types.TypeString(t, messageQualifier)
 }
 
 // The Go side prints each result with fmt.Sprint. A tuple is (a, b). The
@@ -1357,22 +1377,37 @@ func callStringAs(fn translate.Func, args []value, plain bool) string {
 	return fn.Name + "(" + strings.Join(ss, ", ") + ")"
 }
 
+// noInstance is the text of a value in an any that the Lean side cannot print.
+// Go cannot give it, as go2leanEsc escapes each byte that is not ASCII. So
+// such a value always shows as a difference, never as an agreement.
+const noInstance = "«no instance»"
+
 // leanShowAny prints an any as Go's fmt.Sprint does: the value, and <nil>.
 func leanShowAny(cases []translate.AnyCase) string {
 	var b strings.Builder
 	b.WriteString("\ninstance : GoShow GoAny := ⟨fun x => match x with\n  | .nil => \"<nil>\"\n  | .err e => goShow (some e)\n")
 	for _, c := range cases {
-		if supported(c.Type) {
+		if leanPrints(c.Type) {
 			fmt.Fprintf(&b, "  | .%s v => goShow v\n", c.Ctor)
 		} else {
-			fmt.Fprintf(&b, "  | .%s _ => \"?\"\n", c.Ctor)
+			fmt.Fprintf(&b, "  | .%s _ => %q\n", c.Ctor, noInstance)
 		}
 	}
 	b.WriteString("⟩\n")
 	return b.String()
 }
 
+// printsError tells if fmt prints a value of type t with its Error method.
+func printsError(t types.Type) bool {
+	return types.Implements(t, types.Universe.Lookup("error").Type().Underlying().(*types.Interface))
+}
+
 func leanShowInstance(s *types.TypeName) string {
+	return leanShowInstanceAs(s, translate.LeanName(s.Name()))
+}
+
+// leanShowInstanceAs is leanShowInstance with the Lean name of the type.
+func leanShowInstanceAs(s *types.TypeName, name string) string {
 	st := s.Type().Underlying().(*types.Struct)
 	var parts []string
 	for i := 0; i < st.NumFields(); i++ {
@@ -1382,11 +1417,11 @@ func leanShowInstance(s *types.TypeName) string {
 	if len(parts) > 0 {
 		body = `"{" ++ " ".intercalate [` + strings.Join(parts, ", ") + `] ++ "}"`
 	}
-	if types.Implements(s.Type(), types.Universe.Lookup("error").Type().Underlying().(*types.Interface)) {
+	if printsError(s.Type()) {
 		// fmt prints a value of an error type with its Error method.
 		body = "goShow (Err.textOf (toErr x))"
 	}
-	return fmt.Sprintf("\ninstance : GoShow %s := ⟨fun x => %s⟩\n", translate.LeanName(s.Name()), body)
+	return fmt.Sprintf("\ninstance : GoShow %s := ⟨fun x => %s⟩\n", name, body)
 }
 
 // noClosedTerms puts set_option compiler.extract_closed false before the

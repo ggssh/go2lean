@@ -16,17 +16,24 @@ import (
 )
 
 // literal reads the Go literal src as a value of type t, for go2lean refute.
-// The literal is type-checked in the scope of the package pkg, so it can
-// name the types and constants of the package (Span{Lo: 1}, Kind(3),
-// MaxLen), but not those of the packages that it imports.
+// The literal is type-checked in the scope of a file of the package pkg, so it
+// can name the types and constants of the package (Span{Lo: 1}, Kind(3),
+// MaxLen), and those of the packages that the file imports (inventory.Item).
 func literal(pkg *types.Package, src string, t types.Type) (value, error) {
 	return (&litConv{}).read(pkg, src, t)
 }
 
-// check parses and type-checks src in the scope of pkg. The names of the
+// undefinedName tells if err says that a name is not declared.
+func undefinedName(err error) bool {
+	te, ok := err.(types.Error)
+	return ok && strings.HasPrefix(te.Msg, "undefined: ")
+}
+
+// check parses and type-checks src in the scope of pkg, as a value of type t
+// if t is not nil. The names of the
 // cells of the heap (see declare) are nil for the checker, and c.refs
 // remembers where they were.
-func (c *litConv) check(pkg *types.Package, src string) (ast.Expr, error) {
+func (c *litConv) check(pkg *types.Package, src string, t types.Type) (ast.Expr, error) {
 	e, err := parser.ParseExpr(src)
 	if err != nil {
 		return nil, fmt.Errorf("%s is not a Go expression: %v", src, err)
@@ -35,8 +42,39 @@ func (c *litConv) check(pkg *types.Package, src string) (ast.Expr, error) {
 	if len(c.names) > 0 {
 		e = c.rewrite(e)
 	}
-	info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
-	if err := types.CheckExpr(token.NewFileSet(), pkg, token.NoPos, e, info); err != nil {
+	// The scope of each file has the names of its imports (inventory.Item,
+	// issue #146), which two files can give to two packages: first the file
+	// of the function (c.at), then the package alone (it can have no files,
+	// in a test), then the other files. The first one that gives a value of
+	// type t decides. If there is none, the first one that knows the names
+	// does: its value, which has another type, or its error.
+	poss := []token.Pos{token.NoPos}
+	for i := 0; i < pkg.Scope().NumChildren(); i++ {
+		if fs := pkg.Scope().Child(i); fs.Contains(c.at) {
+			poss = append([]token.Pos{fs.Pos()}, poss...)
+		} else {
+			poss = append(poss, fs.Pos())
+		}
+	}
+	var info *types.Info
+	err = nil
+	for _, pos := range poss {
+		fi := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
+		if ferr := types.CheckExpr(token.NewFileSet(), pkg, pos, e, fi); ferr != nil {
+			if err == nil || (undefinedName(err) && !undefinedName(ferr)) {
+				err = ferr
+			}
+			continue
+		}
+		if t == nil || assignable(fi.Types[ast.Unparen(e)], t) {
+			info = fi
+			break
+		}
+		if info == nil && (err == nil || undefinedName(err)) {
+			info = fi
+		}
+	}
+	if info == nil {
 		if te, ok := err.(types.Error); ok {
 			err = errors.New(te.Msg)
 		}
@@ -48,7 +86,7 @@ func (c *litConv) check(pkg *types.Package, src string) (ast.Expr, error) {
 
 // read reads the literal src as a value of type t.
 func (c *litConv) read(pkg *types.Package, src string, t types.Type) (value, error) {
-	e, err := c.check(pkg, src)
+	e, err := c.check(pkg, src, t)
 	if err != nil {
 		if p, perr := parser.ParseExpr(src); perr == nil {
 			err = fmt.Errorf("%v%s", err, quoteHint(p, t))
@@ -105,7 +143,7 @@ func (c *litConv) declare(pkg *types.Package, decl string) error {
 	if pkg.Scope().Lookup(name) != nil || types.Universe.Lookup(name) != nil {
 		return fmt.Errorf("-cell %s: the name is already used in package %s or in Go; take another", name, pkg.Name())
 	}
-	e, err := c.check(pkg, src)
+	e, err := c.check(pkg, src, nil)
 	if err != nil {
 		return fmt.Errorf("-cell %s: %v", name, err)
 	}
@@ -233,6 +271,9 @@ type litConv struct {
 	scn   *heapScenario
 	names map[string]int
 	refs  map[*ast.Ident]string
+	// at is the place of the function that the literal is an argument of: the
+	// names of the imports are first those of its file.
+	at token.Pos
 }
 
 // value converts e to a value of type t: a constant, nil, a composite
@@ -241,7 +282,7 @@ func (c *litConv) value(e ast.Expr, t types.Type) (value, error) {
 	e = ast.Unparen(e)
 	tv := c.info.Types[e]
 	if !assignable(tv, t) {
-		return value{}, fmt.Errorf("%s has type %s, not %s", types.ExprString(e), tv.Type, types.TypeString(t, qualifier))
+		return value{}, fmt.Errorf("%s has type %s, not %s", types.ExprString(e), tv.Type, types.TypeString(t, messageQualifier))
 	}
 	if n := translate.HeapPtrElem(t); n != nil {
 		return c.heapPtr(e, n)
@@ -264,7 +305,7 @@ func (c *litConv) value(e ast.Expr, t types.Type) (value, error) {
 		if _, ok := t.Underlying().(*types.Pointer); ok {
 			return c.zero(t)
 		}
-		return value{}, fmt.Errorf("nil of type %s", types.TypeString(t, qualifier))
+		return value{}, fmt.Errorf("nil of type %s", types.TypeString(t, messageQualifier))
 	}
 	switch x := e.(type) {
 	case *ast.CompositeLit:
@@ -321,7 +362,7 @@ func assignable(tv types.TypeAndValue, t types.Type) bool {
 func (c *litConv) constant(v constant.Value, t types.Type) (value, error) {
 	u, ok := t.Underlying().(*types.Basic)
 	if !ok {
-		return value{}, fmt.Errorf("a constant is not a value of type %s", types.TypeString(t, qualifier))
+		return value{}, fmt.Errorf("a constant is not a value of type %s", types.TypeString(t, messageQualifier))
 	}
 	switch {
 	case u.Info()&types.IsBoolean != 0:
@@ -357,7 +398,7 @@ func (c *litConv) constant(v constant.Value, t types.Type) (value, error) {
 		}
 		return intValue(u, strconv.FormatInt(n, 10)), nil
 	}
-	return value{}, fmt.Errorf("go2lean refute cannot read a value of type %s", types.TypeString(t, qualifier))
+	return value{}, fmt.Errorf("go2lean refute cannot read a value of type %s", types.TypeString(t, messageQualifier))
 }
 
 // composite converts a composite literal.
@@ -446,7 +487,7 @@ func (c *litConv) composite(x *ast.CompositeLit, t types.Type) (value, error) {
 		}
 		return structValue(t, fs), nil
 	}
-	return value{}, fmt.Errorf("a composite literal of type %s", types.TypeString(t, qualifier))
+	return value{}, fmt.Errorf("a composite literal of type %s", types.TypeString(t, messageQualifier))
 }
 
 // zero is the zero value of type t.
@@ -474,5 +515,5 @@ func (c *litConv) zero(t types.Type) (value, error) {
 	if isError(t) {
 		return nilError, nil
 	}
-	return value{}, fmt.Errorf("go2lean refute cannot make the zero value of type %s", types.TypeString(t, qualifier))
+	return value{}, fmt.Errorf("go2lean refute cannot make the zero value of type %s", types.TypeString(t, messageQualifier))
 }
