@@ -1,0 +1,2 @@
+input.go:36:26: unsupported: an argument of fmt.Println of type I can be printed by the String method of A: String method that is not pure: it writes the variable N, which is not local (input.go:15), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself

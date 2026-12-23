@@ -1,0 +1,2 @@
+errbroken.go:12:36: unsupported: a call of Error() of an error can run the Error method of depbroken.E: it writes the variable N, which is not local (depbroken.go:11). The model does not have this error type, so it does not run the method, and an effect of it (a write of a variable) is lost (issue #859)
+    Make the Error method pure, or make the type one that the model has (a struct of integers, bools, strings and errors, not generic)

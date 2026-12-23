@@ -1,6 +1,9 @@
 package translate
 
 import (
+	"go/ast"
+	"go/importer"
+	"go/parser"
 	"go/token"
 	"go/types"
 	"path/filepath"
@@ -16,7 +19,11 @@ import (
 // guard does not see its type. Run with -update to write the expected files.
 func TestFmtCross(t *testing.T) {
 	for _, pkg := range []string{"show", "more", "ok", "localtype", "tupdep", "localfield", "embed", "localdepold", "localdepbool", "anon", "anoncross",
-		"unexp", "unexperr"} {
+		"reachclosed", "reachnamed", "reachembed", "reachlocal", "reachunwrap", "reachdep", "reachok",
+		"unexp", "unexperr", "bodyonly", "bodysees", "ifacefield", "crossfield",
+		"generr", "generrok", "generrfmt", "callmodelerr", "crosserr", "crossquiet",
+		"ptrarg", "ptrargok", "errinside", "errinsideown", "errhidden", "errinsideok", "errbroken", "twoifaces",
+		"held", "signature", "signatureok", "errhook", "errwrapok"} {
 		t.Run(pkg, func(t *testing.T) {
 			dir := filepath.Join("testdata", "fmtcross", pkg)
 			var gen string
@@ -50,6 +57,62 @@ func TestOpensTypeTuple(t *testing.T) {
 	} {
 		if got := opensType(c.ty, map[types.Type]bool{}); got != c.want {
 			t.Errorf("opensType(%s) = %v, want %v", c.ty, got, c.want)
+		}
+	}
+}
+
+// TestHasTypeParam checks which interfaces depend on a type parameter (issue
+// #871).
+func TestHasTypeParam(t *testing.T) {
+	src := `package p
+
+type G[T any] struct{ X T }
+
+type R struct{ Next *R }
+
+type F[T any] interface {
+	ptr() *T
+	slice() []T
+	array() [2]T
+	key() map[T]int
+	val() map[int]T
+	ch() chan T
+	fun() func(T)
+	res() func() T
+	param(T)
+	str() struct{ X T }
+	inst() G[T]
+	iface() interface{ Get() T }
+	union() interface{ ~[]T | int }
+	no() (G[int], *R, []map[string]int, error, func(int) string)
+}
+
+func f() {
+	type local struct{}
+	type L interface{ Get() local }
+	var _ L
+}
+`
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "p.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info := &types.Info{Defs: map[*ast.Ident]types.Object{}}
+	pkg, err := (&types.Config{Importer: importer.Default(), Error: func(error) {}}).Check("p", fset, []*ast.File{f}, info)
+	if pkg == nil {
+		t.Fatal(err)
+	}
+	u := pkg.Scope().Lookup("F").Type().Underlying().(*types.Interface)
+	for i := 0; i < u.NumMethods(); i++ {
+		m := u.Method(i)
+		if got, want := hasTypeParam(m.Type(), map[types.Type]bool{}), m.Name() != "no"; got != want {
+			t.Errorf("hasTypeParam(%s) = %v, want %v", m.Name(), got, want)
+		}
+	}
+	for id, o := range info.Defs {
+		if id.Name == "L" && !hasTypeParam(o.Type().Underlying(), map[types.Type]bool{}) {
+			t.Error("a type that is local to a function can depend on its type parameters")
 		}
 	}
 }
@@ -111,7 +174,7 @@ func f[T any]() any {
 // that can implement any interface, not an empty list (issue #816).
 func TestFindLocalTypesPanic(t *testing.T) {
 	dt := &translator{pkg: types.NewPackage("example.com/p", "p")} // no info: it panics
-	if got := dt.findLocalTypes(); len(got) != 1 || !got[0].unknown || got[0].hook == "" || got[0].holder == nil {
+	if got := dt.findLocalTypes(nil); len(got) != 1 || !got[0].unknown || got[0].hook.name == "" || got[0].goHook.name == "" || got[0].cross.name == "" {
 		t.Errorf("findLocalTypes() = %v, want one unknown hook", got)
 	}
 }
@@ -127,7 +190,7 @@ func TestDepModelNoSource(t *testing.T) {
 	} {
 		tr := &translator{opts: Options{goPackages: pkgs, depModels: map[string]*depModel{}}}
 		m := tr.depModelOfPkg(p, token.NoPos)
-		if m.err == nil || len(m.localTypes) != 1 || !m.localTypes[0].unknown || m.localTypes[0].hook == "" {
+		if m.err == nil || len(m.localTypes) != 1 || !m.localTypes[0].unknown || m.localTypes[0].hook.name == "" {
 			t.Errorf("%s: err = %v, localTypes = %v, want an error and one unknown type", name, m.err, m.localTypes)
 		}
 	}

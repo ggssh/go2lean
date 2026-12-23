@@ -3,6 +3,7 @@ package translate
 import (
 	"go/ast"
 	"go/types"
+	"slices"
 )
 
 // Values that cross into code that another package translates (issue #667).
@@ -23,7 +24,8 @@ import (
 //     interface, a type parameter or a function (a callback can give the
 //     value back to the callee);
 //   - the receiver of a method of another package whose type holds one;
-//   - a type argument of a function or type of another package.
+//   - a type argument of a function or type of another package, and a pointer
+//     to it, also in a signature or a type declaration.
 //
 // The callee is code of another package of the program, a function value,
 // or an interface method; not a function of this package (its body is
@@ -126,6 +128,20 @@ func (t *translator) checkCrossCall(c *ast.CallExpr) {
 	}
 }
 
+// checkDeclTypeArgs is checkCrossTypeArgs for d without the bodies of its
+// functions: the signature of a function, or a type declaration. A value of an
+// instance of a generic type can come from there alone (issue #876):
+// func Go(b dep.Box[A]) { b.Show() }.
+func (t *translator) checkDeclTypeArgs(d ast.Decl) {
+	ast.Inspect(d, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok {
+			t.checkCrossTypeArgs(id)
+		}
+		_, body := n.(*ast.BlockStmt)
+		return !body
+	})
+}
+
 // checkCrossTypeArgs checks the type arguments of an instance of a generic
 // function or type of another package.
 func (t *translator) checkCrossTypeArgs(id *ast.Ident) {
@@ -137,8 +153,13 @@ func (t *translator) checkCrossTypeArgs(id *ast.Ident) {
 	if obj == nil || obj.Pkg() == nil || obj.Pkg() == t.pkg || isStdPath(obj.Pkg().Path()) {
 		return
 	}
+	callee := obj.Pkg().Name() + "." + obj.Name() + " of another package"
 	for i := 0; i < inst.TypeArgs.Len(); i++ {
-		if t.crossReject(id, inst.TypeArgs.At(i), obj.Pkg().Name()+"."+obj.Name()+" of another package", "a type argument", obj.Pkg()) {
+		// The callee can also make a *T, with new(T) or &x, and *T can have
+		// methods that T does not have (issue #869).
+		arg := inst.TypeArgs.At(i)
+		if t.crossReject(id, arg, callee, "a type argument", obj.Pkg()) ||
+			t.crossReject(id, types.NewPointer(arg), callee, "a pointer to a type argument", obj.Pkg()) {
 			return
 		}
 	}
@@ -146,41 +167,103 @@ func (t *translator) checkCrossTypeArgs(id *ast.Ident) {
 
 // crossReject records the error if a value of type ty, given to code of
 // another package as what, can be printed with a method that the model
-// drops. A type that holds an interface, a type parameter or a function can
-// carry any type of the program. A type that pkg (the package of the
-// callee, nil if not known) sees is left to the fmt guard of pkg.
+// drops, and the fmt guard of pkg (the package of the callee, nil if not
+// known) does not find that. The guard of pkg follows an interface to the
+// types that pkg sees, so what it misses is a type that pkg does not see and
+// from which fmt reaches such a method (crossHookOf). A value that holds an
+// interface, a type parameter or a function can carry any type of the
+// program, and so can a value with a method that gives or takes one
+// (Unwrap() error); any other value has only the types that fmt reaches from
+// ty.
 func (t *translator) crossReject(at ast.Node, ty types.Type, callee, what string, pkg *types.Package) bool {
-	h, holder := "", types.Type(nil)
-	if !opensType(ty, map[types.Type]bool{}) {
-		h, holder = t.fmtHookOf(ty, map[types.Type]bool{})
-	}
-	if h == "" || holder == nil || t.seenBy(pkg, holder) {
-		if h == "" && !opensType(ty, map[types.Type]bool{}) {
+	var in types.Type
+	var h foundHook
+	visit := func(ty types.Type) bool {
+		if t.seenBy(pkg, ty) {
 			return false
 		}
-		// Any type that pkg does not see.
-		h, holder = "", nil
-		for _, m := range t.methodTypes() {
-			if t.seenBy(pkg, m.ty) {
-				continue
-			}
-			if h = t.fmtHook(m.ty); h != "" {
-				holder = m.ty
+		in, h = ty, t.found(t.crossHookOf(ty))
+		return h.name != ""
+	}
+	local := func(l *localType) bool {
+		if t.seesPackage(pkg, l.pkg) {
+			return false
+		}
+		in, h = l.ty, l.cross
+		if h.name == "" && len(l.methods) > 0 {
+			var hook string
+			var holder types.Type
+			t.fmtReachInside(l, t.hookWalk(l.text, map[types.Type]bool{}, &hook, &holder))
+			h = t.found(hook, holder)
+		}
+		return h.name != ""
+	}
+	open := opensType(ty, map[types.Type]bool{}) ||
+		t.fmtReach(ty, &fmtWalk{seen: map[types.Type]bool{}, visit: methodsOpen, local: func(*localType) bool { return true }})
+	if !open {
+		t.fmtReach(ty, &fmtWalk{seen: map[types.Type]bool{}, visit: visit, local: local})
+	} else if !slices.ContainsFunc(t.methodTypes(), func(m methodType) bool { return visit(m.ty) }) {
+		ls := t.depLocalTypes()
+		for i := range ls {
+			if local(&ls[i]) {
 				break
 			}
 		}
-		if h == "" {
-			return false
+	}
+	if h.name == "" {
+		return false
+	}
+	inside := ""
+	if !types.Identical(in, h.holder) {
+		inside = ", inside a value of type " + types.TypeString(in, t.qualifier)
+	}
+	t.unsupportedFix(at, "a value with a user-defined "+h.name+" method given to code of another package",
+		what+" of "+callee+" has the type "+types.TypeString(ty, t.qualifier)+", which can be printed by the "+h.name+" method of "+types.TypeString(h.holder, t.qualifier)+inside+" ("+h.why+"). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)",
+		"Make the "+h.name+" method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package")
+	return true
+}
+
+// crossHookOf is fmtHookOf for a type that the code that prints it does not
+// see: the guard of that code misses what fmt reaches from it. A type with no
+// methods gives "": it can only be in an empty interface, for which that
+// guard takes each type that it sees, and a type inside it that it does not
+// see counts by itself. If the type has a String or an Error, fmt calls that
+// one, and it prints what is inside only for a verb that does not (%#v, %d),
+// for which it calls GoString or Format alone.
+func (t *translator) crossHookOf(ty types.Type) (string, types.Type) {
+	ms := types.NewMethodSet(ty)
+	if ms.Len() == 0 {
+		return "", nil
+	}
+	if h := t.fmtHook(ty); h != "" {
+		return h, ty
+	}
+	return t.fmtHookIn(ty, hasTextMethod(ty), map[types.Type]bool{})
+}
+
+// hasTextMethod tells if ty has a String or an Error method that fmt calls.
+func hasTextMethod(ty types.Type) bool {
+	ms := types.NewMethodSet(ty)
+	for i := 0; i < ms.Len(); i++ {
+		fn, ok := ms.At(i).Obj().(*types.Func)
+		if ok && (fn.Name() == "String" || fn.Name() == "Error") && isGoStringMethod(fn) {
+			return true
 		}
 	}
-	why := "it has a Format or GoString method"
-	if h == "String" || h == "Error" {
-		why = t.fmtWhy
+	return false
+}
+
+// methodsOpen tells if a method of ty has a parameter or a result that can
+// hold a value of any type (opensType).
+func methodsOpen(ty types.Type) bool {
+	ms := types.NewMethodSet(ty)
+	for i := 0; i < ms.Len(); i++ {
+		sig, ok := ms.At(i).Type().(*types.Signature)
+		if ok && (opensType(sig.Params(), map[types.Type]bool{}) || opensType(sig.Results(), map[types.Type]bool{})) {
+			return true
+		}
 	}
-	t.unsupportedFix(at, "a value with a user-defined "+h+" method given to code of another package",
-		what+" of "+callee+" has the type "+types.TypeString(ty, t.qualifier)+", which can be printed by the "+h+" method of "+types.TypeString(holder, t.qualifier)+" ("+why+"). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)",
-		"Make the "+h+" method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package")
-	return true
+	return false
 }
 
 // opensType tells if a value of type ty can hold a value of a type that the
@@ -242,23 +325,14 @@ func (t *translator) seenBy(pkg *types.Package, ty types.Type) bool {
 	if !ok || pkg == nil || n.Obj().Pkg() == nil {
 		return false
 	}
-	want := n.Obj().Pkg()
-	seen := map[*types.Package]bool{}
-	var visit func(p *types.Package) bool
-	visit = func(p *types.Package) bool {
-		if p == want {
-			return true
-		}
-		if seen[p] {
-			return false
-		}
-		seen[p] = true
-		for _, q := range p.Imports() {
-			if visit(q) {
-				return true
-			}
-		}
+	return t.seesPackage(pkg, n.Obj().Pkg())
+}
+
+// seesPackage tells if want is pkg or a package that pkg imports, directly or
+// not (importsOf). pkg nil (not known) sees nothing.
+func (t *translator) seesPackage(pkg, want *types.Package) bool {
+	if pkg == nil {
 		return false
 	}
-	return visit(pkg)
+	return pkg.Path() == want.Path() || slices.ContainsFunc(t.importsOf(pkg), func(p *types.Package) bool { return p.Path() == want.Path() })
 }

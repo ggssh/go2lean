@@ -63,12 +63,41 @@ type depModel struct {
 // may not see it: a type local to a function, a struct with no name, or an
 // unexported type.
 type localType struct {
-	ty      types.Type
-	hook    string          // the method that fmt calls on it, or on a value inside it (issue #816), and that the model drops, or ""
-	holder  types.Type      // the type that has the method hook
-	why     string          // why the model drops it
-	methods map[string]bool // the names of the methods of ty
-	unknown bool            // the types are not known: it can implement any interface
+	ty     types.Type
+	pkg    *types.Package // its package, as the importer has it
+	hook   foundHook      // fmtHookOf
+	goHook foundHook      // fmtHookIn, only Format and GoString
+	cross  foundHook      // crossHookOf
+	text   bool           // it has a String or an Error (crossHookOf)
+	// ifaces are the interfaces inside it (fmtInterfaces). A package that
+	// uses the type can put a value of a type of its own in one.
+	ifaces []*types.Interface
+	// errWhy is why its method Error() string is not pure, or "" if it is or
+	// if it has none (errorPurity), and errDropped tells if the model does not
+	// have the method (errorDropped).
+	errWhy     string
+	errDropped bool
+	methods    map[string]bool // the names of the methods of ty
+	unknown    bool            // the types are not known: it can implement any interface
+}
+
+// foundHook is a method that fmt calls on a value, or on a value inside it
+// (issue #816), and that the model drops, or has the name "" if none.
+type foundHook struct {
+	name   string
+	holder types.Type // the type that has the method
+	why    string     // why the model drops it
+}
+
+// found gives the foundHook of a method that fmtHookOf or the like gave.
+func (t *translator) found(name string, holder types.Type) foundHook {
+	switch name {
+	case "":
+		return foundHook{}
+	case "String", "Error":
+		return foundHook{name, holder, t.fmtWhy}
+	}
+	return foundHook{name, holder, "it has a Format or GoString method"}
 }
 
 // unknownLocalTypes stands for the types of package p that its importers do
@@ -76,7 +105,8 @@ type localType struct {
 // pure, and can implement any interface.
 func unknownLocalTypes(p *types.Package, why string) []localType {
 	ty := types.NewNamed(types.NewTypeName(token.NoPos, p, "(a type that only its package sees)", nil), types.NewStruct(nil, nil), nil)
-	return []localType{{ty: ty, hook: "String", holder: ty, why: "go2lean does not know the types that only package " + p.Path() + " sees (" + why + ")", unknown: true}}
+	h := foundHook{"String", ty, "go2lean does not know the types that only package " + p.Path() + " sees (" + why + ")"}
+	return []localType{{ty: ty, hook: h, goHook: h, cross: h, errWhy: h.why, errDropped: true, unknown: true}}
 }
 
 // implements tells if l has each method of u. The names decide, as the type
@@ -94,8 +124,9 @@ func (l localType) implements(u *types.Interface) bool {
 // (issues #809, #819). Export data has no type that is local to a function
 // and no struct with no name, and it has an unexported type only if something
 // exported, or a body that can be inlined, uses it (issue #843). So each type
-// is here, also one that an importer sees.
-func (dt *translator) findLocalTypes() (out []localType) {
+// is here, also one that an importer sees. err is the error of the
+// translation of the package.
+func (dt *translator) findLocalTypes(err error) (out []localType) {
 	defer func() {
 		if r := recover(); r != nil {
 			out = unknownLocalTypes(dt.pkg, dt.internalError(r).Error())
@@ -106,11 +137,13 @@ func (dt *translator) findLocalTypes() (out []localType) {
 			continue
 		}
 		l := localType{ty: m.ty, methods: map[string]bool{}}
-		if l.hook, l.holder = dt.fmtHookOf(m.ty, map[types.Type]bool{}); l.hook != "" {
-			l.why = "it has a Format or GoString method"
-			if l.hook == "String" || l.hook == "Error" {
-				l.why = dt.fmtWhy
-			}
+		l.hook = dt.found(dt.fmtHookOf(m.ty, map[types.Type]bool{}))
+		l.goHook = dt.found(dt.fmtHookIn(m.ty, true, map[types.Type]bool{}))
+		l.cross = dt.found(dt.crossHookOf(m.ty))
+		l.text = hasTextMethod(m.ty)
+		l.ifaces = dt.fmtInterfaces(m.ty)
+		if l.errWhy = dt.errorPurity(m.ty); l.errWhy != "" {
+			l.errDropped = err != nil || dt.errorDropped(m)
 		}
 		ms := types.NewMethodSet(m.ty)
 		for i := 0; i < ms.Len(); i++ {
@@ -202,7 +235,7 @@ func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
 		}()
 		return dt.run()
 	}()
-	m.localTypes = dt.findLocalTypes()
+	m.localTypes = dt.findLocalTypes(err)
 	m.sync = map[string]bool{}
 	for fn := range dt.syncFuncs {
 		m.sync[funcKey(fn)] = true

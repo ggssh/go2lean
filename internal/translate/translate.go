@@ -534,9 +534,15 @@ type translator struct {
 	fmtTypes *[]*types.Named
 	// fmtMethodTypes are the types of methodTypes, once computed.
 	fmtMethodTypes *[]methodType
+	// implementersOf are the results of implementers.
+	implementersOf map[implementersKey][]methodType
 	// localTypes are the types of other packages that this one does not see
 	// (depLocalTypes), once computed.
 	localTypes *[]localType
+	// errCallEffect is the result of errorCallEffect, once computed.
+	errCallEffect *string
+	// pkgImports are the results of importsOf, by import path.
+	pkgImports map[string][]*types.Package
 	fmtWhy     string
 	fmtDecls   map[types.Object]*ast.FuncDecl
 	fmtPure    map[*types.Func]*purity
@@ -1799,6 +1805,8 @@ func (t *translator) run() (*Result, error) {
 		for _, d := range file.Decls {
 			if g, ok := d.(*ast.GenDecl); ok && g.Tok == token.VAR {
 				t.checkFmtHooks(g)
+			} else {
+				t.checkDeclTypeArgs(d)
 			}
 		}
 	}

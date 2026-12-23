@@ -291,7 +291,25 @@ func (t *translator) errorHook(errType *types.Interface) (string, types.Type) {
 			return h, m.ty
 		}
 	}
-	return t.depLocalHook(errType)
+	inside := t.errorInside()
+	for _, l := range t.depLocalTypes() {
+		if l.hook.name != "" && l.implements(errType) {
+			t.fmtWhy = l.hook.why
+			return l.hook.name, l.hook.holder
+		}
+		// Its Error can print a value that its package does not see (issue
+		// #878). The calls still go down the error.
+		if l.implements(errType) {
+			t.fmtShrink = true
+			why := inside(&l)
+			t.fmtShrink = false
+			if why != "" {
+				t.fmtWhy = "Error method that is not pure: " + why
+				return "Error", l.ty
+			}
+		}
+	}
+	return "", nil
 }
 
 // funcLabel names a function or a method of the package for a message:
@@ -828,25 +846,123 @@ func (t *translator) localBuilder(e ast.Expr, isLocal func(types.Object) bool) b
 // interfaceImpurity: a call of method name of an interface is pure if the
 // method of each type of the program that implements it is pure.
 func (t *translator) interfaceImpurity(recv types.Type, iface *types.Interface, name string) string {
-	for _, n := range t.userNamedTypes() {
-		if _, isIface := n.Underlying().(*types.Interface); isIface {
-			continue
-		}
+	for _, m := range t.methodTypes() {
 		// A generic type by its origin (issue #659): impurity is of the
 		// origin of a method.
-		for _, c := range []types.Type{n, types.NewPointer(n)} {
-			if !mayImplement(c, n, iface) {
-				continue
-			}
-			obj, _, _ := types.LookupFieldOrMethod(c, true, n.Obj().Pkg(), name)
-			if fn, ok := obj.(*types.Func); ok {
-				if why := t.impurity(fn); why != "" {
-					return "it calls " + name + " of an interface, and " + types.TypeString(c, t.qualifier) + " has one that is not pure: " + why
-				}
+		if !m.implements(iface) {
+			continue
+		}
+		obj, _, _ := types.LookupFieldOrMethod(m.ty, true, t.pkg, name)
+		if fn, ok := obj.(*types.Func); ok {
+			if why := t.impurity(fn); why != "" {
+				return "it calls " + name + " of an interface, and " + types.TypeString(m.ty, t.qualifier) + " has one that is not pure: " + why
 			}
 		}
 	}
+	// The types that this package does not see (issue #856). Only Error()
+	// string of an interface gets here.
+	inside := t.errorInside()
+	for _, l := range t.depLocalTypes() {
+		if !l.implements(iface) {
+			continue
+		}
+		why := l.errWhy
+		if why == "" {
+			why = inside(&l)
+		}
+		if why != "" {
+			return "it calls " + name + " of an interface, and " + types.TypeString(l.ty, t.qualifier) + " has one that is not pure: " + why
+		}
+	}
 	return ""
+}
+
+// errorInside gives a function that tells why the method Error() string of l, a type of a
+// dependency, is not pure for a value with a type of this package in one of
+// its interfaces, or "" if it is, or if l has none. The rule in the package of
+// l does not see such a type (issue #870). The types of the dependencies are in
+// depLocalTypes, with what their package knows of their methods. The calls of
+// the function share one walk: what one of them passed has no such type, so the
+// next ones need not follow it again. A caller stops at the first reason.
+func (t *translator) errorInside() func(l *localType) string {
+	var hook string
+	var holder types.Type
+	w := t.hookWalk(false, map[types.Type]bool{}, &hook, &holder)
+	visit := w.visit
+	w.visit = func(ty types.Type) bool { return !t.ofDependency(ty) && visit(ty) }
+	return func(l *localType) string {
+		if !l.methods["Error"] || !t.fmtReachInside(l, w) {
+			return ""
+		}
+		return "it can hold a value of type " + types.TypeString(holder, t.qualifier) + ", which can have an effect: " + t.found(hook, holder).why
+	}
+}
+
+// ofDependency tells if ty is a named type of another package, or a pointer to
+// one.
+func (t *translator) ofDependency(ty types.Type) bool {
+	if p, ok := types.Unalias(ty).(*types.Pointer); ok {
+		ty = p.Elem()
+	}
+	n, ok := types.Unalias(ty).(*types.Named)
+	return ok && n.Obj().Pkg() != t.pkg
+}
+
+// errorPurity gives why the method Error() string of ty is not pure, or "" if
+// it is, or if ty has none.
+func (t *translator) errorPurity(ty types.Type) string {
+	ms := types.NewMethodSet(ty)
+	for i := 0; i < ms.Len(); i++ {
+		if fn, ok := ms.At(i).Obj().(*types.Func); ok && isErrorMethod(fn) {
+			return t.impurity(fn)
+		}
+	}
+	return ""
+}
+
+// errorDropped tells if the model does not have m as an error type: it is
+// generic, local to a function or has no name, or the model leaves it out. A
+// value of such a type can come from a function with //lean:trusted.
+func (t *translator) errorDropped(m methodType) bool {
+	if m.named == nil || t.scope == nil {
+		return true
+	}
+	tn := t.errTypeOf(m.ty)
+	return tn == nil || tn.Parent() != t.pkg.Scope() || t.scope.why[tn] != "" || t.errTypeProblem(tn) != ""
+}
+
+// errorCallEffect gives why a call of Error() of an error can have an effect
+// that the model drops (issue #859), or "" if it cannot. The model reads the
+// text of the error (Err.error). For an error type that it has, it runs the
+// Error method, and an effect of that one does not translate; it knows
+// nothing of the other error types of the program (errorDropped).
+func (t *translator) errorCallEffect() string {
+	if t.errCallEffect != nil {
+		return *t.errCallEffect
+	}
+	effect := func() string {
+		for _, m := range t.methodTypes() {
+			if m.named != nil && m.named.Obj().Pkg() != t.pkg || !m.implements(errorIface()) {
+				continue // of another package: depLocalTypes has it
+			}
+			if why := t.errorPurity(m.ty); why != "" && t.errorDropped(m) {
+				return types.TypeString(m.ty, t.qualifier) + ": " + why
+			}
+		}
+		inside := t.errorInside()
+		for _, l := range t.depLocalTypes() {
+			if l.errWhy != "" && l.errDropped {
+				return types.TypeString(l.ty, t.qualifier) + ": " + l.errWhy
+			}
+			// Also if the model has l: it does not know the type inside.
+			if why := inside(&l); why != "" {
+				return types.TypeString(l.ty, t.qualifier) + ": " + why
+			}
+		}
+		return ""
+	}()
+	t.errCallEffect = &effect
+	return effect
 }
 
 // plainBoundVar tells if a variable of type ty can change only by an

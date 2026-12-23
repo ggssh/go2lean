@@ -1,0 +1,6 @@
+input.go:22:6: unsupported: the interface Coded in a struct or in a named type (the sum type of an interface has a case for each struct)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:36:14: unsupported: an argument of fmt.Println of type E can be printed by the Error method of E: Error method that is not pure: it calls Error of an interface, and struct{A; B} has one that is not pure: it writes the variable N, which is not local (input.go:11) (input.go:24), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+input.go:36:14: unsupported: an error type with a field of type Coded (only integers, bool, string and error)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40

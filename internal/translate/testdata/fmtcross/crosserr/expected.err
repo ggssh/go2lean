@@ -1,0 +1,2 @@
+crosserr.go:14:18: unsupported: an argument of depshowerr.Show of another package has the type error, which can be printed by the Format method of depunexperr.w (it has a Format or GoString method). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the Format method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
