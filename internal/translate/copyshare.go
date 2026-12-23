@@ -1559,6 +1559,20 @@ func (t *translator) findResShares() {
 			}
 		}
 	}
+	for _, fd := range fds {
+		if !docHas(fd.Doc, "//lean:trusted") {
+			continue
+		}
+		// The result of a trusted function (trustedbody.go).
+		fn := t.info.Defs[fd.Name].(*types.Func)
+		for k, use := range t.paramUses[fn] {
+			for i, set := range t.resShares[fn] {
+				if use&(usedWrite|usedResult) != 0 && mayHold(fn.Type().(*types.Signature).Results().At(i).Type()) {
+					set[k] = true
+				}
+			}
+		}
+	}
 	for changed := true; changed; {
 		changed = false
 		for _, fd := range fds {

@@ -1,0 +1,2 @@
+trustdefer.go:11:14: unsupported: defer of a cross-package heap call
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/598

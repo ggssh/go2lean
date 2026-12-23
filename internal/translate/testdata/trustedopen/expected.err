@@ -1,0 +1,14 @@
+input.go:20:1: unsupported: the //lean:trusted function F can write the memory in its parameter x of type J: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:27:1: unsupported: the //lean:trusted function Switch can write the memory in its parameter v of type any: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:35:1: unsupported: the //lean:trusted function H can write the memory in its parameter x of type M: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:56:1: unsupported: the //lean:trusted function Assign can write the memory in its parameter x of type L: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:61:1: unsupported: the //lean:trusted function Any can put the memory of its parameter x in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+input.go:70:1: unsupported: the //lean:trusted function Code can put the memory of its parameter p in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+input.go:70:35: unsupported: return of a pointer that is not new shares memory with the caller
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

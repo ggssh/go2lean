@@ -1,0 +1,22 @@
+input.go:20:1: unsupported: the //lean:trusted function Err can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+input.go:23:1: unsupported: the //lean:trusted function Wrapped can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+input.go:26:1: unsupported: the //lean:trusted function Deferred can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+input.go:31:1: unsupported: the //lean:trusted function Struct can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+input.go:34:1: unsupported: the //lean:trusted function Param can put the memory of its parameter s in its parameter b: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+input.go:34:37: unsupported: a slice, a map or a pointer that shares memory with another place, stored in a field, an element, a map, an append, a variable of the package or a channel: in Go a write through one place is seen through the other, and the model has two copies (use one name, or store a new value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:37:1: unsupported: the //lean:trusted function Writer can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+input.go:40:1: unsupported: the //lean:trusted function Func can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+input.go:47:1: unsupported: the //lean:trusted function Pointer can put the memory of its parameter p in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+input.go:47:37: unsupported: return of a pointer that is not new shares memory with the caller
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:50:1: unsupported: the //lean:trusted function Any can put the memory of its parameter x in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.

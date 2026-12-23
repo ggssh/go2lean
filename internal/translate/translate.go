@@ -606,6 +606,15 @@ type translator struct {
 	// that it writes. The Lean function returns their final values after
 	// its results. See findInOut.
 	inout map[*types.Func][]int
+	// paramUses is what each function can do with the memory of its
+	// parameters (trustedbody.go), if the package has a trusted function.
+	paramUses map[*types.Func][]memUse
+	otherPtrs map[types.Type][]*types.TypeName // otherPointers (trustedstate.go)
+	// openMethods is of opensMethod.
+	openMethods map[string][]types.Type
+	// stateUses is what each function can do to the state (trustedstate.go),
+	// for the trusted functions and for the packages that import this one.
+	stateUses map[*types.Func]*stateUse
 
 	// deepOut gives, for each function of the package, the parameters
 	// through whose own slices, maps or pointers the function can write.
@@ -1162,7 +1171,9 @@ func (t *translator) depInOut(fn *types.Func) []int {
 					res[funcKey(fn)] = rs
 				}
 				dt.findSummaries()
+				dt.findParamUses()
 				for fn, sum := range dt.sums {
+					sum.uses = dt.paramUses[fn]
 					sums[funcKey(fn)] = sum
 				}
 				dt.findInputs(dt.funcDecls())
@@ -1470,12 +1481,22 @@ func allParams(sig *types.Signature) []*types.Var {
 // the memory, which the translator checks (see checkAliasing).
 func (t *translator) findInOut(funcs []*ast.FuncDecl) {
 	t.inout = map[*types.Func][]int{}
+	t.paramUses = nil
+	if t.hasTrusted() {
+		t.findParamUses()
+	}
 	for changed := true; changed; {
 		changed = false
 		for _, fd := range funcs {
 			fn := t.funcObj(fd)
 			params := allParams(fn.Type().(*types.Signature))
 			written := map[types.Object]bool{}
+			if docHas(fd.Doc, "//lean:trusted") {
+				// No rule rejects the writes that this function misses.
+				for i, use := range t.paramUses[fn] {
+					written[params[i]] = use&usedWrite != 0
+				}
+			}
 			ast.Inspect(fd.Body, func(n ast.Node) bool {
 				switch n := n.(type) {
 				case *ast.AssignStmt:

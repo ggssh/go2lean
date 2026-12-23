@@ -1,0 +1,42 @@
+input.go:14:1: unsupported: the //lean:trusted function Struct can write the memory in its parameter p of type P: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:17:1: unsupported: the //lean:trusted function Array can write the memory in its parameter p of type [2][]int: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:17:32: unsupported: a write through a slice, a map or a pointer in a parameter that is a struct or an array: in Go the caller sees the write, and the model writes a copy (pass a pointer)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:20:1: unsupported: the //lean:trusted function Any can write the memory in its parameter x of type any: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:23:1: unsupported: the //lean:trusted function Generic can write the memory in its parameter x of type T: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:26:1: unsupported: the //lean:trusted function Kept can write the memory in its parameter p of type P: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:26:18: unsupported: a slice or a map that is not new, written to a package-level variable that a function changes (it would share memory with the variable)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+input.go:26:25: unsupported: a slice, a map or a pointer that shares memory with another place, stored in a field, an element, a map, an append, a variable of the package or a channel: in Go a write through one place is seen through the other, and the model has two copies (use one name, or store a new value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:28:5: unsupported: package storage of kept may escape through Kept at input.go:26:18, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+input.go:33:1: unsupported: type struct{B []byte}
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:33:1: unsupported: the //lean:trusted function Std can write the memory in its parameter p of type struct{B []byte}: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:38:1: unsupported: the //lean:trusted function Open can write the memory in its parameter x of type any: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:47:1: unsupported: the //lean:trusted function Method can write the memory in its parameter j of type J: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:50:1: unsupported: the //lean:trusted function Key can write the memory in its parameter p of type P: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:51:7: unsupported: a map key that may require pointer identity (the value model stores only the pointed-to value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:59:1: unsupported: the //lean:trusted function Closure can write the memory in its parameter p of type P: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:64:1: unsupported: the //lean:trusted function Pointer can write the memory in its parameter p of type P: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:64:49: unsupported: a slice, a map or a pointer that shares memory with another place, stored in a field, an element, a map, an append, a variable of the package or a channel: in Go a write through one place is seen through the other, and the model has two copies (use one name, or store a new value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:67:1: unsupported: the //lean:trusted function Copy can write the memory in its parameter p of type P: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:70:1: unsupported: the //lean:trusted function CopyTo can write the memory in its parameter p of type P: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:70:25: unsupported: a write through a slice, a map or a pointer in a parameter that is a struct or an array: in Go the caller sees the write, and the model writes a copy (pass a pointer)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

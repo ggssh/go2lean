@@ -627,6 +627,13 @@ func (t *translator) findDeepOut() {
 				if fn, ok := t.info.Defs[fd.Name].(*types.Func); ok {
 					fds = append(fds, fd)
 					t.deepOut[fn] = map[int]bool{}
+					if docHas(fd.Doc, "//lean:trusted") {
+						for i, use := range t.paramUses[fn] {
+							if use&usedWrite != 0 {
+								t.deepOut[fn][i] = true
+							}
+						}
+					}
 				}
 			}
 		}

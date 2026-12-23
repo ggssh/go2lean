@@ -52,6 +52,9 @@ func (t *translator) findPackageViews(funcs []*ast.FuncDecl) {
 		if t.scope.dropped[t.funcObj(fd)] || !t.heapFuncs[t.funcObj(fd)] {
 			continue
 		}
+		if u := t.trustedState(fd); u != nil {
+			maps.Copy(pkgs, u.deps)
+		}
 		ast.Inspect(fd.Body, func(n ast.Node) bool {
 			switch n := n.(type) {
 			case *ast.FuncLit:

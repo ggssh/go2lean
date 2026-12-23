@@ -162,3 +162,27 @@ func Instances() {
 	_ = Get2[int, int]()
 	_ = ViaSl[I]()
 }
+
+type Hook[F any] struct{ F F }
+
+//lean:trusted
+func (h Hook[F]) Each() { any(h.F).(func(I))(w[int]{}) }
+
+func Over[T any]() T {
+	x := Get[T]()
+	if Get[int]() == 0 {
+		return x
+	}
+	return x
+}
+
+//lean:trusted
+func Id[T any](f func(T) T) {}
+
+//lean:ensures true
+func More() {
+	Hook[func(I)]{func(x I) {}}.Each()
+	_ = Over[I]()
+	Id(func(x I) I { return x })
+	Id(func(x func(I)) func(I) { return x })
+}

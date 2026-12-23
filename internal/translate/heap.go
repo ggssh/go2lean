@@ -368,6 +368,14 @@ func (t *translator) heapDirect(n ast.Node) bool {
 // findInputs).
 func (t *translator) findHeap(funcs []*ast.FuncDecl) {
 	t.heapFuncs = map[*types.Func]bool{}
+	if t.opts.Imported || t.hasTrusted() {
+		t.findStateUses()
+	}
+	for _, fd := range funcs {
+		if u := t.trustedState(fd); u != nil && u.uses {
+			t.heapFuncs[t.funcObj(fd)] = true // also by a call that the loop below misses
+		}
+	}
 	for changed := true; changed; {
 		changed = false
 		for _, fd := range funcs {
@@ -443,6 +451,12 @@ func (t *translator) checkHeapUses(fd *ast.FuncDecl) {
 		}
 		if c, ok := n.(*ast.CallExpr); ok {
 			calls[ast.Unparen(c.Fun)] = true
+			switch x := ast.Unparen(c.Fun).(type) { // F[int](v)
+			case *ast.IndexExpr:
+				calls[ast.Unparen(x.X)] = true
+			case *ast.IndexListExpr:
+				calls[ast.Unparen(x.X)] = true
+			}
 			if sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr); ok {
 				calls[sel.Sel] = true
 			}
@@ -896,7 +910,8 @@ func (t *translator) checkHeapSystem(funcs []*ast.FuncDecl, members map[*ast.Fun
 // it makes new nodes. A store that it neither writes nor allocates is the
 // same after it, and the contract says so without the programmer
 // (frameText). The proof checks it: an effect that this analysis misses
-// makes a contract that go_verify cannot prove, not a false theorem.
+// makes a contract that go_verify cannot prove, not a false theorem. A
+// trusted function has no proof, so stateUses has its effect.
 type heapEffect struct {
 	writes map[*types.TypeName]map[string]bool
 	allocs map[*types.TypeName]bool
@@ -981,6 +996,12 @@ func (t *translator) heapWriteTarget(l ast.Expr) (*types.TypeName, string) {
 // heap, its new nodes, and the effects of the functions that it calls
 // (t.heapEff, as far as findHeapEffects knows them).
 func (t *translator) heapEffectOf(n ast.Node) *heapEffect {
+	return t.bodyEffect(n, false)
+}
+
+// bodyEffect is heapEffectOf, and with lits also for the code in the function
+// literals.
+func (t *translator) bodyEffect(n ast.Node, lits bool) *heapEffect {
 	e := newHeapEffect()
 	target := func(l ast.Expr) {
 		if tn, f := t.heapWriteTarget(l); tn != nil {
@@ -993,7 +1014,7 @@ func (t *translator) heapEffectOf(n ast.Node) *heapEffect {
 	ast.Inspect(n, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.FuncLit:
-			return false // checkHeapUses rejects the heap in it
+			return lits // checkHeapUses rejects the heap in it
 		case *ast.AssignStmt:
 			for _, l := range n.Lhs {
 				target(l)
@@ -1053,6 +1074,10 @@ func (t *translator) findHeapEffects(funcs []*ast.FuncDecl) {
 	for _, fd := range funcs {
 		if fn := t.funcObj(fd); t.heapFuncs[fn] {
 			t.heapEff[fn] = newHeapEffect()
+			if u := t.trustedState(fd); u != nil {
+				t.heapEff[fn].add(u.eff)
+				t.heapEff[fn].imports = len(u.deps) > 0
+			}
 		}
 	}
 	for changed := true; changed; {

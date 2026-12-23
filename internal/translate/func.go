@@ -249,6 +249,7 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 	}
 	if docHas(fd.Doc, "//lean:trusted") {
 		f.checkTrustedResult()
+		f.checkTrustedWrites()
 	} else {
 		t.checkHandOut(fd.Body)
 	}

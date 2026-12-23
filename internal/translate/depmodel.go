@@ -41,6 +41,9 @@ type depModel struct {
 	mem   string
 	slots map[packageSlot]string
 	sync  map[string]bool
+	// stateUses is what each function can do to the state, also if the model
+	// does not have it (trustedstate.go).
+	stateUses map[string]*stateUse
 	// handOut gives the functions of findHandOut (trustediface.go).
 	handOut map[string]flow
 	// consts are the package-level variables that the model has as
@@ -237,6 +240,10 @@ func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
 	m.sync = map[string]bool{}
 	for fn := range dt.syncFuncs {
 		m.sync[funcKey(fn)] = true
+	}
+	m.stateUses = map[string]*stateUse{}
+	for fn, u := range dt.stateUses {
+		m.stateUses[funcKey(fn)] = u
 	}
 	m.handOut = map[string]flow{}
 	for fn, fl := range dt.handOut {
