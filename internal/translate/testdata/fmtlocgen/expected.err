@@ -1,3 +1,17 @@
+input.go:46:1: unsupported: the //lean:trusted function mk can give a value of the interface any to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:55:1: unsupported: the //lean:trusted function mkPure can give a value of the interface any to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:64:1: unsupported: the //lean:trusted function mkHid can give a value of the interface any to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:73:1: unsupported: the //lean:trusted function mkErr can give a value of the interface any to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:82:1: unsupported: the //lean:trusted function Get can give a value of the interface IGet to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:88:1: unsupported: the //lean:trusted function Pure can give a value of the interface IPure to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:91:1: unsupported: the //lean:trusted function Hid can give a value of the interface IHid to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
 input.go:95:14: unsupported: an argument of fmt.Println of type IGet can be printed by the String method of A: String method that is not pure: it writes the variable N, which is not local (input.go:13), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
     Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
 input.go:96:20: unsupported: an argument of fmt.Printf of type error can be printed by the GoString method of S: GoString() string (fmt.GoStringer), which fmt calls for %#v, and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)

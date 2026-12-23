@@ -247,6 +247,11 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 	if !f.trusted {
 		f.t.checkFmtHooks(f.fd.Body)
 	}
+	if docHas(fd.Doc, "//lean:trusted") {
+		f.checkTrustedResult()
+	} else {
+		t.checkHandOut(fd.Body)
+	}
 	f.checkParamWrites(fd.Body, allPs)
 	f.t.stateCopies(f.fd.Body)
 	f.checkBig(f.fd.Body)

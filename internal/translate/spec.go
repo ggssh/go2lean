@@ -41,6 +41,15 @@ type directive struct {
 	pos  token.Pos
 }
 
+// cutDirective gives the kind and the text of a //lean:kind comment. The text
+// can be a reason that go2lean does not read (//lean:trusted the reason), so
+// each place that looks for a directive must use this one rule (issue #890).
+func cutDirective(c *ast.Comment) (kind, text string, ok bool) {
+	rest, ok := strings.CutPrefix(c.Text, "//lean:")
+	kind, text, _ = strings.Cut(rest, " ")
+	return kind, text, ok
+}
+
 // directives reads the //lean: lines of a comment group.
 func (t *translator) directives(g *ast.CommentGroup) []directive {
 	if g == nil {
@@ -48,12 +57,11 @@ func (t *translator) directives(g *ast.CommentGroup) []directive {
 	}
 	var out []directive
 	for _, c := range g.List {
-		if !strings.HasPrefix(c.Text, "//lean:") {
+		kind, text, ok := cutDirective(c)
+		if !ok {
 			continue
 		}
 		t.used[g] = true
-		rest := strings.TrimPrefix(c.Text, "//lean:")
-		kind, text, _ := strings.Cut(rest, " ")
 		// The expression starts after "//lean:kind ".
 		pos := c.Pos() + token.Pos(len("//lean:")+len(kind)+1)
 		out = append(out, directive{kind: kind, text: strings.TrimSpace(text), pos: pos})

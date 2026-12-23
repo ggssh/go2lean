@@ -42,6 +42,8 @@ type depModel struct {
 	mem   string
 	slots map[packageSlot]string
 	sync  map[string]bool
+	// handOut gives the functions of findHandOut (trustediface.go).
+	handOut map[string]flow
 	// consts are the package-level variables that the model has as
 	// constants (no package of the module changes them, issue #721), and
 	// sentinels gives, for the ones of them that are sentinel errors, their
@@ -243,6 +245,10 @@ func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
 	m.sync = map[string]bool{}
 	for fn := range dt.syncFuncs {
 		m.sync[funcKey(fn)] = true
+	}
+	m.handOut = map[string]flow{}
+	for fn, fl := range dt.handOut {
+		m.handOut[funcKey(fn)] = fl
 	}
 	m.heap = map[string]bool{}
 	for fn, h := range dt.heapFuncs {

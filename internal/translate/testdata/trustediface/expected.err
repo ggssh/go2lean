@@ -1,0 +1,68 @@
+input.go:35:6: unsupported: the interface I in a struct or in a named type (the sum type of an interface has a case for each struct)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:47:1: unsupported: the //lean:trusted function Value can give a value of the interface driver.Value to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:50:1: unsupported: the //lean:trusted function New can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:53:1: unsupported: the //lean:trusted function NewJ can give a value of the interface J to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:56:1: unsupported: the //lean:trusted function Other can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:59:1: unsupported: the //lean:trusted function Any can give a value of the interface any to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:62:1: unsupported: the //lean:trusted function Slice can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:65:1: unsupported: the //lean:trusted function Map can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:68:1: unsupported: a map with an interface key (any, error or another interface), or a key that holds one (issue #340): Go compares the dynamic types and values, and panics for a key that cannot be hashed, and the model of a map needs an equality of the keys that the sum types of go2lean do not have
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:68:1: unsupported: the //lean:trusted function Key can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:71:1: unsupported: the //lean:trusted function Array can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:74:1: unsupported: the //lean:trusted function Func can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:77:1: unsupported: the //lean:trusted function Boxed can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:80:1: unsupported: the //lean:trusted function Fill can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:83:1: unsupported: the //lean:trusted function Set can give a value of the interface any to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:86:1: unsupported: the //lean:trusted function Each can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:89:1: unsupported: the //lean:trusted function Second can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:92:1: unsupported: the //lean:trusted function Both can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:97:1: unsupported: the //lean:trusted function List can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:142:6: unsupported: Get with this type argument (it uses a //lean:trusted function) can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:143:6: unsupported: Get with this type argument (it uses a //lean:trusted function) can give a value of the interface any to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:144:6: unsupported: Get with this type argument (it uses a //lean:trusted function) can give a value of the interface J to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:147:6: unsupported: Via with this type argument (it uses a //lean:trusted function) can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:149:2: unsupported: EachT with this type argument (it uses a //lean:trusted function) can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:150:15: unsupported: Get with this type argument (it uses a //lean:trusted function) can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:153:8: unsupported: Ptr with this type argument (it uses a //lean:trusted function) can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:155:2: unsupported: EachF with this type argument (it uses a //lean:trusted function) can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:157:6: unsupported: Wrap with this type argument (it uses a //lean:trusted function) can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:158:2: unsupported: EachSl with this type argument (it uses a //lean:trusted function) can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:159:2: unsupported: ViaF with this type argument (it uses a //lean:trusted function) can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:160:2: unsupported: FillT with this type argument (it uses a //lean:trusted function) can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:160:8: unsupported: a slice argument that the function writes must be a variable
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:161:6: unsupported: Get2 with this type argument (it uses a //lean:trusted function) can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:163:6: unsupported: ViaSl with this type argument (it uses a //lean:trusted function) can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.

@@ -17,8 +17,6 @@ type B struct{}
 func (B) Foo() int { return 1 }
 
 // Local gives an I, not an error, with a String that writes the variable.
-//
-//lean:trusted
 func Local() I {
 	type L struct {
 		B

@@ -618,13 +618,14 @@ func isNotNil(s, name string) bool {
 	return is(b.X, name) && is(b.Y, "nil") || is(b.X, "nil") && is(b.Y, name)
 }
 
-// docHas tells if a doc comment has the line s.
+// docHas tells if a doc comment has the directive s ("//lean:trusted"), also
+// with text after it (cutDirective).
 func docHas(g *ast.CommentGroup, s string) bool {
 	if g == nil {
 		return false
 	}
 	for _, c := range g.List {
-		if strings.TrimSpace(c.Text) == s {
+		if kind, _, ok := cutDirective(c); ok && "//lean:"+kind == s {
 			return true
 		}
 	}

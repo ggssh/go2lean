@@ -197,6 +197,7 @@ func (t *translator) initFunc(fd *ast.FuncDecl, name string, objs []types.Object
 	f.checkFlags()
 	if !f.trusted {
 		f.t.checkFmtHooks(f.fd.Body)
+		f.t.checkHandOut(f.fd.Body)
 	}
 	f.t.stateCopies(fd.Body)
 	f.checkBig(fd.Body)

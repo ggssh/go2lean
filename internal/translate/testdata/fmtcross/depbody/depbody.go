@@ -11,23 +11,18 @@ type (
 	IPure  interface{ Pure() int }
 )
 
-//lean:trusted
 //go:noinline
 func Named() INamed { return depin.Named{} }
 
-//lean:trusted
 //go:noinline
 func Anon() IAnon { return depin.MkAnon().(IAnon) }
 
-//lean:trusted
 //go:noinline
 func Local() ILocal { return depin.MkLocal().(ILocal) }
 
-//lean:trusted
 //go:noinline
 func Pure() IPure { return depin.Pure{} }
 
-//lean:trusted
 //go:noinline
 func Any() any { return depin.A{} }
 

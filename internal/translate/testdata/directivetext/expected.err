@@ -1,0 +1,18 @@
+input.go:18:1: unsupported: the //lean:trusted function New can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:24:26: unsupported: Get with this type argument (it uses a //lean:trusted function) can give a value of the interface I to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:32:13: unsupported: Go allows an upper bound up to cap(s) and the model has no capacity, so the model panics where Go returns, and //lean:may_panic would let a contract prove a false postcondition (issue #400)
+    Move the slice expression into a function without //lean:may_panic, with a //lean:requires line that bounds it by len(s), or use len(s) as the upper bound
+input.go:39:7: unsupported: the model of sort.Slice calls the less or cmp function on each pair of elements and panics if one call panics, but Go calls it only on the pairs that it compares, so the model can panic where Go returns, and //lean:may_panic would let a contract prove a false postcondition (issue #668)
+    Move the sort into a function without //lean:may_panic: its proof shows that no call of the less or cmp function panics
+input.go:45:1: unsupported: the proof of a function with //lean:may_panic need not show that the //lean:decreases measure of a recursive call gets smaller, so a contract could be proved of a call that does not end (issue #797)
+    Remove //lean:may_panic, and exclude the inputs that panic with //lean:requires
+input.go:64:16: unsupported: an error type with a Error method that can panic (//lean:may_panic)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40
+input.go:65:9: unsupported: a call of Error() of an error can run the Error method of E: it calls the builtin panic (input.go:57). The model does not have this error type, so it does not run the method, and an effect of it (a write of a variable) is lost (issue #859)
+    Make the Error method pure, or make the type one that the model has (a struct of integers, bools, strings and errors, not generic)
+input.go:69:1: unsupported: recursive functions with a //lean:trusted function (it has no body in the model)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:77:1: unsupported: recursive functions with a //lean:trusted function (it has no body in the model)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

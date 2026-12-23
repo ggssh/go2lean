@@ -183,6 +183,10 @@ func (t *translator) dispatchers(fd *ast.FuncDecl) string {
 func (t *translator) convertInterface(at ast.Node, v string, from, to types.Type) string {
 	from, to = types.Unalias(t.substType(from)), types.Unalias(t.substType(to))
 	it := t.ifaceOf(to)
+	if n, ok := to.(*types.Named); ok && it == nil && types.IsInterface(n) && t.isDep(n.Obj().Pkg()) && !types.Identical(from, to) {
+		// The model does not convert to the sum type of another package.
+		return t.unsupported(at, "a value of the type "+types.TypeString(from, t.qualifier)+" as the interface "+types.TypeString(to, t.qualifier)+" of another package")
+	}
 	if it == nil || types.Identical(from, to) {
 		return v
 	}

@@ -128,15 +128,7 @@ func (t *translator) jsonMarshalTextHasBody(fd *ast.FuncDecl) bool {
 	if fd == nil || fd.Body == nil || t.defDirective(fd) != nil {
 		return false
 	}
-	if fd.Doc != nil {
-		for _, comment := range fd.Doc.List {
-			kind, _, _ := strings.Cut(comment.Text, " ")
-			if kind == "//lean:trusted" {
-				return false
-			}
-		}
-	}
-	return true
+	return !docHas(fd.Doc, "//lean:trusted")
 }
 
 // jsonMarshalTextErrorOnlyNil checks the wrapper's error result before it

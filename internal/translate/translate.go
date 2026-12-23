@@ -534,6 +534,8 @@ type translator struct {
 	fmtTypes *[]*types.Named
 	// fmtMethodTypes are the types of methodTypes, once computed.
 	fmtMethodTypes *[]methodType
+	// handOut are the functions of findHandOut.
+	handOut map[*types.Func]flow
 	// implementersOf are the results of implementers.
 	implementersOf map[implementersKey][]methodType
 	// localTypes are the types of other packages that this one does not see
@@ -1894,6 +1896,10 @@ func (t *translator) run() (*Result, error) {
 	allFuncs := funcs
 	funcs = t.order(seq)
 	t.findInOut(funcs)
+	t.findHandOut(funcs)
+	for _, g := range varDecls {
+		t.checkHandOut(g)
+	}
 	t.findAppendRet(funcs)
 	t.findInputs(funcs)
 	t.findStateVars(varDecls, allFuncs)
