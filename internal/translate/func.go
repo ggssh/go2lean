@@ -2039,9 +2039,13 @@ func (f *funcCtx) ifStmt(s *ast.IfStmt, ind int) {
 		f.stmt(s.Init, ind)
 	}
 	f.hoistAcquire(ind, nil, s.Cond)
-	f.hoistAs(s.Cond, ind)
-	f.hoistScan(s.Cond, ind)
-	f.line(ind, "if "+f.cond(s.Cond)+" then")
+	cond, inout := f.ifInOutCond(s.Cond, ind)
+	if !inout {
+		f.hoistAs(s.Cond, ind)
+		f.hoistScan(s.Cond, ind)
+		cond = f.cond(s.Cond)
+	}
+	f.line(ind, "if "+cond+" then")
 	f.block(s.Body.List, ind+1)
 	switch e := s.Else.(type) {
 	case nil:
@@ -2052,6 +2056,37 @@ func (f *funcCtx) ifStmt(s *ast.IfStmt, ind int) {
 		f.line(ind, "else")
 		f.ifStmt(e, ind+1)
 	}
+}
+
+// ifInOutCond writes back the arguments of a standalone boolean call before
+// either branch reads them. A matched call skips the library As and Scan hoists.
+func (f *funcCtx) ifInOutCond(e ast.Expr, ind int) (string, bool) {
+	x := ast.Unparen(e)
+	negated := false
+	if unary, ok := x.(*ast.UnaryExpr); ok && unary.Op == token.NOT {
+		x = ast.Unparen(unary.X)
+		negated = true
+	}
+	call, ok := x.(*ast.CallExpr)
+	if !ok || f.lit != nil {
+		return "", false
+	}
+	t := f.t
+	fn := t.calledFunc(call)
+	if fn == nil || fn.Pkg() != t.pkg || t.rec[fn.Origin()] != nil || !types.Identical(t.typeOf(call).Underlying(), types.Typ[types.Bool]) {
+		return "", false
+	}
+	args := t.inoutArgs(call)
+	if len(args) == 0 {
+		return "", false
+	}
+	f.curInd = ind
+	f.callWithWriteBack(call, nil, ind)
+	result := f.lastCallResult + proj(0, 1+len(args))
+	if negated {
+		result = "!" + result
+	}
+	return result, true
 }
 
 // cond translates a condition of an if, a for or a switch case.

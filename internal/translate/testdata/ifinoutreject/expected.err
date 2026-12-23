@@ -1,0 +1,6 @@
+input.go:15:17: unsupported: the same slice or pointer two times in one call
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:23:12: unsupported: a call of a function that writes a slice argument, in an expression
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:33:9: unsupported: a slice or pointer argument that the function writes must be a variable, a field, an element or a part of a slice (it is a bound with a call)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

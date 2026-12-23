@@ -131,6 +131,8 @@ The call gets the value at the place, and its final value goes back to the place
 - a place in a parameter that is a struct or an array value (`fill(s.items)` with `s S`): the caller sees the writes to the slice, and `s` is a copy in the model;
 - `&x` as an argument that the call does not write, and a method with a pointer receiver that does not write it on a value, if the function can keep the pointer (see the summaries below).
 
+In a function or method, an entire `if` condition can be a boolean call of a function or method of the package that writes its arguments, such as `if it.Next()` or `if !parse(&cfg)`. The call runs after the `if` initializer, and both branches see the write.
+
 **Parameters (issue #96).** Two more uses of a parameter are errors, because the model and Go differ:
 
 - an assignment to a pointer, slice or map parameter that the function writes (`p = q`, `p = new(T)`, `p = nil`, `a = make([]int, n)`). In Go the caller keeps its own pointer, and a write after the assignment goes to the new memory. In the model the parameter is in-out, so the caller would get the value of the new memory. Use a new variable for the new value. A parameter that the function does not write can take another value (`p = p.Next` in a loop that only reads);
