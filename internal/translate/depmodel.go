@@ -72,6 +72,9 @@ type localType struct {
 	// ifaces are the interfaces inside it (fmtInterfaces). A package that
 	// uses the type can put a value of a type of its own in one.
 	ifaces []*types.Interface
+	// textIfaces are the ones that its String or Error can print
+	// (textInterfaces).
+	textIfaces []*types.Interface
 	// errWhy is why its method Error() string is not pure, or "" if it is or
 	// if it has none (errorPurity), and errDropped tells if the model does not
 	// have the method (errorDropped).
@@ -142,6 +145,7 @@ func (dt *translator) findLocalTypes(err error) (out []localType) {
 		l.cross = dt.found(dt.crossHookOf(m.ty))
 		l.text = hasTextMethod(m.ty)
 		l.ifaces = dt.fmtInterfaces(m.ty)
+		l.textIfaces = dt.textInterfaces(m.ty)
 		if l.errWhy = dt.errorPurity(m.ty); l.errWhy != "" {
 			l.errDropped = err != nil || dt.errorDropped(m)
 		}

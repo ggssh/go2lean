@@ -887,15 +887,59 @@ func (t *translator) interfaceImpurity(recv types.Type, iface *types.Interface, 
 func (t *translator) errorInside() func(l *localType) string {
 	var hook string
 	var holder types.Type
-	w := t.hookWalk(false, map[types.Type]bool{}, &hook, &holder)
-	visit := w.visit
-	w.visit = func(ty types.Type) bool { return !t.ofDependency(ty) && visit(ty) }
+	w := t.insideWalk(&hook, &holder)
 	return func(l *localType) string {
 		if !l.methods["Error"] || !t.fmtReachInside(l, w) {
 			return ""
 		}
 		return "it can hold a value of type " + types.TypeString(holder, t.qualifier) + ", which can have an effect: " + t.found(hook, holder).why
 	}
+}
+
+// insideWalk is hookWalk for the values inside a type of a dependency. The
+// bodies of the methods of a dependency are not known here, so what its own
+// package knows of a type (depLocalTypes) decides for it, also where the walk
+// gets to it with no interface: a field or an element of a type of this
+// package (issue #887).
+func (t *translator) insideWalk(hook *string, holder *types.Type) *fmtWalk {
+	w := t.hookWalk(false, map[types.Type]bool{}, hook, holder)
+	visit := w.visit
+	w.visit = func(ty types.Type) bool {
+		if t.ofDependency(ty) {
+			if l := t.depLocalType(ty); l != nil {
+				return w.local(l) || t.fmtReachInside(l, w)
+			}
+		}
+		return visit(ty)
+	}
+	return w
+}
+
+// depLocalType gives the type of depLocalTypes for ty, a named type of a
+// dependency or a pointer to one: that of its origin for an instance of a
+// generic type. It gives nil if its package is not known.
+func (t *translator) depLocalType(ty types.Type) *localType {
+	named := func(ty types.Type) (o *types.TypeName, isPtr bool) {
+		p, isPtr := types.Unalias(ty).(*types.Pointer)
+		if isPtr {
+			ty = types.Unalias(p.Elem())
+		}
+		if n, ok := types.Unalias(ty).(*types.Named); ok {
+			o = n.Obj()
+		}
+		return o, isPtr
+	}
+	o, isPtr := named(ty)
+	ls := t.depLocalTypes()
+	for i := range ls {
+		// The types are of two type checks: the names decide. The type of
+		// unknownLocalTypes has no scope, so it is not the type.
+		q, ptr := named(ls[i].ty)
+		if q != nil && ptr == isPtr && q.Name() == o.Name() && q.Pkg().Path() == o.Pkg().Path() && q.Parent() == q.Pkg().Scope() {
+			return &ls[i]
+		}
+	}
+	return nil
 }
 
 // ofDependency tells if ty is a named type of another package, or a pointer to

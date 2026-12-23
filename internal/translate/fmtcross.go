@@ -194,6 +194,11 @@ func (t *translator) crossReject(at ast.Node, ty types.Type, callee, what string
 			var hook string
 			var holder types.Type
 			t.fmtReachInside(l, t.hookWalk(l.text, map[types.Type]bool{}, &hook, &holder))
+			if hook == "" && l.text {
+				// Its String or Error is pure for the types that its package
+				// sees, not for one that it does not see (issue #882).
+				t.fmtReachInterfaces(l.textIfaces, t.insideWalk(&hook, &holder))
+			}
 			h = t.found(hook, holder)
 		}
 		return h.name != ""
@@ -243,14 +248,19 @@ func (t *translator) crossHookOf(ty types.Type) (string, types.Type) {
 
 // hasTextMethod tells if ty has a String or an Error method that fmt calls.
 func hasTextMethod(ty types.Type) bool {
+	return len(textMethods(ty)) > 0
+}
+
+// textMethods gives the String and the Error method of ty that fmt calls.
+func textMethods(ty types.Type) (out []*types.Func) {
 	ms := types.NewMethodSet(ty)
 	for i := 0; i < ms.Len(); i++ {
 		fn, ok := ms.At(i).Obj().(*types.Func)
 		if ok && (fn.Name() == "String" || fn.Name() == "Error") && isGoStringMethod(fn) {
-			return true
+			out = append(out, fn)
 		}
 	}
-	return false
+	return out
 }
 
 // methodsOpen tells if a method of ty has a parameter or a result that can

@@ -423,7 +423,26 @@ func (t *translator) fmtReach(ty types.Type, w *fmtWalk) bool {
 // a type that fmt reaches from it, these are the interfaces of all its fields
 // (issues #870, #877). It can also get such a field of a type of its package
 // with a type assertion of an interface that it holds.
-func (t *translator) fmtInterfaces(ty types.Type) (out []*types.Interface) {
+func (t *translator) fmtInterfaces(ty types.Type) []*types.Interface {
+	return t.walkInterfaces(func(w *fmtWalk, _ func(types.Type)) { t.fmtReach(ty, w) })
+}
+
+// textInterfaces gives the interfaces that the String and Error methods of ty
+// can print: those that the receiver of the method holds. The receiver of a
+// promoted method is the embedded value, not ty, so the other fields of ty do
+// not count (issue #882).
+func (t *translator) textInterfaces(ty types.Type) []*types.Interface {
+	return t.walkInterfaces(func(_ *fmtWalk, hold func(types.Type)) {
+		for _, fn := range textMethods(ty) {
+			hold(fn.Type().(*types.Signature).Recv().Type())
+		}
+	})
+}
+
+// walkInterfaces gives the interfaces that start follows, one for each set of
+// method names. start gets a walk, and a function that follows each interface
+// that a type holds.
+func (t *translator) walkInterfaces(start func(w *fmtWalk, hold func(types.Type))) (out []*types.Interface) {
 	held := map[types.Type]bool{}
 	w := &fmtWalk{seen: map[types.Type]bool{}, local: func(*localType) bool { return false }}
 	var follow func(*types.Interface)
@@ -439,7 +458,7 @@ func (t *translator) fmtInterfaces(ty types.Type) (out []*types.Interface) {
 		}
 		return false
 	}
-	t.fmtReach(ty, w)
+	start(w, func(ty types.Type) { heldInterfaces(ty, held, follow) })
 	keys := make([]string, 0, len(w.ifaces))
 	for k := range w.ifaces {
 		keys = append(keys, k)
@@ -578,7 +597,12 @@ func (t *translator) implementers(u *types.Interface, byName bool) []methodType 
 
 // fmtReachInside follows the interfaces that fmt reaches from l.
 func (t *translator) fmtReachInside(l *localType, w *fmtWalk) bool {
-	for _, u := range l.ifaces {
+	return t.fmtReachInterfaces(l.ifaces, w)
+}
+
+// fmtReachInterfaces follows the interfaces us of a type of a dependency.
+func (t *translator) fmtReachInterfaces(us []*types.Interface, w *fmtWalk) bool {
+	for _, u := range us {
 		if w.inside == nil {
 			w.inside = map[string]bool{}
 		}
