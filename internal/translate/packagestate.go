@@ -234,7 +234,7 @@ func (t *translator) checkPackageStartup() {
 
 func (t *translator) checkStartupCode(path string, related map[string]string) {
 	fset := token.NewFileSet()
-	srcs, err := readDir(t.opts.goPackages[path].Dir)
+	srcs, err := t.opts.readPackage(path)
 	if err != nil {
 		t.unsupportedIn(t.files[0], "cross-package heap state with unexamined initializers in "+path, issuePackageHeap)
 		return

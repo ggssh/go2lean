@@ -59,7 +59,7 @@ func NeedsPackage(dir string, opts Options) (res *NeedsResult, err error) {
 	if err != nil {
 		return nil, err
 	}
-	opts.Dir = dir
+	opts.Dir, opts.survey = dir, true
 	t, err := check(srcs, opts)
 	if err != nil {
 		return nil, err

@@ -35,17 +35,27 @@ func listPackageDirs(args []string, all bool) ([]string, error) {
 			out = append(out, a)
 			continue
 		}
+		// go list fails for -race in GOFLAGS, and does not say why.
+		if err := translate.CheckBuild("."); err != nil {
+			return nil, err
+		}
 		var stderr bytes.Buffer
 		// A directory with only test files is not a package to translate.
-		cmd := exec.Command("go", "list", "-e", "-f", "{{if .GoFiles}}{{.Dir}}{{end}}", a)
+		cmd := exec.Command("go", "list", "-e", "-json=false", "-f", `{{if .GoFiles}}{{.Dir}}{{range .GoFiles}}{{"\t"}}{{.}}{{end}}{{end}}`, a)
+		cmd.Env = append(os.Environ(), "CGO_ENABLED=0") // as translate.GoFiles does
 		cmd.Stderr = &stderr
 		b, err := cmd.Output()
 		if err != nil {
 			return nil, fmt.Errorf("go list %s: %v\n%s", a, err, stderr.String())
 		}
 		wd := mustGetwd()
-		for _, dir := range strings.Fields(string(b)) {
-			ok, err := hasDirectives(dir)
+		for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+			if line == "" {
+				continue
+			}
+			names := strings.Split(line, "\t")
+			dir := names[0]
+			ok, err := hasDirectives(dir, names[1:])
 			if err != nil {
 				return nil, err
 			}
@@ -67,18 +77,11 @@ func listPackageDirs(args []string, all bool) ([]string, error) {
 	return out, nil
 }
 
-// hasDirectives tells if a Go file of the package (not a test) has a
-// //lean: comment.
-func hasDirectives(dir string) (bool, error) {
-	names, err := translate.GoFiles(dir)
-	if errors.Is(err, translate.ErrNoGoFiles) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
+// hasDirectives tells if one of the Go files names of the package in dir has
+// a //lean: comment.
+func hasDirectives(dir string, names []string) (bool, error) {
 	for _, n := range names {
-		b, err := os.ReadFile(n)
+		b, err := os.ReadFile(filepath.Join(dir, n))
 		if err != nil {
 			return false, err
 		}

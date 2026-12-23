@@ -482,12 +482,9 @@ const holdsPrefix = "//diff:holds "
 // T.M).
 func readHolds(dir string) map[string][]string {
 	fset := token.NewFileSet()
-	files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
+	files, _ := translate.GoFiles(dir) // not those of another platform
 	out := map[string][]string{}
 	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") {
-			continue
-		}
 		file, err := parser.ParseFile(fset, f, nil, parser.ParseComments)
 		if err != nil {
 			continue

@@ -5,7 +5,6 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
-	"path/filepath"
 	"strings"
 )
 
@@ -215,18 +214,11 @@ func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
 		m.localTypes = unknownLocalTypes(p, err.Error())
 		return m
 	}
-	dir := t.opts.goPackages[p.Path()].Dir
-	if dir == "" {
-		if !at.IsValid() {
-			return fail(fmt.Errorf("the directory of package %s is not known", p.Path()))
-		}
-		dir = filepath.Dir(t.fset.Position(at).Filename)
-	}
-	srcs, err := readDir(dir)
+	srcs, err := t.opts.readPackage(p.Path())
 	if err != nil {
 		return fail(err)
 	}
-	opts := Options{PkgPath: p.Path(), sourcePkgPath: p.Path(), ModulePath: t.opts.modules[p.Path()], Dir: dir, Version: t.opts.Version, Imported: true, shared: t.opts.shared,
+	opts := Options{PkgPath: p.Path(), sourcePkgPath: p.Path(), ModulePath: t.opts.modules[p.Path()], Dir: t.opts.goPackages[p.Path()].Dir, Version: t.opts.Version, Imported: true, shared: t.opts.shared,
 		exports: t.opts.exports, modules: t.opts.modules, goPackages: t.opts.goPackages, depFuncs: t.opts.depFuncs, depDeep: t.opts.depDeep,
 		depRes: t.opts.depRes, depSum: t.opts.depSum, depInputs: t.opts.depInputs, depModels: t.opts.depModels}
 	dt, err := check(srcs, opts)

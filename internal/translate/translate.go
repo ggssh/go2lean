@@ -16,12 +16,10 @@ import (
 	"errors"
 	"fmt"
 	"go/ast"
-	"go/build"
 	"go/parser"
 	"go/token"
 	"go/types"
 	"maps"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -56,6 +54,10 @@ type Options struct {
 	// All makes all the code of the package reachable, as if it had no
 	// contracts: each unsupported construct is an error. For go2lean needs -all.
 	All bool
+
+	// survey says that no proof rests on the result (Needs), so a package
+	// with other files with cgo on is accepted.
+	survey bool
 
 	// Imported says that another package of the program imports this one.
 	// If it has no contracts, it is not strict: it is translated for what
@@ -260,11 +262,10 @@ func (e *Error) Error() string {
 
 // Dir translates the Go package in dir. Test files are not read.
 func Dir(dir string, opts Options) (*Result, error) {
-	srcs, err := readDir(dir)
+	srcs, opts, err := Load(dir, opts)
 	if err != nil {
 		return nil, err
 	}
-	opts.Dir = dir
 	return Sources(srcs, opts)
 }
 
@@ -282,52 +283,6 @@ func Load(dir string, opts Options) (map[string][]byte, Options, error) {
 		return nil, opts, err
 	}
 	return srcs, opts, nil
-}
-
-// ErrNoGoFiles is the error when a directory has no Go files to build.
-var ErrNoGoFiles = errors.New("no Go files")
-
-// GoFiles gives the paths of the Go files of the package in dir that
-// `go build` uses: not the test files, and not the files that a build
-// constraint (a //go:build line or a _GOOS or _GOARCH file name) excludes
-// for the current GOOS, GOARCH and build tags. Files that import "C" are
-// excluded, as when cgo is off.
-func GoFiles(dir string) ([]string, error) {
-	ctx := build.Default
-	ctx.CgoEnabled = false
-	p, err := ctx.ImportDir(dir, 0)
-	if err != nil {
-		var noGo *build.NoGoError
-		if errors.As(err, &noGo) {
-			return nil, fmt.Errorf("%s: %w", dir, ErrNoGoFiles)
-		}
-		return nil, err
-	}
-	names := make([]string, 0, len(p.GoFiles))
-	for _, n := range p.GoFiles {
-		names = append(names, filepath.Join(dir, n))
-	}
-	if len(names) == 0 {
-		return nil, fmt.Errorf("%s: %w", dir, ErrNoGoFiles)
-	}
-	return names, nil
-}
-
-// readDir reads the Go files of the package in dir that GoFiles gives.
-func readDir(dir string) (map[string][]byte, error) {
-	names, err := GoFiles(dir)
-	if err != nil {
-		return nil, err
-	}
-	srcs := map[string][]byte{}
-	for _, n := range names {
-		b, err := os.ReadFile(n)
-		if err != nil {
-			return nil, err
-		}
-		srcs[n] = b
-	}
-	return srcs, nil
 }
 
 // Sources translates one package, given as a map from file name to source.
@@ -482,7 +437,7 @@ func check(srcs map[string][]byte, opts Options) (*translator, error) {
 		opts:    opts,
 		used:    map[*ast.CommentGroup]bool{},
 
-		goVersion: moduleGoVersion(opts.Dir),
+		goVersion: opts.goVersion(),
 	}
 	// The types marked //lean:heap (issue #90): a pointer to one is an
 	// address, which no rule of the value model follows.
@@ -495,32 +450,14 @@ func check(srcs map[string][]byte, opts Options) (*translator, error) {
 	return t, nil
 }
 
-// moduleGoVersion gives the Go version of the module of dir ("go1.21"), from
-// the go line of its go.mod file, or "" if there is none.
-func moduleGoVersion(dir string) string {
-	if dir == "" {
+// goVersion gives the Go version of the module of the package ("go1.21"), or
+// "" if it is not known. go list gives 1.16 for a module with no go line.
+func (o *Options) goVersion() string {
+	m := o.goPackages[o.sourcePkgPath].Module
+	if m == nil {
 		return ""
 	}
-	dir, err := filepath.Abs(dir)
-	if err != nil {
-		return ""
-	}
-	for {
-		if b, err := os.ReadFile(filepath.Join(dir, "go.mod")); err == nil {
-			for _, line := range strings.Split(string(b), "\n") {
-				f := strings.Fields(line)
-				if len(f) == 2 && f[0] == "go" {
-					return "go" + f[1]
-				}
-			}
-			return ""
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return ""
-		}
-		dir = parent
-	}
+	return "go" + m.GoVersion
 }
 
 type translator struct {
@@ -1209,9 +1146,8 @@ func (t *translator) depInOut(fn *types.Func) []int {
 		t.opts.depSum[path] = sums
 		ins := map[string]bool{}
 		t.opts.depInputs[path] = ins
-		dir := filepath.Dir(t.fset.Position(fn.Pos()).Filename)
-		if srcs, err := readDir(dir); err == nil {
-			opts := Options{shared: t.opts.shared, exports: t.opts.exports, modules: t.opts.modules, depFuncs: t.opts.depFuncs, depDeep: t.opts.depDeep, depRes: t.opts.depRes, depSum: t.opts.depSum, depInputs: t.opts.depInputs}
+		if srcs, err := t.opts.readPackage(path); err == nil {
+			opts := Options{shared: t.opts.shared, exports: t.opts.exports, modules: t.opts.modules, goPackages: t.opts.goPackages, depFuncs: t.opts.depFuncs, depDeep: t.opts.depDeep, depRes: t.opts.depRes, depSum: t.opts.depSum, depInputs: t.opts.depInputs}
 			if dt, err := check(srcs, opts); err == nil {
 				dt.findInOut(dt.funcDecls())
 				for fn, idx := range dt.inout {
@@ -1815,6 +1751,7 @@ func (t *translator) run() (*Result, error) {
 	t.checkNetValues()
 	t.checkCsv()
 	t.checkJson()
+	t.checkStdBuild()
 	t.checkFlagMut()
 	t.checkUrlValues()
 

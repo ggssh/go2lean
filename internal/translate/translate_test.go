@@ -227,6 +227,14 @@ func TestBuildConstraints(t *testing.T) {
 	if want := []string{"a.go", "which_used.go"}; !slices.Equal(got, want) {
 		t.Errorf("GoFiles = %q, want %q", got, want)
 	}
+	t.Setenv("CGO_ENABLED", "1")
+	if _, err := Dir(dir, Options{}); err == nil || !strings.Contains(err.Error(), "cgo_only.go only with cgo on") {
+		t.Errorf("Dir with cgo on: %v, want an error for cgo_only.go", err)
+	}
+	if _, err := Needs(dir, Options{}); err != nil {
+		t.Errorf("Needs with cgo on: %v", err)
+	}
+	t.Setenv("CGO_ENABLED", "0")
 	if _, err := Dir(dir, Options{}); err != nil {
 		t.Errorf("Dir: %v", err)
 	}

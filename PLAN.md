@@ -545,7 +545,7 @@ If they are not, we change the encoding before we write the translator.
 ### 8.22 Build constraints and crashes in go2lean needs (issue #58)
 
 - Fixed: `needs`, `gen` and `check` read all `.go` files of a package, so a file for another platform or build tag gave "redeclared" and "expected package" errors, and `needs -all` gave no result for 6 of 40 modules. They now read only the files that `go build` uses (`translate.GoFiles`, with `go/build`): not the test files, and not the files that a `//go:build` line or a `_GOOS`/`_GOARCH` file name excludes.
-- Decided: use `go/build` with the current GOOS, GOARCH and the default tags, and not `go/packages`. The translator already reads the files itself, and `go/build` is in the standard library.
+- Decided: use `go/build` with the current GOOS, GOARCH and the default tags, and not `go/packages`. The translator already reads the files itself, and `go/build` is in the standard library. Changed by #858: `go/build` does not see the tags of `GOFLAGS`, `go env -w` and other settings of the go command, so `go list` gives the files now (`internal/translate/buildctx.go`), and a build that the model is not for is an error (docs/trust.md).
 - Decided: cgo is off (`CgoEnabled = false`), so a file that has `import "C"` is not read, and a file with `//go:build !cgo` is. go/types cannot check `import "C"` from source.
 - Decided: a package with no file that `go build` uses gives the error `no Go files`. `needs` skips such a package, when it looks for the packages to read.
 - Fixed: a call of a method of a type with no name (for example an interface literal), and a function literal in the value of a package variable, were crashes. They are now unsupported constructs.

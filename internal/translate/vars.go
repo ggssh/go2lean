@@ -56,11 +56,16 @@ func (t *translator) pkgVars(decls []*ast.GenDecl, funcs []*ast.FuncDecl, inits 
 	for o := range t.stateVars {
 		changing[o] = true
 	}
+	embedded := t.embedded()
 	for _, d := range decls {
 		for _, s := range d.Specs {
 			vs := s.(*ast.ValueSpec)
 			if t.stateRejected[vs] {
 				continue // findStateVars gave the error
+			}
+			if embedded[vs] {
+				t.unsupported(vs, "a package-level variable with a //go:embed line (its value is a file)")
+				continue
 			}
 			if anyOf(t, vs, changing) && anyStateOf(t, vs) {
 				// A variable that a function changes (issue #134): a field

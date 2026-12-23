@@ -5,7 +5,6 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
-	"go/version"
 	"strconv"
 	"strings"
 )
@@ -483,7 +482,7 @@ func (f *funcCtx) methodValue(e *ast.SelectorExpr, sel *types.Selection) string 
 // iterations share the variable.
 func (f *funcCtx) checkLoopVar(v types.Object, at ast.Node) {
 	t := f.t
-	if v := t.goVersion; v == "" || version.Compare(v, "go1.22") >= 0 {
+	if !t.sharedLoopVars(v.Pos()) {
 		return
 	}
 	found := false
@@ -501,7 +500,7 @@ func (f *funcCtx) checkLoopVar(v types.Object, at ast.Node) {
 		return !found
 	})
 	if found {
-		t.unsupported(at, "a function literal that uses the loop variable "+v.Name()+" in a module with Go before 1.22: there, all the iterations share the variable (set go 1.22 or later in go.mod)")
+		t.unsupported(at, "a function literal that uses the loop variable "+v.Name()+" with Go before 1.22 (the go line of go.mod, or a //go:build line of the file): there, all the iterations share the variable (set go 1.22 or later)")
 	}
 }
 

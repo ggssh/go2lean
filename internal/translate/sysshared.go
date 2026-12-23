@@ -5,7 +5,6 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
-	"go/version"
 	"strings"
 )
 
@@ -120,7 +119,6 @@ func (t *translator) sysAnalyze(order []*ast.FuncDecl) {
 	// Go 1.22 makes a new variable for each iteration of a for loop, and the
 	// post statement changes the new one. So i++ in the post statement is no
 	// change of the variable that a function literal of the body has.
-	perIteration := t.goVersion == "" || version.Compare(t.goVersion, "go1.22") >= 0
 	assign := func(e ast.Expr) {
 		if id, ok := ast.Unparen(e).(*ast.Ident); ok {
 			if obj := t.info.Uses[id]; obj != nil {
@@ -153,7 +151,7 @@ func (t *translator) sysAnalyze(order []*ast.FuncDecl) {
 		ast.Inspect(fd.Body, func(n ast.Node) bool {
 			switch n := n.(type) {
 			case *ast.ForStmt:
-				if init, ok := n.Init.(*ast.AssignStmt); ok && init.Tok == token.DEFINE && n.Post != nil && perIteration {
+				if init, ok := n.Init.(*ast.AssignStmt); ok && init.Tok == token.DEFINE && n.Post != nil && !t.sharedLoopVars(n.Pos()) {
 					defs := map[types.Object]bool{}
 					for _, l := range init.Lhs {
 						if id, ok := l.(*ast.Ident); ok && t.info.Defs[id] != nil {
@@ -183,7 +181,7 @@ func (t *translator) sysAnalyze(order []*ast.FuncDecl) {
 						assign(n.Value)
 					}
 				}
-				if n.Tok == token.DEFINE && !perIteration {
+				if n.Tok == token.DEFINE && t.sharedLoopVars(n.Pos()) {
 					// Before Go 1.22 the loop assigns one variable in each
 					// iteration.
 					for _, e := range []ast.Expr{n.Key, n.Value} {

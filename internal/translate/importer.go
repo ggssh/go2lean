@@ -1,16 +1,12 @@
 package translate
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"go/importer"
 	"go/token"
 	"go/types"
 	"io"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
 )
 
@@ -25,9 +21,18 @@ func loadPackages(opts *Options) error {
 	if err := CheckGoVersion(opts.Dir); err != nil {
 		return err
 	}
+	settings, err := checkBuild(opts.Dir)
+	if err != nil {
+		return err
+	}
 	pkgs, err := listPackages(opts.Dir)
 	if err != nil {
 		return err
+	}
+	if settings.CGO_ENABLED == "1" && !opts.survey {
+		if err := checkCgoFiles(opts.Dir, pkgs); err != nil {
+			return err
+		}
 	}
 	opts.exports = map[string]string{}
 	opts.modules = map[string]string{}
@@ -89,38 +94,17 @@ func newExportImporter(fset *token.FileSet, exports map[string]string) types.Imp
 type listedPackage struct {
 	ImportPath, Export, Dir, Name string
 	Imports                       []string
+	GoFiles, CgoFiles             []string
 	DepOnly, Standard             bool
-	Module                        *struct{ Path string }
+	Module                        *struct{ Path, GoVersion string }
+	Error                         *struct{ Err string }
 }
 
 // listPackages lists the package in dir and its dependencies, with their
-// export data files and modules.
+// files, export data files and modules, with cgo off (see buildctx.go).
+// GOFLAGS can have -e, which hides an error of a package.
 func listPackages(dir string) ([]listedPackage, error) {
-	abs, err := filepath.Abs(dir)
-	if err != nil {
-		return nil, err
-	}
-	cmd := exec.Command("go", "list", "-export", "-deps", "-json=ImportPath,Export,Dir,Name,Imports,DepOnly,Standard,Module", ".")
-	cmd.Dir = abs
-	// GoFiles reads the files as go build does with cgo off, so the
-	// export data is for the same files.
-	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		return nil, listError(err, stderr.String())
-	}
-	var pkgs []listedPackage
-	dec := json.NewDecoder(bytes.NewReader(out))
-	for dec.More() {
-		var p listedPackage
-		if err := dec.Decode(&p); err != nil {
-			return nil, err
-		}
-		pkgs = append(pkgs, p)
-	}
-	return pkgs, nil
+	return runGoList(dir, cgoOff(), "-e=false", "-export", "-deps", "-json=ImportPath,Export,Dir,Name,Imports,GoFiles,DepOnly,Standard,Module", ".")
 }
 
 // listError is the error of go list: its output, with no line twice (go
