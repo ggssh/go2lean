@@ -37,7 +37,7 @@ input.go:110:6: unsupported: Scan other than as the condition of an if or a for,
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:117:6: unsupported: the zero value of bufio.Scanner (it has no reader, and Scan panics: use bufio.NewScanner)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:123:28: unsupported: a Scanner method in a function literal (the literal has the same pointer as the function around it)
+input.go:123:28: unsupported: a bufio.Scanner method on a Scanner that is not a local variable (another name of the pointer, such as a field or an element, would see the change that the model gives only to this one)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:125:2: a for loop needs a //lean:decreases comment, so that the proof shows that it terminates
 input.go:133:32: unsupported: a bufio.Scanner method on a Scanner that is not a local variable (another name of the pointer, such as a field or an element, would see the change that the model gives only to this one)

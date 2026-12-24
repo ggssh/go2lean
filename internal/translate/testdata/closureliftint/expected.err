@@ -1,0 +1,3 @@
+input.go:11:2: //lean: comment is not in the doc comment of a function or directly before a for loop, or before a function literal that the code only calls by the one name of its variable
+input.go:16:4: unsupported: a function literal that changes the variable s of the code around it: Go shares the variable, and the model gives the literal a copy (return the new value, or write the loop in the function)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

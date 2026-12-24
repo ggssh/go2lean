@@ -1,0 +1,32 @@
+input.go:11:2: //lean: comment is not in the doc comment of a function or directly before a for loop, or before a function literal that the code only calls by the one name of its variable
+input.go:12:25: unsupported: a function literal that changes the variable n of the code around it: Go shares the variable, and the model gives the literal a copy (return the new value, or write the loop in the function)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:20:2: //lean: comment is not in the doc comment of a function or directly before a for loop, or before a function literal that the code only calls by the one name of its variable
+input.go:21:32: unsupported: a function literal that changes the variable n of the code around it: Go shares the variable, and the model gives the literal a copy (return the new value, or write the loop in the function)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:31:25: unsupported: a function literal that changes the variable n of the code around it: Go shares the variable, and the model gives the literal a copy (return the new value, or write the loop in the function)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:46:25: unsupported: a function literal that changes the variable n of the code around it: Go shares the variable, and the model gives the literal a copy (return the new value, or write the loop in the function)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:46:25: unsupported: the variable n is used by a function literal, and the code changes it after the literal is made (line 48): Go gives the new value to the literal, and the model gives the old value
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:47:2: //lean: comment is not in the doc comment of a function or directly before a for loop, or before a function literal that the code only calls by the one name of its variable
+input.go:48:16: unsupported: a function literal that changes the variable n of the code around it: Go shares the variable, and the model gives the literal a copy (return the new value, or write the loop in the function)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:59:2: unsupported: local type declarations
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:61:2: //lean: comment is not in the doc comment of a function or directly before a for loop, or before a function literal that the code only calls by the one name of its variable
+input.go:62:16: unsupported: a function literal that changes the variable n of the code around it: Go shares the variable, and the model gives the literal a copy (return the new value, or write the loop in the function)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:73:2: //lean: comment is not in the doc comment of a function or directly before a for loop, or before a function literal that the code only calls by the one name of its variable
+input.go:74:16: unsupported: a function literal that changes the variable n of the code around it: Go shares the variable, and the model gives the literal a copy (return the new value, or write the loop in the function)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:82:1: unsupported: the constraint ~int8 | ~int16 (any, comparable and cmp.Ordered are supported)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:84:2: //lean: comment is not in the doc comment of a function or directly before a for loop, or before a function literal that the code only calls by the one name of its variable
+input.go:85:16: unsupported: a function literal that changes the variable n of the code around it: Go shares the variable, and the model gives the literal a copy (return the new value, or write the loop in the function)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:95:2: //lean: comment is not in the doc comment of a function or directly before a for loop, or before a function literal that the code only calls by the one name of its variable
+input.go:96:16: unsupported: a function literal that changes the variable n of the code around it: Go shares the variable, and the model gives the literal a copy (return the new value, or write the loop in the function)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:97:2: a for loop needs a //lean:decreases comment, so that the proof shows that it terminates

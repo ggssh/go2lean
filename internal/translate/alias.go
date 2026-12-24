@@ -240,7 +240,7 @@ func (f *funcCtx) writesSliceOrArrayMem() (writesSlice, writesArray bool) {
 					// slices.Insert, slices.Delete and append functions
 					// write the memory of their slice argument, as append.
 					if callee := t.calledFunc(c); callee != nil {
-						if _, ok := t.appendRet[callee]; ok || t.isStdAppend(c) {
+						if _, ok := t.appendRet[callee.Origin()]; ok || t.isStdAppend(c) {
 							writesSlice = true
 						}
 					}

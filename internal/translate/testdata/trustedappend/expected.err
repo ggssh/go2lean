@@ -12,6 +12,8 @@ input.go:21:33: unsupported: a slice expression in a function that writes a slic
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:24:1: unsupported: the //lean:trusted function Helper can append to its parameter s: the append can write after the end of the slice, in memory that a longer slice of the caller has (issue #892)
     Append to a copy (append([]T(nil), s...)), or give the function a pointer to the slice.
+input.go:24:28: unsupported: a call that can set a pointer, slice or map parameter through its address: in Go the caller keeps its own value, and the model gives the caller the value of the new one (copy the parameter to a new variable, or return the new value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:30:1: unsupported: the //lean:trusted function Std can append to its parameter s: the append can write after the end of the slice, in memory that a longer slice of the caller has (issue #892)
     Append to a copy (append([]T(nil), s...)), or give the function a pointer to the slice.
 input.go:30:26: unsupported: the result of strconv.AppendInt can share memory with its slice argument: assign it to the same variable (v = strconv.AppendInt(v, …))

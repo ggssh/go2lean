@@ -186,7 +186,7 @@ func (f *funcCtx) appendParam() *types.Var {
 		return nil
 	}
 	fn := f.t.funcObj(f.fd)
-	i, ok := f.t.appendRet[fn]
+	i, ok := f.t.appendRet[fn.Origin()]
 	if !ok {
 		return nil
 	}

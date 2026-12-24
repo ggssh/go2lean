@@ -548,7 +548,7 @@ func (t *translator) errTypeProblem(tn *types.TypeName) string {
 				return "an error type with a " + m + " method with //lean:requires " + req + ": the model reads the method for every value of the type, and its proof shows that it does not panic only under the precondition (issue #657). Only //lean:requires <receiver> != nil on a pointer receiver is permitted; remove the precondition and handle the other values in the method"
 			}
 		}
-		if fn := errMethod(tn, m); fn != nil && slices.Contains(t.inout[fn], 0) {
+		if fn := errMethod(tn, m); fn != nil && slices.Contains(t.inout[fn.Origin()], 0) {
 			return "an error type with a " + m + " method that writes its receiver"
 		}
 		if fn := errMethod(tn, m); fn != nil {
@@ -556,7 +556,7 @@ func (t *translator) errTypeProblem(tn *types.TypeName) string {
 				return "an error type whose " + m + " method uses imported heap state"
 			}
 		}
-		if fn := errMethod(tn, m); fn != nil && t.inputs[fn] {
+		if fn := errMethod(tn, m); fn != nil && t.inputs[fn.Origin()] {
 			return "an error type whose " + m + " method reads an input (the clock, a file or a reader: issue #138)"
 		}
 	}

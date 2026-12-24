@@ -87,7 +87,7 @@ func (t *translator) useLib(module string) {
 // appendRetOf gives the slice parameter of an append function of the
 // package or of a package in std/.
 func (t *translator) appendRetOf(fn *types.Func) (int, bool) {
-	if i, ok := t.appendRet[fn]; ok {
+	if i, ok := t.appendRet[fn.Origin()]; ok {
 		return i, true
 	}
 	if m, ok := t.stdModel(fn); ok && m.appendRet {

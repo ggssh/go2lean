@@ -125,3 +125,12 @@ func Depth(n int) int {
 	sort.Sort(byDepth(xs))
 	return xs[0]
 }
+
+// Type parameters that a recursive call does not pass on as they are, and
+// one with a union.
+//
+//lean:decreases n
+func Swap[A, B any](a A, b B, n int) int { return Swap(b, a, n-1) }
+
+//lean:decreases n
+func Union[T int | string](x T, n int) int { return Union(x, n-1) }

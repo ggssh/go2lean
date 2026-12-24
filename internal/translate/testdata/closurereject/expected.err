@@ -1,17 +1,12 @@
 input.go:11:44: unsupported: a function literal that changes the variable n of the code around it: Go shares the variable, and the model gives the literal a copy (return the new value, or write the loop in the function)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:18:37: unsupported: the variable t is used by a function literal, and the code changes it after the literal is made (line 19): Go gives the new value to the literal, and the model gives the old value
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:29:38: unsupported: the variable t is used by a function literal, and the code changes it after the literal is made (line 33): Go gives the new value to the literal, and the model gives the old value
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:40:23: unsupported: a function literal that changes its parameter s (a slice, map or pointer): the caller would see the change, and the model gives the function a copy
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:46:29: unsupported: return of a slice or map parameter shares memory with the caller
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:46:29: unsupported: a function literal that returns a slice, map or pointer that it did not make: the result shares memory with it
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:57:14: unsupported: the variable fact is used by a function literal, and the code changes it after the literal is made (line 53): Go gives the new value to the literal, and the model gives the old value
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:53:9: a recursive function needs a //lean:decreases comment in its doc comment, so that the proof shows that it terminates
 input.go:66:47: unsupported: the less function of sort.Slice must read the slice only as p[i] and p[j], and use i and j for nothing else: the sort changes the slice while it calls less, and the model gives the function the two elements
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:71:49: unsupported: the less function of sort.Slice must read the slice only as p[i] and p[j], and use i and j for nothing else: the sort changes the slice while it calls less, and the model gives the function the two elements

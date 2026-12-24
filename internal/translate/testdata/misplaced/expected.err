@@ -1,1 +1,1 @@
-input.go:4:2: //lean: comment is not in the doc comment of a function or directly before a for loop
+input.go:4:2: //lean: comment is not in the doc comment of a function or directly before a for loop, or before a function literal that the code only calls by the one name of its variable

@@ -135,7 +135,7 @@ In a function or method, an entire `if` condition can be a boolean call of a fun
 
 **Parameters (issue #96).** Two more uses of a parameter are errors, because the model and Go differ:
 
-- an assignment to a pointer, slice or map parameter that the function writes (`p = q`, `p = new(T)`, `p = nil`, `a = make([]int, n)`). In Go the caller keeps its own pointer, and a write after the assignment goes to the new memory. In the model the parameter is in-out, so the caller would get the value of the new memory. Use a new variable for the new value. A parameter that the function does not write can take another value (`p = p.Next` in a loop that only reads);
+- an assignment to a pointer, slice or map parameter that the function writes (`p = q`, `p = new(T)`, `p = nil`, `a = make([]int, n)`). In Go the caller keeps its own pointer, and a write after the assignment goes to the new memory. In the model the parameter is in-out, so the caller would get the value of the new memory. Use a new variable for the new value. A call that gets the address of the parameter and can set it is the same error (`cut(&s)` with `*p = nil` in `cut`, or `s.Push(1)` with a pointer receiver), if the code does not show that the callee only reads it or writes a part of it (`(*p)[0] = 1`). A parameter that the function does not write can take another value (`p = p.Next` in a loop that only reads);
 - a write through a slice, a map or a pointer in a parameter that is a struct or an array value (`s.items[0] = 1`, `s.m[k] = v`, `delete(s.m, k)`, `*s.p = 1` with `s S`, `rows[0][0] = 1` with `rows [2][]int`), also for a value receiver and for the parameter of a function literal. The copy of `s` shares this memory with the caller's value, so the caller sees the write in Go. In the model `s` is a copy, and the write is lost. Pass a pointer. A write to a `bytes.Buffer` or a `strings.Builder` value in such a parameter (`s.buf.WriteString(x)`) is the same: the copy shares the bytes of the buffer (issue #98). A write to the copy itself (`s.n = 1`, `s.items = nil`) is not an error.
 
 **Copies of struct values (issue #98).** A local variable that is a struct or an array value is the same as such a parameter. A write through a slice, a map or a pointer in it (`t.items[0] = 1`, `t.m[k] = v`, `*t.p = 1`, `fill(t.items)`), or to a `bytes.Buffer` or a `strings.Builder` value in it (`t.buf.WriteString(x)`), is an error:
@@ -236,12 +236,37 @@ The same rules apply to maps: a copy of a map variable, a return of a map parame
 
 A function type `func(A, B) C` is `Option (A → B → GoM C)`: `none` is nil, `some g` is a function `g` of Lean that can panic, and a call of nil panics (see "Nil"). A function with no parameters takes a `Unit`. A function literal `func(x int) int { … }` is a Lean `fun`, with the same translation of its body as a function has (`return`, loops with `//lean:decreases`, and the other statements). A named function of the package can be used as a value, if it does not write a slice or pointer parameter and is not generic. A function value can be a parameter, a result, a local variable and a field of a struct (see "Function values in structs" below). It cannot be an element of a slice, a map, an array or a pointer.
 
-**Variables around a function literal.** Lean has no variable that two functions share, so a function literal has the *value* of each variable that it uses from the code around it, at the time that the literal is made. This is the same as Go if nothing changes the variable while the literal can still run. go2lean rejects a function literal in these cases, with an error that names the variable:
+**Variables around a function literal.** Lean has no variable that two functions share, so a function literal has the *value* of each variable that it uses from the code around it, at the time that the literal is made. This is the same as Go if nothing changes the variable while the literal can still run. In these cases it is not the same, or the copy would lose a write:
 
-- the literal changes a variable of the code around it (`n++` of a counter, or `a[i] = v`): Go shares the variable, and the model does not. Return the new value from the function, or write the loop in the function;
+- the literal changes a variable of the code around it (`n++` of a counter, or `a[i] = v`): Go shares the variable, and the model does not;
 - the code changes a variable that the literal uses, after the literal is made: later in the text, or in the same loop. This includes a recursive function literal (`var f func(int) int; f = func … f(…)`), because `f` is assigned after the literal that uses it;
 - the literal writes one of its own parameters that is a slice, a map or a pointer, or returns a slice, a map or a pointer that it did not make: the memory would be shared with the code around it, as in "Shared memory" above;
 - the literal uses a loop variable in a module with Go before 1.22 (in Go 1.22 and later, each iteration has its own variable, so the literal can use it).
+
+**Literals that the function only calls (issue #928).** In the cases above, go2lean makes a function of its own of the literal, if the function that has the literal does nothing with it but call it: `add := func(x int) { total += x }` in `Sum` becomes `func Sum_add(total *int, x int)`, and `add(3)` becomes `Sum_add(&total, 3)`. A variable that something changes goes by its address, and the others by value. That is the same program in Go, and the rules of "Shared memory" above apply to it as if you had written it, so some literals are still an error (two names for one memory in a call, for example, or a literal that appends to a parameter of the function). The name of the new function is the function, or the type and the method (`T_M_name`), and the name of the variable.
+
+```go
+func (d *DAG) Walk(start string, n int) map[string]bool {
+	seen := make(map[string]bool)
+	var visit func(string, int)
+	//lean:requires d != nil && k >= 0 && seen != nil && len(seen) <= 1000-k
+	//lean:ensures len(seen) <= old(len(seen)) + k
+	//lean:decreases k
+	visit = func(name string, k int) {
+		if k == 0 || seen[name] {
+			return
+		}
+		seen[name] = true
+		visit(d.Next[name], k-1)
+	}
+	visit(start, n)
+	return seen
+}
+```
+
+- The literal can have a contract, in the comment directly before the statement that sets it: `//lean:requires`, `//lean:ensures` and `//lean:decreases` (which a recursive literal needs). The names in the contract mean what they mean in the code around the literal, except that the parameters and named results of the literal come first. So it can name each variable that the function around it has there, also one that the literal does not use: the new function gets that variable too. `old(total)` is the value at the call. It can also name a local constant of a basic type. The proof of a function that calls the literal knows only this contract. See `examples/closures`.
+- It stays an error if the literal is passed, stored, returned, deferred, started with `go`, compared, or set two times; if a call can run before the literal is set; if a call is `f(g())` with more than one value; if a name that the literal uses means something else at a call; if the literal or its contract uses a type that the function declares, or a local constant with no text outside the function (a float, a named type, or a type such as `int` that the package declares again); if a contract calls the literal by its name; if a contract names a variable `result` around a literal that has a result; and in a function with `goto` or `//lean:trusted`.
+- `run-diff` and `refute` do not call the new function by itself. They call the function that has it.
 
 A function value never writes its arguments in the model, so a named function that writes a slice parameter is rejected as a value.
 
@@ -449,7 +474,7 @@ func Sum(n int) int {
 - **`run-diff`** reports a call that reaches `F.notDecreasing` as a result that the model does not know, not as a difference.
 - **`//lean:may_panic`** is an error on a recursive function, and on a function that reaches one, also in another package, through the `MarshalText` that `json.Marshal` calls, or through `err.Error()` (which can call each `Error` method of the program). Its proof can ignore a panic, so it could ignore a call that does not end.
 
-These are errors: a recursion through a function value, an interface method, a deferred call, a `go` statement or the `MarshalText` that `json.Marshal` calls; a cycle with a `//lean:trusted` function, a function with type parameters, a function with no parameters, or an `Error` or `Unwrap` method of an error type; a method that calls a function of its cycle with the name of a method or a field of its type (`T.Eval` and `Eval` that call each other: Lean has no name for that function there, so rename one); and a recursive function that uses `//lean:heap` nodes or package-level variables that change, or that reads an input. A function literal that calls itself (`var f func(int) int; f = …`) is an error too (see "Function values"). A pointer with one owner is fine: `//lean:decreases length(p)` is the measure of a recursion along a linked list.
+These are errors: a recursion through a function value, an interface method, a deferred call, a `go` statement or the `MarshalText` that `json.Marshal` calls; a cycle with a `//lean:trusted` function, a function with no parameters, or an `Error` or `Unwrap` method of an error type; a method that calls a function of its cycle with the name of a method or a field of its type (`T.Eval` and `Eval` that call each other: Lean has no name for that function there, so rename one); and a recursive function that uses `//lean:heap` nodes or package-level variables that change, or that reads an input. A function with type parameters can call itself only with the same type parameters (`F(x, n-1)` in `F[T any]`), and not if a constraint has a union; in a cycle of more functions, they have the same type parameters, with the same names and constraints. A function literal that calls itself (`var f func(int) int; f = …`) needs the measure in the comment before it (see "Function values"). A pointer with one owner is fine: `//lean:decreases length(p)` is the measure of a recursion along a linked list.
 
 ## Input, output, exit and mutexes
 

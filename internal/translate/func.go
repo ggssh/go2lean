@@ -138,6 +138,9 @@ type funcOut struct {
 	// The binders of the parameters and the type of the result, so that
 	// go2lean check can state that one contract implies another (Func).
 	binders, resultType string
+	// tbinders and tparams are the binders of the type parameters of a
+	// recursive function, and their names ("_" for an instance).
+	tbinders, tparams []string
 	// rec has the parts of the text of a recursive function, which text
 	// does not have (recursion.go).
 	rec recParts
@@ -325,8 +328,12 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 		recv = fmt.Sprintf("(%s %s) ", sig.Recv().Name(), types.TypeString(sig.Recv().Type(), t.qualifier))
 	}
 	pos := t.fset.Position(fd.Pos())
-	fmt.Fprintf(&b, "/-- `func %s%s%s` (%s:%d) -/\n", recv, fd.Name.Name,
-		strings.TrimPrefix(types.TypeString(sig, t.qualifier), "func"), filepath.Base(pos.Filename), pos.Line)
+	from := ""
+	if l := t.lifted[fd.Name.Name]; l != nil && sig.Recv() == nil {
+		from = ", a function literal in " + l.outer
+	}
+	fmt.Fprintf(&b, "/-- `func %s%s%s` (%s:%d)%s -/\n", recv, fd.Name.Name,
+		strings.TrimPrefix(types.TypeString(sig, t.qualifier), "func"), filepath.Base(pos.Filename), pos.Line, from)
 	fmt.Fprintf(&b, "def %s", name)
 	for _, bd := range append(tbinders, binders...) {
 		b.WriteString(" " + bd)
@@ -338,7 +345,8 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 	}
 	b.WriteString(f.b.String())
 	if t.rec[obj] != nil {
-		return f.withContract(funcOut{name: name, params: params, rec: f.recText(name, b.String(), binders, params, resultType, requires, ensures)}, requires, ensures)
+		return f.withContract(funcOut{name: name, params: params, tbinders: tbinders, tparams: tparams,
+			rec: f.recText(name, b.String(), tbinders, binders, tparams, params, resultType, requires, ensures)}, requires, ensures)
 	}
 
 	b.WriteString(f.specText(name, tbinders, binders, tparams, params, requires, ensures))

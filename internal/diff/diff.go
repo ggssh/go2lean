@@ -264,6 +264,14 @@ func makeCalls(res *translate.Result, opts Options, only string) (calls []call, 
 		if only != "" && fn.Name != only {
 			continue
 		}
+		if fn.Lifted != "" {
+			// A function made from a function literal (closurelift.go): the
+			// Go package has no such name. The calls of the function around
+			// the literal test it.
+			skipped = append(skipped, fn.Name)
+			reasons[fn.Name] = "it is a function literal in " + fn.Lifted
+			continue
+		}
 		params := allParams(fn.Obj.Type().(*types.Signature))
 		ok := true
 		for _, p := range params {

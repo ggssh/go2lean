@@ -19,3 +19,15 @@ func TestDepGeneric(t *testing.T) {
 	}
 	golden.Check(t, dir, gen, err)
 }
+
+// The methods of the generic types of another package give their writes to the
+// caller too (issue #955).
+func TestDepGenericWrite(t *testing.T) {
+	dir := filepath.Join("testdata", "genericwrite", "use")
+	var gen string
+	res, err := Dir(dir, Options{})
+	if err == nil {
+		gen = res.Gen
+	}
+	golden.Check(t, dir, gen, err)
+}

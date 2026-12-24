@@ -596,7 +596,7 @@ func (t *translator) deepWrites(fn *types.Func, i int) bool {
 	if t.deepOut == nil {
 		t.findDeepOut()
 	}
-	out, ok := t.deepOut[fn]
+	out, ok := t.deepOut[fn.Origin()]
 	return !ok || out[i]
 }
 

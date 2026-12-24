@@ -34,6 +34,8 @@ roots = [
   "examples.borrow.borrow_proofs",
   "examples.cancel.cancel_gen",
   "examples.cancel.cancel_proofs",
+  "examples.closures.closures_gen",
+  "examples.closures.closures_proofs",
   "examples.clock.clock_gen",
   "examples.clock.clock_proofs",
   "examples.collections.collections_gen",

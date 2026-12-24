@@ -13,8 +13,6 @@ input.go:48:33: unsupported: the proof of a function with //lean:may_panic need 
     Do not use it in a function with //lean:may_panic
 input.go:52:1: unsupported: recursive functions with a //lean:trusted function (it has no body in the model)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:55:1: unsupported: recursive functions with type parameters
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:58:1: unsupported: recursive functions with no parameters (no measure can get smaller)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:61:1: unsupported: recursive functions through a function value (the model has only calls that name the function)
@@ -33,9 +31,13 @@ input.go:94:1: unsupported: recursive functions that read an input (the clock, a
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:99:1: unsupported: recursive functions with an Error method of an error type (the model of the error needs the method before the functions that use it)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:104:1: unsupported: recursive functions with type parameters
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:111:1: unsupported: recursive functions with an Unwrap method of an error type (the model of the error needs the method before the functions that use it)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:120:1: unsupported: recursive functions through the Less method that sort.Sort calls (the model has only calls that name the function)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:133:1: unsupported: recursive functions with type parameters, where a recursive call does not pass on the type parameters of its function by the same names
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:136:1: unsupported: the constraint int | string (any, comparable and cmp.Ordered are supported)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:136:1: unsupported: recursive functions with a type parameter that has no name or that has a constraint with a union
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

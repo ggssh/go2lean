@@ -12,9 +12,9 @@ import (
 
 var (
 	leanErrorRE = regexp.MustCompile(`^error: (\S+\.lean):(\d+):(\d+): (.*)$`)
-	theoremRE   = regexp.MustCompile(`^theorem (\S+)\.correct\b`)
+	theoremRE   = regexp.MustCompile(`^theorem (\S+)\.correct(?:_below)?\b`)
 	defRE       = regexp.MustCompile("^(?:def|abbrev) (\\S+)")
-	docPosRE    = regexp.MustCompile("^/-- `func .*` \\((\\S+):(\\d+)\\) -/")
+	docPosRE    = regexp.MustCompile("^/-- `func .*` \\((\\S+):(\\d+)\\)(?:, a function literal in \\S+)? -/")
 )
 
 // goPositions maps the Lean errors in the output of lake build to the Go

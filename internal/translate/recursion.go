@@ -181,6 +181,10 @@ func (t *translator) findCycles(funcs []*ast.FuncDecl) map[*ast.FuncDecl][]callE
 			visit(fd)
 		}
 	}
+	t.comp = map[*types.Func]int{}
+	for fd, n := range comp {
+		t.comp[t.funcObj(fd)] = n + 1
+	}
 	cycles := map[int]*recCycle{}
 	for _, fd := range funcs {
 		for _, e := range edges[fd] {
@@ -216,14 +220,82 @@ func (t *translator) cycleReason(fd *ast.FuncDecl) string {
 	switch {
 	case docHas(fd.Doc, "//lean:trusted"):
 		return "with a //lean:trusted function (it has no body in the model)"
-	case sig.TypeParams().Len() > 0 || sig.RecvTypeParams().Len() > 0:
-		return "with type parameters"
+	case t.recTypeParams(fd) != "":
+		return t.recTypeParams(fd)
 	case len(allParams(sig)) == 0:
 		return "with no parameters (no measure can get smaller)"
 	case fd.Recv != nil && (fd.Name.Name == "Error" || fd.Name.Name == "Unwrap") && t.errTypeOf(recvBase(sig)) != nil:
 		return "with an " + fd.Name.Name + " method of an error type (the model of the error needs the method before the functions that use it)"
 	}
 	return ""
+}
+
+// recTypeParams tells why the model does not have a recursive function with
+// the type parameters of fd, or gives "". The functions of the cycle must
+// have the same type parameters, and each recursive call must pass them on:
+// then all the calls of the recursion are of one instance.
+func (t *translator) recTypeParams(fd *ast.FuncDecl) string {
+	own := typeParamsOf(t.funcObj(fd))
+	for i := 0; i < own.Len(); i++ {
+		if own.At(i).Obj().Name() == "_" || len(unionTerms(own.At(i))) > 0 {
+			return "with a type parameter that has no name or that has a constraint with a union"
+		}
+	}
+	cycle := t.rec[t.funcObj(fd)]
+	why := ""
+	ast.Inspect(fd.Body, func(n ast.Node) bool {
+		c, ok := n.(*ast.CallExpr)
+		if !ok || why != "" {
+			return why == ""
+		}
+		fn := t.calledFunc(c)
+		if fn == nil || t.comp[fn.Origin()] != t.comp[t.funcObj(fd)] || cycle == nil {
+			return true
+		}
+		theirs := typeParamsOf(fn.Origin())
+		same := theirs.Len() == own.Len()
+		args := t.typeArgsOf(c, fn)
+		for i := 0; same && i < own.Len(); i++ {
+			same = theirs.At(i).Obj().Name() == own.At(i).Obj().Name() && args != nil && i < args.Len() &&
+				types.Identical(args.At(i), own.At(i)) &&
+				types.TypeString(theirs.At(i).Constraint(), nil) == types.TypeString(own.At(i).Constraint(), nil)
+		}
+		if !same {
+			why = "with type parameters, where a recursive call does not pass on the type parameters of its function by the same names"
+		}
+		return true
+	})
+	return why
+}
+
+// typeParamsOf gives the type parameters of a function, or of the receiver
+// of a method.
+func typeParamsOf(fn *types.Func) *types.TypeParamList {
+	sig := fn.Type().(*types.Signature)
+	if sig.RecvTypeParams().Len() > 0 {
+		return sig.RecvTypeParams()
+	}
+	return sig.TypeParams()
+}
+
+// typeArgsOf gives the type arguments of a call of fn: those of the receiver
+// for a method.
+func (t *translator) typeArgsOf(c *ast.CallExpr, fn *types.Func) *types.TypeList {
+	if fn.Type().(*types.Signature).Recv() == nil {
+		return t.info.Instances[calleeIdent(c)].TypeArgs
+	}
+	sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr)
+	if !ok {
+		return nil
+	}
+	s := t.info.Selections[sel]
+	if s == nil || s.Kind() != types.MethodVal || len(s.Index()) != 1 {
+		return nil
+	}
+	if named := recvNamed(fn.Type().(*types.Signature)); named != nil {
+		return named.TypeArgs()
+	}
+	return nil
 }
 
 // recvBase gives the type of the receiver of a method, without the pointer.
@@ -243,7 +315,7 @@ func (f *funcCtx) checkRecursive() {
 	if c == nil {
 		return
 	}
-	f.recOwn = t.funcLeanName(t.funcObj(f.fd)) + ".measure"
+	f.recOwn = t.funcLeanName(t.funcObj(f.fd)) + ".measure" + typeArgsText(t.recTParams(t.funcObj(f.fd)))
 	for _, p := range allParams(f.sig) {
 		f.recOwn += " " + f.paramNames[p]
 	}
@@ -297,23 +369,47 @@ func (f *funcCtx) recCall(name string, fn *types.Func) string {
 		// not complete.
 		return t.unsupported(f.fd, "recursive functions where a method calls a function that has the name of a method or a field of its type")
 	}
+	// The type arguments are those of the function (recTypeParams).
+	name, _, _ = strings.Cut(name, " ")
 	var binders, args []string
 	for _, p := range allParams(fn.Type().(*types.Signature)) {
 		n := f.tmp("a")
 		binders = append(binders, fmt.Sprintf("(%s : %s)", n, t.leanType(p.Type(), f.fd)))
 		args = append(args, n)
 	}
-	as := strings.Join(args, " ")
+	as := strings.TrimPrefix(typeArgsText(t.recTParams(fn.Origin()))+" "+strings.Join(args, " "), " ")
 	return fmt.Sprintf("(fun %s => if rec_lt : %s.measure %s < %s then %s %s else %s.notDecreasing %s)",
 		strings.Join(binders, " "), name, as, f.recOwn, name, as, name, as)
+}
+
+// recTParams gives the Lean names of the type parameters of a recursive
+// function.
+func (t *translator) recTParams(fn *types.Func) []string {
+	var out []string
+	for i, l := 0, typeParamsOf(fn); i < l.Len(); i++ {
+		out = append(out, leanName(l.At(i).Obj().Name()))
+	}
+	return out
+}
+
+// typeArgsText passes the type parameters by their names, with a space
+// before each: Lean cannot infer one that no parameter has.
+func typeArgsText(tparams []string) string {
+	var b strings.Builder
+	for _, tp := range tparams {
+		if tp != "_" { // an instance, which Lean finds
+			fmt.Fprintf(&b, " (%s := %s)", tp, tp)
+		}
+	}
+	return b.String()
 }
 
 // recPrelude gives the definitions that the model of a recursive function
 // needs before it: the measure, and the opaque result of a call whose
 // measure does not get smaller, with the spec that makes a proof show that
 // there is no such call.
-func (f *funcCtx) recPrelude(name string, binders, params []string, resultType string) string {
-	bs, ps := strings.Join(binders, " "), strings.Join(params, " ")
+func (f *funcCtx) recPrelude(name string, tbinders, binders, tparams, params []string, resultType string) string {
+	bs, ps := strings.Join(slices.Concat(tbinders, binders), " "), strings.TrimPrefix(typeArgsText(tparams)+" "+strings.Join(params, " "), " ")
 	arg := params[0]
 	if len(params) > 1 {
 		arg = "(" + strings.Join(params, ", ") + ")"
@@ -345,15 +441,15 @@ func IsNotDecreasing(placeholder string) bool { return strings.HasSuffix(placeho
 
 // recText gives the parts of the text of a recursive function. def is the
 // definition, without its termination proof.
-func (f *funcCtx) recText(name, def string, binders, params []string, resultType string, requires, ensures []string) recParts {
+func (f *funcCtx) recText(name, def string, tbinders, binders, tparams, params []string, resultType string, requires, ensures []string) recParts {
 	if f.recMeasure == "" || len(params) == 0 {
 		return recParts{} // checkRecursive gave the error
 	}
-	def += fmt.Sprintf("termination_by %s.measure %s\ndecreasing_by all_goals exact rec_lt\n", name, strings.Join(params, " "))
-	spec := f.specText(name, nil, binders, nil, params, requires, ensures)
+	def += fmt.Sprintf("termination_by %s.measure%s %s\ndecreasing_by all_goals exact rec_lt\n", name, typeArgsText(tparams), strings.Join(params, " "))
+	spec := f.specText(name, tbinders, binders, tparams, params, requires, ensures)
 	_, triple, _ := strings.Cut(spec, ",\n    ⦃")
-	return recParts{prelude: f.recPrelude(name, binders, params, resultType), def: def,
-		spec: spec + f.recBelow(name, binders, params, "    ⦃"+triple)}
+	return recParts{prelude: f.recPrelude(name, tbinders, binders, tparams, params, resultType), def: def,
+		spec: spec + f.recBelow(name, tbinders, binders, tparams, params, "    ⦃"+triple)}
 }
 
 // cycleDecls translates the functions of a cycle. If one of them does not
@@ -396,12 +492,16 @@ func (t *translator) cycleDecls(c *recCycle) (string, []Func) {
 
 // recBelow gives the contract of a recursive function for the calls with a
 // measure less than bound, which the proof uses for the recursive calls.
-func (f *funcCtx) recBelow(name string, binders, params []string, spec string) string {
+func (f *funcCtx) recBelow(name string, tbinders, binders, tparams, params []string, spec string) string {
 	var b strings.Builder
 	bound := unusedName("bound", params)
 	fmt.Fprintf(&b, "\n/-- The contract of `%s` for the calls with a measure less than `%s`: a proof goes by induction on it. -/\n", f.fd.Name.Name, bound)
-	fmt.Fprintf(&b, "abbrev %s.specBelow (%s : Nat) : Prop :=\n", name, bound)
-	fmt.Fprintf(&b, "  ∀ %s, %s.measure %s < %s →\n%s", strings.Join(binders, " "), name, strings.Join(params, " "), bound, spec)
+	tb := ""
+	if len(tbinders) > 0 {
+		tb = strings.Join(tbinders, " ") + " "
+	}
+	fmt.Fprintf(&b, "abbrev %s.specBelow %s(%s : Nat) : Prop :=\n", name, tb, bound)
+	fmt.Fprintf(&b, "  ∀ %s, %s.measure%s %s < %s →\n%s", strings.Join(binders, " "), name, typeArgsText(tparams), strings.Join(params, " "), bound, spec)
 	return b.String()
 }
 
@@ -445,15 +545,20 @@ func recProofStub(fns []Func) string {
 	var b strings.Builder
 	first := fns[0].Name
 	// The names of the proof, which a parameter can have too.
-	var used, below []string
+	used, below := slices.Clone(fns[0].TypeParams), []string(nil)
+	// The functions of a cycle have the same type parameters.
+	targs, tb := typeArgsText(fns[0].TypeParams), ""
+	if len(fns[0].TypeBinders) > 0 {
+		tb = strings.Join(fns[0].TypeBinders, " ") + " "
+	}
 	for _, fn := range fns {
 		used = append(used, fn.Params...)
 	}
 	bound, hyp, ih := unusedName("bound", used), unusedName("below", used), unusedName("ih", used)
 	for _, fn := range fns {
-		below = append(below, fn.Name+".specBelow "+bound)
+		below = append(below, fn.Name+".specBelow"+targs+" "+bound)
 	}
-	fmt.Fprintf(&b, "theorem %s.correct_below (%s : Nat) : %s := by\n", first, bound, strings.Join(below, " ∧ "))
+	fmt.Fprintf(&b, "theorem %s.correct_below "+tb+"(%s : Nat) : %s := by\n", first, bound, strings.Join(below, " ∧ "))
 	fmt.Fprintf(&b, "  induction %s with\n  | zero =>\n", bound)
 	refine := func(ind string) {
 		if len(fns) > 1 {
@@ -495,6 +600,11 @@ func recProofStub(fns []Func) string {
 			}
 		}
 		ps := strings.Join(fn.Params, " ")
+		if targs != "" {
+			fmt.Fprintf(&b, "\ntheorem %s.correct : %s.spec := by\n  intro %s %s\n  exact (%s.correct_below%s (%s.measure%s %s + 1))%s %s (Nat.lt_succ_self _)\ngo_spec %s.correct\n",
+				fn.Name, fn.Name, strings.Join(fn.TypeParams, " "), ps, first, targs, fn.Name, targs, ps, proj, ps, fn.Name)
+			continue
+		}
 		fmt.Fprintf(&b, "\ntheorem %s.correct : %s.spec := fun %s =>\n  (%s.correct_below (%s.measure %s + 1))%s %s (Nat.lt_succ_self _)\ngo_spec %s.correct\n",
 			fn.Name, fn.Name, ps, first, fn.Name, ps, proj, ps, fn.Name)
 	}

@@ -144,6 +144,9 @@ func Refute(dir, name string, args []string, leanDir string, cells ...string) (*
 		return nil, fmt.Errorf("package %s has no function %s that go2lean translates (a method is T.M); it has: %s",
 			res.Package.Name(), name, strings.Join(names, ", "))
 	}
+	if fn.Lifted != "" {
+		return nil, fmt.Errorf("%s is a function literal in %s, which Go cannot call by a name: refute the contract of %s", name, fn.Lifted, fn.Lifted)
+	}
 	if fn.Trusted {
 		return nil, fmt.Errorf("%s is trusted (//lean:trusted): it has no model to run", name)
 	}
