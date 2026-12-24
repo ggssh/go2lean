@@ -10,8 +10,11 @@ input.go:17:23: unsupported: comparison of an *os.File (the model has no nil *os
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:21:40: unsupported: time.Time.String requires t.UTC().String()
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:25:2: unsupported: expression statement
+input.go:25:2: unsupported: channels
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:25:4: time.After has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=time.After, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+time.After
 input.go:30:38: time.FixedZone has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=time.FixedZone, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+time.FixedZone

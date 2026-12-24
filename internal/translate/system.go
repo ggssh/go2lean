@@ -744,7 +744,9 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 			callee = t.sysLit(lit)
 		}
 		if callee == nil {
-			sf.errorf(s, "go of something other than a function of the package or a function literal")
+			if !sf.libraryCall(s.Call) {
+				sf.errorf(s, "go of something other than a function of the package or a function literal")
+			}
 			return
 		}
 		for _, a := range s.Call.Args {
@@ -762,6 +764,7 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 		for _, loop := range sf.loops {
 			if loop.cont != 0 {
 				sf.errorf(s, "a deferred call in a loop (the model has no unbounded defer stack)")
+				sf.insideDefer(s.Call)
 				return
 			}
 		}
@@ -775,6 +778,11 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 			// Go computes the arguments at the defer; the model would
 			// compute them at the return.
 			sf.errorf(s, "defer of a function of the package")
+			return
+		}
+		if _, isLit := ast.Unparen(s.Call.Fun).(*ast.FuncLit); isLit {
+			sf.errorf(s, "defer of a function literal")
+			sf.insideDefer(s.Call)
 			return
 		}
 		// Go computes the arguments at the defer statement: each one that
@@ -930,6 +938,7 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 		}
 	default:
 		sf.errorf(s, fmt.Sprintf("the statement %T", s))
+		sf.insideStmt(s)
 	}
 }
 
@@ -1114,9 +1123,11 @@ func (sf *sysFunc) rangeStmt(s *ast.RangeStmt, index map[*ast.FuncDecl]int) {
 	case *types.Map:
 		// Go gives the entries in an order that is not fixed.
 		sf.errorf(s, "range over a map (the order is not fixed)")
+		sf.insideBlock(s.Body.List)
 		return
 	default:
 		sf.errorf(s, "range over this type")
+		sf.insideBlock(s.Body.List)
 		return
 	}
 	sf.loops = append(sf.loops, loopLabels{brk: end, cont: top})
@@ -1279,6 +1290,10 @@ func (sf *sysFunc) assignStmt(s *ast.AssignStmt) {
 		return
 	}
 	if len(s.Lhs) != len(s.Rhs) {
+		// ctx, cancel := context.WithCancel(parent)
+		if c, ok := ast.Unparen(s.Rhs[0]).(*ast.CallExpr); ok && sf.libraryCall(c) {
+			return
+		}
 		sf.errorf(s, "this assignment")
 		return
 	}
@@ -1514,8 +1529,11 @@ func (sf *sysFunc) callStmt(e ast.Expr, at ast.Node) {
 			}
 		}
 	case *ast.SelectorExpr:
-		recv := sf.expr(fn.X)
 		kind := sf.kind(t.info.Types[fn.X].Type)
+		if kind == "" {
+			break // libraryCall has the error
+		}
+		recv := sf.expr(fn.X)
 		if op := rwMutexOp(fn.Sel.Name); kind == "rwmutex" && op != "" {
 			sf.emit(at, fmt.Sprintf(".%s %s", op, recv))
 			return
@@ -1537,6 +1555,9 @@ func (sf *sysFunc) callStmt(e ast.Expr, at ast.Node) {
 			sf.emit(at, fmt.Sprintf(".unlock %s", recv))
 			return
 		}
+	}
+	if sf.libraryCall(c) {
+		return
 	}
 	sf.errorf(at, "a call other than go, close, panic, delete, a function of the package and the methods of sync.WaitGroup, sync.Mutex, sync.RWMutex and the atomic types")
 }
@@ -1561,6 +1582,9 @@ func (sf *sysFunc) expr(e ast.Expr) string {
 		}
 		if r, ok := sf.atomicCall(e); ok {
 			return r
+		}
+		if !sf.cloneCall(e) && sf.libraryCall(e) {
+			return "(.lit 0)"
 		}
 	case *ast.Ident:
 		obj := t.info.Uses[e]

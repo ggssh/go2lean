@@ -270,7 +270,7 @@ srcvalue.go:917:2: unsupported: a function that uses a package-level variable th
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
 srcvalue.go:917:2: unsupported: go statements
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-srcvalue.go:918:2: unsupported: expression statement
+srcvalue.go:918:2: unsupported: channels
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 srcvalue.go:919:14: unsupported: an argument of fmt.Println of type error can be printed by the Error method of Bad: Error method that is not pure: it writes the variable N, which is not local (srcvalue.go:21), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
     Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself

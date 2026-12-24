@@ -57,6 +57,8 @@ type funcCtx struct {
 
 	loops    int // depth of loops
 	switches int // depth of switch statements in the current loop
+	// selectAt is loops and switches at the select that insideSelect looks at.
+	selectAt *[2]int
 
 	// trusted is set by //lean:trusted: the body is not translated, and the
 	// contract is an axiom.
@@ -418,6 +420,7 @@ func (f *funcCtx) deferStmt(s *ast.DeferStmt, ind int) {
 		v, ok := f.nestedDefers[s]
 		if !ok {
 			t.unsupported(s, "defer in a loop, in a function with goto or in a function literal (the number of calls at the return is known only when the program runs: put the body of the loop in a function of its own)")
+			f.insideCall(s.Call, ind)
 			return
 		}
 		n := len(f.deferred)
@@ -512,6 +515,7 @@ func (f *funcCtx) deferStmtAt(s *ast.DeferStmt, ind int) {
 	fn := t.calledFunc(call)
 	if fn == nil {
 		t.unsupported(s, "defer of this call")
+		f.insideCall(call, ind)
 		return
 	}
 	effect := t.heapEff[fn.Origin()]
@@ -912,6 +916,10 @@ func (f *funcCtx) stmt(s ast.Stmt, ind int) {
 		f.assign(s.X, f.binop(op, s.X, &ast.BasicLit{Kind: token.INT, Value: "1"}, t.info.Types[s.X].Type, s), ind)
 	case *ast.ExprStmt:
 		call, ok := ast.Unparen(s.X).(*ast.CallExpr)
+		if u, recv := ast.Unparen(s.X).(*ast.UnaryExpr); recv && u.Op == token.ARROW {
+			f.value(u) // the error for a channel
+			return
+		}
 		if !ok {
 			t.unsupported(s, "expression statement")
 			return
@@ -959,6 +967,8 @@ func (f *funcCtx) stmt(s ast.Stmt, ind int) {
 		switch {
 		case s.Label != nil:
 			t.unsupported(s, "labels")
+		case s.Tok == token.BREAK && f.breaksSelect():
+			// The select around it has the error.
 		case s.Tok == token.BREAK && f.switches > 0:
 			t.unsupported(s, "break in a switch")
 		case (s.Tok == token.BREAK || s.Tok == token.CONTINUE) && f.loops > 0:
@@ -970,12 +980,19 @@ func (f *funcCtx) stmt(s ast.Stmt, ind int) {
 		f.rangeStmt(s, ind)
 	case *ast.GoStmt:
 		t.unsupported(s, "go statements")
-	case *ast.SendStmt, *ast.SelectStmt:
+		f.insideCall(s.Call, ind)
+	case *ast.SendStmt:
 		t.unsupported(s, "channels")
+		f.inside(func() { f.value(s.Chan) })
+		f.inside(func() { f.value(s.Value) })
+	case *ast.SelectStmt:
+		t.unsupported(s, "channels")
+		f.insideSelect(s, ind)
 	case *ast.DeferStmt:
 		f.deferStmt(s, ind)
 	case *ast.LabeledStmt:
 		t.unsupported(s, "labels")
+		f.inside(func() { f.stmt(s.Stmt, ind) })
 	case *ast.TypeSwitchStmt:
 		f.typeSwitch(s, ind)
 	default:
@@ -2593,6 +2610,7 @@ func (f *funcCtx) rangeStmt(s *ast.RangeStmt, ind int) {
 	t := f.t
 	if s.Tok == token.ASSIGN {
 		t.unsupported(s, "range with = (use :=)")
+		f.insideRange(s, ind)
 		return
 	}
 	xt := t.info.Types[s.X].Type
@@ -2604,6 +2622,7 @@ func (f *funcCtx) rangeStmt(s *ast.RangeStmt, ind int) {
 	case *types.Slice, *types.Array:
 		if hasCall(t.info, s.X) && rangeCallOf(t, s.X) == nil {
 			t.unsupported(s.X, "range over an expression with a call that is not the result of a call, or a part of it")
+			f.insideRange(s, ind)
 			return
 		}
 		// Go evaluates the range expression one time. The model reads the
@@ -2672,6 +2691,7 @@ func (f *funcCtx) rangeStmt(s *ast.RangeStmt, ind int) {
 		}
 		if !isSigned(xt) {
 			t.unsupported(s.X, "range over this type")
+			f.insideRange(s, ind)
 			return
 		}
 		n = f.tmp("n")
@@ -2691,9 +2711,11 @@ func (f *funcCtx) rangeStmt(s *ast.RangeStmt, ind int) {
 		// The body would be a Lean function that changes the variables
 		// around it, and a function value of the model cannot.
 		t.unsupported(s.X, "range over a function (iter.Seq, iter.Seq2): the body of the loop is a yield function that changes the variables around it, and a function value of the model cannot (PLAN.md 8.54)")
+		f.insideRange(s, ind)
 		return
 	default:
 		t.unsupported(s.X, "range over "+types.TypeString(xt, t.qualifier))
+		f.insideRange(s, ind)
 		return
 	}
 

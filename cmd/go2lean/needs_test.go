@@ -55,6 +55,34 @@ func TestNeeds(t *testing.T) {
 	}
 }
 
+// TestNeedsInside: needs looks inside a construct that go2lean rejects, such as
+// a select, a goroutine and a deferred function literal. The golden file has
+// the gaps inside each one.
+func TestNeedsInside(t *testing.T) {
+	golden, err := filepath.Abs(filepath.Join("testdata", "needsinside.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir("testdata/needsinside")
+	var out, errOut bytes.Buffer
+	if code := run([]string{"needs", "./..."}, &out, &errOut); code != 0 {
+		t.Fatalf("run = %d\n%s", code, errOut.String())
+	}
+	if *update {
+		if err := os.WriteFile(golden, out.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != string(want) {
+		t.Errorf("the output is:\n%s\nwant:\n%s", out.String(), want)
+	}
+}
+
 // TestNeedsBuildConstraints checks that go2lean needs reads only the files
 // that go build uses. The package in testdata/tags has files for other
 // platforms and build tags, with the same names and another package name. Read
