@@ -5,7 +5,9 @@ receiver. The caller must write it back and exclude observable aliases of
 both the map and the slices. Reads distinguish a missing key from a key
 whose slice is empty. The slice representation does not distinguish nil
 from empty. Decode errors carry the Go message without the dynamic
-EscapeError type. This version of Go has no query parameter count limit.
+EscapeError type. Go 1.24.12, 1.25.6 and later give an error and no values for
+more than 10000 parameters, and earlier versions do not (`versionLimit`, issue
+#903). The translator rejects another limit (`GODEBUG=urlmaxqueryparams`).
 -/
 import Go2Lean.Url
 import Go2Lean.Map
@@ -70,11 +72,21 @@ theorem parseFields_live (m : UrlValues) (err : Option Err) (xs : List Url.B) (h
       · rfl
       · exact h
 
+/-- Tells if Go rejects this query, which has more than 10000 parameters. A proof
+does not know it. -/
+opaque versionLimit : GoString → Bool := fun q => placeholderOn "urlVersionLimit" q fun _ => false
+
 def parse (q : GoString) : UrlValues × Option Err :=
-  parseFields GoMap.make none (Strings.splitBytes q (GoString.ofList [38]))
+  if 10000 ≤ q.data.toList.count 38 && versionLimit q then
+    (GoMap.make, errorsNew (GoString.ofString "number of URL query parameters exceeded limit"))
+  else parseFields GoMap.make none (Strings.splitBytes q (GoString.ofList [38]))
 
 theorem parse_live (q : GoString) : (parse q).1.live = true :=
-  parseFields_live _ _ _ rfl
+  by
+    unfold parse
+    split
+    · rfl
+    · exact parseFields_live _ _ _ rfl
 
 /-- Sort unescaped keys by byte order. Values retain insertion order.
 An empty value emits an equals sign. An empty slice emits no pair. -/

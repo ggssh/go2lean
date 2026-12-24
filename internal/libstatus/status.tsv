@@ -376,8 +376,8 @@ net.Interfaces	havoc	havoc	Net.lean:netInterfaces	Fresh interface table or error
 net.ParseCIDR	modelled	assumption	NetCIDR.lean:netParseCIDR	Exact bytes and nil results; the error is a *net.ParseError by text only: tested against nil, not by type or identity (#608)
 net.ParseIP	modelled	exact	NetIP.lean:netParseIP	IPv4 and IPv6 syntax of Go 1.24, nil for invalid text, 16 bytes otherwise (#608)
 net/http.CanonicalHeaderKey	modelled	exact	HttpHeader.lean:httpCanonicalHeaderKey	ASCII token canonicalization, preserving every byte if any is invalid; closed constant arguments in private immutable package initializers
-net/url.Parse	modelled	assumption	Url.lean:urlParse	Go 1.24 parser port, error text uses Unicode 17, no concrete *url.Error
-net/url.ParseQuery	modelled	unreviewed	UrlValues.lean:urlParseQuery	Dispatched (#475); the map is an in-out variable, no second name for it
+net/url.Parse	modelled	assumption	Url.lean:urlParse	Parser port, result unknown where the Go versions differ, with what the error wraps (#903), error text uses Unicode 17, no concrete *url.Error
+net/url.ParseQuery	modelled	unreviewed	UrlValues.lean:urlParseQuery	Dispatched (#475); the map is an in-out variable, no second name for it; unknown for 10000 & or more: the Go versions differ there (#903)
 net/url.PathEscape	modelled	exact	Url.lean:urlPathEscape	Path segment byte escapes including slash, uppercase hex
 net/url.PathUnescape	modelled	assumption	Url.lean:urlPathUnescape	Percent decoding preserves plus, errors carry text without EscapeError type
 net/url.QueryEscape	modelled	exact	Url.lean:urlQueryEscape	Query component byte escapes, space becomes plus
@@ -388,10 +388,10 @@ net/url.URL.Hostname	modelled	exact	Url.lean:urlHostname	Strips valid port and s
 net/url.URL.IsAbs	modelled	exact	Url.lean:urlIsAbs	True exactly for nonempty scheme
 net/url.URL.JoinPath	modelled	assumption	Url.lean:urlJoinPath	Result is a new URL; JoinPath size bounds use the parse input or the Path and RawPath fields
 net/url.URL.Port	modelled	exact	Url.lean:urlPort	Final colon suffix only for valid numeric port
-net/url.URL.Query	modelled	unreviewed	UrlValues.lean:urlQuery	Dispatched (#475); the map is an in-out variable, no second name for it
-net/url.URL.Redacted	modelled	exact	Url.lean:urlRedacted	Masks present passwords before rendering, empty for nil URL
-net/url.URL.ResolveReference	modelled	assumption	Url.lean:urlResolveReference	Result is a new URL
-net/url.URL.String	modelled	exact	Url.lean:urlString	Go 1.24 URL rendering with escaped path, query flags and fragment
+net/url.URL.Query	modelled	unreviewed	UrlValues.lean:urlQuery	Dispatched (#475); the map is an in-out variable, no second name for it; unknown for 10000 & or more: the Go versions differ there (#903)
+net/url.URL.Redacted	modelled	assumption	Url.lean:urlRedacted	Masks present passwords before rendering, empty for nil URL, unknown for a path // without host where the Go versions differ (#903)
+net/url.URL.ResolveReference	modelled	assumption	Url.lean:urlResolveReference	Result is a new URL, unknown where .. leaves an empty first segment (/x/..//y): the Go versions differ there (#903)
+net/url.URL.String	modelled	assumption	Url.lean:urlString	URL rendering with escaped path, query flags and fragment, unknown for a path // without host where the Go versions differ (#903)
 net/url.User	modelled	exact	Url.lean:urlUser	Username with absent password
 net/url.UserPassword	modelled	exact	Url.lean:urlUserPassword	Explicit password including empty string
 net/url.Userinfo	modelled	exact	Url.lean:Userinfo	Username, password and password-present flag

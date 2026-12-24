@@ -66,7 +66,7 @@ theorem EnvOr.correct : EnvOr.spec := by
 go_spec EnvOr.correct
 
 theorem Export.correct : Export.spec := by
-  intro w key value
+  intro w value
   go_verify [Export]
 go_spec Export.correct
 

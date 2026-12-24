@@ -225,7 +225,7 @@ func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
 		return fail(err)
 	}
 	opts := Options{PkgPath: p.Path(), sourcePkgPath: p.Path(), ModulePath: t.opts.modules[p.Path()], Dir: t.opts.goPackages[p.Path()].Dir, Version: t.opts.Version, Imported: true, shared: t.opts.shared,
-		exports: t.opts.exports, modules: t.opts.modules, goPackages: t.opts.goPackages, depFuncs: t.opts.depFuncs, depDeep: t.opts.depDeep,
+		exports: t.opts.exports, modules: t.opts.modules, goPackages: t.opts.goPackages, settings: t.opts.settings, depFuncs: t.opts.depFuncs, depDeep: t.opts.depDeep,
 		depRes: t.opts.depRes, depSum: t.opts.depSum, depInputs: t.opts.depInputs, depModels: t.opts.depModels}
 	dt, err := check(srcs, opts)
 	if err != nil {

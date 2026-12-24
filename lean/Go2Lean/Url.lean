@@ -3,12 +3,21 @@ Models of `net/url` (issue #70): `url.Parse`, `URL.String`, `URL.Redacted`, `URL
 `URL.Port`, `URL.EscapedPath`, `Userinfo`, `url.QueryEscape`,
 `url.QueryUnescape`, `url.PathEscape` and `url.PathUnescape`.
 
-The models are a port of the algorithms of Go 1.24 (`net/url/url.go`) on the
-bytes of the strings. The specs determine the results of the port. Agreement
-with Go still depends on the port, checked by differential tests in
-`examples/urls` and `internal/diff`. Parse errors preserve a single cause.
-The concrete Go error types remain outside the model. Error messages use
-the Unicode tables of `strconv.Quote` (see `docs/trust.md`).
+The models are a port of the algorithms of Go 1.24.7 (`net/url/url.go`) on the
+bytes of the strings. Later versions of Go, the `go` line of `go.mod` and
+`GODEBUG=urlstrictcolons` give another result for some inputs (issue #903). For
+those inputs the result is `opaque` (`versionHost`, `versionAuthority`,
+`versionDots`, `versionSlashes`, and `UrlValues.versionLimit`), so a proof holds
+for each version of Go from 1.24 to 1.28, except the quoting of runes in error
+texts; the translator rejects the other versions. Error texts use the Unicode 17
+tables of `strconv.Quote` (see `docs/trust.md`), and Go 1.24 to 1.26 have Unicode 15,
+so they quote a newer rune in another way.
+
+The specs determine the results of the port. Agreement with Go still depends on
+the port, checked by differential tests in `examples/urls` and `internal/diff`.
+The error of `Parse` wraps the error of the part that failed. That one wraps no
+other error, except for the hosts of `versionHost`, where a proof does not know
+what it is or what it wraps. The concrete Go error types remain outside the model.
 
 | Go | Model |
 |---|---|
@@ -33,6 +42,7 @@ import Go2Lean.Errors
 import Go2Lean.Ptr
 import Go2Lean.Path
 import Go2Lean.Funcs
+import Go2Lean.NetIP
 
 open Std.WP
 
@@ -181,9 +191,26 @@ def getScheme (s : B) : Except B (B × B) :=
       else .ok ([], s)
   go 0 s
 
-/-- Go `parseHost`.
-[Go 1.24.11, net/url/url.go:626–694](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L626-L694) -/
-def parseHost (host : B) : Except B B :=
+/-- Tells if each version of Go gives the result of `portHost` for the host
+(issue #903). Without a `[`, Go 1.26 and later can reject a second colon: it
+depends on the scheme, the version, the `go` line of `go.mod` and
+`GODEBUG=urlstrictcolons`. With a `[`, Go 1.24.8, 1.25.2 and later need one IPv6
+address in the brackets, and differ in what they do with a `[` that is not the
+first byte. An address with a zone (a `%`) is not one of these, as `NetIP.parse`
+has no zones. -/
+def sameHost (host : B) : Bool :=
+  if host.contains (byte '[') then
+    match host with
+    | [] => false
+    | _ :: rest =>
+      let (addr, port, closed) := cut (byte ']') rest
+      host.head? == some (byte '[') && closed && !port.contains (byte '[') && !port.contains (byte ']') &&
+        addr.contains (byte ':') && (NetIP.parse (GoString.ofBytes addr)).isSome
+  else host.count (byte ':') ≤ 1
+
+/-- Go `parseHost` of Go 1.24.7.
+[Go 1.24.7, net/url/url.go:625–663](https://github.com/golang/go/blob/go1.24.7/src/net/url/url.go#L625-L663) -/
+def portHost (host : B) : Except B B :=
   let checked : Except B B → Except B B := id
   if hasPrefix [byte '['] host then
     match lastIndexOf (byte ']') host with
@@ -212,18 +239,38 @@ def parseHost (host : B) : Except B B :=
       else unescape .host host
     | none => unescape .host host
 
+/-- An error with this text that wraps no other error, as `errors.New` and
+`EscapeError` make. -/
+def fail {α : Type} (e : B) : Except Err α := .error (.new none (GoString.ofBytes e))
+
+/-- `r`, with its error as an error value (`fail`). -/
+def leaf {α : Type} : Except B α → Except Err α
+  | .ok a => .ok a
+  | .error e => fail e
+
+/-- The result of Go `parseHost` for a scheme and a host that the versions of Go
+do not agree on (`sameHost`). A proof does not know it, also not the errors that the
+error wraps: for `http://[a]/`, Go 1.24.8 and later wrap the error of
+`netip.ParseAddr`, and Go 1.24.7 has no error. The compiled stand-in is the port of
+Go 1.24.7. -/
+opaque versionHost : B → B → Except Err B := fun _ host => placeholder "urlVersionHost" fun _ => leaf (portHost host)
+
+/-- Go `parseHost`, for each version of Go (issue #903). -/
+def parseHost (scheme host : B) : Except Err B :=
+  if sameHost host then leaf (portHost host) else versionHost scheme host
+
 /-- Go `parseAuthority`.
 [Go 1.24.11, net/url/url.go:589–622](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L589-L622) -/
-def parseAuthority (authority : B) : Except B (Option Userinfo × B) :=
+def parseAuthority (scheme authority : B) : Except Err (Option Userinfo × B) :=
   match lastIndexOf (byte '@') authority with
   | none =>
-    match parseHost authority with
+    match parseHost scheme authority with
     | .ok h => .ok (none, h)
     | .error e => .error e
   | some i =>
-    match parseHost (authority.drop (i + 1)) with
+    match parseHost scheme (authority.drop (i + 1)) with
     | .error e => .error e
-    | .ok h =>
+    | .ok h => leaf <|
       let ui := authority.take i
       if !validUserinfo ui then .error (msg "net/url: invalid userinfo")
       else if !(ui.contains (byte ':')) then
@@ -245,14 +292,19 @@ def setPath (p : B) : Except B (B × B) :=
 
 def lower (b : UInt8) : UInt8 := if 65 ≤ b && b ≤ 90 then b + 32 else b
 
+/-- Tells if Go reads an authority after the `//` of a URL that starts with `///`.
+Go 1.28 does (`///x` has the path `/x`), and earlier versions do not (the path is
+`///x`; issue #903). A proof does not know which. -/
+opaque versionAuthority : B → Bool := fun raw => placeholderOn "urlVersionAuthority" raw fun _ => false
+
 /-- Go `parse(rawURL, false)`.
 [Go 1.24.11, net/url/url.go:509–587](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L509-L587) -/
-def parse (raw : B) : Except B URL :=
-  if raw.any (fun c => c < 32 || c == 127) then .error (msg "net/url: invalid control character in URL")
+def parse (raw : B) : Except Err URL :=
+  if raw.any (fun c => c < 32 || c == 127) then fail (msg "net/url: invalid control character in URL")
   else if raw == [byte '*'] then .ok { Path := GoString.ofBytes [byte '*'] }
   else
     match getScheme raw with
-    | .error e => .error e
+    | .error e => fail e
     | .ok (scheme, rest0) =>
       let scheme := scheme.map lower
       let (rest1, rawQuery, forceQuery) :=
@@ -265,16 +317,16 @@ def parse (raw : B) : Except B URL :=
       if !hasPrefix [byte '/'] rest1 && scheme != [] then
         .ok { u with Opaque := GoString.ofBytes rest1 }
       else if !hasPrefix [byte '/'] rest1 && (cut (byte '/') rest1).1.contains (byte ':') then
-        .error (msg "first path segment in URL cannot contain colon")
+        fail (msg "first path segment in URL cannot contain colon")
       else
-        let auth : Except B (URL × B) :=
-          if (scheme != [] || !hasPrefix (msg "///") rest1) && hasPrefix (msg "//") rest1 then
+        let auth : Except Err (URL × B) :=
+          if (scheme != [] || !hasPrefix (msg "///") rest1 || versionAuthority raw) && hasPrefix (msg "//") rest1 then
             let a := rest1.drop 2
             let (authority, rest2) :=
               match indexOf (byte '/') a with
               | some i => (a.take i, a.drop i)
               | none => (a, [])
-            match parseAuthority authority with
+            match parseAuthority scheme authority with
             | .error e => .error e
             | .ok (user, host) => .ok ({ u with User := user, Host := GoString.ofBytes host }, rest2)
           else if scheme != [] && hasPrefix [byte '/'] rest1 then .ok ({ u with OmitHost := true }, rest1)
@@ -283,20 +335,16 @@ def parse (raw : B) : Except B URL :=
         | .error e => .error e
         | .ok (u, rest) =>
           match setPath rest with
-          | .error e => .error e
+          | .error e => fail e
           | .ok (path, rawPath) => .ok { u with Path := GoString.ofBytes path, RawPath := GoString.ofBytes rawPath }
 
 /-- [Go 1.24.11, net/url/url.go:32–33](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L32-L33).
-A parse failure wraps one non-nil leaf error. Keep its own message
-separately from the operation and the quoted input. -/
-def urlError (u : B) (e : B) : Err :=
-  .wrap (GoString.ofBytes (msg "parse " ++ quoted u ++ msg ": " ++ e))
-    (some (.new none (GoString.ofBytes e)))
+A parse failure wraps the error of the part that failed, whose text is a
+part of the message. -/
+def urlError (u : B) (e : Err) : Err :=
+  .wrap (GoString.ofBytes (msg "parse " ++ quoted u ++ msg ": " ++ e.text.data.toList)) (some e)
 
-theorem urlError_unwrap (u e : B) :
-    errorsUnwrap (some (urlError u e)) = some (.new none (GoString.ofBytes e)) ∧
-    errorsUnwrap (errorsUnwrap (some (urlError u e))) = none :=
-  ⟨rfl, rfl⟩
+theorem urlError_unwrap (u : B) (e : Err) : errorsUnwrap (some (urlError u e)) = some e := rfl
 
 /-- Go `url.Parse(rawURL)`. -/
 def parseURL (raw : GoString) : Except Err URL :=
@@ -307,18 +355,18 @@ def parseURL (raw : GoString) : Except Err URL :=
     if frag == [] then .ok url
     else
       match unescape .fragment frag with
-      | .error e => .error (urlError raw.data.toList e)
+      | .error e => .error (urlError raw.data.toList (.new none (GoString.ofBytes e)))
       | .ok f =>
         .ok { url with Fragment := GoString.ofBytes f,
                        RawFragment := if frag == escape f .fragment then default else GoString.ofBytes frag }
 
 /-- Failure before the fragment quotes the prefix. A fragment failure
-quotes the entire input. Either way the cause can be unwrapped once. -/
+quotes the entire input. Either way the first `Unwrap` gives the cause. The cause
+can wrap an error too: it does for some hosts (`versionHost`), and the theorem says
+nothing about it. -/
 theorem parseURL_failure (s : GoString) (e : Err) (h : parseURL s = .error e) :
     ∃ u cause, (u = (cut (byte '#') s.data.toList).1 ∨ u = s.data.toList) ∧
-      e = urlError u cause ∧
-      errorsUnwrap (some e) = some (.new none (GoString.ofBytes cause)) ∧
-      errorsUnwrap (errorsUnwrap (some e)) = none := by
+      e = urlError u cause ∧ errorsUnwrap (some e) = some cause := by
   unfold parseURL at h
   generalize cut (byte '#') s.data.toList = c at *
   rcases c with ⟨u, frag, b⟩
@@ -326,13 +374,12 @@ theorem parseURL_failure (s : GoString) (e : Err) (h : parseURL s = .error e) :
   split at h
   · rename_i cause _
     cases h
-    exact ⟨u, cause, Or.inl rfl, rfl, urlError_unwrap _ _⟩
+    exact ⟨u, cause, Or.inl rfl, rfl, rfl⟩
   · split at h
     · cases h
     · split at h
-      · rename_i cause _
-        cases h
-        exact ⟨s.data.toList, cause, Or.inr rfl, rfl, urlError_unwrap _ _⟩
+      · cases h
+        exact ⟨s.data.toList, _, Or.inr rfl, rfl, rfl⟩
       · cases h
 
 def validEncoded (s : B) (m : Mode) : Bool :=
@@ -357,6 +404,11 @@ def userinfoString (ui : Userinfo) : B :=
   escape ui.username.data.toList .userPassword ++
     (if ui.passwordSet then byte ':' :: escape ui.password.data.toList .userPassword else [])
 
+/-- Tells if `String` writes the first slash of this path as `%2F`. Go 1.27 does for
+each path that starts with `//` in a URL with `OmitHost` and no host and no user;
+earlier versions do not (issue #903). A proof does not know which. -/
+opaque versionSlashes : B → Bool := fun p => placeholderOn "urlVersionSlashes" p fun _ => false
+
 /-- Go `u.String()`. -/
 def toBytes (u : URL) : B :=
   let scheme := u.Scheme.data.toList
@@ -374,6 +426,8 @@ def toBytes (u : URL) : B :=
             (if host != [] then escape host .host else [])
         else []
       let path := escapedPath u
+      let path := if u.OmitHost && host == [] && u.User.isNone && hasPrefix (msg "//") path && versionSlashes path
+        then msg "%2F" ++ path.drop 1 else path
       let slash : B := if path != [] && path.head? != some (byte '/') && host != [] then [byte '/'] else []
       let dot : B := if a ++ auth ++ slash == [] && (cut (byte '/') path).1.contains (byte ':') then msg "./" else []
       auth ++ slash ++ dot ++ path
@@ -400,22 +454,35 @@ def redacted (u : URL) : URL :=
     else u
   | none => u
 
+/-- Tells if a `..` that leaves only an empty first segment (`/x/..`) removes that
+segment too, for the path `full`. Go 1.26.6 does, and Go 1.26.5 does not (issue
+#903): `/x/..//y` gives `/y` or `//y`. A proof does not know which. -/
+opaque versionDots : B → Bool := fun p => placeholderOn "urlVersionDots" p fun _ => false
+
 /-- Remove dot segments on escaped bytes. Keep empty segments because
-`ResolveReference` preserves repeated slashes, unlike `JoinPath`.
+`ResolveReference` preserves repeated slashes, unlike `JoinPath`. `dots` is the
+version (`versionDots`).
 [Go 1.24.11, net/url/url.go:1047–1109](https://github.com/golang/go/blob/go1.24.11/src/net/url/url.go#L1047-L1109) -/
-def resolvePath (base ref : B) : B :=
-  let full := if ref.isEmpty then base else if ref.head? == some Path.slash then ref
-    else base.take (((lastIndexOf Path.slash base).map (· + 1)).getD 0) ++ ref
+def removeDots (dots : Bool) (full : B) : B :=
   if full.isEmpty then [] else
   let parts := Path.segs full
   let rev := parts.foldl (fun (acc : List B) part =>
     if part == [Path.dot] then (if acc.isEmpty then [[]] else acc)
-    else if part == [Path.dot, Path.dot] then acc.drop 1
+    else if part == [Path.dot, Path.dot] then
+      if dots && acc.drop 1 == [[]] then [] else acc.drop 1
     else part :: acc) []
   let last := parts.getLast?.getD []
   let body := List.intercalate [Path.slash] rev.reverse ++
     (if last == [Path.dot] || last == [Path.dot, Path.dot] then [Path.slash] else [])
   if body.head? == some Path.slash then body else Path.slash :: body
+
+/-- Go `resolvePath`, for each version of Go: most paths have one result. -/
+def resolvePath (base ref : B) : B :=
+  let full := if ref.isEmpty then base else if ref.head? == some Path.slash then ref
+    else base.take (((lastIndexOf Path.slash base).map (· + 1)).getD 0) ++ ref
+  let old := removeDots false full
+  let new := removeDots true full
+  if new != old && versionDots full then new else old
 
 /-- Both methods ignore a setPath error, leaving the original path intact. -/
 def withPath (u : URL) (p : B) : URL :=

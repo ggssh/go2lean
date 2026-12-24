@@ -21,6 +21,11 @@ func TestBuildContext(t *testing.T) {
 		loops = "package app\n\n//lean:ensures true\nfunc Run() int {\n\ta := []int{0, 0}\n\tf := func() int { return 0 }\n\t//lean:decreases len(a) - i\n\tfor i := 0; i < len(a); i++ {\n\t\tif i == 0 {\n\t\t\tf = func() int { return i }\n\t\t}\n\t}\n\treturn f()\n}\n"
 	)
 	const slash = "package app\n\nimport \"path/filepath\"\n\n//lean:ensures true\nfunc Run() string { return filepath.Base(\"a/b\") }\n"
+	const slashContract = "package app\n\nimport \"path/filepath\"\n\n//lean:ensures result == filepath.Base(\"a\\\\b\")\nfunc Run() string { return \"a\\\\b\" }\n\n//lean:trusted\nfunc sep() string { return filepath.Base(\"a\") }\n"
+	const queryDep = "package app\n\nimport \"example.com/m/q\"\n\n//lean:ensures true\nfunc Run() int { return q.Run() }\n"
+	const query = "package app\n\nimport \"net/url\"\n\n//lean:ensures true\nfunc Run() int {\n\t_, err := url.ParseQuery(\"a=b\")\n\tif err != nil {\n\t\treturn 2\n\t}\n\treturn 1\n}\n"
+	const slashLoop = "package app\n\nimport \"path/filepath\"\n\n//lean:ensures true\nfunc Run(s string) int {\n\t//lean:invariant INV\n\t//lean:decreases 2 - i\n\tfor i := 0; i < 2; i++ {\n\t}\n\treturn 2\n}\n\n//lean:trusted\nfunc sep() string { return filepath.Base(\"a\") }\n"
+	const changed = "app.go:7:16: unsupported: url.Parse in a program that can change GODEBUG while it runs ("
 	one, two := strings.Replace(get, "%d", "1", 1), strings.Replace(get, "%d", "2", 1)
 	// tagged is a program with a file of dep for the constraint tag, and
 	// another one with no tag.
@@ -61,6 +66,37 @@ func TestBuildContext(t *testing.T) {
 			err: "GOFLAGS has -overlay="},
 		{name: "ldflags", files: map[string]string{"app/app.go": str}, env: map[string]string{"GOFLAGS": "-ldflags=-X=example.com/m/app.s=ab"}, err: "GOFLAGS has -ldflags=-X"},
 
+		{name: "filepath in a contract on windows", files: map[string]string{"app/app.go": slashContract}, env: map[string]string{"GOOS": "windows"},
+			err: "app.go:5:16: unsupported: path/filepath for Windows or Plan 9:"},
+		{name: "filepath in a contract on linux", files: map[string]string{"app/app.go": slashContract}, env: map[string]string{"GOOS": "linux"}},
+		{name: "filepath in the contract of a trusted function on windows", files: map[string]string{"app/app.go": strings.Replace(slashContract, "//lean:ensures", "//lean:trusted\n//lean:ensures", 1)}, env: map[string]string{"GOOS": "windows"},
+			err: "app.go:6:16: unsupported: path/filepath for Windows or Plan 9:"},
+		{name: "filepath on plan9", files: map[string]string{"app/app.go": slash}, env: map[string]string{"GOOS": "plan9"}, err: "path/filepath for Windows or Plan 9"},
+		{name: "query", files: map[string]string{"app/app.go": query}},
+		{name: "query limit in GODEBUG", files: map[string]string{"app/app.go": query}, env: map[string]string{"GODEBUG": "urlmaxqueryparams=1"},
+			err: "app.go:7:16: unsupported: a query of net/url with urlmaxqueryparams, which GODEBUG names"},
+		{name: "query limit in GODEBUG for a method", files: map[string]string{"app/app.go": strings.Replace(query, "_, err := url.ParseQuery(\"a=b\")", "u, err := url.Parse(\"a\")\n\t_ = u.Query()", 1)}, env: map[string]string{"GODEBUG": "urlmaxqueryparams=1"},
+			err: "app.go:8:8: unsupported: a query of net/url"},
+		{name: "query limit in GODEBUG with no query", files: map[string]string{"app/app.go": strings.Replace(query, "url.ParseQuery(", "url.Parse(", 1)}, env: map[string]string{"GODEBUG": "urlmaxqueryparams=1"}},
+		{name: "query limit in the main package", files: map[string]string{"app/app.go": query, "tool/main.go": "//go:debug urlmaxqueryparams=1\npackage main\n\nfunc main() {}\n"}, err: "main.go names"},
+		{name: "query in a dependency", files: map[string]string{"app/app.go": queryDep, "q/q.go": strings.Replace(query, "package app", "package q", 1)}},
+		{name: "query limit in GODEBUG for a dependency", files: map[string]string{"app/app.go": queryDep, "q/q.go": strings.Replace(query, "package app", "package q", 1)}, env: map[string]string{"GODEBUG": "urlmaxqueryparams=1"},
+			err: "q.go:7:16: unsupported: a query of net/url with urlmaxqueryparams, which GODEBUG names"},
+		{name: "url.Parse and Setenv of GODEBUG", files: map[string]string{"app/app.go": strings.Replace(query, "url.ParseQuery(", "url.Parse(", 1), "tool/main.go": "package main\n\nimport \"os\"\n\nfunc main() { os.Setenv(\"GODEBUG\", \"urlstrictcolons=1\") }\n"}, err: changed},
+		{name: "url.Parse and Setenv of GODEBUG, raw", files: map[string]string{"app/app.go": strings.Replace(query, "url.ParseQuery(", "url.Parse(", 1), "tool/main.go": "package main\n\nimport \"os\"\n\nfunc main() { os.Setenv(`GODEBUG`, ``) }\n"}, err: changed},
+		{name: "url.Parse and Clearenv", files: map[string]string{"app/app.go": strings.Replace(query, "url.ParseQuery(", "url.Parse(", 1), "tool/main.go": "package main\n\nimport \"os\"\n\nfunc main() { os.Clearenv() }\n"}, err: changed},
+		{name: "url.Parse and Unsetenv of a constant GODEBUG", files: map[string]string{"app/app.go": strings.Replace(query, "url.ParseQuery(", "url.Parse(", 1), "tool/a.go": "package main\n\nimport \"syscall\"\n\nfunc main() { syscall.Unsetenv(key) }\n", "tool/b.go": "package main\n\nconst key = \"GODEBUG\"\n"}, err: changed},
+		{name: "url.Parse and Getenv of GODEBUG", files: map[string]string{"app/app.go": strings.Replace(query, "url.ParseQuery(", "url.Parse(", 1), "tool/a.go": "package main\n\nimport \"os\"\n\nfunc main() { os.Getenv(\"GODEBUG\") }\n", "tool/x/b.go": "package x\n\nimport \"os\"\n\nfunc F() { os.Setenv(\"A\", \"Clearenv\") }\n"}},
+		{name: "url.Parse and Setenv of GODEBUG in a test", files: map[string]string{"app/app.go": strings.Replace(query, "url.ParseQuery(", "url.Parse(", 1), "tool/a_test.go": "package main\n\nimport \"os\"\n\nfunc init() { os.Setenv(\"GODEBUG\", \"\") }\n"}},
+		{name: "url.Parse and a comment on GODEBUG", files: map[string]string{"app/app.go": strings.Replace(query, "url.ParseQuery(", "url.Parse(", 1), "tool/main.go": "package main\n\nimport \"os\"\n\nfunc main() { os.Exit(0) /* GODEBUG */ }\n"}},
+		{name: "url.ParseQuery and Setenv of GODEBUG", files: map[string]string{"app/app.go": query, "tool/main.go": "package main\n\nimport \"os\"\n\nfunc main() { os.Setenv(\"GODEBUG\", \"\") }\n"}, err: "app.go:7:16: unsupported: url.ParseQuery in a program that can change GODEBUG while it runs (tool/main.go:5: "},
+		{name: "invariant with filepath on windows", files: map[string]string{"app/app.go": strings.Replace(slashLoop, "INV", "0 <= i && len(filepath.Base(s)) >= 0", 1)}, env: map[string]string{"GOOS": "windows"},
+			err: "app.go:7:19: unsupported: path/filepath for Windows or Plan 9"},
+		{name: "invariant with filepath", files: map[string]string{"app/app.go": strings.Replace(slashLoop, "INV", "0 <= i && len(filepath.Base(s)) >= 0", 1)}},
+		{name: "decreases with filepath on windows", files: map[string]string{"app/app.go": strings.NewReplacer("INV", "0 <= i", "2 - i", "2 - i + len(filepath.Base(s))").Replace(slashLoop)}, env: map[string]string{"GOOS": "windows"},
+			err: "app.go:8:19: unsupported: path/filepath for Windows or Plan 9"},
+		{name: "query limit in a test", files: map[string]string{"app/app.go": query, "tool/main_test.go": "//go:debug urlmaxqueryparams=1\npackage main\n"}},
+
 		{name: "file version", files: map[string]string{"app/app.go": "//go:build go1.21\n\n" + loops}, err: oldLoops},
 		{name: "file version 1.22", files: map[string]string{"app/app.go": "//go:build go1.22\n\n" + strings.Replace(loops, "return i }", "return 2 }", 1), "go.mod": "module example.com/m\n\ngo 1.24\n"}},
 		{name: "file version 1.22 in an older module", files: map[string]string{"app/app.go": "//go:build go1.22\n\n" + loops, "go.mod": "module example.com/m\n\ngo 1.21\n"}},
@@ -81,7 +117,7 @@ func TestBuildContext(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
-			for _, k := range []string{"GOFLAGS", "GOARCH", "GOOS", "GOAMD64", "GOEXPERIMENT"} {
+			for _, k := range []string{"GOFLAGS", "GOARCH", "GOOS", "GOAMD64", "GOEXPERIMENT", "GODEBUG", "GOWORK"} {
 				t.Setenv(k, "")
 			}
 			t.Setenv("CGO_ENABLED", "1")
@@ -272,12 +308,13 @@ func TestCheckBuildSettings(t *testing.T) {
 	t.Setenv("GOAMD64", "v2")
 	t.Setenv("GOFLAGS", "-tags=foo")
 	t.Setenv("CGO_ENABLED", "0")
+	t.Setenv("GOWORK", "off")
 	out, err := exec.Command("go", "env", "GOVERSION").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
 	got, err := checkBuild(".")
-	want := goSettings{GOARCH: "amd64", GOAMD64: "v2", GOFLAGS: "-tags=foo", GOVERSION: strings.TrimSpace(string(out)), CGO_ENABLED: "0"}
+	want := goSettings{GOARCH: "amd64", GOAMD64: "v2", GOFLAGS: "-tags=foo", GOVERSION: strings.TrimSpace(string(out)), GOWORK: "off", CGO_ENABLED: "0"}
 	if err != nil || got != want {
 		t.Errorf("checkBuild = %+v, %v, want %+v", got, err, want)
 	}
@@ -300,6 +337,113 @@ func TestJSONV2(t *testing.T) {
 		_, err := Sources(map[string][]byte{"p.go": []byte(src)}, Options{goPackages: map[string]listedPackage{"encoding/json": {Imports: c.imports}}})
 		if c.err == "" && err != nil || c.err != "" && (err == nil || !strings.Contains(err.Error(), c.err)) {
 			t.Errorf("%s %v: error = %v, want %q", c.doc, c.imports, err, c.err)
+		}
+	}
+}
+
+// TestURLVersion checks that a call of net/url is an error for a Go that the
+// model was not compared with (issue #903).
+func TestURLVersion(t *testing.T) {
+	for v, ok := range map[string]bool{"go1.24": true, "go1.24.13": true, "go1.26.0 X:jsonv2": true, "go1.28rc1": true, "go1.28.3": true,
+		"go1.23.12": false, "go1.29rc1": false, "go2.0": false, "devel go1.28-1234": false, "": false} {
+		src := "package p\n\nimport \"net/url\"\n\n//lean:ensures true\nfunc F(s string) string { return url.QueryEscape(s) }\n"
+		_, err := Sources(map[string][]byte{"p.go": []byte(src)}, Options{goPackages: map[string]listedPackage{"net/url": {}}, settings: goSettings{GOVERSION: v}})
+		if ok && err != nil || !ok && (err == nil || !strings.Contains(err.Error(), "p.go:6:38: unsupported: net/url of "+v+": the model is for Go 1.24 to 1.28")) {
+			t.Errorf("%q: error = %v, want an error: %t", v, err, !ok)
+		}
+	}
+}
+
+// TestSetGODEBUG checks which modules can change GODEBUG while the program runs
+// (issue #903): app.Run calls url.Parse twice, and the setting urlstrictcolons
+// can change between the calls.
+func TestSetGODEBUG(t *testing.T) {
+	const app = "package app\n\nimport (\n\t\"net/url\"\n\n\t\"example.com/m/q\"\n)\n\n//lean:ensures true\nfunc Run() int {\n\t_, e1 := url.Parse(\"http://::1/\")\n\tq.Set()\n\t_, e2 := url.Parse(\"http://::1/\")\n\tif (e1 == nil) == (e2 == nil) {\n\t\treturn 1\n\t}\n\treturn 2\n}\n"
+	const names = "package names\n\nimport \"os\"\n\n//lean:ensures true\nfunc Set(k, v string) { os.Setenv(k, v) }\n"
+	// set is package q, with a function Set that calls or does s.
+	set := func(imp, s string) string {
+		return "package q\n\nimport \"" + imp + "\"\n\n//lean:ensures true\nfunc Set() {\n\t" + s + "\n}\n"
+	}
+	for _, c := range []struct {
+		name  string
+		files map[string]string
+		where string // the place in the error, or "" for no error
+	}{
+		{"a wrapper in another package", map[string]string{"names/n.go": names, "q/q.go": set("example.com/m/names", `names.Set("GODEBUG", "urlstrictcolons=1")`)}, "names/n.go:6"},
+		{"a key from data", map[string]string{"names/n.go": names, "q/q.go": set("example.com/m/names", `names.Set("A", "b")`)}, "names/n.go:6"},
+		{"a constant of another package", map[string]string{"names/n.go": "package names\n\nconst Key = \"GODEBUG\"\n", "q/q.go": "package q\n\nimport (\n\t\"os\"\n\n\t\"example.com/m/names\"\n)\n\n//lean:ensures true\nfunc Set() { os.Setenv(names.Key, \"\") }\n"}, "q/q.go:10"},
+		{"a function variable of another package", map[string]string{"names/n.go": "package names\n\nimport \"os\"\n\nvar Set = os.Setenv\n", "q/q.go": "package q\n\nimport \"example.com/m/names\"\n\n//lean:trusted\nfunc Set() { names.Set(\"GODEBUG\", \"\") }\n"}, "names/n.go:5"},
+		{"a literal", map[string]string{"q/q.go": set("os", `os.Setenv("GODEBUG", "")`)}, "q/q.go:7"},
+		{"a literal with an escape", map[string]string{"q/q.go": set("os", `os.Setenv("\x47ODEBUG", "")`)}, "q/q.go:7"},
+		{"a sum of literals", map[string]string{"q/q.go": set("os", `os.Setenv("GO"+"DEBUG", "")`)}, "q/q.go:7"},
+		{"a constant", map[string]string{"q/q.go": set("os", `os.Setenv(key, "")`), "q/key.go": "package q\n\nconst key = \"GODEBUG\"\n"}, "q/q.go:7"},
+		{"Unsetenv", map[string]string{"q/q.go": set("os", `os.Unsetenv("GODEBUG")`)}, "q/q.go:7"},
+		{"syscall", map[string]string{"q/q.go": "package q\n\nimport \"syscall\"\n\n//lean:trusted\nfunc Set() { syscall.Setenv(\"GODEBUG\", \"\") }\n"}, "q/q.go:6"},
+		{"a function value", map[string]string{"q/q.go": "package q\n\nimport \"os\"\n\n//lean:trusted\nfunc Set() {\n\tf := os.Setenv\n\tf(\"GODEBUG\", \"\")\n}\n"}, "q/q.go:7"},
+		{"a function value as an argument", map[string]string{"q/q.go": "package q\n\nimport \"os\"\n\n//lean:trusted\nfunc Set() { with(os.Setenv, \"A\", \"GODEBUG\") }\n\nfunc with(f func(k, v string) error, v, k string) { f(k, v) }\n"}, "q/q.go:6"},
+		{"testing.T", map[string]string{"q/q.go": "package q\n\nimport \"testing\"\n\nvar t testing.T\n\n//lean:trusted\nfunc Set() { t.Setenv(\"GODEBUG\", \"\") }\n"}, "q/q.go:8"},
+		{"Clearenv", map[string]string{"q/q.go": "package q\n\nimport \"os\"\n\n//lean:trusted\nfunc Set() { os.Clearenv() }\n"}, "q/q.go:6"},
+		{"linkname", map[string]string{"q/q.s": "", "q/q.go": "package q\n\nimport _ \"unsafe\"\n\n//go:linkname set syscall.Setenv\nfunc set(k, v string) error\n\n//lean:trusted\nfunc Set() { set(\"GODEBUG\", \"\") }\n"}, "q/q.go:5"},
+
+		{"another key", map[string]string{"q/q.go": set("os", `os.Setenv("A", "GODEBUG")`+"\n\tos.Unsetenv(`B`)")}, ""},
+		{"Getenv", map[string]string{"q/q.go": set("os", `_ = os.Getenv("GODEBUG") // os.Setenv(k, v)`)}, ""},
+		{"another module", map[string]string{"q/q.go": set("os", `_ = os.Getenv("A")`), "other/go.mod": "module other\n", "other/n.go": names}, ""},
+		{"a test", map[string]string{"q/q.go": set("os", `_ = os.Getenv("A")`), "q/q_test.go": strings.Replace(names, "package names", "package q", 1)}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("GODEBUG", "")
+			files := map[string]string{"go.mod": "module example.com/m\n\ngo 1.24\n", "app/app.go": app}
+			for f, s := range c.files {
+				files[f] = s
+			}
+			_, err := Dir(filepath.Join(writeFiles(t, files), "app"), Options{})
+			if c.where == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want := "app.go:11:15: unsupported: url.Parse in a program that can change GODEBUG while it runs (" + c.where + ": Clearenv"
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("error = %v, want %q", err, want)
+			}
+		})
+	}
+}
+
+// TestURLLimit checks the places that can set the limit of the parameters of a
+// query (issue #903). The go command of Go 1.24.7 does not know the setting, and
+// rejects it in go.mod, so TestBuildContext cannot have these.
+func TestURLLimit(t *testing.T) {
+	const mod, set = "module m\n\ngo 1.24\n", "\ngodebug (\n\turlmaxqueryparams=1\n)\n"
+	for _, c := range []struct {
+		files map[string]string
+		s     goSettings
+		want  string
+	}{
+		{nil, goSettings{}, ""},
+		{map[string]string{"go.mod": mod + set}, goSettings{}, "go.mod"},
+		{map[string]string{"alt.mod": mod + set}, goSettings{}, ""},
+		{map[string]string{"alt.mod": mod + set}, goSettings{GOFLAGS: "-mod=mod -modfile=DIR/alt.mod"}, "alt.mod"},
+		{map[string]string{"alt.mod": mod + set}, goSettings{GOFLAGS: "'--modfile=../alt.mod'"}, "alt.mod"},
+		{map[string]string{"go.work": set}, goSettings{}, ""},
+		{map[string]string{"go.work": set}, goSettings{GOWORK: "DIR/go.work"}, "go.work"},
+		{map[string]string{"go.work": set}, goSettings{GOWORK: "off"}, ""},
+		{map[string]string{"cmd/a/main.go": "//go:debug urlmaxqueryparams=1\npackage main\n"}, goSettings{}, "main.go"},
+		{map[string]string{"testdata/x/main.go": "//go:debug urlmaxqueryparams=1\npackage main\n"}, goSettings{}, "main.go"},
+		{map[string]string{"cmd/a/main_test.go": "//go:debug urlmaxqueryparams=1\npackage main\n"}, goSettings{}, ""},
+		{map[string]string{"other/go.mod": mod + set, "other/a.go": "// urlmaxqueryparams\npackage a\n"}, goSettings{}, ""},
+	} {
+		files := map[string]string{"go.mod": mod, "app/a.go": "package app\n"}
+		for f, s := range c.files {
+			files[f] = s
+		}
+		dir := writeFiles(t, files)
+		c.s.GOFLAGS, c.s.GOWORK = strings.ReplaceAll(c.s.GOFLAGS, "DIR", dir), strings.ReplaceAll(c.s.GOWORK, "DIR", dir)
+		c.s.dir = filepath.Join(dir, "app")
+		tr := &translator{opts: Options{settings: c.s}}
+		if got := tr.urlLimitIn(); got == "" != (c.want == "") || got != "" && filepath.Base(got) != c.want {
+			t.Errorf("%v %v: urlLimitIn = %q, want %q", c.files, c.s, got, c.want)
 		}
 	}
 }

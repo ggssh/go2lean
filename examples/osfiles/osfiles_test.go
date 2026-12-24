@@ -92,8 +92,12 @@ func TestEnv(t *testing.T) {
 		t.Errorf("EnvOr of a missing variable = %q", got)
 	}
 	var w bytes.Buffer
-	if err := Export(&w, "OSFILES_Y", "y"); err != nil {
+	t.Setenv("OSFILES_NAME", "x")
+	if err := Export(&w, "y"); err != nil {
 		t.Fatal(err)
+	}
+	if got := EnvOr("OSFILES_NAME", "d"); got != "y" {
+		t.Errorf("EnvOr after Export = %q", got)
 	}
 	if got := Args(&w); got < 1 {
 		t.Errorf("Args = %d", got)

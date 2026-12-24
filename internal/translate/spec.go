@@ -210,6 +210,9 @@ func (f *funcCtx) specExpr(d directive, scopePos token.Pos, resObjs map[types.Ob
 		}
 		return t.errorf(d.pos, "//lean:%s: %s", d.kind, msg)
 	}
+	if !t.checkStdUses(info.Uses, d.pos) {
+		return "sorry"
+	}
 	sc := &specCtx{f: f, info: info, res: resObjs, d: d, bound: map[types.Object]string{},
 		contract: d.kind == "requires" || d.kind == "ensures", ensures: d.kind == "ensures"}
 	switch d.kind {

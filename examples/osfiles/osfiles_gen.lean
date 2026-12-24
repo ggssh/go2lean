@@ -319,18 +319,18 @@ abbrev EnvOr.spec : Prop :=
   ∀ (key : GoString) («def» : GoString),
     ⦃ True ⦄ EnvOr key «def» ⦃ fun result => ((result.size : Int) > 0) ∨ ((«def».size : Int) = 0) ⦄
 
-/-- `func Export(w io.Writer, key string, value string) error` (osfiles.go:213) -/
-def Export (w : Go2Lean.Writer) (key : GoString) (value : GoString) : GoIO (Option Go2Lean.Err) := do
-  let _ ← Std.fmtFprintlnResult w [fmtArg "string" (GoString.ofList [101, 120, 112, 111, 114, 116]), fmtArg "string" key]
-  let err : (Option Go2Lean.Err) := (← Std.osSetenv key value)
+/-- `func Export(w io.Writer, value string) error` (osfiles.go:213) -/
+def Export (w : Go2Lean.Writer) (value : GoString) : GoIO (Option Go2Lean.Err) := do
+  let _ ← Std.fmtFprintlnResult w [fmtArg "string" (GoString.ofList [101, 120, 112, 111, 114, 116, 32, 79, 83, 70, 73, 76, 69, 83, 95, 78, 65, 77, 69])]
+  let err : (Option Go2Lean.Err) := (← Std.osSetenv (GoString.ofList [79, 83, 70, 73, 76, 69, 83, 95, 78, 65, 77, 69]) value)
   if err.isSome then
     return err
-  return (← Std.osUnsetenv (← GoString.concat key (GoString.ofList [95, 79, 76, 68])))
+  return (← Std.osUnsetenv (GoString.ofList [79, 83, 70, 73, 76, 69, 83, 95, 78, 65, 77, 69, 95, 79, 76, 68]))
 
 /-- The contract of `Export`. -/
 abbrev Export.spec : Prop :=
-  ∀ (w : Go2Lean.Writer) (key : GoString) (value : GoString),
-    ⦃ fun _ => (key.size : Int) < 1000000 ⦄ Export w key value ⦃ fun _ _ => True; fun _ => True ⦄
+  ∀ (w : Go2Lean.Writer) (value : GoString),
+    ⦃ fun _ => True ⦄ Export w value ⦃ fun _ _ => True; fun _ => True ⦄
 
 /-- `func Args(w io.Writer) int` (osfiles.go:226) -/
 def Args (w : Go2Lean.Writer) : GoIO Int64 := do

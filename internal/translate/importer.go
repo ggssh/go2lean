@@ -25,6 +25,8 @@ func loadPackages(opts *Options) error {
 	if err != nil {
 		return err
 	}
+	settings.dir = opts.Dir
+	opts.settings = settings
 	pkgs, err := listPackages(opts.Dir)
 	if err != nil {
 		return err

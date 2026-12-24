@@ -205,17 +205,17 @@ func EnvOr(key, def string) string {
 }
 
 // Export sets a variable. The model has no state for the environment, so a
-// function that sets a variable does not read one.
+// function that sets a variable does not read one. The keys are literals: with
+// another key, the module can change GODEBUG, and url.Parse in it is an error.
 //
-//lean:requires len(key) < 1000000
 //lean:ensures true
 //lean:may_panic
-func Export(w io.Writer, key, value string) error {
-	fmt.Fprintln(w, "export", key)
-	if err := os.Setenv(key, value); err != nil {
+func Export(w io.Writer, value string) error {
+	fmt.Fprintln(w, "export OSFILES_NAME")
+	if err := os.Setenv("OSFILES_NAME", value); err != nil {
 		return err
 	}
-	return os.Unsetenv(key + "_OLD")
+	return os.Unsetenv("OSFILES_NAME_OLD")
 }
 
 // Args writes the arguments of the program to w and counts the variables of

@@ -81,6 +81,8 @@ type Options struct {
 	modules map[string]string
 	// goPackages gives source directories and all imports, including blank imports.
 	goPackages map[string]listedPackage
+	// settings are the settings of the go command in Dir.
+	settings goSettings
 
 	// depFuncs gives the in-out parameters of the functions of the other
 	// packages, by import path and then by funcKey of the function (two
@@ -461,9 +463,12 @@ func (o *Options) goVersion() string {
 }
 
 type translator struct {
-	json    *jsonInfo    // the calls of encoding/json that the model has (json.go)
-	flagMut *flagMutInfo // the registrations and Parse of local flag sets that the model has (flagset.go)
-	csv     *csvInfo     // the idioms of encoding/csv (csv.go)
+	stdBuild   map[string]stdBuild // the result of stdBuilds, once computed
+	urlLimit   *string             // the result of urlLimitIn, once computed
+	setGODEBUG *string             // the result of changesGODEBUG, once computed
+	json       *jsonInfo           // the calls of encoding/json that the model has (json.go)
+	flagMut    *flagMutInfo        // the registrations and Parse of local flag sets that the model has (flagset.go)
+	csv        *csvInfo            // the idioms of encoding/csv (csv.go)
 	// flagSiteList and flagUseMap are the facts of flagcheck.go, once computed.
 	flagSiteList *[]flagSite
 	flagUseMap   map[types.Object][]flagUse
@@ -1161,7 +1166,7 @@ func (t *translator) depInOut(fn *types.Func) []int {
 		ins := map[string]bool{}
 		t.opts.depInputs[path] = ins
 		if srcs, err := t.opts.readPackage(path); err == nil {
-			opts := Options{shared: t.opts.shared, exports: t.opts.exports, modules: t.opts.modules, goPackages: t.opts.goPackages, depFuncs: t.opts.depFuncs, depDeep: t.opts.depDeep, depRes: t.opts.depRes, depSum: t.opts.depSum, depInputs: t.opts.depInputs}
+			opts := Options{shared: t.opts.shared, exports: t.opts.exports, modules: t.opts.modules, goPackages: t.opts.goPackages, settings: t.opts.settings, depFuncs: t.opts.depFuncs, depDeep: t.opts.depDeep, depRes: t.opts.depRes, depSum: t.opts.depSum, depInputs: t.opts.depInputs}
 			if dt, err := check(srcs, opts); err == nil {
 				dt.findInOut(dt.funcDecls())
 				for fn, idx := range dt.inout {

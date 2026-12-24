@@ -83,6 +83,17 @@ func (t *translator) moduleFiles(root string) ([]*ast.File, *token.FileSet) {
 // file that does not parse is skipped: go build rejects it.
 func parseModuleFiles(root string, fset *token.FileSet) []*ast.File {
 	var out []*ast.File
+	walkModule(root, func(path, name string) {
+		if f := parseModuleFile(fset, path, name); f != nil {
+			out = append(out, f)
+		}
+	})
+	return out
+}
+
+// walkModule calls visit for each file of the module at root (see above), with
+// its path and its name.
+func walkModule(root string, visit func(path, name string)) {
 	seen := map[string]bool{}
 	var walk func(dir string)
 	walk = func(dir string) {
@@ -121,19 +132,22 @@ func parseModuleFiles(root string, fset *token.FileSet) []*ast.File {
 				walk(path)
 				continue
 			}
-			if f := parseModuleFile(fset, path, e.Name()); f != nil {
-				out = append(out, f)
-			}
+			visit(path, e.Name())
 		}
 	}
 	walk(root)
-	return out
 }
 
-// parseModuleFile parses the Go file path if go build reads it (not a test,
-// and not a name that starts with _ or .) and it imports a package.
+// isProgramFile tells if go build reads a file with this name: not a test, and
+// not a name that starts with _ or .
+func isProgramFile(name string) bool {
+	return strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") && !strings.HasPrefix(name, ".") && !strings.HasPrefix(name, "_")
+}
+
+// parseModuleFile parses the Go file path if go build reads it (isProgramFile)
+// and it imports a package.
 func parseModuleFile(fset *token.FileSet, path, name string) *ast.File {
-	if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
+	if !isProgramFile(name) {
 		return nil
 	}
 	src, err := os.ReadFile(path)
