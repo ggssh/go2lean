@@ -492,6 +492,7 @@ func (o *Options) goVersion() string {
 }
 
 type translator struct {
+	nilFacts   *nilFacts              // the slices that s == nil has a model for (slicenil.go)
 	comp       map[*types.Func]int    // the strongly connected set of calls of each function (findCycles)
 	lifted     map[string]*liftedFunc // the functions made from function literals (closurelift.go)
 	stdBuild   map[string]stdBuild    // the result of stdBuilds, once computed

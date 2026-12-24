@@ -143,8 +143,9 @@ const goShowHelper = `func go2leanShow(x interface{}) string {
 
 `
 
-// leanStateShow gives the Lean instances that print those types.
+// leanStateShow gives the Lean instances that print those types, and struct{}.
 const leanStateShow = `
+instance : GoShow Unit := ⟨fun _ => "{}"⟩
 instance : GoShow (Option Go2Lean.Buffer) := ⟨fun p => match p with | some b => goShow (Std.bufferString b) | none => "<nil>"⟩
 instance : GoShow (Option Go2Lean.Builder) := ⟨fun p => match p with | some b => goShow (Std.builderString b) | none => "<nil>"⟩
 instance : GoShow (Option Go2Lean.StrReader) := ⟨fun p => match p with | some r => toString (Std.strReaderLen r).toInt | none => "<nil>"⟩

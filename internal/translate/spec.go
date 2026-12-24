@@ -146,6 +146,38 @@ func (f *funcCtx) contracts() (requires, ensures []string) {
 	return requires, ensures
 }
 
+// sliceNil translates s == nil, or s != nil if not, for a slice in a contract
+// (slicenil.go).
+func (c *specCtx) sliceNil(e ast.Expr, not bool) specVal {
+	t := c.f.t
+	var to any
+	if id, ok := ast.Unparen(e).(*ast.Ident); ok {
+		if v, ok := c.info.Uses[id].(*types.Var); ok {
+			to = v
+			if name, isRes := c.res[v]; isRes {
+				if i := slices.Index(c.f.resultNames, name); i >= 0 {
+					to = nilResult{t.funcObj(c.f.fd), i}
+				}
+			}
+		}
+	}
+	ifEmpty, never := to != nil && t.nilKnown(to, nilIfEmpty), to != nil && t.nilKnown(to, notNil)
+	op := " = 0)"
+	if not {
+		op = " ≠ 0)"
+	}
+	switch {
+	case ifEmpty:
+		return specVal{s: "((" + atom(c.expr(e).s) + ".size : Int)" + op, kind: kProp}
+	case never && not:
+		return specVal{s: "True", kind: kProp}
+	case never:
+		return specVal{s: "False", kind: kProp}
+	}
+	c.errorf("%s", sliceNilReason)
+	return specVal{s: "True", kind: kProp}
+}
+
 // loopContracts reads the //lean:invariant and //lean:decreases lines
 // directly before a for loop.
 func (f *funcCtx) loopContracts(s ast.Node, pos token.Pos, optionalDec bool) (invs []string, dec string) {
@@ -601,6 +633,12 @@ func (c *specCtx) expr(e ast.Expr) specVal {
 						want = "true"
 					}
 					return specVal{s: "(" + atom(v.s) + ".live = " + want + ")", kind: kProp}
+				}
+			}
+			// s == nil on a slice: a local variable, or a result of the function.
+			for _, pair := range [][2]ast.Expr{{e.X, e.Y}, {e.Y, e.X}} {
+				if isNil(c.info, pair[1]) && isSliceType(c.info.Types[pair[0]].Type) && !isNetBytes(c.info.Types[pair[0]].Type) {
+					return c.sliceNil(pair[0], e.Op == token.NEQ)
 				}
 			}
 			// f == nil on a function value: none.

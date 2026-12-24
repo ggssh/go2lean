@@ -76,7 +76,8 @@ func (f *funcCtx) ident(id *ast.Ident) string {
 	return f.t.unsupported(id, "the name "+id.Name)
 }
 
-// nilOf translates nil of type ty. A nil slice is an empty slice in the model,
+// nilOf translates nil of type ty. A nil slice is the empty slice in the model
+// (slicenil.go has the comparisons of a slice with nil),
 // and a nil function is none, and a call of it panics. The comparisons with
 // nil are in binary.
 func (f *funcCtx) nilOf(ty types.Type, e ast.Expr) string {
@@ -473,7 +474,16 @@ func (f *funcCtx) binary(e *ast.BinaryExpr) val {
 					}
 					return val{s: t.unsupportedFix(e, "comparison of a net.IP or net.IPMask with nil other than of the result of net.ParseIP or To4, or of a local variable that has only such values", "comparison of a net.IP with nil of a value that can be an empty IP that is not nil (net.IP{} and a nil IP differ in Go, and the model has one empty value)", "Compare the result of net.ParseIP or To4 with nil, or test len(ip) == 0 (issue #608)")}
 				}
-				return val{s: t.unsupportedIn(e, "comparison of a slice with nil (the model has no nil slice that is different from an empty slice)", issueLanguage)}
+				x := e.X
+				if isNil(t.info, e.X) {
+					x = e.Y
+				}
+				if e.Op == token.EQL || e.Op == token.NEQ {
+					if s, ok := t.sliceNil(x, atom(f.value(x)), e.Op == token.NEQ); ok {
+						return val{s: s}
+					}
+				}
+				return val{s: t.unsupportedIn(e, sliceNilReason, issueLanguage)}
 			}
 		}
 		if isSysPtr(xt) || isSysPtr(t.info.Types[e.Y].Type) {
@@ -540,7 +550,13 @@ func (f *funcCtx) binary(e *ast.BinaryExpr) val {
 		if t.opts.Defect == "lt-as-le" && e.Op == token.LSS {
 			op = " ≤ "
 		}
-		return val{s: "(" + atom(f.value(e.X)) + op + atom(f.value(e.Y)) + ")", prop: true}
+		x, y := atom(f.value(e.X)), ""
+		if isEmptyStruct(xt) || isEmptyStruct(t.typeOf(e.Y)) {
+			y = f.valueAs(e.Y, xt) // struct{} and a named type
+		} else {
+			y = f.value(e.Y)
+		}
+		return val{s: "(" + x + op + atom(y) + ")", prop: true}
 	}
 	return val{s: f.binop(e.Op, e.X, e.Y, t.info.Types[e].Type, e)}
 }
@@ -1110,7 +1126,13 @@ func (f *funcCtx) conversion(c *ast.CallExpr, to types.Type) string {
 	if isAny(to) {
 		return f.toAny(c.Args[0])
 	}
+	if isNil(t.info, c.Args[0]) && isSliceType(to) {
+		return f.nilOf(to, c) // []int(nil)
+	}
 	if types.Identical(from.Underlying(), to.Underlying()) {
+		if isEmptyStruct(from) || isEmptyStruct(to) {
+			return f.valueAs(c.Args[0], to) // Unit and a structure
+		}
 		return f.value(c.Args[0])
 	}
 	// string(p) and []byte(s): copies of the bytes.
@@ -1220,6 +1242,9 @@ func (f *funcCtx) compositeLitOf(e *ast.CompositeLit, ty types.Type) string {
 		return t.unsupported(e, "composite literals of "+types.TypeString(ty, t.qualifier))
 	}
 	lt := t.leanType(ty, e)
+	if isEmptyStruct(ty) {
+		return unitValue
+	}
 	if isBytesReader(ty) && len(e.Elts) == 0 {
 		return "({ isBytes := true } : " + lt + ")" // the zero bytes.Reader (#528)
 	}

@@ -187,6 +187,13 @@ func (t *translator) convertInterface(at ast.Node, v string, from, to types.Type
 		// The model does not convert to the sum type of another package.
 		return t.unsupported(at, "a value of the type "+types.TypeString(from, t.qualifier)+" as the interface "+types.TypeString(to, t.qualifier)+" of another package")
 	}
+	if a, b := isEmptyStruct(from), isEmptyStruct(to); a != b && it == nil {
+		// struct{} and a named type with no fields: the value has no part
+		// to keep, but Go evaluates it.
+		if _, ok := to.Underlying().(*types.Struct); ok {
+			return "((fun _ => (" + t.zero(to, at) + " : " + t.leanType(to, at) + ")) " + atom(v) + ")"
+		}
+	}
 	if it == nil || types.Identical(from, to) {
 		return v
 	}

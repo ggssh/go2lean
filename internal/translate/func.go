@@ -99,6 +99,9 @@ type funcCtx struct {
 	// deferred are the calls of the defer statements so far, as Lean
 	// statements. They run before each return, the last one first.
 	deferred []string
+	// nestedDefers has the variables of the defer statements in a nested
+	// block (declareDefers).
+	nestedDefers map[*ast.DeferStmt]string
 
 	// lastCallResult is the name of the result of the last callWithWriteBack.
 	lastCallResult string
@@ -289,6 +292,7 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 	for i, r := range f.results {
 		f.line(1, fmt.Sprintf("let mut %s : %s := %s", f.resultNames[i], t.leanType(r.Type(), fd), t.zero(r.Type(), fd)))
 	}
+	f.declareDefers(fd.Body)
 	if returnInLoop(fd.Body) && len(f.inout) == 0 && !hasDefer(fd.Body) {
 		f.retVar = f.tmp("ret")
 		f.line(1, fmt.Sprintf("let mut %s : Option %s := none", f.retVar, atom(resultType)))
@@ -401,12 +405,76 @@ func (f *funcCtx) declare(obj types.Object, goName string, index int) string {
 // arguments at the defer statement, and runs the call when the function
 // returns. The model runs it before each return; it does not run it on a
 // panic, which ends the program in the model (recover is not supported).
+//
+// A defer in a nested block that is not in a loop runs at most once, so its
+// call goes to a variable of its own, which does nothing until then
+// (declareDefers). The order of the code is the order of the defer
+// statements that ran, as no loop and no goto goes back.
 func (f *funcCtx) deferStmt(s *ast.DeferStmt, ind int) {
 	t := f.t
 	if ind != 1 {
-		t.unsupported(s, "defer in a nested block or a loop")
+		v, ok := f.nestedDefers[s]
+		if !ok {
+			t.unsupported(s, "defer in a loop, in a function with goto or in a function literal (the number of calls at the return is known only when the program runs: put the body of the loop in a function of its own)")
+			return
+		}
+		n := len(f.deferred)
+		f.deferStmtAt(s, ind)
+		if len(f.deferred) > n {
+			f.line(ind, fmt.Sprintf("%s := (do %s; pure ())", v, f.deferred[n]))
+			f.deferred = append(f.deferred[:n], "let _ ← "+v)
+		}
 		return
 	}
+	f.deferStmtAt(s, ind)
+}
+
+// declareDefers declares a variable for each defer statement of the body in
+// a nested block: the call that it defers, or nothing.
+func (f *funcCtx) declareDefers(body *ast.BlockStmt) {
+	f.nestedDefers = map[*ast.DeferStmt]string{}
+	top := map[ast.Stmt]bool{}
+	for _, s := range body.List {
+		top[s] = true
+	}
+	var nested []*ast.DeferStmt
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.FuncLit, *ast.ForStmt, *ast.RangeStmt:
+			return false
+		case *ast.DeferStmt:
+			if !top[n] {
+				nested = append(nested, n)
+			}
+		}
+		return true
+	})
+	if hasGoto(body) {
+		return
+	}
+	for _, s := range nested {
+		v := f.tmp("df")
+		f.line(1, fmt.Sprintf("let mut %s : %s Unit := pure ()", v, f.monad()))
+		f.nestedDefers[s] = v
+	}
+}
+
+// hasGoto tells if there is a goto in the body, a loop included.
+func hasGoto(body *ast.BlockStmt) bool {
+	found := false
+	ast.Inspect(body, func(n ast.Node) bool {
+		if b, ok := n.(*ast.BranchStmt); ok && b.Tok == token.GOTO {
+			found = true
+		}
+		return !found
+	})
+	return found
+}
+
+// deferStmtAt evaluates the arguments of a defer statement and adds its call
+// to f.deferred.
+func (f *funcCtx) deferStmtAt(s *ast.DeferStmt, ind int) {
+	t := f.t
 	call := s.Call
 	if fn := t.callee(call); fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == "sync" {
 		if place, _ := t.lockHavoc(call); place != nil {
@@ -457,16 +525,67 @@ func (f *funcCtx) deferStmt(s *ast.DeferStmt, ind int) {
 		return
 	}
 	term := t.funcLeanName(fn)
-	args := call.Args
-	if sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr); ok && fn.Type().(*types.Signature).Recv() != nil {
-		args = append([]ast.Expr{sel.X}, args...)
+	if t.deferOfPackageVar(call, fn) {
+		t.unsupportedShared(call, "a method with a pointer receiver on a value (it takes the address of the value)", RuleHeap)
+		return
 	}
-	for _, a := range args {
+	if w := f.writeAfterDefer(s, fn); w != nil {
+		what := "a deferred call of " + fn.Name() + " with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer"
+		t.unsupportedFix(s, what,
+			fmt.Sprintf("%s (line %d): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)", what, t.fset.Position(w.Pos()).Line),
+			"Make the call before each return in place of the defer, or defer a call with only numbers and strings.")
+		return
+	}
+	if len(call.Args) == 1 {
+		if tup, ok := t.info.Types[call.Args[0]].Type.(*types.Tuple); ok && tup.Len() > 1 {
+			t.unsupported(call, "f(g()) with a multi-value g")
+			return
+		}
+	}
+	for _, v := range f.deferArgs(call, fn) {
 		tn := f.tmp("d")
-		f.line(ind, fmt.Sprintf("let %s := %s", tn, strip(f.value(a))))
+		f.line(ind, fmt.Sprintf("let %s := %s", tn, v))
 		term += " " + tn
 	}
 	f.deferred = append(f.deferred, "let _ ← "+term)
+}
+
+// deferArgs gives the Lean values of the receiver and the arguments of a
+// deferred call of fn. As in a call (callArgs), each has the type of its
+// parameter, and the arguments of a ... parameter are one slice.
+func (f *funcCtx) deferArgs(call *ast.CallExpr, fn *types.Func) []string {
+	t := f.t
+	var out []string
+	if sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr); ok && fn.Type().(*types.Signature).Recv() != nil {
+		out = append(out, strip(f.value(sel.X)))
+	}
+	sig, ok := t.typeOf(call.Fun).(*types.Signature) // with the type arguments of the call
+	if !ok {
+		sig = fn.Type().(*types.Signature)
+	}
+	params := sig.Params()
+	n := len(call.Args)
+	pack := sig.Variadic() && !call.Ellipsis.IsValid()
+	if pack {
+		n = params.Len() - 1
+	}
+	for i, a := range call.Args[:n] {
+		v := strip(f.valueAs(a, params.At(i).Type()))
+		if t.info.Types[a].Value != nil {
+			// A let gives a number with no type the type Nat.
+			v = fmt.Sprintf("(%s : %s)", v, t.leanType(params.At(i).Type(), a))
+		}
+		out = append(out, v)
+	}
+	if pack {
+		st := params.At(n).Type().(*types.Slice)
+		var elems []string
+		for _, a := range call.Args[n:] {
+			elems = append(elems, f.valueAs(a, st.Elem()))
+		}
+		out = append(out, fmt.Sprintf("(Slice.ofList [%s] : %s)", strings.Join(elems, ", "), t.leanType(st, call)))
+	}
+	return out
 }
 
 // runDeferred writes the deferred calls, the last one first.

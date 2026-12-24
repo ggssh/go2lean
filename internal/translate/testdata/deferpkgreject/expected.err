@@ -1,0 +1,36 @@
+input.go:33:8: unsupported: a method with a pointer receiver on a value (it takes the address of the value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:40:8: unsupported: a method with a pointer receiver on a value (it takes the address of the value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:47:9: unsupported: a method with a pointer receiver on a value (it takes the address of the value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:54:8: unsupported: a method with a pointer receiver on a value (it takes the address of the value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:60:8: unsupported: a method with a pointer receiver on a value (it takes the address of the value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:66:8: unsupported: a method with a pointer receiver on a value (it takes the address of the value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:71:8: unsupported: a method with a pointer receiver on a value (it takes the address of the value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:77:2: unsupported: a deferred call of chk with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 78): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:77:9: unsupported: the address of a package-level variable that a function changes (&v)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+input.go:90:2: unsupported: a deferred call of see with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 91): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:90:12: unsupported: a slice or a map of a package-level variable that a function changes, used other than by an index, len, delete, a range, a comparison with nil or an append to itself (a copy would share its memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+input.go:96:2: unsupported: a deferred call of see with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 97): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:96:12: unsupported: a slice or a map of a package-level variable that a function changes, used other than by an index, len, delete, a range, a comparison with nil or an append to itself (a copy would share its memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+input.go:103:2: unsupported: a deferred call of see with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 104): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:109:2: unsupported: a deferred call of see with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 110): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:125:2: unsupported: a deferred call of chk with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 126): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:134:2: unsupported: a deferred call of chk with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 135): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:144:2: unsupported: a deferred call of see with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 145): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.

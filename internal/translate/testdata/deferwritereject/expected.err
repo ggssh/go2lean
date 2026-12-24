@@ -1,0 +1,58 @@
+input.go:50:3: unsupported: a deferred call of see with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 52): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:57:2: unsupported: a deferred call of see with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 58): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:65:3: unsupported: a deferred call of seep with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 67): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:72:2: unsupported: a deferred call of seep with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 74): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:80:2: unsupported: a deferred call of seem with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 81): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:86:2: unsupported: a deferred call of seem with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 87): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:93:2: unsupported: a deferred call of Big with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 94): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:100:2: unsupported: a deferred call of Big with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 101): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:107:2: unsupported: a deferred call of Head with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 108): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:114:2: unsupported: a deferred call of see with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 115): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:120:2: unsupported: a deferred call of see with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 122): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:121:7: unsupported: a slice expression in a function that writes a slice (the copy and the slice share memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:130:2: unsupported: a deferred call of seep with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 132): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:137:2: unsupported: a deferred call of see with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 139): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:146:1: unsupported: labels
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:152:2: unsupported: labels
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:153:2: unsupported: a deferred call of see with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 148): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:158:2: unsupported: a deferred call of see with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 159): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:167:8: unsupported: f(g()) with a multi-value g
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:181:3: unsupported: a deferred call of chk with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 183): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:187:2: unsupported: a deferred call of chk with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 188): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:200:2: unsupported: a deferred call of chk with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 201): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:208:2: unsupported: a deferred call of chk with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 209): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:214:3: unsupported: a deferred call of chk with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 215): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:230:2: unsupported: a deferred call of open with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 231): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:243:2: unsupported: a deferred call of valid with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 244): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:262:2: unsupported: a deferred call of seel with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 263): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:269:2: unsupported: a deferred call of seel with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 270): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:278:2: unsupported: a deferred call of see with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 279): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.

@@ -176,10 +176,24 @@ func (t *translator) leanType(ty types.Type, at ast.Node) string {
 		return t.funcType(ty, at)
 	case *types.Interface:
 		return t.unsupported(at, "interfaces")
+	case *types.Struct:
+		if isEmptyStruct(ty) {
+			return "Unit" // struct{}, which has one value (issue #928)
+		}
 	case *types.Chan:
 		return t.unsupported(at, "channels")
 	}
 	return t.unsupported(at, "type "+types.TypeString(ty, t.qualifier))
+}
+
+// unitValue is struct{}{} in the model. It is not (), of which strip would
+// take the parentheses.
+const unitValue = "Unit.unit"
+
+// isEmptyStruct tells if ty is the type struct{} with no name.
+func isEmptyStruct(ty types.Type) bool {
+	st, ok := types.Unalias(ty).(*types.Struct)
+	return ok && st.NumFields() == 0
 }
 
 // typeRef gives the Lean name of a type of the package (see qualified). In
@@ -313,6 +327,9 @@ func (t *translator) zero(ty types.Type, at ast.Node) string {
 	case *types.Map:
 		return "default"
 	case *types.Struct:
+		if isEmptyStruct(ty) {
+			return unitValue
+		}
 		return "{}"
 	case *types.Slice:
 		return "default"

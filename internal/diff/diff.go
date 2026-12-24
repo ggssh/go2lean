@@ -769,6 +769,9 @@ func structValue(t types.Type, fs []value) value {
 		ss = append(ss, v.show)
 	}
 	name := types.TypeString(t, qualifier)
+	if leanTypeName(t) == "Unit" {
+		return value{goLit: name + "{}", leanLit: "()", show: "{}"}
+	}
 	return value{
 		goLit:   name + "{" + strings.Join(gs, ", ") + "}",
 		leanLit: "({ " + strings.Join(ls, ", ") + " } : " + leanTypeName(t) + ")",
@@ -1019,6 +1022,9 @@ func leanType(t types.Type) string {
 // which is in «» if it is a token of Lean (issue #364): the name of a type of
 // another package is qualified, as Go qualifies it.
 func leanTypeName(t types.Type) string {
+	if st, ok := types.Unalias(t).(*types.Struct); ok && st.NumFields() == 0 {
+		return "Unit" // struct{}
+	}
 	if n, ok := types.Unalias(t).(*types.Named); ok && n.Obj().Pkg() == testPkg && n.TypeArgs().Len() == 0 {
 		return translate.LeanName(n.Obj().Name())
 	}

@@ -30,3 +30,13 @@ func Value(a int) int {
 	f(a)
 	return s.v
 }
+
+// The append writes arr[1]: in Go the result is 77.
+//
+//lean:ensures true
+func Array(x int) int {
+	arr := [4]int{1, 2, 3, 4}
+	h := arr[:1]
+	h = S[int]{}.Add(h, 77)
+	return arr[1]
+}

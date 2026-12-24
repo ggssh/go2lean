@@ -1,4 +1,4 @@
-input.go:8:9: unsupported: comparison of a slice with nil (the model has no nil slice that is different from an empty slice)
+input.go:8:9: unsupported: comparison of a slice with nil where an empty slice can be nil or not nil: the model has one empty slice (it has the comparison for a local variable and the result of a function of the package whose values are all nil, make, a literal or an append to one of these; use len(s) == 0 if the two are the same to the program)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/61
 input.go:14:9: unsupported: comparison of two pointers (the model has no pointer identity)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

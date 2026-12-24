@@ -151,7 +151,7 @@ func TestLiftedProgramsRun(t *testing.T) {
 	}
 	// Those keep the literal: a hidden name, a literal that is stored, passed
 	// or deferred, and so on.
-	if want := "C03 C23 C44 C45 C47 C48 C53 C54 C55 C56 C60 C62 C64 C68 C69 C72"; strings.Join(kept, " ") != want {
+	if want := "C03 C23 C44 C45 C47 C48 C51 C53 C54 C55 C56 C60 C62 C64 C68 C69 C72"; strings.Join(kept, " ") != want {
 		t.Errorf("the programs that keep all their literals: %s, want %s", strings.Join(kept, " "), want)
 	}
 	dir := t.TempDir()
