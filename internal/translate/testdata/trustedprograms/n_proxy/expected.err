@@ -1,0 +1,8 @@
+input.go:7:5: unsupported: package storage of N may escape through Init at input.go:15:90, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+input.go:14:1: unsupported: the //lean:trusted function Init can run code after it returns, and uses the state (the package-level variables that change, or the heap): the model of a call has no effect after its return (issue #906)
+    Wait for the goroutine: go2lean sees it for a local sync.WaitGroup w, with w.Add(1) before the go statement, defer w.Done() first in the goroutine, and w.Wait() as a statement of the function body.
+input.go:15:50: unsupported: a function value that holds the memory of a variable of the package and a variable of the package, stored in a place that lives on after the function: in Go the function reads the memory when it is called, and the model reads it when the function value is made, and the caller can write it between (use a function value that holds new values)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:15:90: unsupported: a package-level variable that a function changes, in a function literal (the literal does not run in the state of the package)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134

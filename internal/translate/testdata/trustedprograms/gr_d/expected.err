@@ -1,0 +1,6 @@
+input.go:7:1: unsupported: the //lean:trusted function F can write memory that it gives away after it returns, in a goroutine or through a value that the library keeps: the model of a call has no effect after its return (issue #906)
+    Wait for the goroutine: go2lean sees it for a local sync.WaitGroup w, with w.Add(1) before the go statement, defer w.Done() first in the goroutine, and w.Wait() as a statement of the function body.
+input.go:10:9: unsupported: return of a slice expression shares memory with the caller
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:10:9: unsupported: a slice expression in a function that writes a slice (the copy and the slice share memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

@@ -1,0 +1,6 @@
+input.go:4:6: unsupported: the type any in a struct or in a named type (GoAny has a case for each struct)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:10:1: unsupported: the //lean:trusted function F can give a value of the interface any to the translated code, and the model of the interface has no case for a value such as a pointer, a generic struct or a type of another package, which the body can put in it (issue #867)
+    Give the struct itself, and convert it to the interface in code that go2lean translates.
+input.go:10:1: unsupported: the //lean:trusted function F can put the memory of its parameter b in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.

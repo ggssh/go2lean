@@ -1,0 +1,10 @@
+input.go:6:1: type context.Context has no model in go2lean dev
+    Until it has one, use the type only in functions with //lean:trusted, whose parameters and results have types that go2lean translates.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=context.Context, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+context.Context
+input.go:6:1: type context.Context has no model in go2lean dev
+    Until it has one, use the type only in functions with //lean:trusted, whose parameters and results have types that go2lean translates.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=context.Context, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+context.Context
+input.go:10:8: unsupported: comparison of context.Context
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:11:15: unsupported: comparison of context.Context
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

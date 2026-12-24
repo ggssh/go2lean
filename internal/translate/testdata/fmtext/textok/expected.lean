@@ -8,12 +8,12 @@ set_option linter.unusedVariables false
 namespace textok
 
 /-- `func mk() error` (textok.go:11), trusted: go2lean did not translate its body. -/
-opaque mk : GoM (Option Go2Lean.Err) :=
+opaque mk : GoIO (Option Go2Lean.Err) :=
   placeholder "mk" fun _ => default
 
 /-- The contract of `mk`. -/
 abbrev mk.spec : Prop :=
-  ⦃ True ⦄ mk ⦃ fun _ => True ⦄
+  ⦃ fun _ => True ⦄ mk ⦃ fun _ _ => True ⦄
 
 /-- The contract of `mk` is trusted (//lean:trusted). -/
 axiom mk.trusted : mk.spec
@@ -32,7 +32,7 @@ axiom set'.trusted : set'.spec
 go_spec set'.trusted
 
 /-- `func Run() bool` (textok.go:17) -/
-def Run : GoM Bool := do
+def Run : GoIO Bool := do
   let a : (Option Go2Lean.Err) := (← mk)
   let s : GoString := (← Std.fmtSprint [fmtErrArg a])
   let _ ← set'
@@ -40,6 +40,6 @@ def Run : GoM Bool := do
 
 /-- The contract of `Run`. -/
 abbrev Run.spec : Prop :=
-  ⦃ True ⦄ Run ⦃ fun result => (result = true) ↔ True ⦄
+  ⦃ fun _ => True ⦄ Run ⦃ fun result _ => (result = true) ↔ True ⦄
 
 end textok

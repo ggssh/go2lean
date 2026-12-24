@@ -3,6 +3,7 @@ package translate
 import (
 	"go/ast"
 	"go/types"
+	"maps"
 )
 
 // Inputs (issue #138). An input is a call whose result Go can change from
@@ -97,8 +98,12 @@ func (t *translator) inputCall(c *ast.CallExpr) bool {
 // findInputs finds the functions of the package that read an input, directly
 // or through a call of a function of the program: they run in GoIO. A call
 // in a function literal does not count (needIO rejects it).
-func (t *translator) findInputs(funcs []*ast.FuncDecl) {
+//
+// findHeap calls it again with the functions of unseenInputs: they need
+// stateUses.
+func (t *translator) findInputs(funcs []*ast.FuncDecl, seen map[*types.Func]bool) {
 	t.inputs = map[*types.Func]bool{}
+	maps.Copy(t.inputs, seen)
 	for changed := true; changed; {
 		changed = false
 		for _, fd := range funcs {
@@ -139,7 +144,10 @@ func (t *translator) isInputFunc(fn *types.Func) bool {
 		return t.inputs[fn]
 	case t.isDep(fn.Pkg()):
 		t.depInOut(fn) // analyses the package
-		return t.opts.depInputs[fn.Pkg().Path()][funcKey(fn)]
+		if t.opts.depInputs[fn.Pkg().Path()][funcKey(fn)] {
+			return true
+		}
+		return t.stateUses != nil && t.depModelOf(fn).inputs[funcKey(fn)] // unseenInputs
 	}
 	return false
 }

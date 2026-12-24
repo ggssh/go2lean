@@ -227,8 +227,7 @@ opaque Elem (p : (Option (Ref Node))) : (HeapM Mem) Unit :=
 abbrev Elem.spec : Prop :=
   ∀ (p : (Option (Ref Node))) (h0 : Mem),
     ⦃ fun h => h = h0 ∧ True ⦄ Elem p
-    ⦃ fun _ h => True ∧
-        (h.world = h0.world) ⦄
+    ⦃ fun _ h => True ∧ True ⦄
 
 /-- The contract of `Elem` is trusted (//lean:trusted). -/
 axiom Elem.trusted : Elem.spec

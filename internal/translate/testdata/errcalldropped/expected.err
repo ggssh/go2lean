@@ -1,2 +1,4 @@
+input.go:13:1: unsupported: the //lean:trusted function New can give error a value of the program whose method W.Error uses the state: the model of a call of the method has only its result, as a function of the value (issue #905)
+    Change the method so that it only reads its receiver, or do not give the value back.
 input.go:18:7: unsupported: a call of Error() of an error can run the Error method of W[T any]: it writes the variable N, which is not local (input.go:10). The model does not have this error type, so it does not run the method, and an effect of it (a write of a variable, a panic) is lost (issue #859)
     Make the Error method pure, with nothing in it that can panic, or make the type one that the model has (a struct of integers, bools, strings and errors, not generic)

@@ -49,6 +49,23 @@ type stateUse struct {
 	// given are the marked types that the body gives to a function of
 	// another package of the program.
 	given map[*types.Func][]*types.TypeName
+	input bool // it reads an input (trustedinput.go)
+	late  bool // it can run code after it returns (trustedlate.go)
+	// lateResult: that code can write memory that the function gives back.
+	lateResult bool
+	// waited: it has a goroutine that writes, and waits for it unless it
+	// panics. recovers: it can go on after a panic of the code that it calls.
+	waited, recovers bool
+	recv             memUse // what a method can do with its receiver (paramUses)
+}
+
+// addFlags adds what holds for a function that calls one with the use o, and
+// tells if u changed.
+func (u *stateUse) addFlags(o *stateUse) bool {
+	was := *u
+	u.input, u.late, u.lateResult = u.input || o.input, u.late || o.late, u.lateResult || o.lateResult
+	u.waited, u.recovers = u.waited || o.waited, u.recovers || o.recovers
+	return u.input != was.input || u.late != was.late || u.lateResult != was.lateResult || u.waited != was.waited || u.recovers != was.recovers
 }
 
 // Two elements of stateUse.dynamic: each method, and the ones of
@@ -67,6 +84,9 @@ func canCall(dynamic map[string]bool, name string) bool {
 // declares: a least fixed point over the calls.
 func (t *translator) findStateUses() {
 	t.stateUses = map[*types.Func]*stateUse{}
+	if t.paramUses == nil {
+		t.findParamUses()
+	}
 	methods := map[string][]*types.Func{}
 	var fns []*types.Func
 	t.eachFunc(func(fd *ast.FuncDecl, fn *types.Func) {
@@ -78,6 +98,11 @@ func (t *translator) findStateUses() {
 			t.stateUses[fn] = t.bodyState(fd)
 		}
 	})
+	if fd := t.varCode(); fd != nil {
+		fn := t.funcObj(fd)
+		fns = append(fns, fn)
+		t.stateUses[fn] = t.bodyState(fd)
+	}
 	imports := t.programImports()
 	for changed := true; changed; {
 		changed = false
@@ -89,7 +114,9 @@ func (t *translator) findStateUses() {
 				o := t.stateUses[f]
 				if o == nil {
 					u.dynamic[anyMethod] = true // it has no body
+					u.input = true
 				} else {
+					changed = u.addFlags(o) || changed
 					u.uses = u.uses || o.uses
 					changed = u.eff.add(o.eff) || changed
 					maps.Copy(u.dynamic, o.dynamic)
@@ -105,8 +132,10 @@ func (t *translator) findStateUses() {
 				o := m.stateUses[funcKey(f)]
 				if o == nil {
 					u.dynamic[anyMethod] = true // it has no body, or go2lean cannot read it
+					u.input = true
 					continue
 				}
+				changed = u.addFlags(o) || changed
 				maps.Copy(u.dynamic, o.dynamic)
 				t.usesDep(u, f.Pkg(), o)
 				for _, tn := range u.given[f] {
@@ -125,6 +154,7 @@ func (t *translator) findStateUses() {
 					continue
 				}
 				for _, o := range t.depModelOfPkg(p, posIn(p)).stateUses {
+					changed = u.addFlags(o) || changed
 					maps.Copy(u.dynamic, o.dynamic)
 					t.usesDep(u, p, o)
 				}
@@ -140,6 +170,7 @@ func (t *translator) findStateUses() {
 				for _, p := range imports {
 					for key, o := range t.depModelOfPkg(p, posIn(p)).stateUses {
 						if _, name, ok := strings.Cut(key, "."); ok && canCall(u.dynamic, name) {
+							changed = u.addFlags(o) || changed
 							t.usesDep(u, p, o)
 						}
 					}
@@ -149,6 +180,39 @@ func (t *translator) findStateUses() {
 			changed = changed || u.uses != uses || len(u.dynamic)+len(u.deps) != n
 		}
 	}
+}
+
+// varCode gives a function with the values of the package-level variables that
+// have a function literal in them, or nil: the literal is the code of no
+// function that the package declares, and a hook variable can have it.
+func (t *translator) varCode() *ast.FuncDecl {
+	body := &ast.BlockStmt{}
+	for _, f := range t.files {
+		for _, d := range f.Decls {
+			g, ok := d.(*ast.GenDecl)
+			if !ok || g.Tok != token.VAR {
+				continue
+			}
+			for _, s := range g.Specs {
+				for _, v := range s.(*ast.ValueSpec).Values {
+					ast.Inspect(v, func(n ast.Node) bool {
+						if lit, ok := n.(*ast.FuncLit); ok {
+							body.List = append(body.List, &ast.ExprStmt{X: lit})
+							return false
+						}
+						return true
+					})
+				}
+			}
+		}
+	}
+	if len(body.List) == 0 {
+		return nil
+	}
+	body.Lbrace, body.Rbrace = body.List[0].Pos(), body.List[len(body.List)-1].End()
+	id := ast.NewIdent("(the values of the variables)")
+	t.info.Defs[id] = types.NewFunc(body.Lbrace, t.pkg, id.Name, types.NewSignatureType(nil, nil, nil, nil, nil, false))
+	return &ast.FuncDecl{Name: id, Type: &ast.FuncType{Func: body.Lbrace, Params: &ast.FieldList{}}, Body: body}
 }
 
 // trustedState gives stateUses of fd if it is a trusted function, or nil.
@@ -172,10 +236,16 @@ func (t *translator) bodyState(fd *ast.FuncDecl) *stateUse {
 	u := &stateUse{eff: t.bodyEffect(fd.Body, true), calls: map[*types.Func]bool{}, dynamic: map[string]bool{},
 		deps: map[string]*types.Package{}, vars: map[*types.Package]bool{}, given: map[*types.Func][]*types.TypeName{}}
 	b := t.newBodyFlow(fd)
+	u.late, u.lateResult = len(b.late) > 0, b.lateLocals()
+	u.waited, u.recovers = b.waitedWrites(), b.recovers()
+	if fd.Recv != nil {
+		u.recv = t.paramUse(t.funcObj(fd), 0)
+	}
 	ast.Inspect(fd.Body, func(n ast.Node) bool {
 		if n == nil {
 			return true
 		}
+		u.input = u.input || b.readsUnseen(n)
 		u.uses = u.uses || t.heapDirect(n)
 		for _, tn := range t.otherNodePlaces(n) {
 			u.uses = true
@@ -202,6 +272,15 @@ func (t *translator) bodyState(fd *ast.FuncDecl) *stateUse {
 			}
 		case *ast.CallExpr:
 			t.argsState(u, n)
+		case *ast.AssignStmt:
+			if slices.ContainsFunc(n.Lhs, b.outsidePlace) {
+				for _, r := range n.Rhs {
+					if t.holdsInterface(t.typeOf(r)) {
+						u.dynamic[anyMethod] = true
+					}
+					t.dynMethods(t.typeOf(r), func(m *types.Func) { u.calls[m] = true })
+				}
+			}
 		}
 		if e, ok := n.(ast.Expr); ok {
 			if tn, f := t.nodePlace(e); tn != nil && b.memory(e, flowState{shared: true}) != 0 {

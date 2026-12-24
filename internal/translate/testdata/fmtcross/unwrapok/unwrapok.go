@@ -1,4 +1,4 @@
-// Package unwrapok: a call of Unwrap() error writes nothing.
+// Package unwrapok: a call of Unwrap() error writes nothing. The fmt guard has no error here: the one of mk is from the check of trusted bodies (issue #905), which does not look which error mk gives.
 package unwrapok
 
 import (

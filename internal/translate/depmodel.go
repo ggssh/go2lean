@@ -6,6 +6,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 	"strings"
 )
 
@@ -58,6 +59,18 @@ type depModel struct {
 	// stateUses is what each function can do to the state, also if the model
 	// does not have it (trustedstate.go).
 	stateUses map[string]*stateUse
+	// inputs are the functions that run in GoIO, by funcKey, and embeds are the
+	// types of embedded fields and the types that have one, by typeKey
+	// (translator.embeds).
+	inputs, embeds map[string]bool
+	// leaky tells if the package has a method that translator.leaky tells of.
+	leaky bool
+	// noMemError tells that the package declares no error type with memory in it
+	// (translator.ownMemError). It is false if this is not known.
+	noMemError bool
+	// noErrorsMade is the same for translator.makesErrors.
+	noErrorsMade bool
+	onlyCalls    map[string][]bool // the function parameters that a function only calls (translator.onlyCalls)
 	// handOut gives the functions of findHandOut (trustediface.go).
 	handOut map[string]flow
 	// consts are the package-level variables that the model has as
@@ -272,6 +285,7 @@ func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
 	if err != nil {
 		return fail(err)
 	}
+	m.noMemError, m.noErrorsMade = !dt.ownMemError(), !dt.makesErrors()
 	if opts.source {
 		// No model has code of another module (missing.go), but fmt can call
 		// its String and Error methods.
@@ -296,6 +310,24 @@ func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
 	m.stateUses = map[string]*stateUse{}
 	for fn, u := range dt.stateUses {
 		m.stateUses[funcKey(fn)] = u
+	}
+	m.inputs, m.embeds = map[string]bool{}, map[string]bool{}
+	for fn := range dt.inputs {
+		m.inputs[funcKey(fn)] = true
+	}
+	m.onlyCalls = map[string][]bool{}
+	dt.eachFunc(func(_ *ast.FuncDecl, fn *types.Func) {
+		dt.onlyCalls(fn, 0)
+		m.onlyCalls[funcKey(fn)] = dt.callsOnly[fn]
+	})
+	for _, fn := range dt.allMethods() {
+		if n := recvNamed(fn.Type().(*types.Signature)); n != nil && dt.embeds(n) {
+			m.embeds[typeKey(n.Obj())] = true
+		}
+	}
+	m.leaky = slices.ContainsFunc(dt.allMethods(), dt.leaky)
+	for obj := range dt.embeddedTypes() {
+		m.embeds[typeKey(obj)] = true
 	}
 	m.handOut = map[string]flow{}
 	for fn, fl := range dt.handOut {

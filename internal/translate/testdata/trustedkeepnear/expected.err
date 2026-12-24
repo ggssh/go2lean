@@ -1,0 +1,130 @@
+input.go:26:1: unsupported: the //lean:trusted function Pairwise can keep the memory of its parameter x in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:35:1: unsupported: the //lean:trusted function PairwiseVar can keep the memory of its parameter x in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:44:1: unsupported: the //lean:trusted function ArrayElement can keep the memory of its parameter x in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:53:1: unsupported: the //lean:trusted function StructField can keep the memory of its parameter x in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:62:1: unsupported: the //lean:trusted function StructValue can keep the memory of its parameter x in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:70:1: unsupported: the //lean:trusted function StructPlain can keep the memory of its parameter x in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:78:1: unsupported: the //lean:trusted function ArrayValue can keep the memory of its parameter x in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:86:1: unsupported: the //lean:trusted function Converted can keep the memory of its parameter x in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:94:1: unsupported: the //lean:trusted function Sliced can keep the memory of its parameter x in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:96:9: unsupported: a slice expression in a function that writes a slice (the copy and the slice share memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:102:1: unsupported: the //lean:trusted function Selected can keep the memory of its parameter x in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:113:1: unsupported: the //lean:trusted function Deref can keep the memory of its parameter x in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:121:1: unsupported: the //lean:trusted function Clipped can keep the memory of its parameter x in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:123:8: unsupported: a call of slices.Clip in a function that writes a slice (its result shares memory with its argument)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:129:1: unsupported: the //lean:trusted function Appended can keep the memory of its parameter x in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:137:1: unsupported: the //lean:trusted function Received can keep the memory of its parameter x in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:147:1: unsupported: the //lean:trusted function ByList can keep the memory of its parameter q in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:158:41: unsupported: a copy of a slice or map shares its memory
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:161:1: unsupported: the //lean:trusted function MethodValue can keep the memory of its parameter q in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:171:1: unsupported: the //lean:trusted function Method can keep the memory of its parameter q in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:180:1: unsupported: the //lean:trusted function MethodExpr can keep the memory of its parameter q in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:189:1: unsupported: the //lean:trusted function PointerTo can keep the memory of its parameter q in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:199:1: unsupported: the //lean:trusted function Result can keep the memory of its parameter x in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:211:1: unsupported: the //lean:trusted function Unnamed can keep the memory of its parameter x in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:212:49: unsupported: a copy of a slice or map shares its memory
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:216:1: unsupported: the //lean:trusted function Variadic can keep the memory of its parameter q in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:223:1: unsupported: the //lean:trusted function Crossed can keep the memory of its parameter q in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:226:1: unsupported: the //lean:trusted function Copied can keep the memory of its parameter q in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:229:1: unsupported: the //lean:trusted function Element can keep the memory of its parameter q in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:232:1: unsupported: the //lean:trusted function Prefix can keep the memory of its parameter q in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:235:1: unsupported: the //lean:trusted function Pair can keep the memory of its parameter q in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:241:1: unsupported: the //lean:trusted function Wrapped can keep the memory of its parameter q in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:241:37: unsupported: a copy of a pointer in a function that writes through a pointer
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:247:1: unsupported: the //lean:trusted function Next can keep the memory of its parameter q in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:247:40: unsupported: a slice that shares memory with an argument, stored in a struct, a slice or a map
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:253:1: unsupported: the //lean:trusted function Mixed can keep the memory of its parameter p in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:258:1: unsupported: the //lean:trusted function Local can keep the memory of its parameter q in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:267:5: unsupported: package storage of kept may escape through keepCmp at input.go:270:32, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+input.go:270:1: unsupported: the //lean:trusted function keepCmp can keep the memory of its parameter a in the package-level variable trustedkeepnear.kept []int: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:270:32: unsupported: a slice or a map that is not new, written to a package-level variable that a function changes (it would share memory with the variable)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+input.go:270:39: unsupported: a copy of a slice or map shares its memory
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:273:1: unsupported: the //lean:trusted function Callback can keep the memory of its parameter a in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:273:47: unsupported: a function that uses the heap as a function value
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/90
+input.go:276:1: unsupported: the //lean:trusted function keepAny can write the memory in its parameter a of type E: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:276:68: unsupported: a package-level variable that a function changes, in a function literal (the literal does not run in the state of the package)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+input.go:276:68: unsupported: a slice or a map that is not new, written to a package-level variable that a function changes (it would share memory with the variable)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+input.go:279:1: unsupported: the //lean:trusted function CallbackOf can keep the memory of its parameter a in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:279:49: unsupported: a function that uses the heap as a function value
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/90
+input.go:282:1: unsupported: the //lean:trusted function keepCmp can keep the memory of its parameter a in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:282:48: unsupported: a copy of a slice or map shares its memory
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:285:1: unsupported: the //lean:trusted function CallbackMethod can keep the memory of its parameter q in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:288:1: unsupported: the //lean:trusted function CallbackVar can keep the memory of its parameter a in another part of the parameter: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:290:29: unsupported: a package-level variable that a function changes, in a function literal (the literal does not run in the state of the package)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+input.go:290:29: unsupported: a slice or a map that is not new, written to a package-level variable that a function changes (it would share memory with the variable)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+input.go:295:1: unsupported: the //lean:trusted function CallbackLess can keep the memory of its parameter x in its parameter q: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.
+input.go:295:83: unsupported: a copy of a slice or map shares its memory
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:298:1: unsupported: the //lean:trusted function Generic can write the memory in its parameter x of type E: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+input.go:301:1: unsupported: the //lean:trusted function Later can write the memory of its parameter s after it returns, in a goroutine or through a value that the standard library keeps: the model of a call has no effect after its return (issue #906)
+    Wait for the goroutine: go2lean sees it for a local sync.WaitGroup w, with w.Add(1) before the go statement, defer w.Done() first in the goroutine, and w.Wait() as a statement of the function body.
+input.go:308:1: unsupported: the //lean:trusted function LaterVar can write the memory of its parameter s after it returns, in a goroutine or through a value that the standard library keeps: the model of a call has no effect after its return (issue #906)
+    Wait for the goroutine: go2lean sees it for a local sync.WaitGroup w, with w.Add(1) before the go statement, defer w.Done() first in the goroutine, and w.Wait() as a statement of the function body.
+input.go:316:1: unsupported: the //lean:trusted function Flag can write the memory of its parameter s after it returns, in a goroutine or through a value that the standard library keeps: the model of a call has no effect after its return (issue #906)
+    Wait for the goroutine: go2lean sees it for a local sync.WaitGroup w, with w.Add(1) before the go statement, defer w.Done() first in the goroutine, and w.Wait() as a statement of the function body.
+input.go:319:1: unsupported: the //lean:trusted function FlagVar can write the memory of its parameter s after it returns, in a goroutine or through a value that the standard library keeps: the model of a call has no effect after its return (issue #906)
+    Wait for the goroutine: go2lean sees it for a local sync.WaitGroup w, with w.Add(1) before the go statement, defer w.Done() first in the goroutine, and w.Wait() as a statement of the function body.
+input.go:322:1: unsupported: the //lean:trusted function Runs can write the memory of its parameter s after it returns, in a goroutine or through a value that the standard library keeps: the model of a call has no effect after its return (issue #906)
+    Wait for the goroutine: go2lean sees it for a local sync.WaitGroup w, with w.Add(1) before the go statement, defer w.Done() first in the goroutine, and w.Wait() as a statement of the function body.
+input.go:322:27: unsupported: a function value that holds the memory of s, given to a call that can keep it: in Go the function reads the memory when it is called, and the model reads it when the function value is made, and the caller can write it between (use a function value that holds new values)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:328:1: unsupported: the //lean:trusted function Holds can write the memory of its parameter s after it returns, in a goroutine or through a value that the standard library keeps: the model of a call has no effect after its return (issue #906)
+    Wait for the goroutine: go2lean sees it for a local sync.WaitGroup w, with w.Add(1) before the go statement, defer w.Done() first in the goroutine, and w.Wait() as a statement of the function body.
+input.go:328:29: unsupported: a function value that holds the memory of s, given to a call that can keep it: in Go the function reads the memory when it is called, and the model reads it when the function value is made, and the caller can write it between (use a function value that holds new values)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

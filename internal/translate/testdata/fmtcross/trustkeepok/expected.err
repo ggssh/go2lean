@@ -1,0 +1,2 @@
+trustkeepok.go:10:45: unsupported: a function value that holds the memory of p, given to a call that can keep it: in Go the function reads the memory when it is called, and the model reads it when the function value is made, and the caller can write it between (use a function value that holds new values)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

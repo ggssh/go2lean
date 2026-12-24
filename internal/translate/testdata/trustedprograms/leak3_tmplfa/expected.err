@@ -1,0 +1,2 @@
+input.go:15:1: unsupported: the //lean:trusted function Mk can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.

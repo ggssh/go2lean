@@ -114,13 +114,13 @@ axiom Clear.trusted : Clear.spec
 go_spec Clear.trusted
 
 /-- `func Scan(p *P)` (input.go:39), trusted: go2lean did not translate its body. -/
-opaque Scan (p : (Option P)) : GoM (Option P) :=
+opaque Scan (p : (Option P)) : GoIO (Option P) :=
   placeholder "Scan" fun _ => default
 
 /-- The contract of `Scan`. -/
 abbrev Scan.spec : Prop :=
   ∀ (p : (Option P)),
-    ⦃ True ⦄ Scan p ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Scan p ⦃ fun _ _ => True ⦄
 
 /-- The contract of `Scan` is trusted (//lean:trusted). -/
 axiom Scan.trusted : Scan.spec

@@ -370,7 +370,10 @@ func (t *translator) findHeap(funcs []*ast.FuncDecl) {
 	t.heapFuncs = map[*types.Func]bool{}
 	if t.opts.Imported || t.hasTrusted() {
 		t.findStateUses()
+	} else {
+		t.stateUses = map[*types.Func]*stateUse{}
 	}
+	t.findInputs(funcs, t.unseenInputs(funcs))
 	for _, fd := range funcs {
 		if u := t.trustedState(fd); u != nil && u.uses {
 			t.heapFuncs[t.funcObj(fd)] = true // also by a call that the loop below misses

@@ -1,0 +1,4 @@
+input.go:17:1: unsupported: the //lean:trusted function Unwrap can give error a value of the program whose method R.Unwrap reads an input: the model of a call of the method has only its result, as a function of the value (issue #905)
+    Change the method so that it only reads its receiver, or do not give the value back.
+input.go:25:1: unsupported: the //lean:trusted function Random can give error a value of the program whose method R.Unwrap reads an input: the model of a call of the method has only its result, as a function of the value (issue #905)
+    Change the method so that it only reads its receiver, or do not give the value back.

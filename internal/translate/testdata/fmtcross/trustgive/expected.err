@@ -1,0 +1,34 @@
+trustgive.go:34:1: unsupported: the //lean:trusted function Any can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+trustgive.go:37:1: unsupported: the //lean:trusted function Two can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+trustgive.go:40:1: unsupported: the //lean:trusted function Gen can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+trustgive.go:43:1: unsupported: the //lean:trusted function Iface can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+trustgive.go:46:1: unsupported: the //lean:trusted function Many can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+trustgive.go:49:1: unsupported: the //lean:trusted function Struct can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+trustgive.go:52:1: unsupported: the //lean:trusted function Method can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+trustgive.go:55:1: unsupported: the //lean:trusted function Do can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+trustgive.go:58:1: unsupported: the //lean:trusted function Write can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+trustgive.go:61:1: unsupported: the //lean:trusted function Copy can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+trustgive.go:64:1: unsupported: the //lean:trusted function Put can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+trustgive.go:67:1: unsupported: the //lean:trusted function Keep can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+trustgive.go:70:1: unsupported: the //lean:trusted function KeepCopy can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+trustgive.go:75:1: unsupported: the //lean:trusted function ReadAny can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+trustgive.go:78:1: unsupported: the //lean:trusted function ReadWrite can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+trustgive.go:81:1: unsupported: the //lean:trusted function ReadCopy can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+trustgive.go:84:1: unsupported: the //lean:trusted function ReadKeep can put the memory of its parameter s in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.

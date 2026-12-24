@@ -1,0 +1,2 @@
+input.go:5:5: unsupported: package storage of C may escape through Mk at input.go:10:20, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134

@@ -1,3 +1,5 @@
+unwrapext.go:21:1: unsupported: the //lean:trusted function mk can give error a value of the program whose method Imp.Error uses the state: the model of a call of the method has only its result, as a function of the value (issue #905)
+    Change the method so that it only reads its receiver, or do not give the value back.
 unwrapext.go:23:2: unsupported: call of example.org/x/unwrapext.Put (the package has no Lean model)
     go2lean does not model code from other modules. Options:
     - wrap the call in a function with //lean:trusted and a contract that states what it returns

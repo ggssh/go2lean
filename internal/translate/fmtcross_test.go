@@ -33,6 +33,7 @@ func TestFmtCross(t *testing.T) {
 		"held", "signature", "signatureok", "errhook", "errwrapok", "crossinside", "crossinsideok",
 		"crossinsideptr", "crossinsidetwo", "crossinsidego", "errstatic", "errstaticelem", "errstaticptr", "errstaticdeep", "errstaticok",
 		"handout", "handoutok", "trustwrite", "truststate", "trustonly", "trustdeep", "trustdefer", "trustdyn", "trustcarry",
+		"trustkeep", "trustkeepok", "trustinput", "trusterr", "trusterrembed", "trustleak", "trustgive", "trustunmade", "trustmade", "trustassert", "trustfill", "trustfillnew", "trustexit", "trustreflval", "trustfillimp", "trustmadetwo",
 		"srcvalue", "srcfunc", "srcgen", "srcgenok", "srcvar", "srcvarerr", "srcvarext", "srcmutas", "srcmutstar", "srcmutaddr", "srcmutgeneric", "srcmutconv", "srcmutrange", "srcmutdep", "srcmutdepres", "srcpanic", "srcbroken", "srcunexp", "srcany",
 		"recvrange", "embval", "embrecv", "embok", "embcross", "crosswrap", "stdvarinit", "stdvarlit", "stdvarrange", "stdvaraddr", "stdvaratoi", "stdvartrust", "stdvardep", "stdfieldwrite", "stdhides", "unchecked", "panicassert", "paniccmp", "panicswitch", "panicbase", "varshared", "varexttab",
 		"joincall", "joinprint", "joinmk", "joincopy", "joinhelper", "joindep", "joinwrapf", "joinok", "reflectset", "reflectaddr", "unsafeadd", "unsafewords", "stdvarindex", "stdvarstar",
@@ -52,7 +53,7 @@ func TestFmtCross(t *testing.T) {
 // TestFmtExt translates the packages of testdata/fmtext, which print or call
 // errors of another module (issue #930).
 func TestFmtExt(t *testing.T) {
-	for _, pkg := range []string{"a", "recvassign", "recvcall", "embptr", "embptrlit", "textptr", "textmap", "textrange", "textinner", "textaddr", "textcmp", "textcap", "textemb", "textok", "unwrapext"} {
+	for _, pkg := range []string{"a", "recvassign", "recvcall", "embptr", "embptrlit", "textptr", "textmap", "textrange", "textinner", "textaddr", "textcmp", "textcap", "textemb", "textok", "unwrapext", "fillimp"} {
 		t.Run(pkg, func(t *testing.T) {
 			dir := filepath.Join("testdata", "fmtext", pkg)
 			var gen string

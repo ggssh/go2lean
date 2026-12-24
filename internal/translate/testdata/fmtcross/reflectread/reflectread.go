@@ -1,4 +1,4 @@
-// Package reflectread: package reflect only reads, so the errors of the standard library are still known.
+// Package reflectread: package reflect only reads, so the errors of the standard library are still known. The fmt guard has no error here: the one of mk is from the check of trusted bodies (issue #905), which does not look which error mk gives.
 package reflectread
 
 import (

@@ -1,0 +1,2 @@
+trusterrembed.go:14:1: unsupported: the //lean:trusted function Mk can give error a value of the program whose method depcell.Cell.Is uses the state: the model of a call of the method has only its result, as a function of the value (issue #905)
+    Change the method so that it only reads its receiver, or do not give the value back.

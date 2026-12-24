@@ -1,0 +1,4 @@
+input.go:9:5: unsupported: package storage of E may escape through Mk at input.go:14:20, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+input.go:14:1: unsupported: the //lean:trusted function Mk can keep the memory of its parameter s in the package-level variable app.E error: the model does not know that the two share memory, so a later write to one would not change the other (issue #911)
+    Store the value, or a copy of it, in code that go2lean translates. If the body does not keep the parameter, use it without a function literal that escapes, reflect or unsafe.

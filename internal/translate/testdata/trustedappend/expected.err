@@ -20,6 +20,8 @@ input.go:30:26: unsupported: the result of strconv.AppendInt can share memory wi
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:33:28: unsupported: the result of slices.Insert can share memory with its slice argument: assign it to the same variable (v = slices.Insert(v, …))
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:36:1: unsupported: the //lean:trusted function Reslice can append to its parameter s: the append can write after the end of the slice, in memory that a longer slice of the caller has (issue #892)
+    Append to a copy (append([]T(nil), s...)), or give the function a pointer to the slice.
 input.go:36:25: unsupported: a slice expression in a function that writes a slice (the copy and the slice share memory)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:39:1: unsupported: the //lean:trusted function Reslice2 can append to its parameter s: the append can write after the end of the slice, in memory that a longer slice of the caller has (issue #892)

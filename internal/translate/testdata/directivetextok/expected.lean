@@ -21,12 +21,12 @@ axiom URL.trusted : URL.spec
 go_spec URL.trusted
 
 /-- `func FlagSet() int` (input.go:19), trusted: go2lean did not translate its body. -/
-opaque FlagSet : GoM Int64 :=
+opaque FlagSet : GoIO Int64 :=
   placeholder "FlagSet" fun _ => default
 
 /-- The contract of `FlagSet`. -/
 abbrev FlagSet.spec : Prop :=
-  ⦃ True ⦄ FlagSet ⦃ fun _ => True ⦄
+  ⦃ fun _ => True ⦄ FlagSet ⦃ fun _ _ => True ⦄
 
 /-- The contract of `FlagSet` is trusted (//lean:trusted). -/
 axiom FlagSet.trusted : FlagSet.spec
@@ -106,7 +106,7 @@ axiom Reslice.trusted : Reslice.spec
 go_spec Reslice.trusted
 
 /-- `func Run(v url.Values) int` (input.go:54) -/
-def Run (v : Go2Lean.UrlValues) : GoM Int64 := do
+def Run (v : Go2Lean.UrlValues) : GoIO Int64 := do
   let _ ← Flag1
   let _ ← Flag2
   return (((((← URL v) + (← FlagSet)) + (← CSV)) + (← Net)) + (← JSON)) + (← Reslice (← (Slice.makeCap 1 3 : GoM (Slice Int64))))
@@ -114,6 +114,6 @@ def Run (v : Go2Lean.UrlValues) : GoM Int64 := do
 /-- The contract of `Run`. -/
 abbrev Run.spec : Prop :=
   ∀ (v : Go2Lean.UrlValues),
-    ⦃ True ⦄ Run v ⦃ fun _ => True; fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Run v ⦃ fun _ _ => True; fun _ => True ⦄
 
 end directivetextok

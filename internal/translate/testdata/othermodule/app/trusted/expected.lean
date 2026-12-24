@@ -8,25 +8,25 @@ set_option linter.unusedVariables false
 namespace trusted
 
 /-- `func Digit(s string) int` (trusted.go:14), trusted: go2lean did not translate its body. -/
-opaque Digit (s : GoString) : GoM Int64 :=
+opaque Digit (s : GoString) : GoIO Int64 :=
   placeholder "Digit" fun _ => default
 
 /-- The contract of `Digit`. -/
 abbrev Digit.spec : Prop :=
   ∀ (s : GoString),
-    ⦃ True ⦄ Digit s ⦃ fun result => (result.toInt ≥ (-1)) ∧ (result.toInt ≤ 9) ⦄
+    ⦃ fun _ => True ⦄ Digit s ⦃ fun result _ => (result.toInt ≥ (-1)) ∧ (result.toInt ≤ 9) ⦄
 
 /-- The contract of `Digit` is trusted (//lean:trusted). -/
 axiom Digit.trusted : Digit.spec
 go_spec Digit.trusted
 
 /-- `func DigitPlusOne(s string) int` (trusted.go:19) -/
-def DigitPlusOne (s : GoString) : GoM Int64 := do
+def DigitPlusOne (s : GoString) : GoIO Int64 := do
   return (← Digit s) + (1 : Int64)
 
 /-- The contract of `DigitPlusOne`. -/
 abbrev DigitPlusOne.spec : Prop :=
   ∀ (s : GoString),
-    ⦃ True ⦄ DigitPlusOne s ⦃ fun result => (result.toInt ≥ 0) ∧ (result.toInt ≤ 10) ⦄
+    ⦃ fun _ => True ⦄ DigitPlusOne s ⦃ fun result _ => (result.toInt ≥ 0) ∧ (result.toInt ≤ 10) ⦄
 
 end trusted

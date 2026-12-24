@@ -1,3 +1,5 @@
+unsafeslice.go:25:1: unsupported: the //lean:trusted function mk can give error a value of the program whose method Imp.Error uses the state: the model of a call of the method has only its result, as a function of the value (issue #905)
+    Change the method so that it only reads its receiver, or do not give the value back.
 unsafeslice.go:30:2: unsupported: a write through a copy of a slice or a map: in Go the place that it was copied from sees the write, and the model writes only the copy (use one name)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 unsafeslice.go:38:17: unsupported: an argument of fmt.Sprint of type error can be printed by the Error method of Imp[T any]: Error method that is not pure: it writes the variable N, which is not local (unsafeslice.go:15), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)

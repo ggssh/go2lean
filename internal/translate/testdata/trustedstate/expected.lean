@@ -237,8 +237,7 @@ opaque Gob : (HeapM Mem) Unit :=
 abbrev Gob.spec : Prop :=
   ∀ (h0 : Mem),
     ⦃ fun h => h = h0 ∧ True ⦄ Gob
-    ⦃ fun _ h => True ∧
-        (h.world = h0.world) ⦄
+    ⦃ fun _ h => True ∧ True ⦄
 
 /-- The contract of `Gob` is trusted (//lean:trusted). -/
 axiom Gob.trusted : Gob.spec
@@ -252,8 +251,7 @@ opaque GobAny : (HeapM Mem) Unit :=
 abbrev GobAny.spec : Prop :=
   ∀ (h0 : Mem),
     ⦃ fun h => h = h0 ∧ True ⦄ GobAny
-    ⦃ fun _ h => True ∧
-        (h.world = h0.world) ⦄
+    ⦃ fun _ h => True ∧ True ⦄
 
 /-- The contract of `GobAny` is trusted (//lean:trusted). -/
 axiom GobAny.trusted : GobAny.spec
@@ -284,7 +282,6 @@ abbrev Scan.spec : Prop :=
   ∀ (n : (Option (Ref Node))) (h0 : Mem),
     ⦃ fun h => h = h0 ∧ True ⦄ Scan n
     ⦃ fun _ h => True ∧
-        (h.world = h0.world) ∧
         (h.heapNode.next = h0.heapNode.next) ∧
         (∀ r, (h.heapNode.read r).Next = (h0.heapNode.read r).Next) ∧
         (h.N = h0.N) ⦄

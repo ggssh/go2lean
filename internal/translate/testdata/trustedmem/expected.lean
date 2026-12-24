@@ -279,26 +279,26 @@ axiom Panic.trusted : Panic.spec
 go_spec Panic.trusted
 
 /-- `func Address(s []int)` (input.go:96), trusted: go2lean did not translate its body. -/
-opaque Address (s : (Slice Int64)) : GoM (Slice Int64) :=
+opaque Address (s : (Slice Int64)) : GoIO (Slice Int64) :=
   placeholder "Address" fun _ => default
 
 /-- The contract of `Address`. -/
 abbrev Address.spec : Prop :=
   ∀ (s : (Slice Int64)),
-    ⦃ True ⦄ Address s ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Address s ⦃ fun _ _ => True ⦄
 
 /-- The contract of `Address` is trusted (//lean:trusted). -/
 axiom Address.trusted : Address.spec
 go_spec Address.trusted
 
 /-- `func Number(s []int)` (input.go:99), trusted: go2lean did not translate its body. -/
-opaque Number (s : (Slice Int64)) : GoM (Slice Int64) :=
+opaque Number (s : (Slice Int64)) : GoIO (Slice Int64) :=
   placeholder "Number" fun _ => default
 
 /-- The contract of `Number`. -/
 abbrev Number.spec : Prop :=
   ∀ (s : (Slice Int64)),
-    ⦃ True ⦄ Number s ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Number s ⦃ fun _ _ => True ⦄
 
 /-- The contract of `Number` is trusted (//lean:trusted). -/
 axiom Number.trusted : Number.spec
@@ -422,13 +422,13 @@ axiom Mac.trusted : Mac.spec
 go_spec Mac.trusted
 
 /-- `func Post(b []byte) error` (input.go:141), trusted: go2lean did not translate its body. -/
-opaque Post (b : (Slice UInt8)) : GoM (Option Go2Lean.Err) :=
+opaque Post (b : (Slice UInt8)) : GoIO (Option Go2Lean.Err) :=
   placeholder "Post" fun _ => default
 
 /-- The contract of `Post`. -/
 abbrev Post.spec : Prop :=
   ∀ (b : (Slice UInt8)),
-    ⦃ True ⦄ Post b ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Post b ⦃ fun _ _ => True ⦄
 
 /-- The contract of `Post` is trusted (//lean:trusted). -/
 axiom Post.trusted : Post.spec
@@ -448,13 +448,13 @@ axiom Decode.trusted : Decode.spec
 go_spec Decode.trusted
 
 /-- `func Command(s []string) error` (input.go:147), trusted: go2lean did not translate its body. -/
-opaque Command (s : (Slice GoString)) : GoM (Option Go2Lean.Err) :=
+opaque Command (s : (Slice GoString)) : GoIO (Option Go2Lean.Err) :=
   placeholder "Command" fun _ => default
 
 /-- The contract of `Command`. -/
 abbrev Command.spec : Prop :=
   ∀ (s : (Slice GoString)),
-    ⦃ True ⦄ Command s ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Command s ⦃ fun _ _ => True ⦄
 
 /-- The contract of `Command` is trusted (//lean:trusted). -/
 axiom Command.trusted : Command.spec

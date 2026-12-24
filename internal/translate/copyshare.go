@@ -1571,7 +1571,7 @@ func (t *translator) findResShares() {
 		fn := t.info.Defs[fd.Name].(*types.Func)
 		for k, use := range t.paramUses[fn] {
 			for i, set := range t.resShares[fn] {
-				if use&(usedWrite|usedResult) != 0 && mayHold(fn.Type().(*types.Signature).Results().At(i).Type()) {
+				if use&(usedWrite|usedResult|usedHidden) != 0 && mayHold(fn.Type().(*types.Signature).Results().At(i).Type()) {
 					set[k] = true
 				}
 			}
