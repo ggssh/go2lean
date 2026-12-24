@@ -1,10 +1,14 @@
 package explore
 
 import (
+	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/kitproj/go2lean/internal/translate"
 )
 
 func lean(t *testing.T) string {
@@ -303,6 +307,70 @@ func TestValues(t *testing.T) {
 		}
 		if !strings.Contains(r.Output, want) || r.OK != strings.HasSuffix(r.System, "OK") {
 			t.Errorf("%s: want %q, got:\n%s", r.System, want, r.Output)
+		}
+	}
+}
+
+// safeAgrees computes Conc.check, the check that S.safe is a proof of, for
+// each program of the package in dir: it must be true for a program with OK at
+// the end of its name, and false for each other one. The search of explore
+// does not use it.
+func safeAgrees(t *testing.T, dir string) {
+	t.Helper()
+	res, err := translate.Dir(dir, translate.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := res.Gen
+	for _, sys := range res.Systems {
+		src += fmt.Sprintf("\n#guard Go2Lean.Conc.check %s.%s.system 1000 == %t\n", res.Namespace, sys, strings.HasSuffix(sys, "OK"))
+	}
+	file := filepath.Join(t.TempDir(), "Safe.lean")
+	if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("lake", "env", "lean", file)
+	cmd.Dir = lean(t)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Errorf("%s: Conc.check does not agree: %v\n%s", dir, err, out)
+	}
+}
+
+// TestSyncRules checks the rules of sync.WaitGroup (issue #933), of the
+// deferred calls and of the end of main: the end of the name of each program
+// says what the search must find, and it is what Go does (see the comments of
+// the packages).
+func TestSyncRules(t *testing.T) {
+	for dir, c := range map[string]struct {
+		n    int
+		race string
+	}{"waitgroup": {13, "WAITGROUP RACE"}, "defers": {4, ""}, "mainend": {4, "DATA RACE"}} {
+		res, err := Run(filepath.Join("testdata", dir), lean(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res) != c.n {
+			t.Errorf("%s: %d programs, want %d", dir, len(res), c.n)
+		}
+		safeAgrees(t, filepath.Join("testdata", dir))
+		for _, r := range res {
+			want := ""
+			for suffix, w := range map[string]string{"OK": "no deadlock, no panic and no data race", "Race": c.race, "Panic": "PANIC", "Deadlock": "DEADLOCK"} {
+				if strings.HasSuffix(r.System, suffix) {
+					want = w
+				}
+			}
+			if want == "" || !strings.HasPrefix(r.Output, want) || r.OK != strings.HasSuffix(r.System, "OK") {
+				t.Errorf("%s.%s: want %q:\n%s", dir, r.System, want, r.Output)
+			}
+			if r.System == "AddInGoroutineRace" {
+				// The trace names the Add and the Wait.
+				for _, w := range []string{"(func) at waitgroup.go:38 (an Add)", "goroutine 0 (AddInGoroutineRace) at waitgroup.go:39 (a Wait)"} {
+					if !strings.Contains(r.Output, w) {
+						t.Errorf("the output has no %q:\n%s", w, r.Output)
+					}
+				}
+			}
 		}
 	}
 }

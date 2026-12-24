@@ -7,6 +7,7 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
+	"go/version"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -127,3 +128,39 @@ var errOther = errors.New("other")
 type otherPanic struct{}
 
 func (otherPanic) Import(string) (*types.Package, error) { panic(errOther) }
+
+// TestTargetNewValue checks that new(x) of a value x (Go 1.26), which is a
+// pointer to a copy of x, is an error in a concurrent program, and that new(T)
+// of a type is not. The model took each one for a pointer to a zero value. It
+// needs go/types of Go 1.26: the unicode-target job of CI, which runs
+// TestTarget with the target Go, does not skip it.
+func TestTargetNewValue(t *testing.T) {
+	if version.Compare(runtime.Version(), "go1.26") < 0 {
+		t.Skipf("new(x) of a value needs Go 1.26, and this is %s", runtime.Version())
+	}
+	for _, tc := range []struct {
+		body, wantErr string
+	}{
+		{"var wg sync.WaitGroup; wg.Add(1); p := new(wg); p.Wait()", "this expression"},
+		{"var mu sync.Mutex; mu.Lock(); p := new(mu); p.Lock(); mu.Unlock()", "this expression"},
+		{"var mu sync.RWMutex; mu.Lock(); p := new(mu); p.Lock(); mu.Unlock()", "this expression"},
+		{"p := new(sync.WaitGroup{}); p.Wait()", "this expression"},
+		{"p := new(S{n: 1}); if p.n == 1 { panic(1) }; p.mu.Lock()", "this value of a pointer to a struct"},
+		{"p := new(sync.WaitGroup); p.Add(1); p.Done(); p.Wait()", ""},
+		{"p := new(sync.Mutex); p.Lock(); p.Unlock()", ""},
+		{"p := new((sync.RWMutex)); p.Lock(); p.Unlock()", ""},
+		{"p := new(S); p.mu.Lock(); if p.n == 1 { panic(1) }", ""},
+	} {
+		dir := t.TempDir()
+		src := "package p\n\nimport \"sync\"\n\ntype S struct {\n\tmu sync.Mutex\n\tn  int\n}\n\n//lean:system\nfunc F() { " + tc.body + " }\n"
+		for name, text := range map[string]string{"go.mod": "module p\n\ngo 1.26\n", "p.go": src} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, err := Dir(dir, Options{})
+		if tc.wantErr == "" && err != nil || tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
+			t.Errorf("%s: error = %v, want %q", tc.body, err, tc.wantErr)
+		}
+	}
+}

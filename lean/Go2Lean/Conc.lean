@@ -18,7 +18,9 @@ is `check_sound sys fuel (by decide)`: the Lean kernel computes the check.
 A variable that two goroutines can use is a cell of the state, and a read or
 a write of it is one step. A data race is a state where two goroutines are
 each at an instruction that uses the same cell, at least one of the two
-writes it, and they are not both atomic operations (`raced`).
+writes it, and they are not both atomic operations (`cellRaced`). An `Add` of a
+`WaitGroup` whose counter is 0 is in a race with a `Wait` in the same way
+(`wgRaced`): Go can panic there.
 
 Values are mathematical integers, and lists of values, in this model: a
 concurrent program with integer overflow is out of scope. A struct and an
@@ -391,8 +393,9 @@ def stepProc (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
   | .makeWG dst =>
     [setProc { s with wgs := s.wgs ++ [0] } i (advanceIn sys (setLocal p dst (.int s.wgs.length)))]
   | .wgAdd wg n =>
+    -- Go keeps the counter in an `int32`: a counter past it is negative.
     let v := s.wgs.getD (idx (ev wg)) 0 + ev n
-    if v < 0 then [{ s with panicked := true }]
+    if v < 0 || 2147483647 < v then [{ s with panicked := true }]
     else [setProc { s with wgs := s.wgs.set (idx (ev wg)) v } i (advanceIn sys p)]
   | .wgWait wg => if s.wgs.getD (idx (ev wg)) 0 = 0 then [setProc s i (advanceIn sys p)] else []
   | .makeMutex dst =>
@@ -518,15 +521,16 @@ def rendezvous (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
           some (setProc (setProc s i (goto sys p t)) j (goto sys (setLocal (setLocal q dst v) ok (.int 1)) t'))
         else none
 
-/-- The main goroutine (goroutine 0) is at its end: the program has ended,
-as in Go, also if other goroutines are blocked. -/
+/-- The main goroutine (goroutine 0) is at its end. In Go the program then
+ends, also if other goroutines are blocked: that is not a deadlock. -/
 def mainDone (sys : Sys) (s : St) : Bool :=
   instrOf sys (s.procs.getD 0 default) == .halt
 
-/-- All the states after one step. A panicked state, and a state where main
-has ended, have no steps. -/
+/-- All the states after one step. A panicked state has no steps. After the
+end of main the other goroutines can still run: Go ends the program some time
+after the last operation of main, and a goroutine can panic before that. -/
 def successors (sys : Sys) (s : St) : List St :=
-  if s.panicked || mainDone sys s then [] else
+  if s.panicked then [] else
   (List.range s.procs.length).flatMap fun i =>
     let p := s.procs.getD i default
     stepProc sys s i p ++ rendezvous sys s i p
@@ -565,8 +569,43 @@ def anyConflict : List Access → Bool
 that uses the same cell, in conflict. Each of the two can run next, in each
 order, so no lock and no channel puts one before the other. In Go such a
 program has no defined behaviour. -/
-def raced (sys : Sys) (s : St) : Bool :=
+def cellRaced (sys : Sys) (s : St) : Bool :=
   anyConflict (s.procs.filterMap (accessOf sys))
+
+/-- The goroutine is at an `Add` that can start a new use of a `WaitGroup`:
+the counter is 0, and the `Add` does not make it negative. It gives the
+index of the `WaitGroup`. -/
+def wgStart (sys : Sys) (s : St) (p : Proc) : Option Nat :=
+  match instrOf sys p with
+  | .wgAdd wg n =>
+    let w := idx (wg.int p.locals)
+    if s.wgs.getD w 0 = 0 && decide (0 ≤ n.int p.locals) then some w else none
+  | _ => none
+
+/-- The goroutine is at a `Wait` of the `WaitGroup` with the index `w`. -/
+def atWait (sys : Sys) (w : Nat) (p : Proc) : Bool :=
+  match instrOf sys p with
+  | .wgWait wg => idx (wg.int p.locals) == w
+  | _ => false
+
+/-- A goroutine is at an `Add` of a `WaitGroup` whose counter is 0, and
+another one is at a `Wait` of it. In Go the `Add` must happen before the
+`Wait`, or after the `Wait` has returned. A `Wait` that Go has released and
+that has not returned is still at its `Wait` here, so each panic of
+`WaitGroup` for a misuse ("WaitGroup is reused before previous Wait has
+returned" and "Add called concurrently with Wait") has such a state before
+it. An `Add(0)` counts too: Go panics if it runs while the last `Done`
+releases the goroutines that wait. -/
+def wgRaced (sys : Sys) (s : St) : Bool :=
+  s.procs.any fun p =>
+    match wgStart sys s p with
+    | some w => s.procs.any (atWait sys w)
+    | none => false
+
+/-- The state has a data race on a cell, or an `Add` of a `WaitGroup` in a
+race with a `Wait`. -/
+def raced (sys : Sys) (s : St) : Bool :=
+  cellRaced sys s || wgRaced sys s
 
 /-- The states that the system can reach. -/
 inductive Reachable (sys : Sys) : St → Prop where
@@ -601,7 +640,7 @@ theorem reachable_mem {sys : Sys} {S : List St} (hinit : initial sys ∈ S)
 a data race: the program cannot deadlock, it does not panic (send on a
 closed channel, close of a closed channel, a negative WaitGroup counter,
 unlock of an unlocked mutex, a use of a nil pointer), and it has no data
-race. -/
+race and no `Add` of a WaitGroup in a race with a `Wait` (`raced`). -/
 theorem check_sound (sys : Sys) (fuel : Nat) (h : check sys fuel = true) :
     ∀ s, Reachable sys s →
       deadlocked sys s = false ∧ s.panicked = false ∧ raced sys s = false := by
@@ -750,7 +789,8 @@ def checkTerm (sys : Sys) (fuel : Nat) : Bool :=
   S.contains (initial sys) &&
   S.all (fun s => (successors sys s).all (fun t => S.contains t)) &&
   S.all (fun s => decreases sys R s) &&
-  S.all (fun s => !(successors sys s).isEmpty || allDone sys s)
+  S.all (fun s => !(successors sys s).isEmpty || allDone sys s) &&
+  S.all (fun s => !mainDone sys s || allDone sys s)
 
 /-- `P` holds now, or there is a step and `P` eventually holds after each
 step: on every path from the state, `P` eventually holds. -/
@@ -770,14 +810,17 @@ theorem Eventually.mono {sys : Sys} {P Q : St → Prop} (hpq : ∀ s, P s → Q 
 def LeadsTo (sys : Sys) (P Q : St → Prop) : Prop :=
   ∀ s, Reachable sys s → P s → Eventually sys Q s
 
-/-- Every execution ends with each goroutine at its end. -/
+/-- Every execution ends with each goroutine at its end, and main is the
+last one: the end of main, which ends the program in Go, stops no goroutine
+before its end. -/
 def Terminates (sys : Sys) : Prop :=
-  ∀ s, Reachable sys s → Eventually sys (fun t => allDone sys t = true) s
+  ∀ s, Reachable sys s → (mainDone sys s = true → allDone sys s = true) ∧
+    Eventually sys (fun t => allDone sys t = true) s
 
 theorem checkTerm_sound (sys : Sys) (fuel : Nat) (h : checkTerm sys fuel = true) :
     Terminates sys := by
   simp only [checkTerm, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h
-  obtain ⟨⟨⟨hinit, hclosed⟩, hdec⟩, hend⟩ := h
+  obtain ⟨⟨⟨⟨hinit, hclosed⟩, hdec⟩, hend⟩, hmain⟩ := h
   generalize hS : closure sys fuel [initial sys] = S at *
   generalize hR : layers sys S fuel [] 0 = R at *
   have hclosed' : ∀ s ∈ S, ∀ t ∈ successors sys s, t ∈ S := fun s hs t ht => by
@@ -803,6 +846,7 @@ theorem checkTerm_sound (sys : Sys) (fuel : Nat) (h : checkTerm sys fuel = true)
           exact ih r' this t (hclosed' s hs t ht) hrt
   intro s hs
   have hm := reachable_mem hinit hclosed' s hs
+  refine ⟨fun hdone => by simpa [hdone] using hmain s hm, ?_⟩
   have hd := hdec s hm
   cases hr : rankOf R s with
   | none => simp [decreases, hr] at hd
@@ -819,7 +863,7 @@ it does not wait there forever. -/
 theorem lock_leadsTo (sys : Sys) (hterm : Terminates sys) (i : Nat) :
     LeadsTo sys (fun s => waitingLock sys s i) (fun s => ¬ waitingLock sys s i) := by
   intro s hs _
-  apply Eventually.mono _ (hterm s hs)
+  apply Eventually.mono _ (hterm s hs).2
   intro t hdone
   rintro ⟨hi, mu, hmu⟩
   simp only [allDone, List.all_eq_true] at hdone
@@ -850,14 +894,15 @@ def stateAt (C : List Entry) (j : Nat) : St := (C.getD j default).1
 
 /-- The checks of one entry: the successors are the listed states, and the
 state is not deadlocked or panicked and has no data race. With `term`, each step goes to a lower
-layer, and a state with no step has each goroutine at its end. -/
+layer, and a state with no step, or where main is at its end, has each
+goroutine at its end. -/
 def entryOK (sys : Sys) (C : List Entry) (term : Bool) (e : Entry) : Bool :=
   let (s, r, js) := e
   js.all (fun j => decide (j < C.length)) &&
   successors sys s == js.map (stateAt C) &&
   !deadlocked sys s && !s.panicked && !raced sys s &&
   (!term || (js.all (fun j => decide ((C.getD j default).2.1 < r)) &&
-    (!js.isEmpty || allDone sys s)))
+    (!js.isEmpty || allDone sys s) && (!mainDone sys s || allDone sys s)))
 
 def checkCert (sys : Sys) (C : List Entry) (term : Bool) : Bool :=
   (C.head?.map (·.1)) == some (initial sys) && C.all (entryOK sys C term)
@@ -919,7 +964,7 @@ theorem cert_terminates (sys : Sys) (C : List Entry) (h : checkCert sys C true =
       subst hr
       simp only [entryOK, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, beq_iff_eq,
         Bool.not_true, Bool.false_or] at hok
-      obtain ⟨⟨⟨⟨⟨hjs, hsucc⟩, _⟩, _⟩, _⟩, hlow, hend⟩ := hok
+      obtain ⟨⟨⟨⟨⟨hjs, hsucc⟩, _⟩, _⟩, _⟩, ⟨hlow, hend⟩, _⟩ := hok
       by_cases hne : js = []
       · subst hne
         simp at hend
@@ -934,7 +979,10 @@ theorem cert_terminates (sys : Sys) (C : List Entry) (h : checkCert sys C true =
         simp [List.getD_eq_getElem?_getD, hjl]
   intro s hs
   obtain ⟨e, he, rfl⟩ := hmem s hs
-  exact key _ e he rfl
+  refine ⟨fun hdone => ?_, key _ e he rfl⟩
+  have hok := hall e he
+  simp only [entryOK, Bool.and_eq_true, Bool.not_true, Bool.false_or] at hok
+  simpa [hdone] using hok.2.2
 
 /-- The condition `e` is true in each state of the certificate. -/
 def checkInv (C : List Entry) (e : SExpr) : Bool :=
@@ -969,7 +1017,7 @@ def stepLabel (s : St) : Nat → Nat × Nat × Nat := fun i =>
   (i, p.fid, p.pc)
 
 /-- Breadth-first search for a deadlocked or panicked state, a state with a
-data race, or a state where one of the conditions `invs` is false. -/
+race (`raced`), or a state where one of the conditions `invs` is false. -/
 partial def findBad (sys : Sys) (invs : List SExpr) (fuel : Nat) (frontier : List Path)
     (seen : List St) : Option Path × Nat :=
   match fuel with
@@ -980,7 +1028,7 @@ partial def findBad (sys : Sys) (invs : List SExpr) (fuel : Nat) (frontier : Lis
     | some bad => (some bad, seen.length)
     | none =>
       let next := frontier.flatMap fun (s, path) =>
-        if s.panicked || mainDone sys s then [] else
+        if s.panicked then [] else
         (List.range s.procs.length).flatMap fun i =>
           let p := s.procs.getD i default
           (stepProc sys s i p ++ rendezvous sys s i p).map fun t => (t, path ++ [stepLabel s i])
@@ -1002,15 +1050,18 @@ def explore (sys : Sys) (invs : List (String × SExpr) := []) (fuel : Nat := 100
   | some (s, path) =>
     let broken := invs.filter fun (_, e) => !holds e s
     if s.panicked then IO.println "PANIC"
-    else if raced sys s then IO.println "DATA RACE"
+    else if cellRaced sys s then IO.println "DATA RACE"
+    else if wgRaced sys s then IO.println "WAITGROUP RACE"
     else if deadlocked sys s then IO.println "DEADLOCK"
     else for (text, _) in broken do IO.println s!"INVARIANT {text} is false"
     IO.println s!"after {path.length} steps:"
     for (g, fid, pc) in path do
       let f := sys.funcs.getD fid default
       IO.println s!"  goroutine {g} ({f.name}): {f.pos.getD pc "?"}"
-    if !s.panicked && raced sys s then
+    if !s.panicked && cellRaced sys s then
       IO.println "the goroutines that use the same variable with no lock, in either order:"
+    else if !s.panicked && wgRaced sys s then
+      IO.println "the Add of a WaitGroup with the counter at 0, and the Wait that has not returned:"
     else if s.panicked || deadlocked sys s then
       IO.println "the goroutines that cannot continue:"
     else
@@ -1027,7 +1078,13 @@ def explore (sys : Sys) (invs : List (String × SExpr) := []) (fuel : Nat := 100
         | some (_, true, _) => " (a write)"
         | some (_, false, _) => " (a read)"
         | none => ""
-      if !s.panicked && raced sys s then
+      if !s.panicked && !cellRaced sys s && wgRaced sys s then
+        let waits := fun w => s.procs.any (atWait sys w)
+        let adds := s.procs.any fun q => ((wgStart sys s q).map (atWait sys · p)).getD false
+        if ((wgStart sys s p).map waits).getD false then
+          IO.println s!"  goroutine {i} ({f.name}) at {f.pos.getD p.pc "?"} (an Add)"
+        else if adds then IO.println s!"  goroutine {i} ({f.name}) at {f.pos.getD p.pc "?"} (a Wait)"
+      else if !s.panicked && raced sys s then
         if inRace then IO.println s!"  goroutine {i} ({f.name}) at {f.pos.getD p.pc "?"}{what}"
       else if instrOf sys p != .halt then
         IO.println s!"  goroutine {i} ({f.name}) at {f.pos.getD p.pc "?"}"
