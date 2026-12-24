@@ -13,6 +13,8 @@ input.go:71:49: unsupported: the less function of sort.Slice must read the slice
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:76:39: unsupported: the variable p is used by a function literal, and the code changes it after the literal is made (line 77): Go gives the new value to the literal, and the model gives the old value
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:77:13: unsupported: a write to memory that has a second name, less: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:77:16: unsupported: sort.Slice with a less function that is not a function literal: the model needs to see that the function reads the slice only as a[i] and a[j]
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:82:6: unsupported: slices.DeleteFunc on a slice parameter: the call writes the caller's slice

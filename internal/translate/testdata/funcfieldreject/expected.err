@@ -20,5 +20,7 @@ input.go:79:7: unsupported: a function value that a call gives and that holds th
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:85:5: unsupported: the package-level variable global, which a function changes: a function value
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+input.go:88:2: unsupported: a variable of the package gets memory that has a second name, a: in Go a write through one name is seen through the other, and the model has two copies (store a new value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:88:17: unsupported: a function value that holds the memory of a, stored in a place that lives on after the function: in Go the function reads the memory when it is called, and the model reads it when the function value is made, and the caller can write it between (use a function value that holds new values)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

@@ -729,9 +729,13 @@ func (t *translator) findDeepOut() {
 	}
 }
 
+// deepLevels is more levels than a type has: a write of a callee that goes
+// past the first level can go to each one behind the argument.
+const deepLevels = 1 << 20
+
 // argLevel gives the level (see levels) of the deepest write of the call
 // through its in-out argument a: the steps of a, one for the write of the
-// callee, one more if the callee writes deep, and one less for &x or for a
+// callee, all of them if the callee writes deep, and one less for &x or for a
 // pointer method on a value.
 func (t *translator) argLevel(call *ast.CallExpr, a ast.Expr) int {
 	callee := t.calledFunc(call)
@@ -750,7 +754,7 @@ func (t *translator) argLevel(call *ast.CallExpr, a ast.Expr) int {
 	}
 	level := t.levels(a) + 1
 	if j < 0 || t.deepWrites(callee, j) {
-		level++
+		level += deepLevels // not known how deep: g.rows[i][j] = v is three
 	}
 	if u, ok := ast.Unparen(a).(*ast.UnaryExpr); ok && u.Op == token.AND {
 		level-- // &x: the callee writes x

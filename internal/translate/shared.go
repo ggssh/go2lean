@@ -747,6 +747,34 @@ func newSlice(t *translator, e ast.Expr) bool {
 	return false
 }
 
+// truncated: a slice expression x[:i] that can end before x does, so an
+// append to it writes elements of x (issue #977). x[i:] ends where x ends,
+// and an append to x[:i:i] makes a new slice.
+func truncated(t *translator, e ast.Expr) bool {
+	switch x := ast.Unparen(e).(type) {
+	case *ast.CallExpr:
+		if tv, ok := t.info.Types[x.Fun]; ok && tv.IsType() && len(x.Args) == 1 {
+			return truncated(t, x.Args[0])
+		}
+	case *ast.SliceExpr:
+		if x.High == nil {
+			return truncated(t, x.X)
+		}
+		return !x.Slice3 || !t.sameBound(x.High, x.Max)
+	}
+	return false
+}
+
+// sameBound: two bounds that are the same constant or the same variable.
+func (t *translator) sameBound(a, b ast.Expr) bool {
+	if u, v := t.info.Types[a].Value, t.info.Types[b].Value; u != nil && v != nil {
+		return u.ExactString() == v.ExactString()
+	}
+	x, ok := ast.Unparen(a).(*ast.Ident)
+	y, ok2 := ast.Unparen(b).(*ast.Ident)
+	return ok && ok2 && t.info.Uses[x] != nil && t.info.Uses[x] == t.info.Uses[y]
+}
+
 // ruleOfSameArg is the rule for the same slice or pointer two times in one
 // call: a borrow if the call writes neither, else no rule of level 1.
 func (f *funcCtx) ruleOfSameArg(call *ast.CallExpr, v types.Object) string {

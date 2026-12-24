@@ -189,6 +189,8 @@ srcfunc.go:492:49: unsupported: an argument of fmt.Println of type any can be pr
     Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
 srcfunc.go:503:5: unsupported: the package-level variable f0FnGlobalRange, which a function changes: a function value
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcfunc.go:506:2: unsupported: a variable of the package gets memory that has a second name, the range value[…]: in Go a write through one name is seen through the other, and the model has two copies (store a new value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 srcfunc.go:506:2: unsupported: range with = (use :=)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 srcfunc.go:514:18: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)

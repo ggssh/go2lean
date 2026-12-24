@@ -72,7 +72,9 @@ type writeAt struct {
 	level int
 	elem  bool
 	// appends: the write is append(e, …): it writes the memory past the
-	// length of e, which only a longer slice of that memory sees.
+	// length of e, which only a longer slice of that memory sees. An append
+	// to x[:i] writes the elements of x from i too (truncated), so it is
+	// not one of these.
 	appends bool
 	// grows: the write is append(e, …) or a call of an append function
 	// (slices.Insert, slices.Delete), which can also move the elements.
@@ -216,13 +218,13 @@ func (f *funcCtx) checkSharedCopies(lc *localCopies) {
 			// append(a, …) writes the memory of a past its length, which
 			// a longer slice of the same memory can see (issue #87).
 			if t.isBuiltinAppend(n) && len(n.Args) > 0 && !newSlice(t, n.Args[0]) && f.rootVar(n.Args[0]) != nil {
-				writes = append(writes, writeAt{n: n, e: n.Args[0], at: stmt(), level: t.levels(n.Args[0]) + 1, elem: true, appends: true, grows: true})
+				writes = append(writes, writeAt{n: n, e: n.Args[0], at: stmt(), level: t.levels(n.Args[0]) + 1, elem: true, appends: !truncated(t, n.Args[0]), grows: true})
 			}
 			// An append function writes the memory of its slice argument
 			// past its length, as append does (issue #121). slices.Insert
 			// and slices.Delete also move the elements in its length.
 			if a, std := t.appendArg(n); a != nil && !newSlice(t, a) && f.rootVar(a) != nil {
-				writes = append(writes, writeAt{n: n, e: a, at: stmt(), level: t.levels(a) + 1, elem: true, appends: !std, grows: true})
+				writes = append(writes, writeAt{n: n, e: a, at: stmt(), level: t.levels(a) + 1, elem: true, appends: !std && !truncated(t, a), grows: true})
 			}
 		}
 		return true
@@ -251,6 +253,8 @@ func (f *funcCtx) checkSharedCopies(lc *localCopies) {
 	sc.checkRanges(writes, seen)
 	// Stores of values that share memory with a place (issue #104).
 	sc.checkStores(writes, seen)
+	// Two names for memory that comes from a third place (issue #913).
+	f.checkPairs(lc, writes, seen)
 }
 
 // checkStores checks the stores of a body (issue #104): a slice, a map, a

@@ -1,7 +1,11 @@
 input.go:12:7: unsupported: slices.Clone on elements that have a slice, a map, a pointer or an interface (Go copies each element as it is, so both places share the memory of the element; the value model copies it deeply)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/519
+input.go:13:2: unsupported: a write to memory that has a second name, a: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:21:7: unsupported: slices.Clone on elements that have a slice, a map, a pointer or an interface (Go copies each element as it is, so both places share the memory of the element; the value model copies it deeply)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/519
+input.go:22:2: unsupported: a write to memory that has a second name, a: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:26:42: unsupported: slices.Clone on elements that have a slice, a map, a pointer or an interface (Go copies each element as it is, so both places share the memory of the element; the value model copies it deeply)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/519
 input.go:28:41: unsupported: slices.Concat on elements that have a slice, a map, a pointer or an interface (Go copies each element as it is, so both places share the memory of the element; the value model copies it deeply)

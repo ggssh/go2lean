@@ -56,7 +56,7 @@ func (f *funcCtx) checkParamWrites(body *ast.BlockStmt, params []*types.Var) {
 			return
 		}
 		v, ok := t.info.Uses[id].(*types.Var)
-		if !ok || !inout[v] {
+		if !ok || !inout[v] || isGlobalVar(v) { // an init function writes a variable of the package
 			return
 		}
 		// a = append(a, x) and a = a[i:] on a parameter are errors of

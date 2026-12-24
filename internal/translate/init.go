@@ -194,6 +194,7 @@ func (t *translator) initFunc(fd *ast.FuncDecl, name string, objs []types.Object
 
 	f.findMutable()
 	f.checkAliasing()
+	f.checkParamWrites(fd.Body, nil)
 	f.checkFlags()
 	if !f.trusted {
 		f.t.checkFmtHooks(f.fd.Body)
