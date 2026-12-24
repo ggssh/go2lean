@@ -931,7 +931,7 @@ func (f *funcCtx) stmt(s ast.Stmt, ind int) {
 				return
 			}
 			if b, ok := t.info.Uses[id].(*types.Builtin); ok && b.Name() == "delete" {
-				f.assign(call.Args[0], "("+atom(f.value(call.Args[0]))+".erase "+atom(f.value(call.Args[1]))+")", ind)
+				f.deleteStmt(call, ind)
 				return
 			}
 		}
@@ -997,6 +997,43 @@ func (f *funcCtx) stmt(s ast.Stmt, ind int) {
 		f.typeSwitch(s, ind)
 	default:
 		t.unsupported(s, fmt.Sprintf("statement %T", s))
+	}
+}
+
+// deleteStmt translates delete(m, k).
+func (f *funcCtx) deleteStmt(call *ast.CallExpr, ind int) {
+	m, k := call.Args[0], call.Args[1]
+	if !f.t.inMapEntry(m) {
+		f.assign(m, "("+atom(f.value(m))+".erase "+atom(f.value(k))+")", ind)
+		return
+	}
+	// delete(m[j], k): if m has no entry j, Go does nothing, and a write
+	// back would add the entry (issue #1002). Then m[j] has no key k.
+	mv, kv := f.tmp("m"), f.tmp("k")
+	f.line(ind, fmt.Sprintf("let %s := %s", mv, strip(f.value(m))))
+	f.line(ind, fmt.Sprintf("let %s := %s", kv, strip(f.value(k))))
+	f.line(ind, fmt.Sprintf("if %s.has %s then", mv, kv))
+	f.assign(m, fmt.Sprintf("(%s.erase %s)", mv, kv), ind+1)
+}
+
+// inMapEntry tells whether the place e is in an entry of a map.
+func (t *translator) inMapEntry(e ast.Expr) bool {
+	for {
+		switch x := ast.Unparen(e).(type) {
+		case *ast.SelectorExpr:
+			e = x.X
+		case *ast.IndexExpr:
+			if isMap(t.typeOf(x.X)) {
+				return true
+			}
+			e = x.X
+		case *ast.SliceExpr:
+			e = x.X
+		case *ast.StarExpr:
+			e = x.X
+		default:
+			return false
+		}
 	}
 }
 

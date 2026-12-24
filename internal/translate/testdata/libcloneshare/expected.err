@@ -22,3 +22,11 @@ input.go:36:1: unsupported: a map of slices, maps or pointers (shared memory)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:36:55: unsupported: maps.Clone on elements that have a slice, a map, a pointer or an interface (Go copies each element as it is, so both places share the memory of the element; the value model copies it deeply)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/519
+input.go:38:42: unsupported: slices.Collect on elements that have a slice, a map, a pointer or an interface (Go copies each element as it is, so both places share the memory of the element; the value model copies it deeply)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/519
+input.go:43:7: unsupported: slices.Collect on elements that have a slice, a map, a pointer or an interface (Go copies each element as it is, so both places share the memory of the element; the value model copies it deeply)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/519
+input.go:49:9: unsupported: slices.SortedFunc on elements that have a slice, a map, a pointer or an interface (Go copies each element as it is, so both places share the memory of the element; the value model copies it deeply)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/519
+input.go:53:9: unsupported: slices.SortedStableFunc on elements that have a slice, a map, a pointer or an interface (Go copies each element as it is, so both places share the memory of the element; the value model copies it deeply)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/519

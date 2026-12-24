@@ -32,3 +32,9 @@ func Repeat(a []string) []string { return slices.Repeat(a, 2) }
 func Maps(a, b map[string]int) bool { return maps.Equal(a, b) && len(maps.Clone(a)) == 1 }
 
 func Errs(a []error) []error { return slices.Clone(a) }
+
+func Collect(a []P) []P { return slices.Collect(slices.Values(a)) }
+
+func Sorted(a map[string]P) []P {
+	return slices.SortedFunc(maps.Values(a), func(x, y P) int { return x.X - y.X })
+}

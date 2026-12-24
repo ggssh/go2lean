@@ -24,7 +24,7 @@ var libEqualFuncs = map[string]bool{
 // memory in both places.
 var libShallowFuncs = map[string]bool{
 	"slices.Clone": true, "slices.Concat": true, "slices.Repeat": true,
-	"slices.Collect": true, "maps.Clone": true, "maps.Copy": true,
+	"slices.Collect": true, "slices.SortedFunc": true, "slices.SortedStableFunc": true, "maps.Clone": true, "maps.Copy": true,
 }
 
 // libTypeParts gives the type arguments of a call of a generic function and,
@@ -45,9 +45,19 @@ func (t *translator) libTypeParts(c *ast.CallExpr) []types.Type {
 	if !ok {
 		return nil
 	}
+	var tps *types.TypeParamList
+	if sig, ok := t.info.Uses[id].Type().(*types.Signature); ok {
+		tps = sig.TypeParams()
+	}
 	var parts []types.Type
 	for i := 0; i < inst.TypeArgs.Len(); i++ {
 		ta := t.substType(inst.TypeArgs.At(i))
+		if tps != nil && i < tps.Len() && !isCollection(tps.At(i)) {
+			// The element itself: E of Collect[E], which can be a slice
+			// (issue #1003), and not S of Clone[S ~[]E].
+			parts = append(parts, ta)
+			continue
+		}
 		switch u := ta.Underlying().(type) {
 		case *types.Slice:
 			parts = append(parts, u.Elem())

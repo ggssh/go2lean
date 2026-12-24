@@ -87,4 +87,23 @@ abbrev Errs.spec : Prop :=
   ∀ (a : (Slice (Option Go2Lean.Err))),
     ⦃ True ⦄ Errs a ⦃ fun _ => True ⦄
 
+/-- `func Collect(a []P) []P` (input.go:36) -/
+def Collect (a : (Slice P)) : GoM (Slice P) := do
+  return (← Std.slicesClone a)
+
+/-- The contract of `Collect`. -/
+abbrev Collect.spec : Prop :=
+  ∀ (a : (Slice P)),
+    ⦃ True ⦄ Collect a ⦃ fun _ => True ⦄
+
+/-- `func Sorted(a map[string]P) []P` (input.go:38) -/
+def Sorted (a : (GoMap GoString P)) : GoM (Slice P) := do
+  return (← Std.mapsValuesSortedFunc a (fun (x : P) (y : P) => do
+      return x.X - y.X))
+
+/-- The contract of `Sorted`. -/
+abbrev Sorted.spec : Prop :=
+  ∀ (a : (GoMap GoString P)),
+    ⦃ True ⦄ Sorted a ⦃ fun _ => True ⦄
+
 end p
