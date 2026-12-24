@@ -1,0 +1,2 @@
+panicswitch.go:21:7: unsupported: a call of Error() of an error can run the Error method of E[T comparable]: it can panic, and fmt recovers that, but a direct call does not: it compares interface values (panicswitch.go:7). The model does not have this error type, so it does not run the method, and an effect of it (a write of a variable, a panic) is lost (issue #859)
+    Make the Error method pure, with nothing in it that can panic, or make the type one that the model has (a struct of integers, bools, strings and errors, not generic)

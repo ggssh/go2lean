@@ -67,18 +67,24 @@ func (t *translator) crossCallee(c *ast.CallExpr) (*types.Signature, string, *ty
 		}
 	}
 	if fn := t.callee(c); fn != nil {
-		if fn.Pkg() == nil || fn.Pkg() == t.pkg || isStdPath(fn.Pkg().Path()) {
+		if fn.Pkg() == nil || fn.Pkg() == t.pkg || isStdPath(fn.Pkg().Path()) || t.inert(fn) {
 			return nil, "", nil
 		}
 		sig, _ := fn.Origin().Type().(*types.Signature)
 		return sig, fn.Pkg().Name() + "." + fn.Name() + " of another package", fn.Pkg()
 	}
 	tv, ok := t.info.Types[c.Fun]
-	if !ok {
+	if !ok || t.ownFunc(c.Fun, map[types.Object]bool{}) {
 		return nil, "", nil
 	}
 	sig, _ := tv.Type.Underlying().(*types.Signature)
 	return sig, "a function value", nil
+}
+
+// inert tells if fn is a function of inertFunc of another package.
+func (t *translator) inert(fn *types.Func) bool {
+	sig, ok := fn.Origin().Type().(*types.Signature)
+	return ok && sig.TypeParams().Len() > 0 && fn.Pkg() != nil && fn.Pkg() != t.pkg && t.depModelOf(fn).inert[funcKey(fn)]
 }
 
 // checkCrossCall checks the arguments and the receiver of a call of code
@@ -87,6 +93,21 @@ func (t *translator) checkCrossCall(c *ast.CallExpr) {
 	sig, what, pkg := t.crossCallee(c)
 	if sig == nil {
 		return
+	}
+	if t.otherModule(pkg) {
+		// The call does not translate, whatever its arguments are, so that is
+		// the error to give, once.
+		n := len(t.errs)
+		defer func() {
+			if len(t.errs) == n {
+				return
+			}
+			t.errs = t.errs[:n]
+			t.noModel(c, t.callee(c))
+			if e := t.errs[n]; slices.ContainsFunc(t.errs[:n], func(o *Error) bool { return o.Pos == e.Pos && o.Msg == e.Msg }) {
+				t.errs = t.errs[:n]
+			}
+		}()
 	}
 	params := sig.Params()
 	for i, a := range c.Args {
@@ -110,7 +131,7 @@ func (t *translator) checkCrossCall(c *ast.CallExpr) {
 			continue
 		}
 		if at := t.info.Types[a].Type; at != nil {
-			t.crossReject(a, types.Default(at), what, "an argument", pkg)
+			t.checkGiven(a, types.Default(at), what, pkg)
 		}
 	}
 	// The receiver of a method of another package: its fields can hold a
@@ -153,6 +174,9 @@ func (t *translator) checkCrossTypeArgs(id *ast.Ident) {
 	if obj == nil || obj.Pkg() == nil || obj.Pkg() == t.pkg || isStdPath(obj.Pkg().Path()) {
 		return
 	}
+	if fn, ok := obj.(*types.Func); ok && t.inert(fn) {
+		return
+	}
 	callee := obj.Pkg().Name() + "." + obj.Name() + " of another package"
 	for i := 0; i < inst.TypeArgs.Len(); i++ {
 		// The callee can also make a *T, with new(T) or &x, and *T can have
@@ -183,6 +207,11 @@ func (t *translator) crossReject(at ast.Node, ty types.Type, callee, what string
 			return false
 		}
 		in, h = ty, t.found(t.crossHookOf(ty))
+		if h.name == "" {
+			if name, why := t.textPanic(ty); name != "" {
+				h = foundHook{name, ty, why}
+			}
+		}
 		return h.name != ""
 	}
 	local := func(l *localType) bool {
@@ -200,6 +229,9 @@ func (t *translator) crossReject(at ast.Node, ty types.Type, callee, what string
 				t.fmtReachInterfaces(l.textIfaces, t.insideWalk(&hook, &holder))
 			}
 			h = t.found(hook, holder)
+		}
+		if h.name == "" {
+			h = l.panic
 		}
 		return h.name != ""
 	}
@@ -251,13 +283,14 @@ func hasTextMethod(ty types.Type) bool {
 	return len(textMethods(ty)) > 0
 }
 
-// textMethods gives the String and the Error method of ty that fmt calls.
-func textMethods(ty types.Type) (out []*types.Func) {
+// textMethods gives the String and the Error method of ty that fmt calls, as
+// selections of a *types.Func.
+func textMethods(ty types.Type) (out []*types.Selection) {
 	ms := types.NewMethodSet(ty)
 	for i := 0; i < ms.Len(); i++ {
 		fn, ok := ms.At(i).Obj().(*types.Func)
 		if ok && (fn.Name() == "String" || fn.Name() == "Error") && isGoStringMethod(fn) {
-			out = append(out, fn)
+			out = append(out, ms.At(i))
 		}
 	}
 	return out

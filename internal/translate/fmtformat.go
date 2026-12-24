@@ -108,7 +108,7 @@ func (t *translator) fmtHookKind(ty types.Type, goOnly bool) string {
 			return "GoString"
 		case !goOnly && (fn.Name() == "String" || fn.Name() == "Error") && isGoStringMethod(fn):
 			// fmtpure.go: fmt calls them too, and the model drops their effects.
-			if why := t.impurity(fn); why != "" {
+			if why := t.textImpurity(ty, fn); why != "" {
 				t.fmtWhy = fn.Name() + " method that is not pure: " + why
 				return fn.Name()
 			}
@@ -433,8 +433,8 @@ func (t *translator) fmtInterfaces(ty types.Type) []*types.Interface {
 // not count (issue #882).
 func (t *translator) textInterfaces(ty types.Type) []*types.Interface {
 	return t.walkInterfaces(func(_ *fmtWalk, hold func(types.Type)) {
-		for _, fn := range textMethods(ty) {
-			hold(fn.Type().(*types.Signature).Recv().Type())
+		for _, s := range textMethods(ty) {
+			hold(s.Obj().Type().(*types.Signature).Recv().Type())
 		}
 	})
 }
@@ -804,7 +804,13 @@ func (t *translator) fmtCallHook(c *ast.CallExpr, fn *types.Func, hookOf func(as
 		} else if hookOf != nil {
 			h, holder = hookOf(a, at)
 		} else {
-			h, holder = t.fmtHookOf(at, map[types.Type]bool{})
+			known := false
+			if !c.Ellipsis.IsValid() {
+				h, holder, known = t.knownHook(a)
+			}
+			if !known {
+				h, holder = t.fmtHookOf(at, map[types.Type]bool{})
+			}
 		}
 		if h != "" {
 			return a, at, h, holder

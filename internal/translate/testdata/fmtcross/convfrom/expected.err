@@ -1,0 +1,6 @@
+convfrom.go:20:1: unsupported: the constraint ~unsafe.Pointer (any, comparable and cmp.Ordered are supported)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+convfrom.go:20:1: unsupported: the //lean:trusted function at can put the memory of its parameter p in its result: the model of an error, a function or an interface of the standard library has no memory, so it does not see that another function writes the parameter through it (issue #909)
+    Copy the parameter in the code that calls the function, or do not give this value back.
+convfrom.go:34:17: unsupported: an argument of fmt.Sprint of type error can be printed by the Error method of Imp[T any]: Error method that is not pure: it writes the variable N, which is not local (convfrom.go:15), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself

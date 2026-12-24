@@ -30,8 +30,11 @@ func (c *Counter) String() string { c.Reads++; return "c" }
 //lean:ensures true
 func Count(c *Counter) { log.Printf("%v", c) }
 
-// A read of a variable of the package, and a call of a function that writes.
+// A read of a variable that the package changes, and a call of a function that
+// writes.
 var Verbose = false
+
+func SetVerbose() { Verbose = true }
 
 type R struct{}
 

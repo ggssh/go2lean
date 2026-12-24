@@ -1,0 +1,7 @@
+srcvarext.go:19:5: unsupported: the package-level variable Tab, which another package of the module can write (an assignment at srcvarextw/srcvarextw.go:8:15). The model of package srcvarext would take it as a constant, and a proof about it would not hold for Go (issue #721)
+    Change it only through a function of package srcvarext (then it is a variable that changes, issue #134), or make it a constant
+srcvarext.go:25:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvarext.go:25:17: //lean:requires: == needs two values of the same kind
+srcvarext.go:25:17: //lean:requires needs a condition
+srcvarext.go:30:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of E: Error method that is not pure: it reads the variable Tab of a package, which can change: another package can write it (an assignment) (srcvarext.go:23), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself

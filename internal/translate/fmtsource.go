@@ -1,0 +1,905 @@
+package translate
+
+import (
+	"go/ast"
+	"go/token"
+	"go/types"
+)
+
+// Where the value of an interface comes from (issue #930).
+//
+// The fmt guard takes an argument of type error as any type of the program
+// that implements error. A program that imports a large library then has an
+// Error method somewhere that is not pure, and each fmt.Errorf("...: %w", err)
+// of it is rejected, though err comes from os.Stat. So the guard first looks
+// for the values that the argument can be: sources gives each concrete type of
+// them, or says that it does not know. Then only these types count.
+//
+// It follows, in one function declaration with its function literals and in no
+// order of the statements:
+//   - nil, and an expression of a concrete type;
+//   - a conversion to an interface;
+//   - a local variable, by each assignment to it (localSources);
+//   - a call of a function or a method (not of an interface) of the program,
+//     by its return statements (resultSources). A function of another package
+//     has its answer from the analysis of that package (depModel.clean): each
+//     value that it gives is nil, or one that has no effect in any program;
+//   - errors.New, errors.Join and fmt.Errorf, by their arguments, and a call
+//     of cleanStd, whose errors have only types of the standard library;
+//   - a variable of the standard library of type error (io.EOF), if neither
+//     the package nor one that it imports writes such a variable
+//     (stdErrorWrite), and a variable of the package with a value of errors.New
+//     that nothing changes.
+//
+// All else is not known: a parameter, a field, an element, a call of an
+// interface method or of a function value, a receive, a type assertion.
+type sources struct {
+	types []types.Type
+}
+
+// srcMode says what a value is used for.
+type srcMode bool
+
+const (
+	// srcPrint: fmt prints it. The error of fmt.Errorf has its text, and
+	// printing it calls no method of the errors that it wraps.
+	srcPrint srcMode = false
+	// srcGive: other code gets it, which can unwrap it.
+	srcGive srcMode = true
+)
+
+// resKey is a result of a function, for one mode.
+type resKey struct {
+	fn   *types.Func
+	i    int
+	mode srcMode
+}
+
+// srcWalk is one computation of sources. seen has the variables and the
+// results that it follows already: they add nothing the second time.
+type srcWalk struct {
+	t       *translator
+	mode    srcMode
+	seenVar map[types.Object]bool
+	seenRes map[resKey]bool
+	out     sources
+}
+
+// cleanStd is the functions of the standard library whose error has only
+// types of the standard library inside, by name: each takes only basic types
+// and slices of them, so it gets no value of the program, and it uses no
+// variable that the program can set to code of its own (net.DefaultResolver,
+// http.DefaultClient). TestCleanStd checks the signatures.
+var cleanStd = map[string]bool{}
+
+func init() {
+	for pkg, names := range map[string][]string{
+		"os": {"Chdir", "Chmod", "Chown", "Create", "CreateTemp", "Executable", "Getwd", "Hostname", "Lchown", "Link", "Lstat", "Mkdir",
+			"MkdirAll", "MkdirTemp", "Open", "OpenFile", "ReadDir", "ReadFile", "Readlink", "Remove", "RemoveAll", "Rename", "Setenv",
+			"Stat", "Symlink", "Truncate", "Unsetenv", "UserCacheDir", "UserConfigDir", "UserHomeDir", "WriteFile"},
+		"path/filepath": {"Abs", "EvalSymlinks", "Glob", "Match", "Rel"},
+		"path":          {"Match"},
+		"strconv":       {"Atoi", "ParseBool", "ParseComplex", "ParseFloat", "ParseInt", "ParseUint", "Unquote", "UnquoteChar", "QuotedPrefix"},
+		"time":          {"LoadLocation", "Parse", "ParseDuration"},
+		"net/url":       {"JoinPath", "Parse", "ParseQuery", "ParseRequestURI", "PathUnescape", "QueryUnescape"},
+		"net":           {"ParseCIDR", "ParseMAC", "SplitHostPort"},
+		"encoding/hex":  {"DecodeString"},
+		"regexp":        {"Compile", "CompilePOSIX", "MatchString"},
+		"errors":        {"New"},
+	} {
+		for _, n := range names {
+			cleanStd[pkg+"."+n] = true
+		}
+	}
+}
+
+// sources gives the concrete types of the values that e, an expression of the
+// body of a function of the package, can have, and ok if it knows all of them.
+func (t *translator) sources(e ast.Expr, mode srcMode) ([]types.Type, bool) {
+	w := t.newSrcWalk(mode)
+	ok := w.expr(e)
+	return w.out.types, ok
+}
+
+func (t *translator) newSrcWalk(mode srcMode) *srcWalk {
+	return &srcWalk{t: t, mode: mode, seenVar: map[types.Object]bool{}, seenRes: map[resKey]bool{}}
+}
+
+// knownHook is fmtHookOf for the expression e of an interface type, if
+// sources knows its values: known is false if not. A value of a type of this
+// package can hold an interface, which fmtHookOf follows as always.
+func (t *translator) knownHook(e ast.Expr) (hook string, holder types.Type, known bool) {
+	if !t.isInterfaceExpr(e) {
+		return "", nil, false
+	}
+	tys, ok := t.sources(e, srcPrint)
+	if !ok {
+		return "", nil, false
+	}
+	for _, ty := range tys {
+		if h, holder := t.fmtHookOf(ty, map[types.Type]bool{}); h != "" {
+			return h, holder, true
+		}
+	}
+	return "", nil, true
+}
+
+// isInterfaceExpr tells if e is a value of an interface type (not a type
+// parameter).
+func (t *translator) isInterfaceExpr(e ast.Expr) bool {
+	tv := t.info.Types[e]
+	return tv.IsValue() && !isNil(t.info, e) && !isTypeParam(tv.Type) && types.IsInterface(tv.Type)
+}
+
+// expr adds the types of the values of e, and gives false if it does not know
+// them.
+func (w *srcWalk) expr(e ast.Expr) bool {
+	t := w.t
+	e = ast.Unparen(e)
+	if isNil(t.info, e) {
+		return true
+	}
+	tv, ok := t.info.Types[e]
+	if id, isIdent := e.(*ast.Ident); isIdent && !ok {
+		if o := t.info.ObjectOf(id); o != nil {
+			tv.Type, ok = o.Type(), true
+		}
+	}
+	if !ok || tv.Type == nil || tv.IsType() {
+		return false
+	}
+	if _, isTuple := tv.Type.(*types.Tuple); isTuple {
+		return false
+	}
+	if !types.IsInterface(tv.Type) {
+		if hasTypeParam(tv.Type, map[types.Type]bool{}) {
+			return false
+		}
+		if stdHides(tv.Type, map[types.Type]bool{}) {
+			return false
+		}
+		w.out.types = append(w.out.types, types.Default(tv.Type))
+		return true
+	}
+	if isTypeParam(tv.Type) {
+		return false
+	}
+	switch e := e.(type) {
+	case *ast.Ident:
+		return w.object(t.info.ObjectOf(e))
+	case *ast.SelectorExpr:
+		if t.info.Selections[e] == nil {
+			return w.object(t.info.Uses[e.Sel]) // io.EOF
+		}
+	case *ast.CallExpr:
+		if ftv := t.info.Types[e.Fun]; ftv.IsType() && len(e.Args) == 1 {
+			return w.expr(e.Args[0])
+		}
+		return w.call(e, 0)
+	}
+	return false
+}
+
+// stdHides tells if a value of type ty can hold a value of any type inside one
+// of a type of the standard library, where fmtHookOf does not look: a
+// reflect.Value, a *log.Logger, a sql.Null (issue #826).
+func stdHides(ty types.Type, seen map[types.Type]bool) bool {
+	ty = types.Unalias(ty)
+	if seen[ty] {
+		return false
+	}
+	seen[ty] = true
+	if n, ok := ty.(*types.Named); ok && n.Obj().Pkg() != nil && isStdPath(n.Obj().Pkg().Path()) {
+		return opensType(n, map[types.Type]bool{})
+	}
+	switch u := ty.Underlying().(type) {
+	case *types.Pointer:
+		return stdHides(u.Elem(), seen)
+	case *types.Slice:
+		return stdHides(u.Elem(), seen)
+	case *types.Array:
+		return stdHides(u.Elem(), seen)
+	case *types.Chan:
+		return stdHides(u.Elem(), seen)
+	case *types.Map:
+		return stdHides(u.Key(), seen) || stdHides(u.Elem(), seen)
+	case *types.Struct:
+		for i := 0; i < u.NumFields(); i++ {
+			if stdHides(u.Field(i).Type(), seen) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// programWritesStdErrors tells if the package, or one that it imports,
+// directly or not, has a stdErrorWrite.
+func (t *translator) programWritesStdErrors() bool {
+	if t.stdErrWrites == nil {
+		w := t.stdErrorWrite()
+		for _, q := range t.importsOf(t.pkg) {
+			w = w || t.depModelOfPkg(q, token.NoPos).stdErrWrite
+		}
+		t.stdErrWrites = &w
+	}
+	return *t.stdErrWrites
+}
+
+// object adds the values of a variable.
+func (w *srcWalk) object(o types.Object) bool {
+	t := w.t
+	v, ok := o.(*types.Var)
+	if !ok || v.IsField() || v.Pkg() == nil {
+		return false
+	}
+	if v.Parent() == v.Pkg().Scope() {
+		if v.Pkg() != t.pkg {
+			return isError(v.Type()) && isStdPath(v.Pkg().Path()) && !t.programWritesStdErrors()
+		}
+		return t.constError(v)
+	}
+	if w.seenVar[v] {
+		return true
+	}
+	w.seenVar[v] = true
+	u := t.localUses()[v]
+	if u == nil || !u.declared || u.other {
+		return false
+	}
+	for _, s := range u.values {
+		if !w.value(s) {
+			return false
+		}
+	}
+	return true
+}
+
+// value adds the values of an assignment: result i of the call s.e, or s.e.
+func (w *srcWalk) value(s localValue) bool {
+	if s.i < 0 {
+		return w.expr(s.e)
+	}
+	c, ok := ast.Unparen(s.e).(*ast.CallExpr)
+	return ok && w.call(c, s.i)
+}
+
+// call adds the values of result i of the call c.
+func (w *srcWalk) call(c *ast.CallExpr, i int) bool {
+	t := w.t
+	fn := t.callee(c)
+	if fn == nil || fn.Pkg() == nil {
+		return false
+	}
+	fn = fn.Origin()
+	sig, _ := fn.Type().(*types.Signature)
+	if sig == nil || i >= sig.Results().Len() || sig.Recv() != nil && types.IsInterface(sig.Recv().Type()) {
+		return false
+	}
+	path := fn.Pkg().Path()
+	switch {
+	case fn.Pkg() == t.pkg:
+		return w.result(fn, i)
+	case !isStdPath(path):
+		clean := t.depModelOf(fn).clean[funcKey(fn)]
+		return i < len(clean) && clean[i].in(w.mode) && !t.programWritesStdErrors()
+	case sig.Recv() != nil:
+		return false
+	}
+	switch name := path + "." + fn.Name(); name {
+	case "fmt.Errorf":
+		// The text is made here, by the call, which the guard checks.
+		return w.mode == srcPrint || w.args(c) && !t.programWritesStdErrors()
+	case "errors.New":
+		return true // it holds a string alone
+	case "errors.Join":
+		return w.args(c) && !t.programWritesStdErrors()
+	default:
+		return cleanStd[name] && !t.programWritesStdErrors()
+	}
+}
+
+// args adds the values of the arguments of c.
+func (w *srcWalk) args(c *ast.CallExpr) bool {
+	if c.Ellipsis.IsValid() {
+		return false
+	}
+	for _, a := range c.Args {
+		if !w.expr(a) {
+			return false
+		}
+	}
+	return true
+}
+
+// result adds the values of result i of fn, a function of the package.
+func (w *srcWalk) result(fn *types.Func, i int) bool {
+	t := w.t
+	key := resKey{fn, i, w.mode}
+	if w.seenRes[key] {
+		return true
+	}
+	w.seenRes[key] = true
+	fd := t.declOf(fn)
+	if fd == nil || fd.Body == nil {
+		return false
+	}
+	// A defer can write a named result after the return.
+	if named := resultVar(t.info, fd.Type, i); named != nil && !w.object(named) {
+		return false
+	}
+	ok := true
+	ast.Inspect(fd.Body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.FuncLit:
+			return false
+		case *ast.ReturnStmt:
+			switch {
+			case len(n.Results) == 0:
+			case len(n.Results) == 1 && fn.Type().(*types.Signature).Results().Len() > 1:
+				c, isCall := ast.Unparen(n.Results[0]).(*ast.CallExpr)
+				ok = ok && isCall && w.call(c, i)
+			default:
+				ok = ok && w.expr(n.Results[i])
+			}
+		}
+		return ok
+	})
+	return ok
+}
+
+// resultVar gives the variable of result i of a function type, or nil if it
+// has no name.
+func resultVar(info *types.Info, ft *ast.FuncType, i int) types.Object {
+	if ft.Results == nil {
+		return nil
+	}
+	for _, f := range ft.Results.List {
+		if len(f.Names) == 0 {
+			return nil
+		}
+		if i < len(f.Names) {
+			return info.Defs[f.Names[i]] // nil for _
+		}
+		i -= len(f.Names)
+	}
+	return nil
+}
+
+// localValue is a value that the code gives to a local variable: the
+// expression e, or result i of the call e if i >= 0.
+type localValue struct {
+	e ast.Expr
+	i int
+}
+
+// localUse is how a local variable gets its values.
+type localUse struct {
+	values []localValue
+	// declared: a var, a := or a named result of a function declaration, so
+	// values has each value but the zero value. A parameter gets one from
+	// each call.
+	declared bool
+	// other: it also gets values in another way (a range, its address).
+	other bool
+}
+
+// localUses gives how each variable of a function gets its values, and each
+// variable of the package that is not exported, so that no other package
+// writes it.
+func (t *translator) localUses() map[types.Object]*localUse {
+	if t.localUse != nil {
+		return t.localUse
+	}
+	t.localUse = map[types.Object]*localUse{}
+	get := func(id *ast.Ident) *localUse {
+		v, ok := t.info.ObjectOf(id).(*types.Var)
+		if !ok || v.IsField() || v.Pkg() != t.pkg || v.Parent() == t.pkg.Scope() && v.Exported() {
+			return &localUse{}
+		}
+		u := t.localUse[v]
+		if u == nil {
+			u = &localUse{}
+			t.localUse[v] = u
+		}
+		return u
+	}
+	assign := func(l ast.Expr, v localValue) {
+		if id, ok := ast.Unparen(l).(*ast.Ident); ok {
+			u := get(id)
+			u.values = append(u.values, v)
+			u.declared = u.declared || t.info.Defs[id] != nil
+		}
+	}
+	assignAll := func(lhs, rhs []ast.Expr) {
+		for i, l := range lhs {
+			if len(lhs) == len(rhs) {
+				assign(l, localValue{rhs[i], -1})
+			} else {
+				assign(l, localValue{rhs[0], i})
+			}
+		}
+	}
+	other := func(e ast.Expr) {
+		if id, ok := e.(*ast.Ident); ok {
+			get(id).other = true
+		}
+	}
+	visit := func(results []ast.Expr) func(ast.Node) bool {
+		return func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.AssignStmt:
+				if n.Tok == token.ASSIGN || n.Tok == token.DEFINE {
+					assignAll(n.Lhs, n.Rhs)
+				}
+			case *ast.ValueSpec:
+				names := make([]ast.Expr, len(n.Names))
+				for i, id := range n.Names {
+					names[i] = id
+					get(id).declared = true
+				}
+				if len(n.Values) > 0 {
+					assignAll(names, n.Values)
+				}
+			case *ast.RangeStmt:
+				for _, e := range []ast.Expr{n.Key, n.Value} {
+					if e != nil {
+						other(ast.Unparen(e))
+					}
+				}
+			case *ast.UnaryExpr:
+				if n.Op == token.AND {
+					other(ast.Unparen(n.X))
+				}
+			}
+			return true
+		}
+	}
+	for _, f := range t.files {
+		for _, d := range f.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok {
+				ast.Inspect(d, visit(nil))
+				continue
+			}
+			if fd.Body == nil {
+				continue
+			}
+			// A return gives its values to the named results, which a defer can
+			// read. Those of a function literal are not declared here.
+			var results []ast.Expr
+			if fd.Type.Results != nil {
+				for _, r := range fd.Type.Results.List {
+					for _, id := range r.Names {
+						results = append(results, id)
+						get(id).declared = true
+					}
+				}
+			}
+			ast.Inspect(fd.Body, visit(nil))
+			if len(results) > 0 {
+				eachReturn(fd.Body, func(r *ast.ReturnStmt) {
+					if len(r.Results) > 0 {
+						assignAll(results, r.Results)
+					}
+				})
+			}
+		}
+	}
+	return t.localUse
+}
+
+// eachReturn calls f for each return statement of a function body, not for
+// those of the function literals in it.
+func eachReturn(body *ast.BlockStmt, f func(*ast.ReturnStmt)) {
+	ast.Inspect(body, func(n ast.Node) bool {
+		if r, ok := n.(*ast.ReturnStmt); ok {
+			f(r)
+		}
+		_, lit := n.(*ast.FuncLit)
+		return !lit
+	})
+}
+
+// ownFunc tells if each value of e, of a function type, is nil, a function
+// literal, or a function or method of the package: the guard of this package
+// checks its body. It follows a local variable, a variable of the package that
+// is not exported, and a parameter of a function that is not exported and that
+// the package only calls.
+func (t *translator) ownFunc(e ast.Expr, seen map[types.Object]bool) bool {
+	e = ast.Unparen(e)
+	if isNil(t.info, e) {
+		return true
+	}
+	switch e := e.(type) {
+	case *ast.FuncLit:
+		return true
+	case *ast.CallExpr:
+		return t.info.Types[e.Fun].IsType() && len(e.Args) == 1 && t.ownFunc(e.Args[0], seen)
+	case *ast.SelectorExpr:
+		if s := t.info.Selections[e]; s != nil && s.Kind() == types.MethodVal && !types.IsInterface(s.Recv()) {
+			fn, ok := s.Obj().(*types.Func)
+			return ok && t.declOf(fn) != nil
+		}
+	case *ast.Ident:
+		switch o := t.info.Uses[e].(type) {
+		case *types.Func:
+			return t.declOf(o) != nil
+		case *types.Var:
+			if seen[o] {
+				return true
+			}
+			seen[o] = true
+			u := t.localUses()[o]
+			if u == nil {
+				u = &localUse{}
+			}
+			if u.other || !u.declared && !t.paramFuncs(o, seen) {
+				return false
+			}
+			for _, v := range u.values {
+				if v.i >= 0 || !t.ownFunc(v.e, seen) {
+					return false
+				}
+			}
+			return true
+		}
+	}
+	return false
+}
+
+// paramFuncs tells if v is a parameter of a function declaration of the
+// package that is not exported and has no receiver, each use of the function
+// is a call, and ownFunc holds for v in each of them.
+func (t *translator) paramFuncs(v *types.Var, seen map[types.Object]bool) bool {
+	var fn *types.Func
+	index := -1
+	t.eachFunc(func(fd *ast.FuncDecl, f *types.Func) {
+		sig := f.Type().(*types.Signature)
+		for i := 0; i < sig.Params().Len(); i++ {
+			if sig.Params().At(i) == v && sig.Recv() == nil && !f.Exported() && !(sig.Variadic() && i == sig.Params().Len()-1) {
+				fn, index = f, i
+			}
+		}
+	})
+	if fn == nil {
+		return false
+	}
+	calls := map[*ast.Ident]bool{}
+	ok := true
+	for _, f := range t.files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.CallExpr:
+				if t.callee(n) != nil && t.callee(n).Origin() == fn {
+					// f(g()) gives the parameter a result of g.
+					ok = ok && len(n.Args) > index && len(n.Args) >= fn.Type().(*types.Signature).Params().Len()-1 && !t.isTuple(n.Args[0]) && t.ownFunc(n.Args[index], seen)
+					calls[calleeIdent(n)] = true
+				}
+			case *ast.Ident:
+				if o, isFunc := t.info.Uses[n].(*types.Func); isFunc && o.Origin() == fn {
+					ok = ok && calls[n]
+				}
+			}
+			return ok
+		})
+	}
+	return ok
+}
+
+func (t *translator) isTuple(e ast.Expr) bool {
+	_, ok := t.info.TypeOf(e).(*types.Tuple)
+	return ok
+}
+
+// stdErrorWrite tells if the code of the package can put a value in an
+// interface inside a value of the standard library that it did not make: pe.Err
+// = x of a *fs.PathError. An error of the standard library can then hold any
+// value, and sources knows nothing of it. That is an assignment to such a
+// field or to the whole value, the address of the field, a conversion of a
+// pointer to it to another type, or a type argument with it (func set[T
+// any](p *T, x T)). It is also a write of a variable of the standard library that
+// can hold such a value (io.EOF = x, a range into it, its address, or a part of
+// it): a function of the standard library can give it, or put it in its error.
+// Any use of package reflect, of an interface method and of unsafe that is not
+// known to be harmless is a write too (stdwrite.go).
+func (t *translator) stdErrorWrite() bool {
+	found := false
+	open := func(ty types.Type) bool {
+		n, ok := types.Unalias(ty).(*types.Named)
+		return ok && n.Obj().Pkg() != nil && isStdPath(n.Obj().Pkg().Path()) && !types.IsInterface(n) && types.Implements(types.NewPointer(n), errorIface()) && opensType(n, map[types.Type]bool{})
+	}
+	place := func(e ast.Expr) {
+		if e == nil {
+			return
+		}
+		found = found || t.stdVarPart(e)
+		switch x := ast.Unparen(e).(type) {
+		case *ast.StarExpr:
+			found = found || open(t.info.TypeOf(x))
+		case *ast.SelectorExpr:
+			s := t.info.Selections[x]
+			if s != nil && s.Kind() == types.FieldVal && s.Obj().Pkg() != nil && isStdPath(s.Obj().Pkg().Path()) && isError(s.Type()) {
+				found = true
+			}
+		}
+	}
+	for _, f := range t.files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.AssignStmt:
+				for _, l := range n.Lhs {
+					place(l)
+				}
+			case *ast.RangeStmt:
+				place(n.Key)
+				place(n.Value)
+			case *ast.UnaryExpr:
+				if n.Op == token.AND {
+					place(n.X)
+				}
+			case *ast.Ident:
+				o := t.info.Uses[n]
+				if fn, ok := o.(*types.Func); ok {
+					found = found || unwrapsMany(fn) || reflectWrite(fn) || reflectIface(fn)
+				}
+				if b, ok := o.(*types.Builtin); ok && b.Name() == "Slice" {
+					found = true // unsafe.Slice(&pe.Op, 3) reaches the fields after Op
+				}
+				args := t.info.Instances[n].TypeArgs
+				for i := 0; i < args.Len() && (o == nil || o.Pkg() == nil || !isStdPath(o.Pkg().Path())); i++ {
+					typesIn(args.At(i), func(ty types.Type) { found = found || open(ty) })
+				}
+			case *ast.CallExpr:
+				if t.info.Types[n.Fun].IsType() && len(n.Args) == 1 {
+					found = found || convertWrite(t.info.TypeOf(n.Args[0]), t.info.TypeOf(n), open)
+				}
+			}
+			return !found
+		})
+	}
+	return found
+}
+
+// stdVarPart tells if e is a variable of the standard library that can hold a
+// value of any type, or a part of one.
+func (t *translator) stdVarPart(e ast.Expr) bool {
+	for {
+		var id *ast.Ident
+		switch x := ast.Unparen(e).(type) {
+		case *ast.Ident:
+			id = x // after a dot import
+		case *ast.SelectorExpr:
+			if t.info.Selections[x] != nil {
+				e = x.X
+				continue
+			}
+			id = x.Sel
+		case *ast.IndexExpr:
+			e = x.X
+			continue
+		case *ast.StarExpr:
+			e = x.X
+			continue
+		default:
+			return false
+		}
+		v, ok := t.info.Uses[id].(*types.Var)
+		return ok && v.Pkg() != nil && v.Parent() == v.Pkg().Scope() && isStdPath(v.Pkg().Path()) && opensType(v.Type(), map[types.Type]bool{})
+	}
+}
+
+// constError tells if v, a variable of the package of type error, has a value
+// of errors.New that nothing changes.
+func (t *translator) constError(v *types.Var) bool {
+	return isError(v.Type()) && !t.varHoldsMemory(v) && t.varWrite(v) == ""
+}
+
+// cleanResult tells if a result of a function is nil or a value that has no
+// effect in any program: if fmt prints it, and if other code gets it too.
+type cleanResult struct{ print, give bool }
+
+func (c cleanResult) in(mode srcMode) bool {
+	if mode == srcGive {
+		return c.give
+	}
+	return c.print
+}
+
+// cleanResults gives, by funcKey, the results of an interface type that are
+// clean (cleanResult), for the functions of the package.
+func (t *translator) cleanResults() (out map[string][]cleanResult) {
+	defer func() {
+		if r := recover(); r != nil {
+			out = nil
+		}
+	}()
+	out = map[string][]cleanResult{}
+	defer t.asDep()()
+	t.eachFunc(func(fd *ast.FuncDecl, fn *types.Func) {
+		res := fn.Type().(*types.Signature).Results()
+		clean := make([]cleanResult, res.Len())
+		some := false
+		for i := range clean {
+			if ty := res.At(i).Type(); types.IsInterface(ty) && !isTypeParam(ty) {
+				clean[i] = cleanResult{print: t.cleanFor(fn, i, srcPrint), give: t.cleanFor(fn, i, srcGive)}
+				some = some || clean[i].print
+			}
+		}
+		if some {
+			out[funcKey(fn)] = clean
+		}
+	})
+	return out
+}
+
+// cleanFor tells if the values of result i of fn have no effect in any
+// program: the importers of the package cannot put a value of a type of their
+// own inside, and fmt runs no method of it that is not pure.
+func (t *translator) cleanFor(fn *types.Func, i int, mode srcMode) bool {
+	w := t.newSrcWalk(mode)
+	if !w.result(fn, i) {
+		return false
+	}
+	for _, ty := range w.out.types {
+		if opensType(ty, map[types.Type]bool{}) {
+			return false
+		}
+		if h, _ := t.fmtHookOf(ty, map[types.Type]bool{}); h != "" {
+			return false
+		}
+		if name, _ := t.textPanic(ty); mode == srcGive && (name != "" || methodsOpen(ty)) {
+			return false
+		}
+	}
+	return true
+}
+
+// checkGiven is crossReject for the argument a, of static type ty, of code of
+// another package: for an argument of an interface type whose values are
+// known, only their types count.
+func (t *translator) checkGiven(a ast.Expr, ty types.Type, callee string, pkg *types.Package) {
+	if t.isInterfaceExpr(a) {
+		if tys, ok := t.sources(a, srcGive); ok {
+			for _, ty := range tys {
+				if t.crossReject(a, ty, callee, "an argument", pkg) {
+					return
+				}
+			}
+			return
+		}
+	}
+	t.crossReject(a, ty, callee, "an argument", pkg)
+}
+
+// inertFunc tells if fn, a generic function of the package, does nothing with
+// the values of its type parameters but move them: it makes no interface of
+// one, and gives none to another function. So it does not print one, and no
+// other code of its package gets one. The rule is on the types: the body has
+// no value of a type that can hold an interface other than a type parameter,
+// no other type with a type parameter as an argument, and no call, other than
+// of a builtin, with an operand of a type that has a type parameter.
+func (t *translator) inertFunc(fd *ast.FuncDecl, fn *types.Func) bool {
+	sig := fn.Type().(*types.Signature)
+	if sig.Recv() != nil || sig.TypeParams().Len() == 0 || fd.Body == nil {
+		return false
+	}
+	has := func(ty types.Type) bool { return ty != nil && hasTypeParam(ty, map[types.Type]bool{}) }
+	inert := true
+	results := func(sig *types.Signature) {
+		inert = inert && !opensBesides(sig.Results(), map[types.Type]bool{})
+	}
+	results(sig)
+	ast.Inspect(fd.Body, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok {
+			if o := t.info.ObjectOf(id); o != nil && o.Type() != nil {
+				_, isVar := o.(*types.Var)
+				inert = inert && !(isVar && opensBesides(o.Type(), map[types.Type]bool{}))
+				if _, inst := t.info.Instances[id]; inst {
+					inert = false
+				}
+			}
+		}
+		if lit, ok := n.(*ast.FuncLit); ok {
+			if sig, ok := t.info.TypeOf(lit).(*types.Signature); ok {
+				results(sig)
+			}
+		}
+		if e, ok := n.(ast.Expr); ok {
+			// The type of a function that is called is not a value: its operands
+			// and its results are.
+			if tv := t.info.Types[e]; tv.IsValue() {
+				if _, isFunc := tv.Type.(*types.Signature); !isFunc {
+					inert = inert && !opensBesides(tv.Type, map[types.Type]bool{})
+				}
+			}
+		}
+		if c, ok := n.(*ast.CallExpr); ok {
+			tv := t.info.Types[c.Fun]
+			b, isBuiltin := t.builtinName(c)
+			switch {
+			case isBuiltin:
+				inert = inert && b != "panic" && b != "print" && b != "println"
+			case tv.IsType() && !types.IsInterface(tv.Type):
+			default:
+				for _, a := range c.Args {
+					inert = inert && !has(t.info.TypeOf(a))
+				}
+				if sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr); ok {
+					inert = inert && !has(t.info.TypeOf(sel.X))
+				}
+			}
+		}
+		return inert
+	})
+	return inert
+}
+
+func (t *translator) builtinName(c *ast.CallExpr) (string, bool) {
+	id, ok := ast.Unparen(c.Fun).(*ast.Ident)
+	if !ok {
+		return "", false
+	}
+	b, ok := t.info.Uses[id].(*types.Builtin)
+	if !ok {
+		return "", false
+	}
+	return b.Name(), true
+}
+
+// opensBesides is opensType without the type parameters: it tells if a value of
+// type ty can hold an interface or a function, or has a type with a type
+// parameter as its argument.
+func opensBesides(ty types.Type, seen map[types.Type]bool) bool {
+	ty = types.Unalias(ty)
+	if seen[ty] {
+		return false
+	}
+	seen[ty] = true
+	switch u := ty.(type) {
+	case *types.Basic:
+		return u.Kind() == types.UnsafePointer
+	case *types.TypeParam:
+		return false
+	case *types.Named:
+		return u.TypeArgs().Len() > 0 || opensBesides(u.Underlying(), seen)
+	case *types.Interface, *types.Signature:
+		return true
+	case *types.Pointer:
+		return opensBesides(u.Elem(), seen)
+	case *types.Slice:
+		return opensBesides(u.Elem(), seen)
+	case *types.Array:
+		return opensBesides(u.Elem(), seen)
+	case *types.Chan:
+		return opensBesides(u.Elem(), seen)
+	case *types.Map:
+		return opensBesides(u.Key(), seen) || opensBesides(u.Elem(), seen)
+	case *types.Tuple:
+		for i := 0; i < u.Len(); i++ {
+			if opensBesides(u.At(i).Type(), seen) {
+				return true
+			}
+		}
+	case *types.Struct:
+		for i := 0; i < u.NumFields(); i++ {
+			if opensBesides(u.Field(i).Type(), seen) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// errorCallEffectOf is errorCallEffect for the call e.Error().
+func (t *translator) errorCallEffectOf(e ast.Expr) string {
+	tys, ok := t.sources(e, srcGive)
+	for _, ty := range tys {
+		h, _ := t.fmtHookOf(ty, map[types.Type]bool{})
+		ok = ok && h == "" && t.errorPanic(ty) == ""
+	}
+	if ok {
+		return ""
+	}
+	return t.errorCallEffect()
+}

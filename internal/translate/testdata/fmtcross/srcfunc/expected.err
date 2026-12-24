@@ -1,0 +1,209 @@
+srcfunc.go:26:7: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:27:4: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:37:6: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:38:4: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:48:9: unsupported: a function value in a pointer (function values are permitted as parameters, results, variables, fields of structs, and elements of slices, arrays and maps)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:48:9: unsupported: a function value in a pointer (function values are permitted as parameters, results, variables, fields of structs, and elements of slices, arrays and maps)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:48:22: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:50:4: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:61:7: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:62:4: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:71:7: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:73:4: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:85:13: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:87:4: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:93:35: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:98:14: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:104:38: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:110:17: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:116:40: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:116:54: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:127:38: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:133:4: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:139:38: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:144:7: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:151:41: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:157:20: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:163:1: a recursive function needs a //lean:decreases comment in its doc comment, so that the proof shows that it terminates
+srcfunc.go:165:5: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:174:17: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:180:52: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:181:47: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:186:2: unsupported: f(g()) with a multi-value g
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:192:51: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:197:22: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:203:43: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:208:22: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:216:45: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:221:24: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:227:54: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:232:26: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:238:1: unsupported: channels
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:238:49: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:238:59: unsupported: channels
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:243:2: unsupported: channels
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:243:7: unsupported: make of this type
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:244:2: unsupported: a function that uses a package-level variable that a function changes, and locks a mutex, uses an atomic or a channel, or starts a goroutine, itself or in a function that it calls (another goroutine can change the variable; see docs/trust.md)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcfunc.go:244:2: unsupported: go statements
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:245:2: unsupported: expression statement
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:251:61: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:252:40: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:266:32: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:267:5: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:278:2: unsupported: range with = (use :=)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:280:4: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:286:6: unsupported: the type any in a struct or in a named type (GoAny has a case for each struct)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:291:16: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:292:6: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:301:10: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:303:4: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:309:44: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:315:4: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:325:4: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:334:7: unsupported: a method of another package as a value
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:335:4: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:345:4: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:351:6: unsupported: embedded field T of type depfn.T in struct EFnEmbedded
+    give the field a name, for example `t depfn.T`, and go through it where the code uses its promoted methods or fields (`e.t.Show()` for `e.Show()`)
+srcfunc.go:356:7: unsupported: a method of another package as a value
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:357:4: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:363:6: unsupported: the type any in a struct or in a named type (GoAny has a case for each struct)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:368:16: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:369:4: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:378:32: unsupported: an argument of depfn.Show of another package has the type any, which can be printed by the Error method of Bad (Error method that is not pure: it writes the variable N, which is not local (srcfunc.go:15)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the Error method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:388:33: unsupported: an argument of fmt.Println of type any can be printed by the Error method of Bad: Error method that is not pure: it writes the variable N, which is not local (srcfunc.go:15), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcfunc.go:395:40: unsupported: an argument of depfn.Show of another package has the type any, which can be printed by the Error method of Bad (Error method that is not pure: it writes the variable N, which is not local (srcfunc.go:15)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the Error method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:410:27: unsupported: an argument of depfn.Show of another package has the type any, which can be printed by the Error method of Bad (Error method that is not pure: it writes the variable N, which is not local (srcfunc.go:15)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the Error method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:421:26: unsupported: a value of the type depfn.T as the interface IFnIface (the interface models only nil and non-generic struct values from this package that implement it)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:422:7: unsupported: a method of an interface as a value
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:423:4: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:429:17: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:434:12: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:440:5: unsupported: the package-level variable f0FnGlobalSet, which a function changes: a function value
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcfunc.go:442:41: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:448:16: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:454:5: unsupported: the package-level variable f0FnGlobalPtr, which a function changes: a function value
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcfunc.go:456:1: unsupported: a function value in a pointer (function values are permitted as parameters, results, variables, fields of structs, and elements of slices, arrays and maps)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:456:1: unsupported: a function value in a pointer (function values are permitted as parameters, results, variables, fields of structs, and elements of slices, arrays and maps)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:456:42: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:461:17: unsupported: a slice or pointer argument that the function writes must be a variable, a field, an element or a part of a slice (it is a place in a variable of the package)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:462:16: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:470:32: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:475:17: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:481:5: unsupported: package-level variables that a function changes, or with no value or a call in the value
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/61
+srcfunc.go:481:46: unsupported: an argument of depfn.Show of another package has the type any, which can be printed by the Error method of Bad (Error method that is not pure: it writes the variable N, which is not local (srcfunc.go:15)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the Error method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:492:5: unsupported: package-level variables that a function changes, or with no value or a call in the value
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/61
+srcfunc.go:492:49: unsupported: an argument of fmt.Println of type any can be printed by the Error method of Bad: Error method that is not pure: it writes the variable N, which is not local (srcfunc.go:15), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcfunc.go:503:5: unsupported: the package-level variable f0FnGlobalRange, which a function changes: a function value
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcfunc.go:506:2: unsupported: range with = (use :=)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:514:18: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:531:44: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:537:4: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:544:2: unsupported: defer of this call
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:544:19: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:545:9: unsupported: this selector
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcfunc.go:578:44: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+srcfunc.go:594:21: unsupported: an argument of a function value has the type BadS, which can be printed by the String method of BadS (String method that is not pure: it writes the variable N, which is not local (srcfunc.go:19)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the String method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package

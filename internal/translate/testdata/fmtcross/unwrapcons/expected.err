@@ -1,0 +1,6 @@
+unwrapcons.go:19:1: unsupported: the constraint interface{Unwrap() []E} (any, comparable and cmp.Ordered are supported)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+unwrapcons.go:19:1: unsupported: the //lean:trusted function parts can write the memory in its parameter e of type T: go2lean does not know that each use of the parameter in the body only reads it, and the model gives back the final value only of a slice, a map or a pointer (issue #892)
+    Give the function the slice, the map or a pointer, or the parts that it needs (numbers and strings).
+unwrapcons.go:32:17: unsupported: an argument of fmt.Sprint of type error can be printed by the Error method of Imp[T any]: Error method that is not pure: it writes the variable N, which is not local (unwrapcons.go:14), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself

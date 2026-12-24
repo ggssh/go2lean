@@ -1,0 +1,9 @@
+unwrapext.go:23:2: unsupported: call of example.org/x/unwrapext.Put (the package has no Lean model)
+    go2lean does not model code from other modules. Options:
+    - wrap the call in a function with //lean:trusted and a contract that states what it returns
+    - copy the code you need into your module, so that go2lean translates it
+    The library owner can ship Lean for it once go2lean supports that: https://github.com/kitproj/go2lean/issues/78
+unwrapext.go:23:4: unsupported: a type argument of unwrapext.Put of another package has the type error, which can be printed by the Error method of Imp[T any] (Error method that is not pure: it writes the variable N, which is not local (unwrapext.go:16)). That code can print it with fmt, its fmt guard does not see this type, and the model of the print call does not run the method, so an effect of it (a write of a variable, a panic) is lost (issue #667)
+    Make the Error method pure, or pass a value of a type that has no such method (a string, the fields), or call a function of this package
+unwrapext.go:31:17: unsupported: an argument of fmt.Sprint of type error can be printed by the Error method of Imp[T any]: Error method that is not pure: it writes the variable N, which is not local (unwrapext.go:16), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself

@@ -1,0 +1,283 @@
+srcvar.go:37:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVWrite: Error method that is not pure: it reads the variable tabVWrite of a package, which can change: the package writes it (srcvar.go:28), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:46:5: unsupported: package storage of tabVAlias may escape through setVAlias at testdata/fmtcross/srcvar/srcvar.go:53:25, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:53:25: unsupported: a copy of a slice or map shares its memory
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcvar.go:55:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:55:17: //lean:requires: == needs two values of the same kind
+srcvar.go:55:17: //lean:requires needs a condition
+srcvar.go:60:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVAlias: Error method that is not pure: it reads the variable tabVAlias of a package, which can change: the package gives its memory to other code (srcvar.go:50), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:82:11: unsupported: a call that writes a package-level variable that a function changes through an argument
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:82:11: unsupported: a slice or a map of a package-level variable that a function changes, used other than by an index, len, delete, a range, a comparison with nil or an append to itself (a copy would share its memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:83:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVPass: Error method that is not pure: it reads the variable tabVPass of a package, which can change: the package gives its memory to other code (srcvar.go:73), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:98:1: unsupported: a result that shares memory with a package variable (return a copy of the storage)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcvar.go:103:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:103:17: //lean:requires: == needs two values of the same kind
+srcvar.go:103:17: //lean:requires needs a condition
+srcvar.go:108:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVRet: Error method that is not pure: it reads the variable tabVRet of a package, which can change: the package gives its memory to other code (srcvar.go:96), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:117:5: unsupported: package storage of tabVAddr may escape through setVAddr at testdata/fmtcross/srcvar/srcvar.go:124:25, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:124:24: unsupported: the address of a package-level variable that a function changes (&v)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:131:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVAddr: Error method that is not pure: it reads the variable tabVAddr of a package, which can change: the package writes it (srcvar.go:121), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:140:5: unsupported: package storage of tabVAddr2 may escape through setVAddr2 at testdata/fmtcross/srcvar/srcvar.go:147:26, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:147:25: unsupported: the address of a package-level variable that a function changes (&v)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:147:26: unsupported: a slice or a map of a package-level variable that a function changes, used other than by an index, len, delete, a range, a comparison with nil or an append to itself (a copy would share its memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:154:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVAddr2: Error method that is not pure: it reads the variable tabVAddr2 of a package, which can change: the package writes it (srcvar.go:144), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:163:5: unsupported: package storage of tabVArraySlice may escape through setVArraySlice at testdata/fmtcross/srcvar/srcvar.go:170:30, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:170:30: unsupported: a slice expression in a function that writes a slice (the copy and the slice share memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcvar.go:172:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:172:17: //lean:requires: == needs two values of the same kind
+srcvar.go:172:17: //lean:requires needs a condition
+srcvar.go:177:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVArraySlice: Error method that is not pure: it reads the variable tabVArraySlice of a package, which can change: the package gives its memory to other code (srcvar.go:167), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:186:5: unsupported: package storage of tabVCopy may escape through setVCopy at testdata/fmtcross/srcvar/srcvar.go:193:24, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:193:24: unsupported: a call that writes a package-level variable that a function changes through an argument
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:193:24: unsupported: a slice or a map of a package-level variable that a function changes, used other than by an index, len, delete, a range, a comparison with nil or an append to itself (a copy would share its memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:200:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVCopy: Error method that is not pure: it reads the variable tabVCopy of a package, which can change: the package gives its memory to other code (srcvar.go:190), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:209:5: unsupported: package storage of tabVAppend may escape through setVAppend at testdata/fmtcross/srcvar/srcvar.go:216:32, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:216:32: unsupported: a slice expression in a function that writes a slice (the copy and the slice share memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcvar.go:218:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:218:17: //lean:requires: == needs two values of the same kind
+srcvar.go:218:17: //lean:requires needs a condition
+srcvar.go:223:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVAppend: Error method that is not pure: it reads the variable tabVAppend of a package, which can change: the package gives its memory to other code (srcvar.go:213), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:232:5: unsupported: package storage of tabVClear may escape through setVClear at testdata/fmtcross/srcvar/srcvar.go:239:26, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:241:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:241:17: //lean:requires: == needs two values of the same kind
+srcvar.go:241:17: //lean:requires needs a condition
+srcvar.go:246:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVClear: Error method that is not pure: it reads the variable tabVClear of a package, which can change: the package writes it (srcvar.go:236), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:255:5: unsupported: package storage of tabVDelete may escape through setVDelete at testdata/fmtcross/srcvar/srcvar.go:262:28, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:269:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVDelete: Error method that is not pure: it reads the variable tabVDelete of a package, which can change: the package writes it (srcvar.go:259), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:278:5: unsupported: package storage of tabVMapset may escape through setVMapset at testdata/fmtcross/srcvar/srcvar.go:285:21, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:292:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVMapset: Error method that is not pure: it reads the variable tabVMapset of a package, which can change: the package writes it (srcvar.go:282), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:301:5: unsupported: package storage of tabVMapalias may escape through setVMapalias at testdata/fmtcross/srcvar/srcvar.go:308:28, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:308:28: unsupported: a copy of a slice or map shares its memory
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcvar.go:310:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:310:17: //lean:requires: == needs two values of the same kind
+srcvar.go:310:17: //lean:requires needs a condition
+srcvar.go:315:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVMapalias: Error method that is not pure: it reads the variable tabVMapalias of a package, which can change: the package gives its memory to other code (srcvar.go:305), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:324:5: unsupported: package storage of tabVNested may escape through setVNested at testdata/fmtcross/srcvar/srcvar.go:332:20, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:333:3: unsupported: a write through a copy of a slice or a map: in Go the place that it was copied from sees the write, and the model writes only the copy (use one name)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcvar.go:337:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:337:17: //lean:requires: == needs two values of the same kind
+srcvar.go:337:17: //lean:requires needs a condition
+srcvar.go:342:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVNested: Error method that is not pure: it reads the variable tabVNested of a package, which can change: the package gives the memory of its elements to other code (srcvar.go:328), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:351:5: unsupported: package storage of tabVNested2 may escape through setVNested2 at testdata/fmtcross/srcvar/srcvar.go:358:27, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:358:43: unsupported: a write through a copy of a slice or a map: in Go the place that it was copied from sees the write, and the model writes only the copy (use one name)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcvar.go:360:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:360:17: //lean:requires: == needs two values of the same kind
+srcvar.go:360:17: //lean:requires needs a condition
+srcvar.go:365:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVNested2: Error method that is not pure: it reads the variable tabVNested2 of a package, which can change: the package gives its memory to other code (srcvar.go:355), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:374:5: unsupported: package storage of tabVNested3 may escape through setVNested3 at testdata/fmtcross/srcvar/srcvar.go:382:20, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:383:3: unsupported: a write through a copy of a slice or a map: in Go the place that it was copied from sees the write, and the model writes only the copy (use one name)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcvar.go:387:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:387:17: //lean:requires: == needs two values of the same kind
+srcvar.go:387:17: //lean:requires needs a condition
+srcvar.go:392:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVNested3: Error method that is not pure: it reads the variable tabVNested3 of a package, which can change: the package gives the memory of its elements to other code (srcvar.go:378), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:403:5: unsupported: package storage of tabVStruct may escape through setVStruct at testdata/fmtcross/srcvar/srcvar.go:410:26, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:410:38: unsupported: a write through a slice, a map or a pointer in a copy of a struct or an array value: in Go the value that it was copied from sees the write, and the model writes only the copy (use a pointer)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcvar.go:412:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:412:17: //lean:requires: == needs two values of the same kind
+srcvar.go:412:17: //lean:requires needs a condition
+srcvar.go:417:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVStruct: Error method that is not pure: it reads the variable tabVStruct of a package, which can change: the package gives its memory to other code (srcvar.go:407), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:428:5: unsupported: package storage of tabVStruct2 may escape through setVStruct2 at testdata/fmtcross/srcvar/srcvar.go:435:22, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:442:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVStruct2: Error method that is not pure: it reads the variable tabVStruct2 of a package, which can change: the package writes it (srcvar.go:432), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:451:5: unsupported: package storage of otherVShared may escape through setVShared at testdata/fmtcross/srcvar/srcvar.go:459:21, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:452:5: unsupported: a package-level variable whose value reads a variable that a function changes (Go gives it the value before)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:466:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVShared: Error method that is not pure: it reads the variable tabVShared of a package, which can change: its value is not a literal, so other code can have its memory (srcvar.go:456), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:475:5: unsupported: package storage of otherVShared2 may escape through setVShared2 at testdata/fmtcross/srcvar/srcvar.go:483:22, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:476:5: unsupported: a package-level variable whose value reads a variable that a function changes (Go gives it the value before)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:490:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVShared2: Error method that is not pure: it reads the variable tabVShared2 of a package, which can change: its value is not a literal, so other code can have its memory (srcvar.go:480), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:499:5: unsupported: package storage of otherVShared3 may escape through setVShared3 at testdata/fmtcross/srcvar/srcvar.go:507:22, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:500:5: unsupported: a package-level variable whose value reads a variable that a function changes (Go gives it the value before)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:514:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVShared3: Error method that is not pure: it reads the variable tabVShared3 of a package, which can change: its value is not a literal, so other code can have its memory (srcvar.go:504), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:523:5: unsupported: package storage of otherVFunc may escape through setVFunc at testdata/fmtcross/srcvar/srcvar.go:534:19, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:525:1: unsupported: a result that shares memory with a package variable (return a copy of the storage)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcvar.go:525:34: unsupported: a slice or a map of a package-level variable that a function changes, used other than by an index, len, delete, a range, a comparison with nil or an append to itself (a copy would share its memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:527:5: unsupported: package-level variables that a function changes, or with no value or a call in the value
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/61
+srcvar.go:541:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVFunc: Error method that is not pure: it reads the variable tabVFunc of a package, which can change: its value is not a literal, so other code can have its memory (srcvar.go:531), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:563:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVOpassign: Error method that is not pure: it reads the variable tabVOpassign of a package, which can change: the package writes it (srcvar.go:554), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:585:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVInc: Error method that is not pure: it reads the variable tabVInc of a package, which can change: the package writes it (srcvar.go:576), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:594:5: unsupported: package storage of tabVRangeassign may escape through setVRangeassign at testdata/fmtcross/srcvar/srcvar.go:602:9, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:602:9: unsupported: a range that assigns to a package-level variable that a function changes
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:611:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVRangeassign: Error method that is not pure: it reads the variable tabVRangeassign of a package, which can change: the package writes it (srcvar.go:598), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:620:5: unsupported: package storage of tabVSwap may escape through setVSwap at testdata/fmtcross/srcvar/srcvar.go:627:19, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:634:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVSwap: Error method that is not pure: it reads the variable tabVSwap of a package, which can change: the package writes it (srcvar.go:624), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:647:5: unsupported: package storage of tabVMethod may escape through setVMethod at testdata/fmtcross/srcvar/srcvar.go:654:21, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:654:21: unsupported: a call that writes a package-level variable that a function changes through an argument
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:661:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVMethod: Error method that is not pure: it reads the variable tabVMethod of a package, which can change: the package writes it (srcvar.go:651), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:674:5: unsupported: package storage of tabVMethodval may escape through setVMethodval at testdata/fmtcross/srcvar/srcvar.go:681:29, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:683:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:683:17: //lean:requires: == needs two values of the same kind
+srcvar.go:683:17: //lean:requires needs a condition
+srcvar.go:688:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVMethodval: Error method that is not pure: it reads the variable tabVMethodval of a package, which can change: the package writes it (srcvar.go:678), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:701:5: unsupported: package storage of tabVMethodElem may escape through setVMethodElem at testdata/fmtcross/srcvar/srcvar.go:708:25, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:708:25: unsupported: a call that writes a package-level variable that a function changes through an argument
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:715:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVMethodElem: Error method that is not pure: it reads the variable tabVMethodElem of a package, which can change: the package writes it (srcvar.go:705), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:728:5: unsupported: package storage of tabVMethodValue may escape through setVMethodValue at testdata/fmtcross/srcvar/srcvar.go:735:26, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:735:26: unsupported: a call that writes a package-level variable that a function changes through an argument
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:735:26: unsupported: a slice or a map of a package-level variable that a function changes, used other than by an index, len, delete, a range, a comparison with nil or an append to itself (a copy would share its memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:742:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVMethodValue: Error method that is not pure: it reads the variable tabVMethodValue of a package, which can change: the package gives its memory to other code (srcvar.go:732), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:755:6: unsupported: embedded field SVEmbedded of type SVEmbedded in struct OVEmbedded
+    give the field a name, for example `svembedded SVEmbedded`, and go through it where the code uses its promoted methods or fields (`o.svembedded.Set()` for `o.Set()`)
+srcvar.go:757:5: unsupported: package storage of tabVEmbedded may escape through setVEmbedded at testdata/fmtcross/srcvar/srcvar.go:764:23, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:764:23: unsupported: a call that writes a package-level variable that a function changes through an argument
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:771:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVEmbedded: Error method that is not pure: it reads the variable tabVEmbedded of a package, which can change: the package writes it (srcvar.go:761), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:788:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:788:17: //lean:requires: == needs two values of the same kind
+srcvar.go:788:17: //lean:requires needs a condition
+srcvar.go:793:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVInit: Error method that is not pure: it reads the variable tabVInit of a package, which can change: the package writes it (srcvar.go:784), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:810:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:810:17: //lean:requires: == needs two values of the same kind
+srcvar.go:810:17: //lean:requires needs a condition
+srcvar.go:815:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVInit2: Error method that is not pure: it reads the variable tabVInit2 of a package, which can change: the package writes it (srcvar.go:806), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:826:5: unsupported: package storage of tabVConv may escape through setVConv at testdata/fmtcross/srcvar/srcvar.go:833:31, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:833:42: unsupported: a write through a copy of a slice or a map: in Go the place that it was copied from sees the write, and the model writes only the copy (use one name)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcvar.go:835:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:835:17: //lean:requires: == needs two values of the same kind
+srcvar.go:835:17: //lean:requires needs a condition
+srcvar.go:840:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVConv: Error method that is not pure: it reads the variable tabVConv of a package, which can change: the package gives its memory to other code (srcvar.go:830), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:849:5: unsupported: package storage of tabVSend may escape through setVSend at testdata/fmtcross/srcvar/srcvar.go:856:53, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:856:53: unsupported: a slice, a map or a pointer that shares memory with another place, stored in a field, an element, a map, an append, a variable of the package or a channel: in Go a write through one place is seen through the other, and the model has two copies (use one name, or store a new value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcvar.go:858:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:858:17: //lean:requires: == needs two values of the same kind
+srcvar.go:858:17: //lean:requires needs a condition
+srcvar.go:863:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVSend: Error method that is not pure: it reads the variable tabVSend of a package, which can change: the package gives its memory to other code (srcvar.go:853), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:872:5: unsupported: package storage of tabVLit may escape through setVLit at testdata/fmtcross/srcvar/srcvar.go:879:34, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:879:44: unsupported: a write through a copy of a slice or a map: in Go the place that it was copied from sees the write, and the model writes only the copy (use one name)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcvar.go:881:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:881:17: //lean:requires: == needs two values of the same kind
+srcvar.go:881:17: //lean:requires needs a condition
+srcvar.go:886:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVLit: Error method that is not pure: it reads the variable tabVLit of a package, which can change: the package gives its memory to other code (srcvar.go:876), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:895:5: unsupported: package storage of tabVAny may escape through setVAny at testdata/fmtcross/srcvar/srcvar.go:902:30, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:904:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:904:17: //lean:requires: == needs two values of the same kind
+srcvar.go:904:17: //lean:requires needs a condition
+srcvar.go:909:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVAny: Error method that is not pure: it reads the variable tabVAny of a package, which can change: the package gives its memory to other code (srcvar.go:899), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:918:5: unsupported: package storage of tabVPtrarr may escape through setVPtrarr at testdata/fmtcross/srcvar/srcvar.go:926:18, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:926:17: unsupported: the address of a package-level variable that a function changes (&v)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:927:8: unsupported: the address of a package-level variable that a function changes (&v)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:937:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVPtrarr: Error method that is not pure: it reads the variable tabVPtrarr of a package, which can change: the package writes it (srcvar.go:922), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:946:5: unsupported: package storage of tabVPointer may escape through setVPointer at testdata/fmtcross/srcvar/srcvar.go:953:27, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:950:44: unsupported: index of *[1]string
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+srcvar.go:955:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:955:17: //lean:requires: == needs two values of the same kind
+srcvar.go:955:17: //lean:requires needs a condition
+srcvar.go:960:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVPointer: Error method that is not pure: it reads the variable tabVPointer of a package, which can change: its type has a pointer, an interface, a function or a channel (srcvar.go:950), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:969:5: unsupported: package storage of tabVClosure may escape through setVClosure at testdata/fmtcross/srcvar/srcvar.go:976:31, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:976:31: unsupported: a package-level variable that a function changes, in a function literal (the literal does not run in the state of the package)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:983:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVClosure: Error method that is not pure: it reads the variable tabVClosure of a package, which can change: the package writes it (srcvar.go:973), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:992:5: unsupported: package storage of tabVBuilder may escape through setVBuilder at testdata/fmtcross/srcvar/srcvar.go:999:22, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:1001:17: //lean:requires: a contract that reads the package-level variable N needs a function that reads or writes the variables that change (this function runs in GoM, with no state)
+srcvar.go:1001:17: //lean:requires: == needs two values of the same kind
+srcvar.go:1001:17: //lean:requires needs a condition
+srcvar.go:1006:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVBuilder: Error method that is not pure: it calls a method of strings (srcvar.go:996), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
+srcvar.go:1015:5: unsupported: package storage of tabVReassignMulti may escape through setVReassignMulti at testdata/fmtcross/srcvar/srcvar.go:1022:28, even if left out of the model (issue #723)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
+srcvar.go:1029:25: unsupported: an argument of fmt.Sprintf of type error can be printed by the Error method of EVReassignMulti: Error method that is not pure: it reads the variable tabVReassignMulti of a package, which can change: the package writes it (srcvar.go:1019), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself

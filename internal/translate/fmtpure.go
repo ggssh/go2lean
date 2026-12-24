@@ -6,6 +6,7 @@ import (
 	"go/types"
 	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 // String and Error methods that fmt calls (issues #643, #769).
@@ -83,9 +84,9 @@ import (
 // does not see the types of the packages that import it: a call of a method
 // of an interface, Error too, is not pure, and neither is a print of a value
 // whose type can hold an interface, a type parameter or a function
-// (opensType). A method that the model of its package leaves out, or whose
-// package does not translate, is not pure (fmtImpurity), and neither is a
-// method of a package of another module, whose body is not read.
+// (opensType). The source decides, also if the model of its package leaves the
+// method out or if the package does not translate. A method of a package of
+// another module must also give one text for one value (fmttext.go).
 
 const (
 	purityUnknown = iota
@@ -337,9 +338,9 @@ func (t *translator) funcLabel(fn *types.Func) string {
 }
 
 func (t *translator) bodyImpurity(fn *types.Func) string {
-	if t.isDep(fn.Pkg()) {
-		// A method of another package of the module: as its own translation
-		// decides it (issue #731).
+	if p := fn.Pkg(); p != nil && p != t.pkg && !isStdPath(p.Path()) {
+		// A method of another package of the program: as the analysis of its
+		// own package decides it (issue #731).
 		return t.depModelOf(fn).fmtImpurity(fn)
 	}
 	fd := t.declOf(fn)
@@ -472,7 +473,12 @@ func (t *translator) bodyImpurity(fn *types.Func) string {
 			}
 		case *ast.Ident:
 			if v, ok := t.info.Uses[n].(*types.Var); ok && !v.IsField() && v.Pkg() != nil && v.Parent() == v.Pkg().Scope() {
-				return fail(n, "it reads the variable "+n.Name+" of a package")
+				if v.Pkg() != t.pkg {
+					return fail(n, "it reads the variable "+n.Name+" of another package")
+				}
+				if why := t.varWrite(v); why != "" {
+					return fail(n, "it reads the variable "+n.Name+" of a package, which can change: "+why)
+				}
 			}
 			if _, ok := t.info.Uses[n].(*types.Func); ok && !called[n] {
 				return fail(n, "it uses the function "+n.Name+" as a value")
@@ -880,7 +886,7 @@ func (t *translator) interfaceImpurity(recv types.Type, iface *types.Interface, 
 		}
 		obj, _, _ := types.LookupFieldOrMethod(m.ty, true, t.pkg, name)
 		if fn, ok := obj.(*types.Func); ok {
-			if why := t.impurity(fn); why != "" {
+			if why := t.textImpurity(m.ty, fn); why != "" {
 				return "it calls " + name + " of an interface, and " + types.TypeString(m.ty, t.qualifier) + " has one that is not pure: " + why
 			}
 		}
@@ -984,7 +990,7 @@ func (t *translator) errorPurity(ty types.Type) string {
 	ms := types.NewMethodSet(ty)
 	for i := 0; i < ms.Len(); i++ {
 		if fn, ok := ms.At(i).Obj().(*types.Func); ok && isErrorMethod(fn) {
-			return t.impurity(fn)
+			return t.textImpurity(ty, fn)
 		}
 	}
 	return ""
@@ -1018,9 +1024,15 @@ func (t *translator) errorCallEffect() string {
 			if why := t.errorPurity(m.ty); why != "" && t.errorDropped(m) {
 				return types.TypeString(m.ty, t.qualifier) + ": " + why
 			}
+			if why := t.errorPanic(m.ty); why != "" {
+				return types.TypeString(m.ty, t.qualifier) + ": " + why
+			}
 		}
 		inside := t.errorInside()
 		for _, l := range t.depLocalTypes() {
+			if l.methods["Error"] && l.panic.name == "Error" {
+				return types.TypeString(l.ty, t.qualifier) + ": " + l.panic.why
+			}
 			if l.errWhy != "" && l.errDropped {
 				return types.TypeString(l.ty, t.qualifier) + ": " + l.errWhy
 			}
@@ -1069,18 +1081,16 @@ func isStringsBuilder(ty types.Type) bool {
 	return ok && n.Obj().Pkg() != nil && n.Obj().Pkg().Path() == "strings" && n.Obj().Name() == "Builder"
 }
 
-// depPurity decides, for the packages that import this one, whether each
-// String and Error method of its named types is pure (issue #731), by
-// funcKey: "" or the reason. An importer can put a value of a type that this
-// package does not see in an interface, so the rule is the stricter one of
-// fmtNoIface. The types of findLocalTypes keep the rule of this package: the
-// importer itself follows the interfaces inside them (fmtReachInside).
-func (t *translator) depPurity() map[string]string {
-	// Without the results of the guard of this package.
-	pure, stack, shrink, noIface := t.fmtPure, t.fmtStack, t.fmtShrink, t.fmtNoIface
-	defer func() { t.fmtPure, t.fmtStack, t.fmtShrink, t.fmtNoIface = pure, stack, shrink, noIface }()
-	t.fmtPure, t.fmtStack, t.fmtShrink, t.fmtNoIface = nil, nil, false, true
-	out := map[string]string{}
+// depTextMethods gives what f says of each String and Error method of the named
+// types of the package, by funcKey, or nil if f fails: the reader then takes
+// each method as one that f says no to.
+func (t *translator) depTextMethods(f func(*types.Func) string) (out map[string]string) {
+	defer func() {
+		if r := recover(); r != nil {
+			out = nil
+		}
+	}()
+	out = map[string]string{}
 	for _, name := range t.pkg.Scope().Names() {
 		// An alias is not a declaration of methods: its type can be one of
 		// another package, with the name of a type of this one.
@@ -1088,38 +1098,49 @@ func (t *translator) depPurity() map[string]string {
 		if !ok || tn.IsAlias() {
 			continue
 		}
-		n, ok := tn.Type().(*types.Named)
-		if !ok {
-			continue
-		}
-		for i := 0; i < n.NumMethods(); i++ {
-			if fn := n.Method(i); fn.Name() == "String" || fn.Name() == "Error" {
-				out[funcKey(fn)] = t.impurity(fn)
+		if n, ok := tn.Type().(*types.Named); ok {
+			for i := 0; i < n.NumMethods(); i++ {
+				if fn := n.Method(i); fn.Name() == "String" || fn.Name() == "Error" {
+					out[funcKey(fn)] = f(fn)
+				}
 			}
 		}
 	}
 	return out
 }
 
+// asDep makes the purity rule the one for the packages that import this one
+// (fmtNoIface), without the results of the guard of this package, until the
+// function that it gives runs.
+func (t *translator) asDep() func() {
+	pure, stack, shrink, noIface := t.fmtPure, t.fmtStack, t.fmtShrink, t.fmtNoIface
+	t.fmtPure, t.fmtStack, t.fmtShrink, t.fmtNoIface = nil, nil, false, true
+	return func() { t.fmtPure, t.fmtStack, t.fmtShrink, t.fmtNoIface = pure, stack, shrink, noIface }
+}
+
+// depPurity decides, for the packages that import this one, whether each
+// String and Error method of its named types is pure (issue #731), by
+// funcKey: "" or the reason. An importer can put a value of a type that this
+// package does not see in an interface, so the rule is the stricter one of
+// fmtNoIface. The types of findLocalTypes keep the rule of this package: the
+// importer itself follows the interfaces inside them (fmtReachInside).
+func (t *translator) depPurity() map[string]string {
+	defer t.asDep()()
+	return t.depTextMethods(t.impurity)
+}
+
 // fmtImpurity gives why fn, a String or Error method of the package of m,
-// is not pure, or "" if it is. It fails closed: a method that the model does
-// not have, or that depPurity did not decide, is not pure.
+// is not pure, or "" if it is. The source of the method decides, also if the
+// model does not have the method or its package: a print call does not run it.
+// It fails closed: a method that depPurity did not decide is not pure.
 func (m *depModel) fmtImpurity(fn *types.Func) string {
-	key := funcKey(fn)
-	path := fn.Pkg().Path()
-	if m.err != nil {
-		return "its package " + path + " does not translate"
-	}
-	if !m.kept[key] {
-		why := "the model of package " + path + " leaves it out"
-		if w := m.why[key]; w != "" {
-			why += " (" + w + ")"
-		}
-		return why
-	}
-	why, ok := m.impure[key]
+	why, ok := m.impure[funcKey(fn)]
 	if !ok {
-		return "package " + path + " does not say if it is pure"
+		why = "package " + fn.Pkg().Path() + " does not say if it is pure"
+		if m.err != nil && m.err != errOtherModule {
+			first, _, _ := strings.Cut(m.err.Error(), "\n")
+			why += " (" + first + ")"
+		}
 	}
 	return why
 }

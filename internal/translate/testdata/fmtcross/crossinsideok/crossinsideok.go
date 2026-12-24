@@ -5,7 +5,7 @@ package crossinsideok
 import (
 	"example.com/fmtcross/depinsidemap"
 	"example.com/fmtcross/depseespure"
-	"example.com/fmtcross/depwraperr"
+	"example.com/fmtcross/depwrapfmt"
 )
 
 //lean:trusted
@@ -17,6 +17,6 @@ func New() error {
 
 //lean:ensures true
 func Run() {
-	_ = depwraperr.Num()
+	_ = depwrapfmt.Num()
 	depseespure.ShowErr(New())
 }

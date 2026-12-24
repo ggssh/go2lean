@@ -1,0 +1,4 @@
+unsafeslice.go:30:2: unsupported: a write through a copy of a slice or a map: in Go the place that it was copied from sees the write, and the model writes only the copy (use one name)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+unsafeslice.go:38:17: unsupported: an argument of fmt.Sprint of type error can be printed by the Error method of Imp[T any]: Error method that is not pure: it writes the variable N, which is not local (unsafeslice.go:15), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself

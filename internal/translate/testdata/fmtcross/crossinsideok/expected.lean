@@ -2,7 +2,7 @@
 -- The model of package crossinsideok. `go2lean gen` overwrites this file.
 import Go2Lean
 import depseespure.depseespure_gen
-import depwraperr.depwraperr_gen
+import depwrapfmt.depwrapfmt_gen
 open Go2Lean Std.WP
 
 set_option linter.unusedVariables false
@@ -23,7 +23,7 @@ go_spec New.trusted
 
 /-- `func Run()` (crossinsideok.go:19) -/
 def Run : GoM Unit := do
-  let _ := (← _root_.depwraperr.Num)
+  let _ := (← _root_.depwrapfmt.Num)
   let _ ← _root_.depseespure.ShowErr (← New)
   pure ()
 

@@ -812,10 +812,10 @@ func (f *funcCtx) call(c *ast.CallExpr) val {
 		return val{s: "(← " + s + ")"}
 	}
 	if sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr); ok && sel.Sel.Name == "Error" && isError(t.info.Types[sel.X].Type) {
-		if why := t.errorCallEffect(); why != "" {
-			return val{s: t.unsupportedFix(c, "a call of Error() of an error, with an error type that is not in the model and whose Error is not pure",
-				"a call of Error() of an error can run the Error method of "+why+". The model does not have this error type, so it does not run the method, and an effect of it (a write of a variable) is lost (issue #859)",
-				"Make the Error method pure, or make the type one that the model has (a struct of integers, bools, strings and errors, not generic)")}
+		if why := t.errorCallEffectOf(sel.X); why != "" {
+			return val{s: t.unsupportedFix(c, "a call of Error() of an error, with an error type that is not in the model and whose Error is not pure or can panic",
+				"a call of Error() of an error can run the Error method of "+why+". The model does not have this error type, so it does not run the method, and an effect of it (a write of a variable, a panic) is lost (issue #859)",
+				"Make the Error method pure, with nothing in it that can panic, or make the type one that the model has (a struct of integers, bools, strings and errors, not generic)")}
 		}
 		return val{s: "(← Err.error " + atom(f.value(sel.X)) + ")"}
 	}

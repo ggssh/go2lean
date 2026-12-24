@@ -1,6 +1,7 @@
 package translate
 
 import (
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/token"
@@ -44,6 +45,16 @@ type depModel struct {
 	// impure gives, for each String and Error method of the package, why it
 	// is not pure, or "" (depPurity), by funcKey. Read it with fmtImpurity.
 	impure map[string]string
+	// panics gives methodPanic for the same methods, and varies textVaries.
+	panics map[string]string
+	varies map[string]string
+	// clean gives the results that have no effect in any program
+	// (cleanResults), stdErrWrite tells if the package can change an error of
+	// the standard library (stdErrorWrite), and inert has the functions of
+	// inertFunc, by funcKey.
+	clean       map[string][]cleanResult
+	stdErrWrite bool
+	inert       map[string]bool
 	// stateUses is what each function can do to the state, also if the model
 	// does not have it (trustedstate.go).
 	stateUses map[string]*stateUse
@@ -87,8 +98,10 @@ type localType struct {
 	// have the method (errorDropped).
 	errWhy     string
 	errDropped bool
-	methods    map[string]bool // the names of the methods of ty
-	unknown    bool            // the types are not known: it can implement any interface
+	// panic is textPanic.
+	panic   foundHook
+	methods map[string]bool // the names of the methods of ty
+	unknown bool            // the types are not known: it can implement any interface
 }
 
 // foundHook is a method that fmt calls on a value, or on a value inside it
@@ -116,7 +129,7 @@ func (t *translator) found(name string, holder types.Type) foundHook {
 func unknownLocalTypes(p *types.Package, why string) []localType {
 	ty := types.NewNamed(types.NewTypeName(token.NoPos, p, "(a type that only its package sees)", nil), types.NewStruct(nil, nil), nil)
 	h := foundHook{"String", ty, "go2lean does not know the types that only package " + p.Path() + " sees (" + why + ")"}
-	return []localType{{ty: ty, hook: h, goHook: h, cross: h, errWhy: h.why, errDropped: true, unknown: true}}
+	return []localType{{ty: ty, hook: h, goHook: h, cross: h, errWhy: h.why, errDropped: true, panic: h, unknown: true}}
 }
 
 // implements tells if l has each method of u. The names decide, as the type
@@ -155,6 +168,9 @@ func (dt *translator) findLocalTypes(err error) (out []localType) {
 		l.textIfaces = dt.textInterfaces(m.ty)
 		if l.errWhy = dt.errorPurity(m.ty); l.errWhy != "" {
 			l.errDropped = err != nil || dt.errorDropped(m)
+		}
+		if name, why := dt.textPanic(m.ty); name != "" {
+			l.panic = foundHook{name, m.ty, why}
 		}
 		ms := types.NewMethodSet(m.ty)
 		for i := 0; i < ms.Len(); i++ {
@@ -203,6 +219,26 @@ func (t *translator) depModelOf(obj types.Object) *depModel {
 	return t.depModelOfPkg(obj.Pkg(), obj.Pos())
 }
 
+// forFmt sets what the fmt guard of the importers needs to know of the
+// functions of the package of dt. The source decides, so it does not matter if
+// the model has them.
+func (m *depModel) forFmt(dt *translator) {
+	m.impure = dt.depPurity()
+	m.panics = dt.depTextMethods(dt.methodPanic)
+	m.varies = dt.depTextMethods(dt.textVaries)
+	m.clean = dt.cleanResults()
+	m.stdErrWrite = dt.stdErrorWrite()
+	m.inert = map[string]bool{}
+	dt.eachFunc(func(fd *ast.FuncDecl, fn *types.Func) {
+		if dt.inertFunc(fd, fn) {
+			m.inert[funcKey(fn)] = true
+		}
+	})
+}
+
+// errOtherModule is depModel.err for a package of another module.
+var errOtherModule = errors.New("go2lean does not translate the code of another module")
+
 // depModelOfPkg is depModelOf for the package p; at is the place of a
 // declaration of p, to find its directory if go list did not give it.
 func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
@@ -218,6 +254,7 @@ func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
 	fail := func(err error) *depModel {
 		m.err = err
 		m.localTypes = unknownLocalTypes(p, err.Error())
+		m.stdErrWrite = true
 		return m
 	}
 	srcs, err := t.opts.readPackage(p.Path())
@@ -227,9 +264,21 @@ func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
 	opts := Options{PkgPath: p.Path(), sourcePkgPath: p.Path(), ModulePath: t.opts.modules[p.Path()], Dir: t.opts.goPackages[p.Path()].Dir, Version: t.opts.Version, Imported: true, shared: t.opts.shared,
 		exports: t.opts.exports, modules: t.opts.modules, goPackages: t.opts.goPackages, settings: t.opts.settings, depFuncs: t.opts.depFuncs, depDeep: t.opts.depDeep,
 		depRes: t.opts.depRes, depSum: t.opts.depSum, depInputs: t.opts.depInputs, depModels: t.opts.depModels}
+	if opts.rootModule = t.opts.rootModule; opts.rootModule == "" {
+		opts.rootModule = t.opts.ModulePath
+	}
+	opts.source = opts.rootModule != "" && opts.ModulePath != "" && opts.ModulePath != opts.rootModule
 	dt, err := check(srcs, opts)
 	if err != nil {
 		return fail(err)
+	}
+	if opts.source {
+		// No model has code of another module (missing.go), but fmt can call
+		// its String and Error methods.
+		m.err = errOtherModule
+		m.localTypes = dt.findLocalTypes(m.err)
+		m.forFmt(dt)
+		return m
 	}
 	res, err := func() (res *Result, err error) {
 		defer func() {
@@ -268,12 +317,12 @@ func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
 		w := dt.extWrites[name]
 		m.varWhy[name] = "another package of the module can write it (" + w.what + " at " + w.pos.String() + ", issue #721)"
 	}
+	m.err = err
+	m.forFmt(dt)
 	if err != nil {
-		m.err = err
 		return m
 	}
 	m.kept, m.why, m.capTaint, m.sortTaint, m.recTaint = res.kept, res.why, res.capTaint, res.sortTaint, res.recTaint
-	m.impure = dt.depPurity()
 	m.consts, m.sentinels = map[string]bool{}, map[string]string{}
 	for obj, l := range dt.pkgVarNames {
 		if strings.Contains(res.Gen, "def "+l+" :") {

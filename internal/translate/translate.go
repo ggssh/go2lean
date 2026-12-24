@@ -79,6 +79,13 @@ type Options struct {
 	// modules gives the module path of each dependency, by import path
 	// ("" for the standard library). go list fills it with exports.
 	modules map[string]string
+	// rootModule is the module of the package that the run translates, for a
+	// package that it analyses because of that one: ModulePath is the module
+	// of the package itself.
+	rootModule string
+	// source reads the package only for what fmt can call in it (depmodel.go):
+	// the code is not prepared for a translation.
+	source bool
 	// goPackages gives source directories and all imports, including blank imports.
 	goPackages map[string]listedPackage
 	// settings are the settings of the go command in Dir.
@@ -417,7 +424,8 @@ func check(srcs map[string][]byte, opts Options) (*translator, error) {
 	// Lower immediate field access before any reflection handles or alias
 	// information are observed. A second Go type check validates the exact
 	// field selection and scalar conversions introduced by the lowering.
-	if undo := lowerLocalReflectFields(pkg, info, files, opts.sourcePkgPath); undo != nil {
+	if opts.source {
+	} else if undo := lowerLocalReflectFields(pkg, info, files, opts.sourcePkgPath); undo != nil {
 		loweredInfo := newInfo()
 		loweredConf := conf
 		loweredConf.DisableUnusedImportCheck = true
@@ -458,6 +466,9 @@ func check(srcs map[string][]byte, opts Options) (*translator, error) {
 		lifted:  lifted,
 
 		goVersion: opts.goVersion(),
+	}
+	if opts.source {
+		return t, nil
 	}
 	// The types marked //lean:heap (issue #90): a pointer to one is an
 	// address, which no rule of the value model follows.
@@ -503,6 +514,15 @@ type translator struct {
 	// localTypes are the types of other packages that this one does not see
 	// (depLocalTypes), once computed.
 	localTypes *[]localType
+	// panics has the answers of canPanic, and varies those of textVaries.
+	panics map[*types.Func]*string
+	varies map[*types.Func]*string
+	// varWrites is the result of findVarWrites, once computed.
+	varWrites map[*types.Var]string
+	// localUse is the result of localUses, and stdErrWrites the one of
+	// programWritesStdErrors, once computed.
+	localUse     map[types.Object]*localUse
+	stdErrWrites *bool
 	// errCallEffect is the result of errorCallEffect, once computed.
 	errCallEffect *string
 	// pkgImports are the results of importsOf, by import path.

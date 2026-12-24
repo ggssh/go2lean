@@ -10,8 +10,8 @@ input.go:45:1: unsupported: the proof of a function with //lean:may_panic need n
     Remove //lean:may_panic, and exclude the inputs that panic with //lean:requires
 input.go:64:16: unsupported: an error type with a Error method that can panic (//lean:may_panic)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40
-input.go:65:9: unsupported: a call of Error() of an error can run the Error method of E: it calls the builtin panic (input.go:57). The model does not have this error type, so it does not run the method, and an effect of it (a write of a variable) is lost (issue #859)
-    Make the Error method pure, or make the type one that the model has (a struct of integers, bools, strings and errors, not generic)
+input.go:65:9: unsupported: a call of Error() of an error can run the Error method of E: it calls the builtin panic (input.go:57). The model does not have this error type, so it does not run the method, and an effect of it (a write of a variable, a panic) is lost (issue #859)
+    Make the Error method pure, with nothing in it that can panic, or make the type one that the model has (a struct of integers, bools, strings and errors, not generic)
 input.go:69:1: unsupported: recursive functions with a //lean:trusted function (it has no body in the model)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:77:1: unsupported: recursive functions with a //lean:trusted function (it has no body in the model)
