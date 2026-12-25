@@ -514,6 +514,7 @@ func (sf *sysFunc) rangeList(s *ast.RangeStmt, index map[*ast.FuncDecl]int) {
 	t := sf.t
 	if s.Tok == token.ASSIGN {
 		sf.errorf(s, "range with = (use :=)")
+		sf.insideRange(s)
 		return
 	}
 	var x string
@@ -525,6 +526,7 @@ func (sf *sysFunc) rangeList(s *ast.RangeStmt, index map[*ast.FuncDecl]int) {
 		obj, ok := sf.localRoot(s.X)
 		if !ok {
 			sf.errorf(s, "range over a shared slice or array (copy it to a variable with slices.Clone first)")
+			sf.insideRange(s)
 			return
 		}
 		// The variable, and the ones in its indexes: range xs[k].
@@ -577,6 +579,7 @@ func (sf *sysFunc) rangeList(s *ast.RangeStmt, index map[*ast.FuncDecl]int) {
 		})
 		if changed {
 			sf.errorf(s, "range over "+obj.Name()+", which the loop changes (use a loop with an index)")
+			sf.insideRange(s)
 			return
 		}
 		x = sf.expr(s.X)
@@ -593,6 +596,7 @@ func (sf *sysFunc) rangeList(s *ast.RangeStmt, index map[*ast.FuncDecl]int) {
 	if id, ok := s.Value.(*ast.Ident); ok && id.Name != "_" {
 		if sysHasRef(et) {
 			sf.errorf(s, "a loop variable that is a copy of a slice or a map (use the index)")
+			sf.insideRange(s)
 			return
 		}
 		v = sf.plain(sf.obj(id), s, "a loop variable")

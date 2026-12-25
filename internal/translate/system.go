@@ -1132,12 +1132,14 @@ func (sf *sysFunc) rangeStmt(s *ast.RangeStmt, index map[*ast.FuncDecl]int) {
 	t := sf.t
 	if t.backwardRanges[s] {
 		sf.errorf(s, "a range over slices.Backward in a system function")
+		sf.insideRange(s)
 		return
 	}
 	if s.Tok == token.ASSIGN {
 		for _, l := range []ast.Expr{s.Key, s.Value} {
 			if _, ident := l.(*ast.Ident); l != nil && !ident {
 				sf.errorf(s, "range with = and a target that is not a variable")
+				sf.insideRange(s)
 				return
 			}
 		}
@@ -1175,6 +1177,7 @@ func (sf *sysFunc) rangeStmt(s *ast.RangeStmt, index map[*ast.FuncDecl]int) {
 		if xt.(*types.Basic).Info()&types.IsInteger == 0 {
 			// The model has a number for a string, and not its bytes.
 			sf.errorf(s, "range over a string")
+			sf.insideRange(s)
 			return
 		}
 		// for i := range n
@@ -1202,11 +1205,11 @@ func (sf *sysFunc) rangeStmt(s *ast.RangeStmt, index map[*ast.FuncDecl]int) {
 	case *types.Map:
 		// Go gives the entries in an order that is not fixed.
 		sf.errorf(s, "range over a map (the order is not fixed)")
-		sf.insideBlock(s.Body.List)
+		sf.insideRange(s)
 		return
 	default:
 		sf.errorf(s, "range over this type")
-		sf.insideBlock(s.Body.List)
+		sf.insideRange(s)
 		return
 	}
 	sf.loops = append(sf.loops, loopLabels{brk: end, cont: top})
@@ -1815,5 +1818,6 @@ func (sf *sysFunc) expr(e ast.Expr) string {
 		return r
 	}
 	sf.errorf(e, "this expression")
+	sf.insideExpr(e)
 	return "(.lit 0)"
 }

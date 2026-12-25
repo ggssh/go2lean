@@ -99,16 +99,35 @@ func (sf *sysFunc) libraryCall(c *ast.CallExpr) bool {
 	}
 	sf.errorf(c, "a call of "+fn.FullName())
 	if sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr); ok && fn.Type().(*types.Signature).Recv() != nil {
-		if _, isCall := ast.Unparen(sel.X).(*ast.CallExpr); isCall {
-			sf.inside(func() { sf.expr(sel.X) })
-		}
+		sf.insideExpr(sel.X)
 	}
 	for _, a := range c.Args {
-		if lit, ok := ast.Unparen(a).(*ast.FuncLit); ok {
-			sf.insideLit(lit)
-		}
+		sf.insideExpr(a)
 	}
 	return true
+}
+
+// insideExpr looks at the library calls and the function literals in an
+// expression that has no model, and not at the expression itself.
+func (sf *sysFunc) insideExpr(e ast.Expr) {
+	sf.inside(func() {
+		ast.Inspect(e, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.FuncLit:
+				sf.insideLit(n)
+				return false
+			case *ast.CallExpr:
+				if sf.callee(n) != nil || sf.cloneCall(n) {
+					return true
+				}
+				if _, ok := sf.atomicCall(n); ok {
+					return true
+				}
+				return !sf.libraryCall(n) // it looks at the arguments
+			}
+			return true
+		})
+	})
 }
 
 // inside is funcCtx.inside for a concurrent program.
@@ -161,10 +180,38 @@ func (sf *sysFunc) insideStmt(s ast.Stmt) {
 			if s.Tag != nil {
 				sf.inside(func() { sf.expr(s.Tag) })
 			}
+			for _, c := range s.Body.List {
+				for _, e := range c.(*ast.CaseClause).List {
+					sf.inside(func() { sf.expr(e) })
+				}
+			}
 			sf.insideCases(s.Body)
 		case *ast.TypeSwitchStmt:
+			if s.Init != nil {
+				sf.stmt(s.Init, sf.index)
+			}
+			// x := v.(type) and v.(type): the value v.
+			ast.Inspect(s.Assign, func(n ast.Node) bool {
+				if a, ok := n.(*ast.TypeAssertExpr); ok {
+					sf.insideExpr(a.X)
+					return false
+				}
+				return true
+			})
 			sf.insideCases(s.Body)
 		}
+	})
+}
+
+// insideRange looks at the value and the body of a range that has no model.
+func (sf *sysFunc) insideRange(s *ast.RangeStmt) {
+	sf.insideExpr(s.X)
+	sf.inside(func() {
+		// A break and a continue in the body are of this loop, and a defer
+		// in it is in a loop.
+		loop := loopLabels{brk: sf.newLabel(), cont: sf.newLabel()}
+		sf.loops = append(sf.loops[:len(sf.loops):len(sf.loops)], loop)
+		sf.insideBlock(s.Body.List)
 	})
 }
 

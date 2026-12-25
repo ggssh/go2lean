@@ -53,22 +53,49 @@ Library code with no model: 13, at 23 places
        no issue: search https://github.com/kitproj/go2lean/issues?q=time.Timer or open https://github.com/kitproj/go2lean/issues/new?title=Model+for+time.Timer
        at: inside.go:20:2
 
-Unsupported constructs: 34, at 60 places
+Unsupported constructs: 66, at 110 places
 
    12  channels
        at: inside.go:19:1, inside.go:21:2, inside.go:29:14, inside.go:31:7, inside.go:58:1 and 7 more
 
-    5  a call of net/http.Head in a concurrent program
-       at: inside.go:120:3, inside.go:124:18, inside.go:134:3, inside.go:141:3, inside.go:145:3
+    6  a call of net/http.Head in a concurrent program
+       at: inside.go:120:3, inside.go:124:18, inside.go:134:3, inside.go:141:3, inside.go:145:3 and 1 more
 
     5  nil of the type chan int
        at: inside.go:29:61, inside.go:31:54, inside.go:61:51, inside.go:62:49, inside.go:70:60
 
+    4  a call of net/http.StatusText in a concurrent program
+       at: inside.go:112:14, inside.go:112:38, inside.go:114:3, system.go:20:24
+
+    4  this expression in a concurrent program
+       at: inside.go:112:34, inside.go:140:13, system.go:20:20, system.go:104:6
+
+    3  a deferred call in a loop (the model has no unbounded defer stack) in a concurrent program
+       at: inside.go:124:3, system.go:50:3, system.go:57:3
+
     3  go statements
        at: inside.go:45:2, inside.go:49:2, inside.go:50:2
 
-    2  a call of net/http.StatusText in a concurrent program
-       at: inside.go:112:14, inside.go:114:3
+    3  range over a map (the order is not fixed) in a concurrent program
+       at: inside.go:144:2, system.go:36:2, system.go:46:2
+
+    3  the statement *ast.SwitchStmt in a concurrent program
+       at: inside.go:112:2, inside.go:125:3, system.go:19:2
+
+    3  the statement *ast.TypeSwitchStmt in a concurrent program
+       at: inside.go:118:2, system.go:25:2, system.go:29:2
+
+    2  a call of os.Getenv in a concurrent program
+       at: system.go:34:27, system.go:104:10
+
+    2  a call of os.Getpid in a concurrent program
+       at: system.go:20:7, system.go:64:3
+
+    2  a call of os.Getppid in a concurrent program
+       at: system.go:33:44, system.go:73:3
+
+    2  a call of os.Getuid in a concurrent program
+       at: system.go:36:27, system.go:80:3
 
     2  a call of time.AfterFunc in a concurrent program
        at: inside.go:97:2, inside.go:132:8
@@ -76,17 +103,30 @@ Unsupported constructs: 34, at 60 places
     2  labels
        at: inside.go:82:1, inside.go:85:3
 
-    2  the statement *ast.SwitchStmt in a concurrent program
-       at: inside.go:112:2, inside.go:125:3
+    2  range over a shared slice or array (copy it to a variable with slices.Clone first) in a concurrent program
+       at: system.go:34:2, system.go:93:2
 
-    2  this expression in a concurrent program
-       at: inside.go:112:34, inside.go:140:13
+    2  range over this type in a concurrent program
+       at: inside.go:133:2, system.go:53:2
+
+    1  a //lean:system function with parameters or results
+       and 5 uses of the names it sets, not counted
+       at: system.go:44:1
 
     1  a call of (*time.Timer).Stop in a concurrent program
        at: inside.go:132:8
 
     1  a call of (context.Context).Done in a concurrent program
        at: inside.go:107:10
+
+    1  a call of (time.Time).Add in a concurrent program
+       at: system.go:33:2
+
+    1  a call of (time.Time).Unix in a concurrent program
+       at: system.go:33:2
+
+    1  a call of context.Background in a concurrent program
+       at: inside.go:93:36
 
     1  a call of context.WithCancel in a concurrent program
        and 3 uses of the names it sets, not counted
@@ -98,8 +138,53 @@ Unsupported constructs: 34, at 60 places
     1  a call of net/http.Get in a concurrent program
        at: inside.go:147:5
 
+    1  a call of os.Exit in a concurrent program
+       at: system.go:27:3
+
+    1  a call of os.Getegid in a concurrent program
+       at: system.go:107:3
+
+    1  a call of os.Geteuid in a concurrent program
+       at: system.go:94:3
+
+    1  a call of os.Getgid in a concurrent program
+       at: system.go:88:3
+
+    1  a call of os.Getpagesize in a concurrent program
+       at: system.go:115:3
+
+    1  a call of os.Setenv in a concurrent program
+       at: system.go:31:2
+
     1  a call of sort.Slice in a concurrent program
        at: inside.go:136:2
+
+    1  a call of strconv.Itoa in a concurrent program
+       at: system.go:25:14
+
+    1  a call of strconv.Quote in a concurrent program
+       at: system.go:32:12
+
+    1  a call of strings.Fields in a concurrent program
+       at: system.go:34:12
+
+    1  a call of strings.Repeat in a concurrent program
+       at: system.go:32:44
+
+    1  a call of strings.Title in a concurrent program
+       at: system.go:31:38
+
+    1  a call of strings.ToLower in a concurrent program
+       at: system.go:31:12
+
+    1  a call of strings.ToTitle in a concurrent program
+       at: system.go:103:12
+
+    1  a call of strings.ToUpper in a concurrent program
+       at: system.go:25:40
+
+    1  a call of strings.TrimSpace in a concurrent program
+       at: system.go:32:26
 
     1  a call of time.After in a concurrent program
        at: inside.go:108:10
@@ -107,11 +192,20 @@ Unsupported constructs: 34, at 60 places
     1  a call of time.Sleep in a concurrent program
        at: inside.go:98:3
 
+    1  a call of time.Unix in a concurrent program
+       at: system.go:33:2
+
+    1  a call of time.Until in a concurrent program
+       at: system.go:33:66
+
     1  a call other than go, close, panic, delete, a function of the package and the methods of sync.WaitGroup, sync.Mutex, sync.RWMutex and the atomic types in a concurrent program
        at: inside.go:94:2
 
-    1  a deferred call in a loop (the model has no unbounded defer stack) in a concurrent program
-       at: inside.go:124:3
+    1  a loop variable that is a copy of a slice or a map (use the index) in a concurrent program
+       at: system.go:76:2
+
+    1  a range over slices.Backward in a system function in a concurrent program
+       at: system.go:60:2
 
     1  a slice, a map or a pointer that shares memory with another place, stored in a field, an element, a map, an append, a variable of the package or a channel: in Go a write through one place is seen through the other, and the model has two copies (use one name, or store a new value)
        shared memory, by rule: level-2 1
@@ -138,8 +232,8 @@ Unsupported constructs: 34, at 60 places
     1  make of this type
        at: inside.go:60:4
 
-    1  range over a map (the order is not fixed) in a concurrent program
-       at: inside.go:144:2
+    1  range over a string in a concurrent program
+       at: system.go:103:2
 
     1  range over chan int
        at: inside.go:70:12
@@ -147,14 +241,17 @@ Unsupported constructs: 34, at 60 places
     1  range over chan string
        at: inside.go:67:17
 
-    1  range over this type in a concurrent program
-       at: inside.go:133:2
+    1  range over xs, which the loop changes (use a loop with an index) in a concurrent program
+       at: system.go:68:2
+
+    1  range with = (use :=) in a concurrent program
+       at: system.go:84:2
+
+    1  range with = and a target that is not a variable in a concurrent program
+       at: system.go:111:2
 
     1  the statement *ast.LabeledStmt in a concurrent program
        at: inside.go:122:1
-
-    1  the statement *ast.TypeSwitchStmt in a concurrent program
-       at: inside.go:118:2
 
     1  this continue in a concurrent program
        at: inside.go:129:4
