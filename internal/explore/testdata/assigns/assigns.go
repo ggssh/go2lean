@@ -437,3 +437,20 @@ func NoAliasOK() {
 		panic("two names")
 	}
 }
+
+// The same place on both sides, and a place with an atomic call that Go makes
+// once (issue #1123).
+//
+//lean:system
+func SamePlaceOK() {
+	var n atomic.Int64
+	i := 1
+	s := [][]int{{0}, {1, 1}, {2, 2}}
+	s[i] = append(s[i], 7)
+	s[i] = s[i][1:]
+	s[len(s)-1] = s[len(s)-1][:1]
+	s[n.Add(1)][0]++
+	if len(s[1]) != 2 || s[1][0] != 2 || s[1][1] != 7 || len(s[2]) != 1 || n.Load() != 1 {
+		panic("two places")
+	}
+}

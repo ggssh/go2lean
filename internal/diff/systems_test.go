@@ -2,10 +2,12 @@ package diff
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/kitproj/go2lean/internal/translate"
 )
@@ -189,6 +191,46 @@ func TestSystemsFindWrongModels(t *testing.T) {
 				t.Errorf("the mismatch is %q, want %q", got, c.want)
 			}
 		})
+	}
+}
+
+// TestSystemsProcess tests the ends of a process that no Go program of the tests
+// has: one that hangs with a model that always ends, and one that stops in a
+// run with no error.
+func TestSystemsProcess(t *testing.T) {
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip(err)
+	}
+	dir := t.TempDir()
+	run := func(script string, has ...string) (*sysCompare, int, error) {
+		bin := filepath.Join(dir, "x.test")
+		if err := os.WriteFile(bin, []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		c := &sysCompare{sys: translate.SystemRun{Name: "Prog"}, model: sysModel{has: map[string]bool{}},
+			rep: &SystemReport{}, seen: map[string]bool{}, told: map[string]bool{}}
+		for _, o := range has {
+			c.model.has[o] = true
+		}
+		n, err := c.process(bin, dir, 2, 1, time.Second, time.Minute)
+		return c, n, err
+	}
+	hang := "echo RUN; echo OK; echo RUN; exec sleep 60"
+	c, n, err := run(hang, sysEnd)
+	if err != nil || n != 2 || c.hangs != 1 || len(c.rep.Mismatches) != 1 || !strings.HasPrefix(c.rep.Mismatches[0].Go, "hang\n") {
+		t.Errorf("a hang: %d runs, %d hangs, %+v, %v", n, c.hangs, c.rep.Mismatches, err)
+	}
+	c, n, err = run(hang, sysEnd, sysDeadlock)
+	if err != nil || n != 2 || c.hangs != 1 || len(c.rep.Mismatches) != 0 || !c.seen[sysHang] {
+		t.Errorf("a hang that the model has: %d runs, %d hangs, %+v, %v", n, c.hangs, c.rep.Mismatches, err)
+	}
+	if _, n, err = run("echo RUN; echo OK; echo RUN; echo OK", sysEnd); err != nil || n != 2 {
+		t.Errorf("two runs: %d, %v", n, err)
+	}
+	for _, script := range []string{"exit 0", "echo RUN", "echo RUN; echo OK; echo RUN"} {
+		if _, _, err = run(script, sysEnd); err == nil || !strings.Contains(err.Error(), "the system Prog did not run") {
+			t.Errorf("%s: %v", script, err)
+		}
 	}
 }
 

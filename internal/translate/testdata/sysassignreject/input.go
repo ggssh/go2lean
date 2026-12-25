@@ -263,3 +263,16 @@ func ReturnShared() {
 	e := captured(ch)
 	_, _, _, _, _, _ = len(a), len(b), len(m), len(c), len(d), len(e)
 }
+
+// The two calls give two places (issue #1123).
+//
+//lean:system
+func TwoPlaces() {
+	var n atomic.Int64
+	ch := make(chan int, 2)
+	s := [][]int{{0}, {1, 1}, {2, 2}}
+	s[n.Add(1)] = s[n.Add(1)][:1]
+	s[n.Load()] = append(s[n.Load()], 5)
+	s[n.Add(-1)] = s[(n.Add(-1))][1:]
+	s[<-ch] = s[<-ch][:1]
+}

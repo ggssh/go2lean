@@ -119,7 +119,7 @@ Each step changes the interpreter in `Conc.lean`, and the interpreter is trusted
 
 - **A differential test for schedules.** Run each system example in Go many times with `-race` and random `runtime.Gosched` points. Each final state must be one that the model reaches, and Go must not report a race or a deadlock that the model says cannot happen. This is `run-diff` for concurrent programs.
 
-  As built (#986): `go2lean run-diff` does this for each `//lean:system` function, and `TestSystems` for all the examples and test programs. The delays are at each statement, and one statement of the run can be slow. Go does not find a deadlock when the race detector is on, so half of the runs have it off. On its first day the test found that a `range` whose body changes the loop variable, a `range` over a string, `i, xs[i] = …`, `_ = <-ch` and integer overflow were wrong in the model.
+  As built (#986): `go2lean run-diff` does this for each `//lean:system` function, and `TestSystems` for all the examples and test programs. The delays are at each statement, and one or two statements of the run can be slow (each pair in turn). Go does not find a deadlock when the race detector is on, so half of the runs have it off. On its first day the test found that a `range` whose body changes the loop variable, a `range` over a string, `i, xs[i] = …`, `_ = <-ch` and integer overflow were wrong in the model.
 - **Seeded defects.** For each new property kind, an example with the bug put in on purpose (as `examples/pooldeadlock` is for deadlocks) must fail, with the trace in a golden file.
 
 ## 5. What this does not replace
