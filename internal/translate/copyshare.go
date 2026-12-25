@@ -608,7 +608,7 @@ func (sc *sharedCopies) storeRule(e ast.Expr, res int, at ast.Node, dst, outer a
 		if _, ok := t.typeOf(x.X).Underlying().(*types.Slice); !ok {
 			return RuleAlias // a part of an array: checkAliasing rejects it
 		}
-		if dst != nil && types.ExprString(x.X) == types.ExprString(dst) {
+		if dst != nil && types.ExprString(ast.Unparen(x.X)) == types.ExprString(ast.Unparen(dst)) {
 			return ""
 		}
 		return sc.storeRule(x.X, 0, at, nil, outer)
@@ -983,6 +983,9 @@ func (sc *sharedCopies) checkRanges(writes []writeAt, seen map[token.Position]bo
 			// slice was cut (issue #980).
 			if w.call && w.appends && !shrinks {
 				continue
+			}
+			if c, ok := w.n.(*ast.CallExpr); ok && f.returnedAppend(c) {
+				continue // it leaves the loop
 			}
 			// A result with no pointer in it shares only the elements of
 			// its slices and maps.

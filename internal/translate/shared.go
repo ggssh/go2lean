@@ -527,7 +527,7 @@ func (f *funcCtx) ruleOfView(n, root ast.Expr) string {
 			_, isID := ast.Unparen(p.Lhs[i]).(*ast.Ident)
 			switch {
 			case isID && lv != nil && lv == rv,
-				types.ExprString(p.Lhs[i]) == types.ExprString(root):
+				types.ExprString(ast.Unparen(p.Lhs[i])) == types.ExprString(ast.Unparen(root)):
 				return RuleMove // a = a[1:]: the old a has no other name
 			case isID && lv != nil:
 				return f.aliasRuleOf(lv)

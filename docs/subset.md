@@ -208,6 +208,10 @@ A use counts if it can run after the copy: a later use in the text, a use in a l
 
 These are still errors: a move of a parameter, a field, an element or a variable of the package (the place lives on, so it is not a move); a part of a slice that is returned, unless it is a part of a local that owns new memory (`b := make([]int, n); …; return b[:k]`); and the moves of pointers where the first name lives on (`q := p`). A return of a pointer (`return &x`) translates since issue #88 (see below).
 
+**Return of an append to a slice that the caller gets back (issue #987).** `return append((*p)[i:], v)` translates in a function that writes its parameter `p` of type `*[]T`. A function literal that go2lean makes a function of (issue #928) has this form for `return append(stack[i:], v)` when it changes the variable `stack` around it. The append writes past the end of `*p`, so `*p` has the same value after it, and the result is a new slice in the model. In Go the two share memory, and the result is longer, so in the caller each write that one of them sees is an error while the other is used: `r := cycle(&s, v); s = append(s, w); return r[len(r)-1]`, a write to `s[1]` or to `r[0]`, and a second call that appends to `s`. So is a call when another name of the memory of `s` is longer than `s`. A call with `&s` where the result can share the elements of `s`, but not hold `&s`, is permitted for any function under the same rules (`return (*p)[1:]`), if the elements hold no slice, map or pointer. `*p = (*p)[:n]` is a move, as `s.items = s.items[:n]` is.
+
+The form is only this one: the append is the only result; its first argument is a part of `*p` with no end (`(*p)[i:]`, not `(*p)[i:j]`); the values have no call, and are not `b...`; the elements hold no slice, map or pointer; and the function has no `defer`. For a parameter `s []T` it stays an error: the caller does not get `s` back.
+
 **Aliases to a known place (issue #86).** A new local can be a second name for a place in a function that writes (step 3 of `docs/design/shared-memory.md`):
 
 - `p := &x`, `p := &s.f`, `e := &a[i]`: the address of a variable, a field or an element;

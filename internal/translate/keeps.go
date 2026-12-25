@@ -867,11 +867,32 @@ func (f *funcCtx) addrKept(call *ast.CallExpr, a ast.Expr) string {
 		if t.keepsAddr(fn, j) {
 			return "a pointer to a place that the function keeps: in Go the place has two names after the call, and the model writes the value back to the place"
 		}
-		if t.resultHolds(call, fn, j) {
+		if t.resultHolds(call, fn, j) && !f.sharesElems(fn, j, a) {
 			return "a pointer to a place that a result of the function can hold: in Go the result is a second name for the place, and the model gives a copy"
 		}
 	}
 	return ""
+}
+
+// sharesElems tells whether the results of fn can share only the elements of
+// the slice at the place &x that its pointer parameter j points to, and not
+// hold the place: x is a []E, and E holds no memory. Then the result is a
+// second name for the elements, as for r := x[i:], and the checks of copies
+// follow it: the call gives it the memory of x (findResShares).
+func (f *funcCtx) sharesElems(fn *types.Func, j int, a ast.Expr) bool {
+	t := f.t
+	res := fn.Type().(*types.Signature).Results()
+	for i := 0; i < res.Len(); i++ {
+		if t.resultAddr(fn, i, j) {
+			return false
+		}
+	}
+	u, ok := ast.Unparen(a).(*ast.UnaryExpr)
+	if !ok || u.Op != token.AND {
+		return false
+	}
+	st, ok := t.typeOf(u.X).Underlying().(*types.Slice)
+	return ok && !mayHold(st.Elem())
 }
 
 // callKeeps tells whether the call can keep its argument e (a value given to
