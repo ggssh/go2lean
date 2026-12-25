@@ -18,7 +18,8 @@ func Next() int {
 	n := &node{next: &node{v: 1}}
 	n.adv().v++
 	n.adv().v += 3
-	n.adv().v = 7 - n.next.v
+	x := 7 - n.next.v
+	n.adv().v = x
 	return n.v*10 + n.next.v
 }
 
@@ -32,7 +33,8 @@ func Map() (int, int, int) {
 
 func Element() (int, int) {
 	n := &node{s: []int{1, 2, 3}}
-	me(n).s[n.v]++
+	i := n.v + 1
+	me(n).s[i]++
 	return n.s[1], n.v
 }
 

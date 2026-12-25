@@ -30,6 +30,8 @@ input.go:71:11: unsupported: a copy of a slice or map shares its memory
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:76:2: unsupported: an assignment of two or more values where a target is in the heap (write one assignment for each)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/90
+input.go:82:2: unsupported: a read of n.Next in a statement that calls Set, which writes the field Next of a node: Go does not say which is first
+    Read the field in a statement of its own.
 input.go:82:2: unsupported: an assignment to the heap through a pointer that is read from the heap, with a value that calls a function that uses the heap (Go reads the pointer first: write it to a variable)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/90
 input.go:93:2: unsupported: a value of the //lean:heap type Node (use a pointer *Node)

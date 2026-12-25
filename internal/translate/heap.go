@@ -1058,6 +1058,14 @@ func (t *translator) bodyEffect(n ast.Node, lits bool) *heapEffect {
 					}
 				}
 			}
+			// The call writes a place of the heap that it gets the address of: set(&p.n),
+			// p.c.hit() (issue #1031).
+			for _, a := range t.inoutArgs(n) {
+				if u, ok := ast.Unparen(a).(*ast.UnaryExpr); ok && u.Op == token.AND {
+					a = u.X
+				}
+				target(a)
+			}
 			if callee := t.calledFunc(n); callee != nil {
 				e.imports = e.imports || t.depHeap(callee) != nil
 				if o := t.heapEff[callee.Origin()]; o != nil {

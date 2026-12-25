@@ -16,7 +16,7 @@ func TestNilStructDefer(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
 		funcs int // that the test calls
-	}{{"slicenil", 37}, {"targetorder", 47}, {"targetorderheap", 12}, {"emptystruct", 11}, {"defernested", 13}, {"deferloop", 12}, {"inoutexpr", 7}, {"randomsmall", 42}, {"deferheap", 7}} {
+	}{{"slicenil", 37}, {"targetorder", 47}, {"targetorderheap", 12}, {"emptystruct", 11}, {"defernested", 13}, {"deferloop", 12}, {"heaporder", 26}, {"inoutexpr", 7}, {"randomsmall", 42}, {"deferheap", 7}} {
 		t.Run(tt.name, func(t *testing.T) {
 			r, err := Run(filepath.Join("testdata", tt.name), Options{LeanDir: needLean(t), Cases: cases, Seed: 1})
 			if err != nil {

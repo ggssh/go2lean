@@ -70,4 +70,4 @@ func MapP() (int, int, int) {
 }
 
 //lean:may_panic
-func Mem() (int, int) { p := mk(); x := []int{1, 2, 3}; x[p.n] = inc(p); return x[0], x[1] }
+func Mem() (int, int) { p := mk(); x := []int{1, 2, 3}; i := p.n; x[i] = inc(p); return x[0], x[1] }

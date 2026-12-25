@@ -1,0 +1,54 @@
+input.go:19:29: unsupported: a value of the //lean:heap type P (use a pointer *P)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/90
+input.go:29:29: unsupported: a read of p.n in a statement that calls inc, which writes the field n of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:31:40: unsupported: a read of p.n in a statement that calls inc, which writes the field n of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:33:17: unsupported: a read of p.n in a statement that calls inc, which writes the field n of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:35:34: unsupported: a read of p.n in a statement that calls inc, which writes the field n of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:37:33: unsupported: a read of p.n in a statement that calls up, which writes the field n of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:39:34: unsupported: a read of q.n in a statement that calls inc, which writes the field n of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:41:30: unsupported: a read of p.k in a statement that calls reset, which writes the field k of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:43:20: unsupported: a read of p.xs in a statement that calls grow, which writes the field xs of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:45:29: unsupported: a read of p.xs in a statement that calls grow, which writes the field xs of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:47:28: unsupported: a read of p.in in a statement that calls inner, which writes the field in of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:49:30: unsupported: a read of p.next in a statement that calls swap, which writes the field next of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:52:5: unsupported: a read of p.n in a statement that calls inc, which writes the field n of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:59:10: unsupported: a read of p.n in a statement that calls inc, which writes the field n of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:64:9: unsupported: a read of p.n in a statement that calls inc, which writes the field n of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:71:44: unsupported: a read of p.n in a statement that calls inc, which writes the field n of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:74:21: unsupported: a read of p.n in a statement that calls inc, which writes the field n of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:83:23: unsupported: a value of the //lean:heap type Q (use a pointer *Q)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/90
+input.go:83:31: unsupported: a read of *q in a statement that calls bump, which writes a field of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:90:32: unsupported: a read of p.n in a statement that calls hit, which writes the field n of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:92:20: unsupported: a read of p.n in a statement that calls hit, which writes the field n of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:98:31: unsupported: a read of p.in in a statement that calls hitIn, which writes the field in of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:109:35: unsupported: a read of n.r in a statement that calls hitNested, which writes the field r of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:115:48: unsupported: a read of p.n in a statement that calls up, which writes the field n of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:128:46: unsupported: a read of n.next.v in a statement that calls adv, which writes the field v of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:130:42: unsupported: a read of n.v in a statement that calls me, which writes the field v of a node: Go does not say which is first
+    Read the field in a statement of its own.
+input.go:132:39: unsupported: a read of p.n in a statement that calls inc, which writes the field n of a node: Go does not say which is first
+    Read the field in a statement of its own.

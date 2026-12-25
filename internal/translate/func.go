@@ -247,6 +247,7 @@ func (t *translator) funcDecl(fd *ast.FuncDecl) funcOut {
 
 	t.checkHeapUses(fd)
 	t.checkStateUses(fd)
+	t.checkHeapOrder(fd)
 	t.checkDefUses(fd.Body)
 	f.findMutable()
 	for _, p := range f.inout {

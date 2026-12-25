@@ -73,9 +73,9 @@ def Next : (HeapM Mem) Int64 := do
   let i_1 := (← node.adv n)
   let v_1 := ((← Heap.load i_1).v) + (3 : Int64)
   Heap.modify i_1 (fun s0 => pure { s0 with v := v_1 })
+  let x : Int64 := (7 : Int64) - ((← Heap.load ((← Heap.load n).next)).v)
   let i_2 := (← node.adv n)
-  let v_2 := (7 : Int64) - ((← Heap.load ((← Heap.load n).next)).v)
-  Heap.modify i_2 (fun s0 => pure { s0 with v := v_2 })
+  Heap.modify i_2 (fun s0 => pure { s0 with v := x })
   return (((← Heap.load n).v) * (10 : Int64)) + ((← Heap.load ((← Heap.load n).next)).v)
 
 /-- The contract of `Next`. -/
@@ -85,7 +85,7 @@ abbrev Next.spec : Prop :=
     ⦃ fun _ h => True ∧
         (h.world = h0.world) ⦄
 
-/-- `func Map() (int, int, int)` (input.go:25) -/
+/-- `func Map() (int, int, int)` (input.go:26) -/
 def Map : (HeapM Mem) (Int64 × Int64 × Int64) := do
   let mut n : (Option (Ref node)) := (← Heap.new ({ m := (GoMap.ofList [(GoString.ofList [97], 1), (GoString.ofList [98], 2)] : (GoMap GoString Int64)) } : node))
   n := (← me n)
@@ -104,13 +104,13 @@ abbrev Map.spec : Prop :=
     ⦃ fun _ h => True ∧
         (h.world = h0.world) ⦄
 
-/-- `func Element() (int, int)` (input.go:33) -/
+/-- `func Element() (int, int)` (input.go:34) -/
 def Element : (HeapM Mem) (Int64 × Int64) := do
   let n : (Option (Ref node)) := (← Heap.new ({ s := (Slice.ofList [1, 2, 3] : (Slice Int64)) } : node))
-  let i := (← me n)
-  let i_1 := (← Heap.load n).v
-  let v := (← ((← Heap.load i).s).get ((← Heap.load n).v)) + 1
-  Heap.modify i (fun s0 => (do return { s0 with s := (← s0.s.set i_1 v) }))
+  let i : Int64 := ((← Heap.load n).v) + (1 : Int64)
+  let i_1 := (← me n)
+  let v := (← ((← Heap.load i_1).s).get i) + 1
+  Heap.modify i_1 (fun s0 => (do return { s0 with s := (← s0.s.set i v) }))
   return ((← ((← Heap.load n).s).get 1), (← Heap.load n).v)
 
 /-- The contract of `Element`. -/
@@ -120,7 +120,7 @@ abbrev Element.spec : Prop :=
     ⦃ fun _ h => True ∧
         (h.world = h0.world) ⦄
 
-/-- `func Entry() (int, int)` (input.go:39) -/
+/-- `func Entry() (int, int)` (input.go:41) -/
 def Entry : (HeapM Mem) (Int64 × Int64) := do
   let ns : (GoMap GoString (Slice (Option (Ref node)))) := (GoMap.ofList [(GoString.ofList [97], (Slice.ofList [(← Heap.new ({ m := (GoMap.ofList [(GoString.ofList [120], 1)] : (GoMap GoString Int64)) } : node))] : (Slice (Option (Ref node)))))] : (GoMap GoString (Slice (Option (Ref node)))))
   let i := (← me (← (ns.find (GoString.ofList [97])).get 0))
