@@ -145,11 +145,11 @@ srcvalue.go:479:5: unsupported: a package-level variable that an init function w
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/69
 srcvalue.go:486:14: unsupported: an argument of fmt.Println of type error can be printed by the Error method of Bad: Error method that is not pure: it writes the variable N, which is not local (srcvalue.go:21), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
     Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
-srcvalue.go:492:5: unsupported: package storage of ESrcPkgvarFn may escape through setSrcPkgvarFn at testdata/fmtcross/srcvalue/srcvalue.go:495:25, even if left out of the model (issue #723)
+srcvalue.go:492:5: unsupported: package storage of ESrcPkgvarFn may escape through setSrcPkgvarFn at srcvalue.go:495:25, even if left out of the model (issue #723)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
 srcvalue.go:501:14: unsupported: an argument of fmt.Println of type error can be printed by the Error method of Bad: Error method that is not pure: it writes the variable N, which is not local (srcvalue.go:21), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
     Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
-srcvalue.go:507:5: unsupported: package storage of ESrcPkgvarPtr may escape through setSrcPkgvarPtr at testdata/fmtcross/srcvalue/srcvalue.go:510:32, even if left out of the model (issue #723)
+srcvalue.go:507:5: unsupported: package storage of ESrcPkgvarPtr may escape through setSrcPkgvarPtr at srcvalue.go:510:32, even if left out of the model (issue #723)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
 srcvalue.go:510:31: unsupported: the address of a package-level variable that a function changes (&v)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134

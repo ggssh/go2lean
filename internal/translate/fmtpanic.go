@@ -260,6 +260,12 @@ func (t *translator) shortPos(pos token.Pos) string {
 	return filepath.Base(p.Filename) + ":" + strconv.Itoa(p.Line)
 }
 
+// filePos is shortPos with the column. The error of a dependency has the whole path
+// of the file in its position, which differs between two computers.
+func (t *translator) filePos(pos token.Pos) string {
+	return t.shortPos(pos) + ":" + strconv.Itoa(t.fset.Position(pos).Column)
+}
+
 // assignOp gives the operation of an assignment such as x /= y.
 func assignOp(tok token.Token) token.Token {
 	return tok + (token.ADD - token.ADD_ASSIGN)

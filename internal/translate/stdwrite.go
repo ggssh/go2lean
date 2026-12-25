@@ -7,7 +7,7 @@ import (
 )
 
 // The ways to write an error inside one of the standard library that name no
-// field of it (stdErrorWrite, issue #930). Each rule lists what is harmless, and
+// field of it (stdErrorWrites, issue #930). Each rule lists what is harmless, and
 // all else counts as a write, so a new method of a Go release counts too.
 
 // unwrapsMany tells if fn is a method Unwrap of an interface that does not give

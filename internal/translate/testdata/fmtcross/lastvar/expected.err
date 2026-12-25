@@ -1,0 +1,7 @@
+lastvar.go:17:1: unsupported: the //lean:trusted function set can run code after it returns, and uses the state (the package-level variables that change, or the heap): the model of a call has no effect after its return (issue #906)
+    Wait for the goroutine: go2lean sees it for a local sync.WaitGroup w, with w.Add(1) before the go statement, defer w.Done() first in the goroutine, and w.Wait() as a statement of the function body.
+lastvar.go:23:12: path/filepath.Glob has no model in go2lean dev
+    Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=path%2Ffilepath.Glob, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+path%2Ffilepath.Glob
+lastvar.go:24:14: unsupported: an argument of fmt.Println of type error can be printed by the Error method of Bad: Error method that is not pure: it writes the variable N, which is not local (lastvar.go:14), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+    Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself

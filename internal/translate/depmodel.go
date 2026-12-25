@@ -51,10 +51,10 @@ type depModel struct {
 	varies map[string]string
 	// clean gives the results that have no effect in any program
 	// (cleanResults), stdErrWrite tells if the package can change an error of
-	// the standard library (stdErrorWrite), and inert has the functions of
+	// the standard library (stdErrorWrites), and inert has the functions of
 	// inertFunc, by funcKey.
 	clean       map[string][]cleanResult
-	stdErrWrite bool
+	stdErrWrite stdWrites
 	inert       map[string]bool
 	// stateUses is what each function can do to the state, also if the model
 	// does not have it (trustedstate.go).
@@ -231,7 +231,7 @@ func (m *depModel) forFmt(dt *translator) {
 	m.panics = dt.depTextMethods(dt.methodPanic)
 	m.varies = dt.depTextMethods(dt.textVaries)
 	m.clean = dt.cleanResults()
-	m.stdErrWrite = dt.stdErrorWrite()
+	m.stdErrWrite = dt.stdErrorWrites()
 	m.inert = map[string]bool{}
 	dt.eachFunc(func(fd *ast.FuncDecl, fn *types.Func) {
 		if dt.inertFunc(fd, fn) {
@@ -336,7 +336,7 @@ func (t *translator) depModelOfPkg(p *types.Package) *depModel {
 	fail := func(err error) *depModel {
 		m.err = err
 		m.localTypes = unknownLocalTypes(p, err.Error())
-		m.stdErrWrite = true
+		m.stdErrWrite = stdWrites{inside: true, vars: true}
 		return m
 	}
 	srcs, err := t.opts.readPackage(p.Path())

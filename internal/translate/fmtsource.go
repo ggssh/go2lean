@@ -15,20 +15,23 @@ import (
 // for the values that the argument can be: sources gives each concrete type of
 // them, or says that it does not know. Then only these types count.
 //
-// It follows, in one function declaration with its function literals and in no
-// order of the statements:
+// It follows, in one function declaration with its function literals:
 //   - nil, and an expression of a concrete type;
 //   - a conversion to an interface;
-//   - a local variable, by each assignment to it (localSources);
+//   - a local variable, by the last assignment before the use (lastValue,
+//     fmtlast.go), or by each assignment to it (localUses) if that one is not
+//     known;
 //   - a call of a function or a method (not of an interface) of the program,
 //     by its return statements (resultSources). A function of another package
 //     has its answer from the analysis of that package (depModel.clean): each
 //     value that it gives is nil, or one that has no effect in any program;
 //   - errors.New, errors.Join and fmt.Errorf, by their arguments, and a call
 //     of cleanStd, whose errors have only types of the standard library;
+//   - filepath.Walk and WalkDir of a function literal, by its return
+//     statements;
 //   - a variable of the standard library of type error (io.EOF), if neither
 //     the package nor one that it imports writes such a variable
-//     (stdErrorWrite), and a variable of the package with a value of errors.New
+//     (stdErrorWrites), and a variable of the package with a value of errors.New
 //     that nothing changes.
 //
 // All else is not known: a parameter, a field, an element, a call of an
@@ -50,9 +53,10 @@ const (
 
 // resKey is a result of a function, for one mode.
 type resKey struct {
-	fn   *types.Func
-	i    int
-	mode srcMode
+	fn     *types.Func
+	i      int
+	mode   srcMode
+	shared bool
 }
 
 // srcWalk is one computation of sources. seen has the variables and the
@@ -61,8 +65,58 @@ type srcWalk struct {
 	t       *translator
 	mode    srcMode
 	seenVar map[types.Object]bool
+	seenUse map[useKey]bool
 	seenRes map[resKey]bool
 	out     sources
+	// need is what the values need of the program.
+	need srcNeed
+	// shared tells that other code can have the value that the walk follows.
+	shared bool
+}
+
+// useKey is an assignment that gives the value of a variable at a use
+// (lastValue), for one value of shared.
+type useKey struct {
+	e      ast.Expr
+	i      int
+	shared bool
+}
+
+// srcNeed is what must hold in the program, so that the errors of the standard
+// library in the values have only types of the standard library inside.
+type srcNeed uint8
+
+const (
+	// srcUnknown: go2lean does not know the values.
+	srcUnknown srcNeed = iota
+	// srcFree: nothing. The values have no such error.
+	srcFree
+	// srcVars: no code writes an error variable of the standard library. No
+	// other code has such an error (lastValue), or it is one of a variable with
+	// no interface inside, which no write can put a value of the program in.
+	srcVars
+	// srcErrors: also, no code writes an error of the standard library
+	// (stdErrorWrites).
+	srcErrors
+)
+
+// holds tells if n holds for the package and those that it imports.
+func (t *translator) holds(n srcNeed) bool {
+	switch n {
+	case srcFree:
+		return true
+	case srcVars:
+		return !t.programWritesStd().vars
+	case srcErrors:
+		return !t.programWritesStd().inside
+	}
+	return false
+}
+
+// needs adds n to what the values need.
+func (w *srcWalk) needs(n srcNeed) bool {
+	w.need = max(w.need, n)
+	return true
 }
 
 // cleanStd is the functions of the standard library whose error has only
@@ -93,16 +147,24 @@ func init() {
 	}
 }
 
+// sharedStd is the functions of cleanStd that can give an error that the standard
+// library keeps, for another call, and that has an interface inside: os.Executable
+// gives the *PathError of one os.Getwd on some systems. (Others give a variable
+// such as strconv.ErrSyntax, which has only a string inside.)
+var sharedStd = map[string]bool{"os.Executable": true}
+
 // sources gives the concrete types of the values that e, an expression of the
 // body of a function of the package, can have, and ok if it knows all of them.
-func (t *translator) sources(e ast.Expr, mode srcMode) ([]types.Type, bool) {
+// shared tells that other code has the values after this use of them.
+func (t *translator) sources(e ast.Expr, mode srcMode, shared bool) ([]types.Type, bool) {
 	w := t.newSrcWalk(mode)
-	ok := w.expr(e)
+	w.shared = shared
+	ok := w.expr(e) && t.holds(w.need)
 	return w.out.types, ok
 }
 
 func (t *translator) newSrcWalk(mode srcMode) *srcWalk {
-	return &srcWalk{t: t, mode: mode, seenVar: map[types.Object]bool{}, seenRes: map[resKey]bool{}}
+	return &srcWalk{t: t, mode: mode, seenVar: map[types.Object]bool{}, seenUse: map[useKey]bool{}, seenRes: map[resKey]bool{}, need: srcFree}
 }
 
 // knownHook is fmtHookOf for the expression e of an interface type, if
@@ -112,7 +174,7 @@ func (t *translator) knownHook(e ast.Expr) (hook string, holder types.Type, know
 	if !t.isInterfaceExpr(e) {
 		return "", nil, false
 	}
-	tys, ok := t.sources(e, srcPrint)
+	tys, ok := t.sources(e, srcPrint, false)
 	if !ok {
 		return "", nil, false
 	}
@@ -166,7 +228,7 @@ func (w *srcWalk) expr(e ast.Expr) bool {
 	}
 	switch e := e.(type) {
 	case *ast.Ident:
-		return w.object(t.info.ObjectOf(e))
+		return w.use(e)
 	case *ast.SelectorExpr:
 		if t.info.Selections[e] == nil {
 			return w.object(t.info.Uses[e.Sel]) // io.EOF
@@ -213,17 +275,50 @@ func stdHides(ty types.Type, seen map[types.Type]bool) bool {
 	return false
 }
 
-// programWritesStdErrors tells if the package, or one that it imports,
-// directly or not, has a stdErrorWrite.
-func (t *translator) programWritesStdErrors() bool {
+// stdWrites tells what code can write of the errors of the standard library:
+// an error of it (stdErrorWrites), and a variable of it that such an error can
+// have (stdErrorWrites).
+type stdWrites struct{ inside, vars bool }
+
+// programWritesStd gives the stdWrites of the package and of those that it
+// imports, directly or not.
+func (t *translator) programWritesStd() stdWrites {
 	if t.stdErrWrites == nil {
-		w := t.stdErrorWrite()
+		w := t.stdErrorWrites()
 		for _, q := range t.importsOf(t.pkg) {
-			w = w || t.depModelOfPkg(q).stdErrWrite
+			d := t.depModelOfPkg(q).stdErrWrite
+			w.inside, w.vars = w.inside || d.inside, w.vars || d.vars
 		}
 		t.stdErrWrites = &w
 	}
 	return *t.stdErrWrites
+}
+
+// use adds the values of the variable that id names: only the last one before
+// the use, if go2lean knows which one that is.
+func (w *srcWalk) use(id *ast.Ident) bool {
+	t := w.t
+	o := t.info.ObjectOf(id)
+	v, ok := o.(*types.Var)
+	if !ok || v.IsField() || v.Pkg() == nil || v.Parent() == v.Pkg().Scope() {
+		return w.object(o)
+	}
+	def, zero, private, ok := t.lastValue(id, v)
+	if !ok {
+		return w.object(o)
+	}
+	if zero {
+		return true
+	}
+	shared := w.shared
+	defer func() { w.shared = shared }()
+	w.shared = shared || !private
+	key := useKey{def.e, def.i, w.shared}
+	if w.seenUse[key] {
+		return true
+	}
+	w.seenUse[key] = true
+	return w.value(def)
 }
 
 // object adds the values of a variable.
@@ -235,10 +330,14 @@ func (w *srcWalk) object(o types.Object) bool {
 	}
 	if v.Parent() == v.Pkg().Scope() {
 		if v.Pkg() != t.pkg {
-			return isError(v.Type()) && isStdPath(v.Pkg().Path()) && !t.programWritesStdErrors()
+			return isError(v.Type()) && isStdPath(v.Pkg().Path()) && w.needs(srcErrors)
 		}
 		return t.constError(v)
 	}
+	// Any code between an assignment and the use can write the value.
+	shared := w.shared
+	defer func() { w.shared = shared }()
+	w.shared = true
 	if w.seenVar[v] {
 		return true
 	}
@@ -257,6 +356,9 @@ func (w *srcWalk) object(o types.Object) bool {
 
 // value adds the values of an assignment: result i of the call s.e, or s.e.
 func (w *srcWalk) value(s localValue) bool {
+	if s.walk {
+		return w.std(srcVars)
+	}
 	if s.i < 0 {
 		return w.expr(s.e)
 	}
@@ -282,21 +384,39 @@ func (w *srcWalk) call(c *ast.CallExpr, i int) bool {
 		return w.result(fn, i)
 	case !isStdPath(path):
 		clean := t.depModelOf(fn).clean[funcKey(fn)]
-		return i < len(clean) && clean[i].in(w.mode) && !t.programWritesStdErrors()
+		if i >= len(clean) || clean[i].in(w.mode) == srcUnknown {
+			return false
+		}
+		return w.std(clean[i].in(w.mode))
 	case sig.Recv() != nil:
 		return false
 	}
 	switch name := path + "." + fn.Name(); name {
+	case "path/filepath.Walk", "path/filepath.WalkDir":
+		lit := t.walkLit(c)
+		return lit != nil && lit.Type.Results.List[0].Names == nil && w.returns(lit.Body, 1, 0)
 	case "fmt.Errorf":
 		// The text is made here, by the call, which the guard checks.
-		return w.mode == srcPrint || w.args(c) && !t.programWritesStdErrors()
+		return w.mode == srcPrint || w.args(c) && w.needs(srcErrors)
 	case "errors.New":
 		return true // it holds a string alone
 	case "errors.Join":
-		return w.args(c) && !t.programWritesStdErrors()
+		return w.args(c) && w.needs(srcErrors)
 	default:
-		return cleanStd[name] && !t.programWritesStdErrors()
+		if sharedStd[name] {
+			return w.needs(srcErrors)
+		}
+		return cleanStd[name] && w.std(srcVars)
 	}
+}
+
+// std adds what the errors of the standard library that a call gives need: n,
+// or srcErrors if other code can have them.
+func (w *srcWalk) std(n srcNeed) bool {
+	if w.shared && n == srcVars {
+		n = srcErrors
+	}
+	return w.needs(n)
 }
 
 // args adds the values of the arguments of c.
@@ -315,7 +435,7 @@ func (w *srcWalk) args(c *ast.CallExpr) bool {
 // result adds the values of result i of fn, a function of the package.
 func (w *srcWalk) result(fn *types.Func, i int) bool {
 	t := w.t
-	key := resKey{fn, i, w.mode}
+	key := resKey{fn, i, w.mode, w.shared}
 	if w.seenRes[key] {
 		return true
 	}
@@ -328,22 +448,21 @@ func (w *srcWalk) result(fn *types.Func, i int) bool {
 	if named := resultVar(t.info, fd.Type, i); named != nil && !w.object(named) {
 		return false
 	}
+	return w.returns(fd.Body, fn.Type().(*types.Signature).Results().Len(), i)
+}
+
+// returns adds the values of result i of n in the return statements of body.
+func (w *srcWalk) returns(body *ast.BlockStmt, n, i int) bool {
 	ok := true
-	ast.Inspect(fd.Body, func(n ast.Node) bool {
-		switch n := n.(type) {
-		case *ast.FuncLit:
-			return false
-		case *ast.ReturnStmt:
-			switch {
-			case len(n.Results) == 0:
-			case len(n.Results) == 1 && fn.Type().(*types.Signature).Results().Len() > 1:
-				c, isCall := ast.Unparen(n.Results[0]).(*ast.CallExpr)
-				ok = ok && isCall && w.call(c, i)
-			default:
-				ok = ok && w.expr(n.Results[i])
-			}
+	eachReturn(body, func(r *ast.ReturnStmt) {
+		switch {
+		case !ok || len(r.Results) == 0:
+		case len(r.Results) == 1 && n > 1:
+			c, isCall := ast.Unparen(r.Results[0]).(*ast.CallExpr)
+			ok = isCall && w.call(c, i)
+		default:
+			ok = w.expr(r.Results[i])
 		}
-		return ok
 	})
 	return ok
 }
@@ -367,10 +486,12 @@ func resultVar(info *types.Info, ft *ast.FuncType, i int) types.Object {
 }
 
 // localValue is a value that the code gives to a local variable: the
-// expression e, or result i of the call e if i >= 0.
+// expression e, or result i of the call e if i >= 0, or, with walk, the error
+// that filepath.Walk gives to its function literal.
 type localValue struct {
-	e ast.Expr
-	i int
+	e    ast.Expr
+	i    int
+	walk bool
 }
 
 // localUse is how a local variable gets its values.
@@ -414,9 +535,9 @@ func (t *translator) localUses() map[types.Object]*localUse {
 	assignAll := func(lhs, rhs []ast.Expr) {
 		for i, l := range lhs {
 			if len(lhs) == len(rhs) {
-				assign(l, localValue{rhs[i], -1})
+				assign(l, localValue{e: rhs[i], i: -1})
 			} else {
-				assign(l, localValue{rhs[0], i})
+				assign(l, localValue{e: rhs[0], i: i})
 			}
 		}
 	}
@@ -592,7 +713,7 @@ func (t *translator) isTuple(e ast.Expr) bool {
 	return ok
 }
 
-// stdErrorWrite tells if the code of the package can put a value in an
+// stdErrorWrites tells if the code of the package can put a value in an
 // interface inside a value of the standard library that it did not make: pe.Err
 // = x of a *fs.PathError. An error of the standard library can then hold any
 // value, and sources knows nothing of it. That is an assignment to such a
@@ -603,7 +724,11 @@ func (t *translator) isTuple(e ast.Expr) bool {
 // it): a function of the standard library can give it, or put it in its error.
 // Any use of package reflect, of an interface method and of unsafe that is not
 // known to be harmless is a write too (stdwrite.go).
-func (t *translator) stdErrorWrite() bool {
+//
+// Of these, a write of a variable alone (vars) can put a value in an error that
+// no other code has: a new error of cleanStd can have io.EOF or another error
+// variable inside, but the code that writes a field needs the error.
+func (t *translator) stdErrorWrites() (w stdWrites) {
 	found := false
 	open := func(ty types.Type) bool {
 		n, ok := types.Unalias(ty).(*types.Named)
@@ -613,7 +738,10 @@ func (t *translator) stdErrorWrite() bool {
 		if e == nil {
 			return
 		}
-		found = found || t.stdVarPart(e)
+		if v := t.stdVarPart(e); v != nil {
+			found = true
+			w.vars = w.vars || cleanStdPackages[v.Pkg().Path()]
+		}
 		switch x := ast.Unparen(e).(type) {
 		case *ast.StarExpr:
 			found = found || open(t.info.TypeOf(x))
@@ -639,6 +767,9 @@ func (t *translator) stdErrorWrite() bool {
 					place(n.X)
 				}
 			case *ast.Ident:
+				if found {
+					break
+				}
 				o := t.info.Uses[n]
 				if fn, ok := o.(*types.Func); ok {
 					found = found || unwrapsMany(fn) || reflectWrite(fn) || reflectIface(fn)
@@ -651,19 +782,29 @@ func (t *translator) stdErrorWrite() bool {
 					typesIn(args.At(i), func(ty types.Type) { found = found || open(ty) })
 				}
 			case *ast.CallExpr:
-				if t.info.Types[n.Fun].IsType() && len(n.Args) == 1 {
+				if !found && t.info.Types[n.Fun].IsType() && len(n.Args) == 1 {
 					found = found || convertWrite(t.info.TypeOf(n.Args[0]), t.info.TypeOf(n), open)
 				}
 			}
-			return !found
+			// The rest can also write a variable.
+			return !(w.vars && found)
 		})
 	}
-	return found
+	w.inside = found
+	return w
 }
 
-// stdVarPart tells if e is a variable of the standard library that can hold a
-// value of any type, or a part of one.
-func (t *translator) stdVarPart(e ast.Expr) bool {
+// cleanStdPackages is the packages of cleanStd, and those that they import that
+// have an exported variable with an interface or a function in it. An error of
+// cleanStd can depend on such a variable.
+var cleanStdPackages = map[string]bool{
+	"os": true, "io": true, "io/fs": true, "path": true, "path/filepath": true, "strconv": true, "time": true, "net": true, "net/url": true,
+	"encoding/hex": true, "regexp": true, "regexp/syntax": true, "errors": true, "syscall": true, "context": true, "fmt": true, "bufio": true, "bytes": true,
+}
+
+// stdVarPart gives the variable if e is a variable of the standard library that
+// can hold a value of any type, or a part of one, or else nil.
+func (t *translator) stdVarPart(e ast.Expr) *types.Var {
 	for {
 		var id *ast.Ident
 		switch x := ast.Unparen(e).(type) {
@@ -682,10 +823,13 @@ func (t *translator) stdVarPart(e ast.Expr) bool {
 			e = x.X
 			continue
 		default:
-			return false
+			return nil
 		}
 		v, ok := t.info.Uses[id].(*types.Var)
-		return ok && v.Pkg() != nil && v.Parent() == v.Pkg().Scope() && isStdPath(v.Pkg().Path()) && opensType(v.Type(), map[types.Type]bool{})
+		if ok && v.Pkg() != nil && v.Parent() == v.Pkg().Scope() && isStdPath(v.Pkg().Path()) && opensType(v.Type(), map[types.Type]bool{}) {
+			return v
+		}
+		return nil
 	}
 }
 
@@ -697,9 +841,11 @@ func (t *translator) constError(v *types.Var) bool {
 
 // cleanResult tells if a result of a function is nil or a value that has no
 // effect in any program: if fmt prints it, and if other code gets it too.
-type cleanResult struct{ print, give bool }
+// Each is srcUnknown if the value is not known to be one, or what it needs of
+// the program.
+type cleanResult struct{ print, give srcNeed }
 
-func (c cleanResult) in(mode srcMode) bool {
+func (c cleanResult) in(mode srcMode) srcNeed {
 	if mode == srcGive {
 		return c.give
 	}
@@ -723,7 +869,7 @@ func (t *translator) cleanResults() (out map[string][]cleanResult) {
 		for i := range clean {
 			if ty := res.At(i).Type(); types.IsInterface(ty) && !isTypeParam(ty) {
 				clean[i] = cleanResult{print: t.cleanFor(fn, i, srcPrint), give: t.cleanFor(fn, i, srcGive)}
-				some = some || clean[i].print
+				some = some || clean[i].print != srcUnknown
 			}
 		}
 		if some {
@@ -735,24 +881,25 @@ func (t *translator) cleanResults() (out map[string][]cleanResult) {
 
 // cleanFor tells if the values of result i of fn have no effect in any
 // program: the importers of the package cannot put a value of a type of their
-// own inside, and fmt runs no method of it that is not pure.
-func (t *translator) cleanFor(fn *types.Func, i int, mode srcMode) bool {
+// own inside, and fmt runs no method of it that is not pure. It gives what they
+// need of the program, or srcUnknown.
+func (t *translator) cleanFor(fn *types.Func, i int, mode srcMode) srcNeed {
 	w := t.newSrcWalk(mode)
 	if !w.result(fn, i) {
-		return false
+		return srcUnknown
 	}
 	for _, ty := range w.out.types {
 		if opensType(ty, map[types.Type]bool{}) {
-			return false
+			return srcUnknown
 		}
 		if h, _ := t.fmtHookOf(ty, map[types.Type]bool{}); h != "" {
-			return false
+			return srcUnknown
 		}
 		if name, _ := t.textPanic(ty); mode == srcGive && (name != "" || methodsOpen(ty)) {
-			return false
+			return srcUnknown
 		}
 	}
-	return true
+	return w.need
 }
 
 // checkGiven is crossReject for the argument a, of static type ty, of code of
@@ -760,7 +907,8 @@ func (t *translator) cleanFor(fn *types.Func, i int, mode srcMode) bool {
 // known, only their types count.
 func (t *translator) checkGiven(a ast.Expr, ty types.Type, callee string, pkg *types.Package) {
 	if t.isInterfaceExpr(a) {
-		if tys, ok := t.sources(a, srcGive); ok {
+		// The code can keep the value, and print it after a write of it.
+		if tys, ok := t.sources(a, srcGive, true); ok {
 			for _, ty := range tys {
 				if t.crossReject(a, ty, callee, "an argument", pkg) {
 					return
@@ -893,7 +1041,7 @@ func opensBesides(ty types.Type, seen map[types.Type]bool) bool {
 
 // errorCallEffectOf is errorCallEffect for the call e.Error().
 func (t *translator) errorCallEffectOf(e ast.Expr) string {
-	tys, ok := t.sources(e, srcGive)
+	tys, ok := t.sources(e, srcGive, false)
 	for _, ty := range tys {
 		h, _ := t.fmtHookOf(ty, map[types.Type]bool{})
 		ok = ok && h == "" && t.errorPanic(ty) == ""

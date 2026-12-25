@@ -34,7 +34,7 @@ func TestFmtCross(t *testing.T) {
 		"crossinsideptr", "crossinsidetwo", "crossinsidego", "errstatic", "errstaticelem", "errstaticptr", "errstaticdeep", "errstaticok",
 		"handout", "handoutok", "trustwrite", "truststate", "trustonly", "trustdeep", "trustdefer", "trustdyn", "trustcarry",
 		"trustkeep", "trustkeepok", "trustinput", "trusterr", "trusterrembed", "trustleak", "trustgive", "trustunmade", "trustmade", "trustassert", "trustfill", "trustfillnew", "trustexit", "trustreflval", "trustfillimp", "trustmadetwo",
-		"srcvalue", "srcfunc", "srcgen", "srcgenok", "srcvar", "srcvarerr", "srcvarext", "srcmutas", "srcmutstar", "srcmutaddr", "srcmutgeneric", "srcmutconv", "srcmutrange", "srcmutdep", "srcmutdepres", "srcpanic", "srcbroken", "srcunexp", "srcany",
+		"srcvalue", "srcfunc", "srcgen", "srcgenok", "srcvar", "srcvarerr", "srcvarext", "srcmutas", "srcmutstar", "srcmutaddr", "srcmutgeneric", "srcmutconv", "srcmutrange", "srcmutdep", "srcmutdepres", "srcpanic", "srcbroken", "srcunexp", "srcany", "lastok", "lastbad", "lastvar", "lastvardep", "lastset", "lastalias",
 		"recvrange", "embval", "embrecv", "embok", "embcross", "crosswrap", "stdvarinit", "stdvarlit", "stdvarrange", "stdvaraddr", "stdvaratoi", "stdvartrust", "stdvardep", "stdfieldwrite", "stdhides", "unchecked", "panicassert", "paniccmp", "panicswitch", "panicbase", "varshared", "varexttab",
 		"joincall", "joinprint", "joinmk", "joincopy", "joinhelper", "joindep", "joinwrapf", "joinok", "reflectset", "reflectaddr", "unsafeadd", "unsafewords", "stdvarindex", "stdvarstar",
 		"unwrapgen", "unwrapres", "unwrapdep", "unwrapcons", "unwrapok", "reflectconv", "reflectread", "reflectiface", "reflectdep", "reflectzero", "convptr", "convfrom", "convcons", "unsafestring", "unsafemaps", "unsafeslice"} {
@@ -90,6 +90,37 @@ func TestCleanStd(t *testing.T) {
 		if n := sig.Results().Len(); n == 0 || !isError(sig.Results().At(n-1).Type()) {
 			t.Errorf("%s gives no error", name)
 		}
+	}
+}
+
+// TestCleanStdPackages checks that cleanStdPackages has each package that a
+// function of cleanStd can use and that has an exported variable with an
+// interface or a function in it.
+func TestCleanStdPackages(t *testing.T) {
+	imp := importer.ForCompiler(token.NewFileSet(), "source", nil)
+	seen := map[string]bool{}
+	var visit func(p *types.Package)
+	visit = func(p *types.Package) {
+		if seen[p.Path()] {
+			return
+		}
+		seen[p.Path()] = true
+		for _, name := range p.Scope().Names() {
+			v, ok := p.Scope().Lookup(name).(*types.Var)
+			if ok && v.Exported() && opensType(v.Type(), map[types.Type]bool{}) && !cleanStdPackages[p.Path()] && !strings.Contains(p.Path(), "internal") && !strings.HasPrefix(p.Path(), "vendor/") {
+				t.Errorf("cleanStdPackages does not have %s, which has %s", p.Path(), name)
+			}
+		}
+		for _, q := range p.Imports() {
+			visit(q)
+		}
+	}
+	for name := range cleanStd {
+		p, err := imp.Import(name[:strings.LastIndex(name, ".")])
+		if err != nil {
+			t.Fatal(err)
+		}
+		visit(p)
 	}
 }
 
@@ -331,6 +362,9 @@ func TestDepModelNoSource(t *testing.T) {
 	} {
 		tr := &translator{opts: Options{goPackages: pkgs, depModels: map[string]*depModel{}}}
 		m := tr.depModelOfPkg(p)
+		if !m.stdErrWrite.inside || !m.stdErrWrite.vars {
+			t.Errorf("%s: stdErrWrite = %v, want each write", name, m.stdErrWrite)
+		}
 		if m.err == nil || len(m.localTypes) != 1 || !m.localTypes[0].unknown || m.localTypes[0].hook.name == "" {
 			t.Errorf("%s: err = %v, localTypes = %v, want an error and one unknown type", name, m.err, m.localTypes)
 		}

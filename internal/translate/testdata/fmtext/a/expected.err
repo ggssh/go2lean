@@ -1,4 +1,4 @@
-a.go:12:5: unsupported: package storage of N may escape through mkXPtr at testdata/fmtext/a/a.go:25:41, even if left out of the model (issue #723)
+a.go:12:5: unsupported: package storage of N may escape through mkXPtr at a.go:25:41, even if left out of the model (issue #723)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/134
 a.go:25:1: unsupported: the //lean:trusted function mkXPtr can give error a value of the program whose method Bad.Error uses the state: the model of a call of the method has only its result, as a function of the value (issue #905)
     Change the method so that it only reads its receiver, or do not give the value back.
