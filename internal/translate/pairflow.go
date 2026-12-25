@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -76,7 +77,7 @@ const (
 func (t *translator) newPairFlow(body *ast.BlockStmt, sig *types.Signature, ft *ast.FuncType, inout []int) *pairFlow {
 	fl := &pairFlow{t: t, ids: newShareIDs(), sumIDs: newShareIDs(), overs: map[ast.Stmt]*types.Var{}, body: body, ghostOf: map[*types.Var]int{}, inout: map[*types.Var]bool{},
 		labels: map[string]shareState{}, nloop: map[ast.Stmt]int{}, pass: map[*types.Var]int{}, addr: map[*types.Var]bool{},
-		sum: shareState{}, used: map[*types.Func]bool{}}
+		sum: newShareState(), used: map[*types.Func]bool{}}
 	fl.params = allParams(sig)
 	for i, p := range fl.params {
 		g := types.NewVar(p.Pos(), p.Pkg(), p.Name(), p.Type())
@@ -124,13 +125,13 @@ func (fl *pairFlow) obj(id *ast.Ident) *types.Var {
 // run runs the body on the pairs of the variables of the package.
 func (fl *pairFlow) run(global shareState) {
 	start := func() shareState {
-		s := shareState{}
+		s := newShareState()
 		for _, p := range global.sorted() {
 			s.add(fl.ids, p)
 		}
 		for i, p := range fl.params {
 			if fl.holds(p.Type()) {
-				s.add(fl.ids, sharePair{a: sharePlace{p, nil}, b: sharePlace{fl.ghosts[i], nil}, exact: true})
+				s.add(fl.ids, sharePair{a: sharePlace{v: p}, b: sharePlace{v: fl.ghosts[i]}, exact: true})
 			}
 		}
 		return s
@@ -165,12 +166,12 @@ func (fl *pairFlow) place(e ast.Expr) (sharePlace, bool) {
 	switch x := ast.Unparen(e).(type) {
 	case *ast.Ident:
 		if v := fl.obj(x); v != nil {
-			return sharePlace{v, nil}, true
+			return sharePlace{v: v}, true
 		}
 	case *ast.SelectorExpr:
 		if _, ok := t.info.Selections[x]; !ok {
 			v, ok := t.info.Uses[x.Sel].(*types.Var) // a variable of another package
-			return sharePlace{v, nil}, ok
+			return sharePlace{v: v}, ok
 		}
 		if p, ok := fl.place(x.X); ok {
 			if steps, ok := fl.fieldSteps(x); ok {
@@ -475,7 +476,7 @@ func (fl *pairFlow) captured(x *ast.FuncLit) shareVal {
 				return true
 			}
 			seen[v] = true
-			out.leaves = append(out.leaves, shareLeaf{src: sharePlace{v, nil}, cell: true})
+			out.leaves = append(out.leaves, shareLeaf{src: sharePlace{v: v}, cell: true})
 		}
 		return true
 	})
@@ -520,8 +521,8 @@ func (fl *pairFlow) insides(args []shareVal, held []int, related bool) shareVal 
 		}
 		for _, j := range held[:n] {
 			if related {
-				out.rels = append(out.rels, sharePair{a: sharePlace{nil, []string{ri}},
-					b: sharePlace{nil, []string{sumRes + strconv.Itoa(j)}}, cell: cell, aLong: true, bLong: true})
+				out.rels = append(out.rels, sharePair{a: sharePlace{path: []string{ri}},
+					b: sharePlace{path: []string{sumRes + strconv.Itoa(j)}}, cell: cell, aLong: true, bLong: true})
 			}
 		}
 	}
@@ -726,15 +727,13 @@ func (t *translator) shareSumOf(fn *types.Func) (shareState, bool) {
 		if t.shareSums == nil {
 			t.findShareSums()
 		}
-		s, ok := t.shareSums[fn]
-		return s, ok
+		return t.shareSums.of(fn)
 	}
 	if !t.isDep(fn.Pkg()) {
 		return nil, false
 	}
 	t.depInOut(fn) // analyses the package
-	s, ok := t.opts.depPairs[fn.Pkg().Path()][funcKey(fn)]
-	return s, ok
+	return t.opts.depPairs[fn.Pkg().Path()].ofKey(funcKey(fn))
 }
 
 // instance gives the results of the call c of a function with the summary
@@ -792,9 +791,9 @@ func (fl *pairFlow) instance(c *ast.CallExpr, sum shareState, args []shareVal) s
 					if comparablePaths(r.a.path, x.in) && comparablePaths(r.b.path, y.in) {
 						at := func(p part, q []string) sharePlace {
 							if p.pair.exact && len(q) > len(p.in) {
-								return sharePlace{nil, joinPath(p.at, q[len(p.in):])}
+								return sharePlace{path: joinPath(p.at, q[len(p.in):])}
 							}
-							return sharePlace{nil, p.at}
+							return sharePlace{path: p.at}
 						}
 						out.rels = append(out.rels, sharePair{a: at(x, r.a.path), b: at(y, r.b.path), cell: r.cell, aLong: true, bLong: true})
 					}
@@ -999,19 +998,36 @@ func (fl *pairFlow) assign(s shareState, dests map[int]pairDest, v shareVal) sha
 		}
 		return false
 	}
-	var news []sharePair
+	// weak: each pair of s stays.
+	weak := true
+	for _, d := range dests {
+		weak = weak && !d.strong
+	}
+	// The new pairs, numbered in the order that they come in.
+	news := newShareState()
+	add := func(r sharePair) {
+		if r.a.v == r.b.v && r.exact && samePath(r.a.path, r.b.path) {
+			return // one variable, and one place in it
+		}
+		if weak && s.hasPair(fl.ids, r) {
+			return
+		}
+		news.add(fl.ids, r)
+	}
+	look := s.lookup()
 	for _, l := range v.leaves {
 		d, at, ok := target(l.dst)
 		if !ok {
 			continue
 		}
+		at.known = fl.ids.find(at)
 		// rows[i] = append(rows[i], x), t.kids[i] = t.kids[i].next: the old
 		// value of the target moves.
 		self := d.text != "" && (l.text == d.text || strings.HasPrefix(l.text, d.text+".") || strings.HasPrefix(l.text, d.text+"["))
 		if !l.old && !self && !gone(l.src) {
-			news = append(news, sharePair{a: at, b: l.src, exact: l.exact, cell: l.cell, aLong: l.dstLong, bLong: l.srcLong})
+			add(sharePair{a: at, b: l.src, exact: l.exact, cell: l.cell, aLong: l.dstLong, bLong: l.srcLong})
 		}
-		for _, m := range s.meets(l.src) {
+		for _, m := range look.of(l.src) {
 			if gone(m.y) {
 				continue
 			}
@@ -1023,29 +1039,24 @@ func (fl *pairFlow) assign(s shareState, dests map[int]pairDest, v shareVal) sha
 			if refSteps(m.rest) > 0 {
 				r.cell = m.pair.cell
 			}
-			news = append(news, r)
+			add(r)
 		}
 	}
-	for _, r := range s.shares(v) {
+	look.shares(v, func(r sharePair) {
 		_, a, ok := target(r.a.path)
 		_, b, ok2 := target(r.b.path)
 		if ok && ok2 {
 			r.a, r.b = a, b
-			news = append(news, r)
+			add(r)
 		}
-	}
+	})
 	out := s.clone()
 	for _, d := range dests {
 		if d.strong {
 			out = fl.drop(out, d.at)
 		}
 	}
-	for _, r := range news {
-		if r.a.v == r.b.v && r.exact && samePath(r.a.path, r.b.path) {
-			continue // one variable, and one place in it
-		}
-		out.add(fl.ids, r)
-	}
+	out, _ = out.join(fl.ids, news)
 	return out.bound(fl.ids, 0)
 }
 
@@ -1067,18 +1078,24 @@ func samePath(a, b []string) bool {
 // its old value. A pair of a value around d (t := *p, before t.items = nil)
 // becomes the pairs of its other fields.
 func (fl *pairFlow) drop(s shareState, d sharePlace) shareState {
-	out := shareState{}
-	for _, r := range s.sorted() {
-		if r.a.v == d.v && hasPathPrefix(r.a.path, d.path) || r.b.v == d.v && hasPathPrefix(r.b.path, d.path) {
-			continue
+	under := func(p sharePlace) bool { return p.v == d.v && hasPathPrefix(p.path, d.path) }
+	around := func(p sharePlace) bool {
+		return p.v == d.v && len(p.path) < len(d.path) && hasPathPrefix(d.path, p.path)
+	}
+	return s.replace(fl.ids, func(r sharePair) (out []sharePair, stays bool) {
+		if under(r.a) || under(r.b) {
+			return nil, false
+		}
+		if !around(r.a) && !around(r.b) {
+			return nil, true
 		}
 		for _, q := range fl.split(r, d) {
 			for _, q := range fl.split(q.flip(), d) {
-				out.add(fl.ids, q)
+				out = append(out, q)
 			}
 		}
-	}
-	return out
+		return out, false
+	})
 }
 
 func (fl *pairFlow) split(r sharePair, d sharePlace) []sharePair {
@@ -1257,21 +1274,30 @@ func (fl *pairFlow) steps(s shareState, n int, change func(string) string) share
 		return nil
 	}
 	this, before := "@"+strconv.Itoa(n)+"]", "<"+strconv.Itoa(n)+"]"
-	hit := func(p sharePlace) sharePlace {
+	hit := func(p sharePlace) (sharePlace, bool) {
+		found := false
 		for i, st := range p.path {
-			if len(st) > 2 && (st[2:] == this || st[2:] == before) {
-				p.path = append([]string{}, p.path...)
-				p.path[i] = st[:2] + change(st[2:3])
+			if len(st) <= 2 || st[2:] != this && st[2:] != before {
+				continue
+			}
+			if to := st[:2] + change(st[2:3]); to != st {
+				if !found {
+					p.path, p.known = append([]string{}, p.path...), nil
+				}
+				p.path[i], found = to, true
 			}
 		}
-		return p
+		return p, found
 	}
-	out := make(shareState, len(s))
-	for _, p := range s {
-		p.a, p.b = hit(p.a), hit(p.b)
-		out.add(fl.ids, p)
-	}
-	return out
+	return s.replace(fl.ids, func(p sharePair) ([]sharePair, bool) {
+		a, inA := hit(p.a)
+		b, inB := hit(p.b)
+		if !inA && !inB {
+			return nil, true
+		}
+		p.a, p.b = a, b
+		return []sharePair{p}, false
+	})
 }
 
 // loop runs a loop: enter gives the state at the start of the body from the
@@ -1520,14 +1546,14 @@ func (fl *pairFlow) rangeStmt(st *ast.RangeStmt, s shareState, label string) sha
 		over = types.NewVar(token.NoPos, nil, "the range value", ty)
 		fl.overs[st] = over
 	}
-	s = fl.assign(s, map[int]pairDest{0: {at: sharePlace{over, nil}, strong: true}}, fl.value(st.X).under(sumRes+"0"))
+	s = fl.assign(s, map[int]pairDest{0: {at: sharePlace{v: over}, strong: true}}, fl.value(st.X).under(sumRes+"0"))
 	if _, ok := fl.nloop[st]; !ok {
 		fl.nloop[st] = len(fl.nloop) + 1
 	}
 	this := "@" + strconv.Itoa(fl.nloop[st])
 	key, val := shareVal{}, shareVal{}
 	leaf := func(steps ...string) shareVal {
-		return shareVal{leaves: []shareLeaf{{src: sharePlace{over, steps}, exact: true}}}
+		return shareVal{leaves: []shareLeaf{{src: sharePlace{v: over, path: steps}, exact: true}}}
 	}
 	switch u := ty.Underlying().(type) {
 	case *types.Slice, *types.Array, *types.Pointer:
@@ -1601,7 +1627,7 @@ func (fl *pairFlow) clauses(list []ast.Stmt, s shareState, label string, x ast.E
 			hasDefault = hasDefault || c.List == nil
 			body = c.Body
 			if v, ok := fl.t.info.Implicits[c].(*types.Var); ok && x != nil {
-				d := map[int]pairDest{0: {at: sharePlace{v, nil}, strong: true}}
+				d := map[int]pairDest{0: {at: sharePlace{v: v}, strong: true}}
 				val := shareVal{}
 				if fl.holds(v.Type()) {
 					val = fl.value(x).under(sumRes + "0")
@@ -1681,7 +1707,7 @@ func (fl *pairFlow) calls(n ast.Node, s shareState) shareState {
 			if !ok || !fl.holds(fl.typeAt(p)) {
 				continue
 			}
-			for _, r := range s.sorted() {
+			for _, r := range s.sortedOf(p.v) {
 				for _, r := range []sharePair{r, r.flip()} {
 					if r.a.v == p.v && comparablePaths(r.a.path, p.path) && (r.b.v != p.v || !comparablePaths(r.b.path, p.path)) {
 						r.param = fl.onlyParam(r)
@@ -1775,14 +1801,14 @@ func (fl *pairFlow) leave(s shareState, at ast.Node, results []ast.Expr) {
 	}
 	dests := map[int]pairDest{}
 	for i, r := range fl.results {
-		dests[i] = pairDest{at: sharePlace{r, nil}, strong: true}
+		dests[i] = pairDest{at: sharePlace{v: r}, strong: true}
 	}
 	var v shareVal
 	switch {
 	case len(results) == 0:
 		for i, r := range fl.named {
 			if r != nil && fl.holds(r.Type()) {
-				v.leaves = append(v.leaves, shareLeaf{dst: []string{sumRes + strconv.Itoa(i)}, src: sharePlace{r, nil}, exact: true})
+				v.leaves = append(v.leaves, shareLeaf{dst: []string{sumRes + strconv.Itoa(i)}, src: sharePlace{v: r}, exact: true})
 			}
 		}
 	case len(results) == len(fl.results):
@@ -1817,19 +1843,21 @@ func (fl *pairFlow) leave(s shareState, at ast.Node, results []ast.Expr) {
 		}
 		return "", false
 	}
-	for _, r := range s.sorted() {
-		a, okA := name(r.a.v)
-		b, okB := name(r.b.v)
-		if !okA || !okB {
-			continue
-		}
+	named := func(p *sharePair) bool {
+		_, okA := name(p.a.v)
+		_, okB := name(p.b.v)
+		return okA && okB
+	}
+	for _, r := range s.sortedIf(named) {
+		a, _ := name(r.a.v)
+		b, _ := name(r.b.v)
 		own := func(x, y *types.Var) bool { // a parameter, and its old value
 			g, ok := fl.ghostOf[x]
 			return ok && fl.params[g] == y
 		}
 		r.param = fl.onlyParam(r)
 		if a[0] == '#' || b[0] == '#' || (a[0] == 'n' || b[0] == 'n') && !own(r.a.v, r.b.v) && !own(r.b.v, r.a.v) {
-			r.a, r.b = sharePlace{nil, joinPath([]string{a}, r.a.path)}, sharePlace{nil, joinPath([]string{b}, r.b.path)}
+			r.a, r.b = sharePlace{path: joinPath([]string{a}, r.a.path)}, sharePlace{path: joinPath([]string{b}, r.b.path)}
 			fl.sum.add(fl.sumIDs, r)
 		}
 	}
@@ -1838,51 +1866,249 @@ func (fl *pairFlow) leave(s shareState, at ast.Node, results []ast.Expr) {
 }
 
 // findShareSums computes shareSums, the summary of each function of the
-// package, as the least fixed point over their calls.
+// package.
 func (t *translator) findShareSums() {
-	t.shareSums = map[*types.Func]shareState{}
-	type item struct {
-		fd   *ast.FuncDecl
-		fn   *types.Func
-		uses map[*types.Func]bool
-		ids  *shareIDs
+	t.shareSums = t.newShareSums()
+	for _, f := range t.shareSums.funcs {
+		t.shareSums.need(f)
 	}
-	var items []*item
+}
+
+// shareSums has the summaries of the functions of a package, computed when
+// something needs them: a program calls few of the functions of a large
+// dependency (issue #934).
+//
+// The summaries are a fixed point over the calls of the functions: a round runs
+// the functions in the order of the files, those that use a summary that the
+// round before changed, until none changes. A summary keeps what an early round
+// found with a summary that was not complete, so what a function gets depends
+// on the rounds of the functions that it calls. To get the same result in each
+// case, whatever is needed first, a function keeps the summary that it had
+// after each round: the functions that call each other run as one group, after
+// the functions that the group calls, and see in each round what those had
+// then.
+type shareSums struct {
+	t     *translator
+	funcs []*sumFunc // in the order of the files
+	byFn  map[*types.Func]*sumFunc
+	byKey map[string]*sumFunc
+	// group is the group that runs, and missed tells that a function of it
+	// used one that calls does not have.
+	group  map[*sumFunc]bool
+	missed bool
+	round  int      // of the group that runs
+	cur    *sumFunc // the function of the group that runs
+	runs   int      // the bodies that ran, for the tests
+}
+
+// sumFunc is a function of a shareSums.
+type sumFunc struct {
+	fd    *ast.FuncDecl
+	fn    *types.Func
+	pos   int // in shareSums.funcs
+	calls []*sumFunc
+	uses  map[*types.Func]bool // of the last run
+	ids   *shareIDs
+	sums  []roundSum
+	done  bool
+}
+
+// roundSum is the summary that a function has after a round that changed it.
+type roundSum struct {
+	round int
+	sum   shareState
+}
+
+// last gives the last change of the summary of f.
+func (f *sumFunc) last() roundSum {
+	if len(f.sums) == 0 {
+		return roundSum{sum: newShareState()}
+	}
+	return f.sums[len(f.sums)-1]
+}
+
+// changedIn tells if the round changed the summary of f.
+func (f *sumFunc) changedIn(round int) bool {
+	return slices.ContainsFunc(f.sums, func(r roundSum) bool { return r.round == round })
+}
+
+func (t *translator) newShareSums() *shareSums {
+	ss := &shareSums{t: t, byFn: map[*types.Func]*sumFunc{}, byKey: map[string]*sumFunc{}}
 	for _, file := range t.files {
 		for _, d := range file.Decls {
 			if fd, ok := d.(*ast.FuncDecl); ok && fd.Body != nil {
 				if fn, ok := t.info.Defs[fd.Name].(*types.Func); ok {
-					items = append(items, &item{fd: fd, fn: fn, ids: newShareIDs()})
-					t.shareSums[fn] = shareState{}
+					f := &sumFunc{fd: fd, fn: fn, pos: len(ss.funcs)}
+					ss.funcs = append(ss.funcs, f)
+					ss.byFn[fn] = f
+					ss.byKey[funcKey(fn)] = f
 				}
 			}
 		}
 	}
-	dirty := map[*types.Func]bool{}
-	for _, it := range items {
-		dirty[it.fn] = true
+	return ss
+}
+
+// of gives the summary of fn, or false if fn has no body.
+func (ss *shareSums) of(fn *types.Func) (shareState, bool) {
+	return ss.get(ss.byFn[fn])
+}
+
+// ofKey is of for the function with a funcKey. ss can be nil: a package that
+// go2lean cannot read.
+func (ss *shareSums) ofKey(key string) (shareState, bool) {
+	if ss == nil {
+		return nil, false
 	}
-	for len(dirty) > 0 {
-		next := map[*types.Func]bool{}
-		for _, it := range items {
-			run := it.uses == nil
-			for fn := range it.uses {
-				run = run || dirty[fn]
+	return ss.get(ss.byKey[key])
+}
+
+func (ss *shareSums) get(f *sumFunc) (shareState, bool) {
+	switch {
+	case f == nil:
+		return nil, false
+	case ss.group == nil:
+		ss.need(f)
+		return f.last().sum, true
+	case !f.done && !ss.group[f]:
+		ss.missed = true
+	}
+	// What f has when the function cur runs in this round.
+	for i := len(f.sums) - 1; i >= 0; i-- {
+		if r := f.sums[i]; r.round < ss.round || r.round == ss.round && f.pos < ss.cur.pos {
+			return r.sum, true
+		}
+	}
+	return newShareState(), true
+}
+
+// need computes the summary of f, and those of the functions that it calls.
+func (ss *shareSums) need(f *sumFunc) {
+	for !f.done {
+		ss.missed = false
+		// The strongly connected components of the calls, by the algorithm of
+		// Tarjan: a group comes after the groups that it calls.
+		index, low, on := map[*sumFunc]int{}, map[*sumFunc]int{}, map[*sumFunc]bool{}
+		var stack []*sumFunc
+		var visit func(f *sumFunc)
+		visit = func(f *sumFunc) {
+			index[f] = len(index) + 1
+			low[f] = index[f]
+			stack = append(stack, f)
+			on[f] = true
+			for _, g := range ss.callsOf(f) {
+				if g.done {
+					continue
+				}
+				if index[g] == 0 {
+					visit(g)
+					low[f] = min(low[f], low[g])
+				} else if on[g] {
+					low[f] = min(low[f], index[g])
+				}
+				if ss.missed {
+					return
+				}
 			}
-			if !run {
-				continue
-			}
-			fl := t.newPairFlow(it.fd.Body, it.fn.Type().(*types.Signature), it.fd.Type, t.inout[it.fn])
-			fl.run(nil)
-			it.uses = fl.used
-			sum, changed := t.shareSums[it.fn].join(it.ids, fl.sum)
-			steps := it.ids.steps
-			t.shareSums[it.fn] = sum.bound(it.ids, 1)
-			if changed || it.ids.steps != steps {
-				next[it.fn] = true
+			if low[f] == index[f] {
+				i := slices.Index(stack, f)
+				group := slices.Clone(stack[i:])
+				stack = stack[:i]
+				for _, g := range group {
+					on[g] = false
+				}
+				ss.run(group)
 			}
 		}
-		dirty = next
+		visit(f)
+	}
+}
+
+// callsOf gives the functions of the package that the body of f names, or that
+// it calls through an interface.
+func (ss *shareSums) callsOf(f *sumFunc) []*sumFunc {
+	if f.calls != nil {
+		return f.calls
+	}
+	f.calls = []*sumFunc{}
+	add := func(fn *types.Func) {
+		if g := ss.byFn[fn.Origin()]; g != nil && !slices.Contains(f.calls, g) {
+			f.calls = append(f.calls, g)
+		}
+	}
+	ast.Inspect(f.fd.Body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.Ident:
+			if fn, ok := ss.t.info.Uses[n].(*types.Func); ok {
+				add(fn)
+			}
+		case *ast.CallExpr:
+			for _, m := range ss.t.implMethods(n) {
+				add(m)
+			}
+		}
+		return true
+	})
+	return f.calls
+}
+
+// run computes the summaries of the functions of a group; the other functions
+// that they call are done. If a function uses one that is not in its calls, run
+// adds it there and sets missed.
+func (ss *shareSums) run(group []*sumFunc) {
+	slices.SortFunc(group, func(f, g *sumFunc) int { return f.pos - g.pos })
+	ss.group = map[*sumFunc]bool{}
+	for _, f := range group {
+		ss.group[f] = true
+		f.sums, f.ids, f.uses = nil, newShareIDs(), nil
+	}
+	defer func() { ss.group, ss.cur = nil, nil }()
+	t := ss.t
+	for ss.round = 1; ; ss.round++ {
+		more := false // the round or a later one changed a summary that the group uses
+		for _, f := range group {
+			run := ss.round == 1
+			for fn := range f.uses {
+				if g := ss.byFn[fn]; g != nil {
+					run = run || g.changedIn(ss.round-1)
+				}
+			}
+			if run {
+				ss.cur = f
+				fl := t.newPairFlow(f.fd.Body, f.fn.Type().(*types.Signature), f.fd.Type, t.inout[f.fn])
+				fl.run(nil)
+				ss.runs++
+				f.uses = fl.used
+				if ss.missed {
+					for fn := range f.uses {
+						if g := ss.byFn[fn]; g != nil && !slices.Contains(f.calls, g) {
+							f.calls = append(f.calls, g)
+						}
+					}
+					return
+				}
+				steps := f.ids.steps
+				sum, changed := f.last().sum.clone().join(f.ids, fl.sum)
+				sum = sum.bound(f.ids, 1)
+				if changed || f.ids.steps != steps {
+					f.sums = append(f.sums, roundSum{ss.round, sum})
+				}
+			}
+			more = more || f.last().round >= ss.round
+		}
+		for _, f := range group {
+			for fn := range f.uses {
+				if g := ss.byFn[fn]; g != nil {
+					more = more || g.last().round >= ss.round
+				}
+			}
+		}
+		if !more {
+			break
+		}
+	}
+	for _, f := range group {
+		f.done = true
 	}
 }
 
@@ -1909,13 +2135,13 @@ func (t *translator) globalPairs() shareState {
 	if t.pkgPairs != nil {
 		return t.pkgPairs
 	}
-	t.pkgPairs = shareState{}
+	t.pkgPairs = newShareState()
 	fl := t.newPairFlow(&ast.BlockStmt{}, types.NewSignatureType(nil, nil, nil, nil, nil, false), nil, nil)
-	s := shareState{}
+	s := newShareState()
 	for _, init := range t.info.InitOrder {
 		dests := map[int]pairDest{}
 		for i, v := range init.Lhs {
-			dests[i] = pairDest{at: sharePlace{v, nil}, strong: true}
+			dests[i] = pairDest{at: sharePlace{v: v}, strong: true}
 		}
 		v := fl.value(init.Rhs)
 		if len(init.Lhs) == 1 {

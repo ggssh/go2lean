@@ -68,8 +68,17 @@ func (t *translator) leaky(m *types.Func) bool {
 
 // leakyMethod tells if the program has a method that is leaky.
 func (t *translator) leakyMethod() bool {
-	return slices.ContainsFunc(t.allMethods(), t.leaky) ||
-		slices.ContainsFunc(t.programImports(), func(p *types.Package) bool { return t.depModelOfPkg(p, posIn(p)).leaky })
+	return slices.ContainsFunc(t.allMethods(), t.leaky) || t.importsLeaky()
+}
+
+// importsLeaky tells if a package of the program that this one imports has a
+// method that is leaky.
+func (t *translator) importsLeaky() bool {
+	if t.importsLeak == nil {
+		leak := slices.ContainsFunc(t.programImports(), func(p *types.Package) bool { return t.depFactsOf(p).leaky })
+		t.importsLeak = &leak
+	}
+	return *t.importsLeak
 }
 
 // interfaceIn tells if a value of type ty has a place for a value of the program

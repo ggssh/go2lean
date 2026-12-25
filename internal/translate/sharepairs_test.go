@@ -23,10 +23,10 @@ func shareVar(name string) *types.Var {
 // each one, in both orders.
 func TestSharePairAdd(t *testing.T) {
 	x, y := shareVar("x"), shareVar("y")
-	strong := sharePair{a: sharePlace{x, nil}, b: sharePlace{y, nil}, exact: true, param: true}
-	weak := sharePair{a: sharePlace{x, nil}, b: sharePlace{y, nil}, cell: true, aLong: true, bLong: true}
+	strong := sharePair{a: sharePlace{v: x}, b: sharePlace{v: y}, exact: true, param: true}
+	weak := sharePair{a: sharePlace{v: x}, b: sharePlace{v: y}, cell: true, aLong: true, bLong: true}
 	for _, order := range [][]sharePair{{strong, weak}, {weak, strong}, {strong, weak.flip()}} {
-		ids, s := newShareIDs(), shareState{}
+		ids, s := newShareIDs(), newShareState()
 		for _, p := range order {
 			s.add(ids, p)
 		}
@@ -48,10 +48,10 @@ func TestSharePairCut(t *testing.T) {
 	x, y := shareVar("x"), shareVar("y")
 	long := []string{".a", "*", ".a", "*", ".a", "*", ".a"}
 	for _, p := range []sharePair{
-		{a: sharePlace{x, long}, b: sharePlace{y, nil}, exact: true},
-		{a: sharePlace{x, nil}, b: sharePlace{y, long}, exact: true},
+		{a: sharePlace{v: x, path: long}, b: sharePlace{v: y}, exact: true},
+		{a: sharePlace{v: x}, b: sharePlace{v: y, path: long}, exact: true},
 	} {
-		s := shareState{}
+		s := newShareState()
 		s.add(newShareIDs(), p)
 		got := s.sorted()[0]
 		if got.exact || len(got.a.path)+len(got.b.path) != maxShareSteps {
@@ -59,12 +59,12 @@ func TestSharePairCut(t *testing.T) {
 		}
 	}
 	// A state with too many pairs is cut, and no memory is lost.
-	ids, s := newShareIDs(), shareState{}
+	ids, s := newShareIDs(), newShareState()
 	for i := 0; i <= maxSharePairs; i++ {
-		s.add(ids, sharePair{a: sharePlace{x, []string{"s[]"}}, b: sharePlace{shareVar("v"), []string{".a", "*", ".a"}}, exact: true})
+		s.add(ids, sharePair{a: sharePlace{v: x, path: []string{"s[]"}}, b: sharePlace{v: shareVar("v"), path: []string{".a", "*", ".a"}}, exact: true})
 	}
-	if got := s.bound(ids, 0); len(got) != maxSharePairs+1 {
-		t.Errorf("%d pairs, want one for each variable", len(got))
+	if got := s.bound(ids, 0); got.size() != maxSharePairs+1 {
+		t.Errorf("%d pairs, want one for each variable", got.size())
 	}
 }
 
@@ -95,13 +95,13 @@ func TestShareMeets(t *testing.T) {
 	x, y := shareVar("x"), shareVar("y")
 	for _, exact := range []bool{true, false} {
 		for _, flip := range []bool{true, false} {
-			p := sharePair{a: sharePlace{x, nil}, b: sharePlace{y, nil}, exact: exact, aLong: true}
+			p := sharePair{a: sharePlace{v: x}, b: sharePlace{v: y}, exact: exact, aLong: true}
 			if flip {
 				p = p.flip()
 			}
-			s := shareState{}
+			s := newShareState()
 			s.add(newShareIDs(), p)
-			m := s.meets(sharePlace{x, []string{"*", ".a"}})
+			m := s.meets(sharePlace{v: x, path: []string{"*", ".a"}})
 			if len(m) != 1 {
 				t.Fatalf("%d places, want 1", len(m))
 			}
@@ -112,7 +112,7 @@ func TestShareMeets(t *testing.T) {
 			if m[0].y.v != y || len(m[0].y.path) != want || m[0].pair.cell != exact || m[0].pair.aLong == exact {
 				t.Errorf("exact %v: %+v", exact, m[0])
 			}
-			if len(s.meets(sharePlace{shareVar("z"), nil})) != 0 {
+			if len(s.meets(sharePlace{v: shareVar("z")})) != 0 {
 				t.Error("another variable has a pair")
 			}
 		}

@@ -36,7 +36,7 @@ var panicStd = map[string]bool{
 // textPanic gives the String or Error method of ty that can panic if code of
 // the program calls it itself, and why, or "" if none can.
 func (t *translator) textPanic(ty types.Type) (name, why string) {
-	for _, s := range textMethods(ty) {
+	for _, s := range t.textMethods(ty) {
 		fn := s.Obj().(*types.Func)
 		why := ""
 		if embedsNil(s) {

@@ -2,8 +2,8 @@ package translate
 
 import (
 	"go/ast"
-	"go/token"
 	"go/types"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -95,12 +95,8 @@ func (t *translator) fmtHook(ty types.Type) string {
 
 // fmtHookKind is fmtHook; with goOnly, only for Format and GoString.
 func (t *translator) fmtHookKind(ty types.Type, goOnly bool) string {
-	ms := types.NewMethodSet(ty)
-	for i := 0; i < ms.Len(); i++ {
-		fn, ok := ms.At(i).Obj().(*types.Func)
-		if !ok {
-			continue
-		}
+	for _, s := range t.fmtMethods(ty) {
+		fn := s.Obj().(*types.Func)
 		switch {
 		case fn.Name() == "Format" && isFormatMethod(fn):
 			return "Format"
@@ -115,6 +111,26 @@ func (t *translator) fmtHookKind(ty types.Type, goOnly bool) string {
 		}
 	}
 	return ""
+}
+
+// fmtMethods gives the methods of ty with a name that fmt looks for, in the
+// order of its method set.
+func (t *translator) fmtMethods(ty types.Type) []*types.Selection {
+	if out, ok := t.fmtMethodsOf[ty]; ok {
+		return out
+	}
+	var out []*types.Selection
+	ms := types.NewMethodSet(ty)
+	for i := 0; i < ms.Len(); i++ {
+		if fn, ok := ms.At(i).Obj().(*types.Func); ok && slices.Contains([]string{"Error", "Format", "GoString", "String"}, fn.Name()) {
+			out = append(out, ms.At(i))
+		}
+	}
+	if t.fmtMethodsOf == nil {
+		t.fmtMethodsOf = map[types.Type][]*types.Selection{}
+	}
+	t.fmtMethodsOf[ty] = out
+	return out
 }
 
 // userNamedTypes gives the named types of the package and of the packages
@@ -241,17 +257,13 @@ func (t *translator) depLocalTypes() []localType {
 	t.localTypes = &out
 	if t.opts.depModels != nil {
 		for _, q := range t.importsOf(t.pkg) {
-			at := token.NoPos
-			if names := q.Scope().Names(); len(names) > 0 {
-				at = q.Scope().Lookup(names[0]).Pos()
-			}
-			for _, l := range t.depModelOfPkg(q, at).localTypes {
+			for _, l := range t.depModelOfPkg(q).localTypes {
 				l.pkg = q
 				out = append(out, l)
 			}
 		}
 	}
-	t.localTypes = &out
+	t.localTypes, t.depImplementersOf = &out, nil
 	return out
 }
 
@@ -354,13 +366,31 @@ type fmtWalk struct {
 	ifaces map[string]*types.Interface
 	// inside are the keys of the interfaces that fmtReachInside followed.
 	inside map[string]bool
+	// done and depsDone are the interfaces whose types of the package, and
+	// whose types of depLocalTypes (by ifaceKey), the walk went through to the
+	// end: a second time gives nothing new.
+	done     map[implementersKey]bool
+	depsDone map[string]bool
 }
 
 // ifaceKey gives the method names of u.
-func ifaceKey(u *types.Interface) string {
+func (t *translator) ifaceKey(u *types.Interface) string {
+	if key, ok := t.ifaceKeys[u]; ok {
+		return key
+	}
+	key := methodNames(u, (*types.Func).Name)
+	if t.ifaceKeys == nil {
+		t.ifaceKeys = map[*types.Interface]string{}
+	}
+	t.ifaceKeys[u] = key
+	return key
+}
+
+// methodNames gives the names of the methods of u, sorted.
+func methodNames(u *types.Interface, name func(*types.Func) string) string {
 	var names []string
 	for i := 0; i < u.NumMethods(); i++ {
-		names = append(names, u.Method(i).Name())
+		names = append(names, name(u.Method(i)))
 	}
 	sort.Strings(names)
 	return strings.Join(names, ",")
@@ -433,7 +463,7 @@ func (t *translator) fmtInterfaces(ty types.Type) []*types.Interface {
 // not count (issue #882).
 func (t *translator) textInterfaces(ty types.Type) []*types.Interface {
 	return t.walkInterfaces(func(_ *fmtWalk, hold func(types.Type)) {
-		for _, s := range textMethods(ty) {
+		for _, s := range t.textMethods(ty) {
 			hold(s.Obj().Type().(*types.Signature).Recv().Type())
 		}
 	})
@@ -453,7 +483,7 @@ func (t *translator) walkInterfaces(start func(w *fmtWalk, hold func(types.Type)
 		}
 	}
 	w.visit = func(ty types.Type) bool {
-		if hasTextMethod(ty) {
+		if t.hasTextMethod(ty) {
 			heldInterfaces(ty, held, follow)
 		}
 		return false
@@ -550,43 +580,115 @@ func (t *translator) fmtReachFields(u *types.Struct, w *fmtWalk) bool {
 func (t *translator) fmtReachInterface(u *types.Interface, byName bool, w *fmtWalk) bool {
 	if w.ifaces == nil {
 		w.ifaces = map[string]*types.Interface{}
+		w.done = map[implementersKey]bool{}
+		w.depsDone = map[string]bool{}
 	}
-	key := ifaceKey(u)
+	key := t.ifaceKey(u)
 	if w.ifaces[key] == nil {
 		w.ifaces[key] = u
 	}
-	for _, m := range t.implementers(u, byName) {
-		if t.fmtReach(m.ty, w) {
-			return true
+	if own := t.implementersKey(u, byName); !w.done[own] {
+		for _, m := range t.implementers(u, byName) {
+			if t.fmtReach(m.ty, w) {
+				return true
+			}
 		}
+		w.done[own] = true
 	}
-	ls := t.depLocalTypes()
-	for i := range ls {
-		if ls[i].implements(u) && (w.local(&ls[i]) || t.fmtReachInside(&ls[i], w)) {
-			return true
+	if !w.depsDone[key] {
+		for _, d := range t.depImplementers(u) {
+			if w.local(d.l) || t.fmtReachInterfaces(d.ifaces, w) {
+				return true
+			}
 		}
+		w.depsDone[key] = true
 	}
 	return false
 }
 
-// implementersKey is a key of translator.implementersOf.
+// depImplementer is a type of depLocalTypes that implements an interface.
+type depImplementer struct {
+	l *localType
+	// ifaces are those of l.ifaces that no type before it in the list has: a
+	// walk follows the interfaces with one ifaceKey one time.
+	ifaces []*types.Interface
+}
+
+// depImplementers gives the types of depLocalTypes that implement u, by the
+// method names.
+func (t *translator) depImplementers(u *types.Interface) []depImplementer {
+	ls := t.depLocalTypes()
+	key := t.ifaceKey(u)
+	if out, ok := t.depImplementersOf[key]; ok {
+		return out
+	}
+	var out []depImplementer
+	seen := map[string]bool{}
+	for i := range ls {
+		if !ls[i].implements(u) {
+			continue
+		}
+		d := depImplementer{l: &ls[i]}
+		for _, u := range ls[i].ifaces {
+			if key := t.ifaceKey(u); !seen[key] {
+				seen[key] = true
+				d.ifaces = append(d.ifaces, u)
+			}
+		}
+		out = append(out, d)
+	}
+	if t.depImplementersOf == nil {
+		t.depImplementersOf = map[string][]depImplementer{}
+	}
+	t.depImplementersOf[key] = out
+	return out
+}
+
+// implementersKey is a key of translator.implementersOf: the interface, or its
+// methods if their names decide, with the package of each unexported one.
 type implementersKey struct {
-	u      *types.Interface
-	byName bool
+	u   *types.Interface
+	ids string
+}
+
+func (t *translator) implementersKey(u *types.Interface, byName bool) implementersKey {
+	if !byName {
+		return implementersKey{u: u}
+	}
+	ids, ok := t.ifaceIDs[u]
+	if !ok {
+		ids = methodNames(u, (*types.Func).Id)
+		if t.ifaceIDs == nil {
+			t.ifaceIDs = map[*types.Interface]string{}
+		}
+		t.ifaceIDs[u] = ids
+	}
+	return implementersKey{ids: ids}
 }
 
 // implementers gives the types of methodTypes that fmtReachInterface follows
 // for u.
 func (t *translator) implementers(u *types.Interface, byName bool) []methodType {
-	key := implementersKey{u, byName}
+	key := t.implementersKey(u, byName)
 	if out, ok := t.implementersOf[key]; ok {
 		return out
 	}
+	names := byName || hasTypeParam(u, map[types.Type]bool{})
 	var out []methodType
 	for _, m := range t.methodTypes() {
-		if u.NumMethods() == 0 && m.named != nil || u.NumMethods() > 0 && (m.implements(u) || byName && hasMethodsOf(m.ty, u)) {
-			out = append(out, m)
+		switch {
+		case u.NumMethods() == 0:
+			if m.named == nil {
+				continue
+			}
+		case names || m.named == nil || namesDecide(m.named):
+			if !hasMethodsOf(m.ty, u) {
+				continue
+			}
+		case !types.Implements(m.ty, u):
+			continue
 		}
+		out = append(out, m)
 	}
 	if t.implementersOf == nil {
 		t.implementersOf = map[implementersKey][]methodType{}
@@ -606,7 +708,7 @@ func (t *translator) fmtReachInterfaces(us []*types.Interface, w *fmtWalk) bool 
 		if w.inside == nil {
 			w.inside = map[string]bool{}
 		}
-		if key := ifaceKey(u); !w.inside[key] {
+		if key := t.ifaceKey(u); !w.inside[key] {
 			w.inside[key] = true
 			if t.fmtReachInterface(u, true, w) {
 				return true
@@ -624,10 +726,17 @@ func (t *translator) fmtReachInterfaces(us []*types.Interface, w *fmtWalk) bool 
 // constraint of a type parameter or is written in a generic function (issue
 // #871): interface{ Get() T }.
 func mayImplement(c types.Type, n *types.Named, u *types.Interface) bool {
-	if o := n.Obj(); n.TypeParams().Len() == 0 && (o.Pkg() == nil || o.Parent() == o.Pkg().Scope()) && !hasTypeParam(u, map[types.Type]bool{}) {
+	if !namesDecide(n) && !hasTypeParam(u, map[types.Type]bool{}) {
 		return types.Implements(c, u)
 	}
 	return hasMethodsOf(c, u)
+}
+
+// namesDecide tells if the types of the methods of n can depend on a type
+// parameter: n is generic, or local to a function.
+func namesDecide(n *types.Named) bool {
+	o := n.Obj()
+	return n.TypeParams().Len() > 0 || o.Pkg() != nil && o.Parent() != o.Pkg().Scope()
 }
 
 // hasTypeParam tells if ty can depend on a type parameter. A type that is

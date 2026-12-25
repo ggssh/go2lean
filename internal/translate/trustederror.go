@@ -127,10 +127,10 @@ func (t *translator) unsafeMethod(i *types.Interface, calls []string) string {
 		embeds[typeKey(obj)] = true
 	}
 	for _, p := range t.programImports() {
-		maps.Copy(embeds, t.depModelOfPkg(p, posIn(p)).embeds)
+		maps.Copy(embeds, t.depModelOfPkg(p).embeds)
 	}
 	for _, p := range t.programImports() {
-		m := t.depModelOfPkg(p, posIn(p))
+		m := t.depModelOfPkg(p)
 		methods := map[string]map[string]bool{}
 		for key := range m.stateUses {
 			if recv, name, ok := strings.Cut(key, "."); ok {

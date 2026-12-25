@@ -153,7 +153,7 @@ func (t *translator) findStateUses() {
 					}
 					continue
 				}
-				for _, o := range t.depModelOfPkg(p, posIn(p)).stateUses {
+				for _, o := range t.depModelOfPkg(p).stateUses {
 					changed = u.addFlags(o) || changed
 					maps.Copy(u.dynamic, o.dynamic)
 					t.usesDep(u, p, o)
@@ -168,7 +168,7 @@ func (t *translator) findStateUses() {
 			}
 			if len(u.dynamic) > 0 {
 				for _, p := range imports {
-					for key, o := range t.depModelOfPkg(p, posIn(p)).stateUses {
+					for key, o := range t.depModelOfPkg(p).stateUses {
 						if _, name, ok := strings.Cut(key, "."); ok && canCall(u.dynamic, name) {
 							changed = u.addFlags(o) || changed
 							t.usesDep(u, p, o)
@@ -226,7 +226,7 @@ func (t *translator) trustedState(fd *ast.FuncDecl) *stateUse {
 // usesDep records in u the use o of the state by a function of the package p
 // of the program, as far as this package can see that state.
 func (t *translator) usesDep(u *stateUse, p *types.Package, o *stateUse) {
-	if m := t.depModelOfPkg(p, posIn(p)); o.uses && m.err == nil && len(m.slots) > 0 {
+	if m := t.depModelOfPkg(p); o.uses && m.err == nil && len(m.slots) > 0 {
 		u.deps[p.Path()] = p
 	}
 }
@@ -516,13 +516,38 @@ func (t *translator) nodePlace(e ast.Expr) (*types.TypeName, string) {
 // that a function can call if it gets the value in an interface. The types
 // can be of another package of the program.
 func (t *translator) dynMethods(ty types.Type, visit func(*types.Func)) {
+	for _, m := range t.heldOf(ty).methods {
+		visit(m)
+	}
+}
+
+// typeHeld is what a value of a type can have in it.
+type typeHeld struct {
+	methods []*types.Func // see dynMethods
+	iface   bool          // see holdsInterface
+}
+
+// heldOf gives the typeHeld of ty, computed once: the analysis of the bodies
+// asks for it at each call, and the types of a large library hold hundreds of
+// others.
+func (t *translator) heldOf(ty types.Type) *typeHeld {
+	if h := t.held[ty]; h != nil {
+		return h
+	}
+	h := &typeHeld{}
 	typesIn(ty, func(ty types.Type) {
 		if n, ok := ty.(*types.Named); ok && (n.Obj().Pkg() == t.pkg || t.isDep(n.Obj().Pkg())) {
 			for i := 0; i < n.NumMethods(); i++ {
-				visit(n.Method(i).Origin())
+				h.methods = append(h.methods, n.Method(i).Origin())
 			}
 		}
+		h.iface = h.iface || isTypeParam(ty) || types.IsInterface(ty)
 	})
+	if t.held == nil {
+		t.held = map[types.Type]*typeHeld{}
+	}
+	t.held[ty] = h
+	return h
 }
 
 // allMethods gives the methods of the package.
@@ -552,12 +577,17 @@ func (t *translator) eachFunc(visit func(fd *ast.FuncDecl, fn *types.Func)) {
 
 // markedTypes gives the types of the package marked //lean:heap.
 func (t *translator) markedTypes() []*types.TypeName {
-	var out []*types.TypeName
+	if t.marked != nil {
+		return *t.marked
+	}
+	out := []*types.TypeName{}
 	for _, n := range t.pkg.Scope().Names() {
 		if tn, ok := t.pkg.Scope().Lookup(n).(*types.TypeName); ok && heapNamed(tn.Type()) != nil {
 			out = append(out, tn)
 		}
 	}
+	out = slices.Clip(out)
+	t.marked = &out
 	return out
 }
 
@@ -565,13 +595,8 @@ func (t *translator) markedTypes() []*types.TypeName {
 // parameter whose value has a type of the program. For an error that is a
 // type with an Error method, which has no effect on the state in the model
 // (errors.go).
-func (t *translator) holdsInterface(ty types.Type) (found bool) {
-	typesIn(ty, func(ty types.Type) {
-		if isTypeParam(ty) || types.IsInterface(ty) {
-			found = true
-		}
-	})
-	return found
+func (t *translator) holdsInterface(ty types.Type) bool {
+	return t.heldOf(ty).iface
 }
 
 // holdsCode tells if a value of type ty can hold a function: a function
@@ -648,20 +673,13 @@ func (t *translator) takesInterface(c *ast.CallExpr) bool {
 	return false
 }
 
-// posIn gives the place of a declaration of p.
-func posIn(p *types.Package) token.Pos {
-	for _, n := range p.Scope().Names() {
-		if pos := p.Scope().Lookup(n).Pos(); pos.IsValid() {
-			return pos
-		}
-	}
-	return token.NoPos
-}
-
 // programImports gives the packages of the program that the package imports,
 // also through another one.
 func (t *translator) programImports() []*types.Package {
-	var out []*types.Package
+	if t.progImports != nil {
+		return *t.progImports
+	}
+	out := []*types.Package{}
 	seen := map[*types.Package]bool{}
 	var walk func(p *types.Package)
 	walk = func(p *types.Package) {
@@ -676,5 +694,7 @@ func (t *translator) programImports() []*types.Package {
 		}
 	}
 	walk(t.pkg)
+	out = slices.Clip(out)
+	t.progImports = &out
 	return out
 }

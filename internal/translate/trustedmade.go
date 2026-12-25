@@ -26,13 +26,13 @@ import (
 // of the program in it.
 func (t *translator) errorsMade() bool {
 	return t.declaresMemError() || t.makesErrors() ||
-		slices.ContainsFunc(t.programImports(), func(p *types.Package) bool { return !t.depModelOfPkg(p, posIn(p)).noErrorsMade })
+		slices.ContainsFunc(t.programImports(), func(p *types.Package) bool { return !t.depFactsOf(p).noErrorsMade })
 }
 
 // declaresMemError tells if a package of the program declares a type of
 // memError.
 func (t *translator) declaresMemError() bool {
-	return t.ownMemError() || slices.ContainsFunc(t.programImports(), func(p *types.Package) bool { return !t.depModelOfPkg(p, posIn(p)).noMemError })
+	return t.ownMemError() || slices.ContainsFunc(t.programImports(), func(p *types.Package) bool { return !t.depFactsOf(p).noMemError })
 }
 
 // ownMemError is declaresMemError for this package. It sees also the types in

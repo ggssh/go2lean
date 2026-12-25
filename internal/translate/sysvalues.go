@@ -29,11 +29,11 @@ func sysVal(ty types.Type) bool {
 
 func sysValSeen(ty types.Type, seen map[types.Type]bool) bool {
 	ty = types.Unalias(ty)
-	if seen[ty] {
-		return false // a type that has itself as a part
+	if on, ok := seen[ty]; ok {
+		return !on // false for a type that has itself as a part
 	}
 	seen[ty] = true
-	defer delete(seen, ty)
+	defer func() { seen[ty] = false }()
 	if n, ok := ty.(*types.Named); ok && n.Obj().Pkg() != nil {
 		if p := n.Obj().Pkg().Path(); p == "sync" || p == "sync/atomic" {
 			return false

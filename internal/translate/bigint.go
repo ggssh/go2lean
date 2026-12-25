@@ -316,7 +316,6 @@ func containsBigInt(ty types.Type, seen map[types.Type]bool) bool {
 			return false
 		}
 		seen[u] = true
-		defer delete(seen, u)
 		return containsBigInt(u.Underlying(), seen)
 	case *types.Struct:
 		for i := 0; i < u.NumFields(); i++ {

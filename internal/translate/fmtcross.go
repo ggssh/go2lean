@@ -275,22 +275,21 @@ func (t *translator) crossHookOf(ty types.Type) (string, types.Type) {
 	if h := t.fmtHook(ty); h != "" {
 		return h, ty
 	}
-	return t.fmtHookIn(ty, hasTextMethod(ty), map[types.Type]bool{})
+	return t.fmtHookIn(ty, t.hasTextMethod(ty), map[types.Type]bool{})
 }
 
 // hasTextMethod tells if ty has a String or an Error method that fmt calls.
-func hasTextMethod(ty types.Type) bool {
-	return len(textMethods(ty)) > 0
+func (t *translator) hasTextMethod(ty types.Type) bool {
+	return len(t.textMethods(ty)) > 0
 }
 
 // textMethods gives the String and the Error method of ty that fmt calls, as
 // selections of a *types.Func.
-func textMethods(ty types.Type) (out []*types.Selection) {
-	ms := types.NewMethodSet(ty)
-	for i := 0; i < ms.Len(); i++ {
-		fn, ok := ms.At(i).Obj().(*types.Func)
-		if ok && (fn.Name() == "String" || fn.Name() == "Error") && isGoStringMethod(fn) {
-			out = append(out, ms.At(i))
+func (t *translator) textMethods(ty types.Type) (out []*types.Selection) {
+	for _, s := range t.fmtMethods(ty) {
+		fn := s.Obj().(*types.Func)
+		if (fn.Name() == "String" || fn.Name() == "Error") && isGoStringMethod(fn) {
+			out = append(out, s)
 		}
 	}
 	return out

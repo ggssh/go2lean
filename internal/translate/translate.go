@@ -112,10 +112,9 @@ type Options struct {
 	// depFuncs.
 	depSum map[string]map[string]*funcSummary
 
-	// depPairs gives, by import path and then by funcKey of the function,
-	// the parts of the results of the functions of the other packages that
-	// share memory (pairflow.go).
-	depPairs map[string]map[string]shareState
+	// depPairs gives, by import path, the parts of the results of the
+	// functions of the other packages that share memory (pairflow.go).
+	depPairs map[string]*shareSums
 
 	// depInputs gives, by import path and then by funcKey of the function,
 	// whether the function reads an input (see findInputs). It is filled
@@ -125,6 +124,10 @@ type Options struct {
 	// depModels gives what the model of each other package of the program
 	// has, by import path (see depModelOf). It is shared as depFuncs is.
 	depModels map[string]*depModel
+
+	// depFacts gives the facts of each other package of the program
+	// (see depFactsOf). It is shared as depFuncs is.
+	depFacts map[factsKey]*depFacts
 
 	// Session shares the analysis of the dependencies between the
 	// packages of one run that are in one module (issue #369). If it is
@@ -453,13 +456,16 @@ func check(srcs map[string][]byte, opts Options) (*translator, error) {
 		opts.depSum = map[string]map[string]*funcSummary{}
 	}
 	if opts.depPairs == nil {
-		opts.depPairs = map[string]map[string]shareState{}
+		opts.depPairs = map[string]*shareSums{}
 	}
 	if opts.depInputs == nil {
 		opts.depInputs = map[string]map[string]bool{}
 	}
 	if opts.depModels == nil {
 		opts.depModels = map[string]*depModel{}
+	}
+	if opts.depFacts == nil {
+		opts.depFacts = map[factsKey]*depFacts{}
 	}
 	t := &translator{
 		csv:     newCsvInfo(),
@@ -520,6 +526,11 @@ type translator struct {
 	handOut map[*types.Func]flow
 	// implementersOf are the results of implementers.
 	implementersOf map[implementersKey][]methodType
+	// depImplementersOf has the results of depImplementers, and ifaceKeys those
+	// of ifaceKey; ifaceIDs is ifaceKeys with the ids of the methods.
+	depImplementersOf map[string][]depImplementer
+	ifaceKeys         map[*types.Interface]string
+	ifaceIDs          map[*types.Interface]string
 	// localTypes are the types of other packages that this one does not see
 	// (depLocalTypes), once computed.
 	localTypes *[]localType
@@ -609,7 +620,7 @@ type translator struct {
 	// shareSums are the parts of the results of each function of the package
 	// that share memory, pkgPairs the pairs of the variables of the package,
 	// and ifaceNames the methods of the interfaces (pairflow.go).
-	shareSums  map[*types.Func]shareState
+	shareSums  *shareSums
 	pkgPairs   shareState
 	ifaceNames map[string]bool
 	// aliasPlace gives the place of each alias that rewriteAliases
@@ -677,6 +688,22 @@ type translator struct {
 	otherPtrs map[types.Type][]*types.TypeName // otherPointers (trustedstate.go)
 	// openMethods is of opensMethod.
 	openMethods map[string][]types.Type
+	// marked are the types of markedTypes, progImports the packages of
+	// programImports, and methodsNamed the methods of namedMethods, once
+	// computed.
+	marked       *[]*types.TypeName
+	progImports  *[]*types.Package
+	methodsNamed map[string][]*types.Func
+	// held has the results of heldOf, and fmtMethodsOf those of fmtMethods.
+	held         map[types.Type]*typeHeld
+	fmtMethodsOf map[types.Type][]*types.Selection
+	// asked gets the functions whose uses the body that findParamUses runs
+	// asks for, and nil if it asks for those of each method. allUses has the
+	// uses of all the methods (methodUses).
+	asked   map[*types.Func]bool
+	allUses map[bool]memUse
+	// importsLeak is the result of importsLeaky, once computed.
+	importsLeak *bool
 	// stateUses is what each function can do to the state (trustedstate.go),
 	// for the trusted functions and for the packages that import this one.
 	stateUses map[*types.Func]*stateUse
@@ -1229,12 +1256,10 @@ func (t *translator) depInOut(fn *types.Func) []int {
 		t.opts.depRes[path] = res
 		sums := map[string]*funcSummary{}
 		t.opts.depSum[path] = sums
-		pairs := map[string]shareState{}
-		t.opts.depPairs[path] = pairs
 		ins := map[string]bool{}
 		t.opts.depInputs[path] = ins
 		if srcs, err := t.opts.readPackage(path); err == nil {
-			opts := Options{shared: t.opts.shared, exports: t.opts.exports, modules: t.opts.modules, goPackages: t.opts.goPackages, settings: t.opts.settings, depFuncs: t.opts.depFuncs, depDeep: t.opts.depDeep, depRes: t.opts.depRes, depSum: t.opts.depSum, depPairs: t.opts.depPairs, depInputs: t.opts.depInputs}
+			opts := Options{shared: t.opts.shared, exports: t.opts.exports, modules: t.opts.modules, goPackages: t.opts.goPackages, settings: t.opts.settings, depFuncs: t.opts.depFuncs, depDeep: t.opts.depDeep, depRes: t.opts.depRes, depSum: t.opts.depSum, depPairs: t.opts.depPairs, depInputs: t.opts.depInputs, depFacts: t.opts.depFacts}
 			if dt, err := check(srcs, opts); err == nil {
 				dt.findInOut(dt.funcDecls())
 				for fn, idx := range dt.inout {
@@ -1248,10 +1273,8 @@ func (t *translator) depInOut(fn *types.Func) []int {
 				for fn, rs := range dt.resShares {
 					res[funcKey(fn)] = rs
 				}
-				dt.findShareSums()
-				for fn, sum := range dt.shareSums {
-					pairs[funcKey(fn)] = sum
-				}
+				dt.shareSums = dt.newShareSums()
+				t.opts.depPairs[path] = dt.shareSums
 				dt.findSummaries()
 				dt.findParamUses()
 				for fn, sum := range dt.sums {
@@ -1262,6 +1285,8 @@ func (t *translator) depInOut(fn *types.Func) []int {
 				for fn := range dt.inputs {
 					ins[funcKey(fn)] = true
 				}
+				// depPairs keeps dt.
+				dt.held, dt.fmtMethodsOf, dt.allUses = nil, nil, nil
 			}
 		}
 	}
@@ -1563,7 +1588,7 @@ func allParams(sig *types.Signature) []*types.Var {
 // the memory, which the translator checks (see checkAliasing).
 func (t *translator) findInOut(funcs []*ast.FuncDecl) {
 	t.inout = map[*types.Func][]int{}
-	t.paramUses = nil
+	t.paramUses, t.allUses = nil, nil
 	if t.hasTrusted() {
 		t.findParamUses()
 	}
@@ -2435,7 +2460,6 @@ func containsMap(ty types.Type, seen map[types.Type]bool) bool {
 			return false
 		}
 		seen[u] = true
-		defer delete(seen, u)
 		return containsMap(u.Underlying(), seen)
 	case *types.Struct:
 		for i := 0; i < u.NumFields(); i++ {
@@ -2471,7 +2495,6 @@ func containsFunc(ty types.Type, seen map[types.Type]bool) bool {
 			return false
 		}
 		seen[u] = true
-		defer delete(seen, u)
 		return containsFunc(u.Underlying(), seen)
 	case *types.Struct:
 		for i := 0; i < u.NumFields(); i++ {
@@ -2503,7 +2526,6 @@ func containsFloat(ty types.Type, seen map[types.Type]bool) bool {
 			return false
 		}
 		seen[u] = true
-		defer delete(seen, u)
 		return containsFloat(u.Underlying(), seen)
 	case *types.Struct:
 		for i := 0; i < u.NumFields(); i++ {
@@ -2526,12 +2548,13 @@ func containsRecursive(ty types.Type, seen map[types.Type]bool) bool {
 	case *types.Array:
 		return containsRecursive(u.Elem(), seen)
 	case *types.Named:
-		if seen[u] {
-			return true
+		if on, ok := seen[u]; ok {
+			return on
 		}
-		seen[u] = true
-		defer delete(seen, u)
-		return containsRecursive(u.Underlying(), seen)
+		seen[u] = true // on the path to here
+		found := containsRecursive(u.Underlying(), seen)
+		seen[u] = false
+		return found
 	case *types.Struct:
 		for i := 0; i < u.NumFields(); i++ {
 			if containsRecursive(u.Field(i).Type(), seen) {

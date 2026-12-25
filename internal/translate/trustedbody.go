@@ -94,10 +94,14 @@ type bodyFlow struct {
 	escapes map[*ast.FuncLit]int // see litRuns
 	// followed is the type of the parameter that param follows, or nil.
 	followed types.Type
+	// pass is the last pass of findParamUses that ran the body, and asked are
+	// the functions whose uses it asked for.
+	pass  int
+	asked map[*types.Func]bool
 }
 
 func (t *translator) newBodyFlow(fd *ast.FuncDecl) *bodyFlow {
-	b := &bodyFlow{t: t, fd: fd, parent: map[ast.Node]ast.Node{}, uses: map[*types.Var][]*ast.Ident{}, results: map[*types.Var]bool{}}
+	b := &bodyFlow{t: t, fd: fd, parent: map[ast.Node]ast.Node{}, uses: map[*types.Var][]*ast.Ident{}, results: map[*types.Var]bool{}, asked: map[*types.Func]bool{}}
 	var stack []ast.Node
 	ast.Inspect(fd, func(n ast.Node) bool {
 		if n == nil {
@@ -128,7 +132,7 @@ func (t *translator) newBodyFlow(fd *ast.FuncDecl) *bodyFlow {
 // each parameter (the receiver is 0), what it can do with its memory. It is
 // a fixed point over the calls, from no use.
 func (t *translator) findParamUses() {
-	t.paramUses = map[*types.Func][]memUse{}
+	t.paramUses, t.allUses = map[*types.Func][]memUse{}, nil
 	var flows []*bodyFlow
 	t.eachFunc(func(fd *ast.FuncDecl, fn *types.Func) {
 		if fd.Body != nil {
@@ -136,17 +140,36 @@ func (t *translator) findParamUses() {
 			t.paramUses[fn] = make([]memUse, len(allParams(fn.Type().(*types.Signature))))
 		}
 	})
-	for changed := true; changed; {
-		changed = false
+	// changed has, for each function, the pass that changed its uses last.
+	changed, pass := map[*types.Func]int{}, 0
+	for last := 0; last == pass; {
+		pass++
 		for _, b := range flows {
 			fn := t.funcObj(b.fd)
+			if b.pass > 0 {
+				// The body gives the same uses again if it asked for none that
+				// changed after it ran.
+				again := false
+				for g := range b.asked {
+					again = again || changed[g] >= b.pass
+				}
+				if !again {
+					continue
+				}
+			}
+			b.pass = pass
+			t.asked = b.asked
 			for i, p := range allParams(fn.Type().(*types.Signature)) {
 				// param can give less for more uses of the calls (a value that is
 				// lost is in no result), so a use stays: else this may not end.
 				if use := t.paramUses[fn][i] | b.param(p); use != t.paramUses[fn][i] {
-					t.paramUses[fn][i], changed = use, true
+					t.paramUses[fn][i] = use
+					// nil is each method (methodUses).
+					changed[fn], changed[nil], last = pass, pass, pass
+					t.allUses = nil
 				}
 			}
+			t.asked = nil
 		}
 	}
 }
@@ -342,6 +365,9 @@ func (t *translator) paramUse(fn *types.Func, j int) memUse {
 	sig := fn.Type().(*types.Signature)
 	if n := len(allParams(sig)); sig.Variadic() && j >= n {
 		j = n - 1
+	}
+	if t.asked != nil {
+		t.asked[fn] = true
 	}
 	uses := t.paramUses[fn]
 	if t.isDep(fn.Pkg()) {
@@ -1180,20 +1206,31 @@ func (t *translator) importedDynamic(c *ast.CallExpr) memUse {
 // namedUse gives what the methods with the name in the program that this
 // package sees can do with their argument j.
 func (t *translator) namedUse(name string, j int) (use memUse) {
-	for _, p := range append(t.programImports(), t.pkg) {
-		for _, n := range p.Scope().Names() {
-			ty, ok := types.Unalias(p.Scope().Lookup(n).Type()).(*types.Named)
-			if !ok || types.IsInterface(ty) {
-				continue
-			}
-			for i := 0; i < ty.NumMethods(); i++ {
-				if m := ty.Method(i); m.Name() == name {
-					use |= t.paramUse(m, j)
+	for _, m := range t.namedMethods(name) {
+		use |= t.paramUse(m, j)
+	}
+	return use
+}
+
+// namedMethods gives the methods with the name of the types of the program that
+// this package sees.
+func (t *translator) namedMethods(name string) []*types.Func {
+	if t.methodsNamed == nil {
+		t.methodsNamed = map[string][]*types.Func{}
+		for _, p := range append(t.programImports(), t.pkg) {
+			for _, n := range p.Scope().Names() {
+				ty, ok := types.Unalias(p.Scope().Lookup(n).Type()).(*types.Named)
+				if !ok || types.IsInterface(ty) {
+					continue
+				}
+				for i := 0; i < ty.NumMethods(); i++ {
+					m := ty.Method(i)
+					t.methodsNamed[m.Name()] = append(t.methodsNamed[m.Name()], m)
 				}
 			}
 		}
 	}
-	return use
+	return t.methodsNamed[name]
 }
 
 // assigned tells if the variable id gets a value there or can get one through
@@ -1399,12 +1436,30 @@ func (t *translator) methodUses(ty types.Type, known bool) (use memUse) {
 		}
 	}
 	t.dynMethods(ty, visit)
-	if t.holdsInterface(ty) {
-		for _, m := range t.allMethods() {
-			visit(m)
-		}
+	if !t.holdsInterface(ty) {
+		return use
 	}
-	return use
+	// Each call of the library with an interface asks for all the methods, so
+	// the result stays until the uses of one change.
+	if all, ok := t.allUses[known]; ok {
+		if t.asked != nil {
+			t.asked[nil] = true
+		}
+		return use | all
+	}
+	own, asked := use, t.asked
+	use, t.asked = 0, nil
+	for _, m := range t.allMethods() {
+		visit(m)
+	}
+	if t.allUses == nil {
+		t.allUses = map[bool]memUse{}
+	}
+	t.allUses[known] = use
+	if t.asked = asked; asked != nil {
+		asked[nil] = true
+	}
+	return own | use
 }
 
 // libraryCalls are the methods of a value of the program that the functions

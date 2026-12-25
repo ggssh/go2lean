@@ -63,14 +63,6 @@ type depModel struct {
 	// types of embedded fields and the types that have one, by typeKey
 	// (translator.embeds).
 	inputs, embeds map[string]bool
-	// leaky tells if the package has a method that translator.leaky tells of.
-	leaky bool
-	// noMemError tells that the package declares no error type with memory in it
-	// (translator.ownMemError). It is false if this is not known.
-	noMemError bool
-	// noErrorsMade is the same for translator.makesErrors.
-	noErrorsMade bool
-	onlyCalls    map[string][]bool // the function parameters that a function only calls (translator.onlyCalls)
 	// handOut gives the functions of findHandOut (trustediface.go).
 	handOut map[string]flow
 	// consts are the package-level variables that the model has as
@@ -176,7 +168,7 @@ func (dt *translator) findLocalTypes(err error) (out []localType) {
 		l.hook = dt.found(dt.fmtHookOf(m.ty, map[types.Type]bool{}))
 		l.goHook = dt.found(dt.fmtHookIn(m.ty, true, map[types.Type]bool{}))
 		l.cross = dt.found(dt.crossHookOf(m.ty))
-		l.text = hasTextMethod(m.ty)
+		l.text = dt.hasTextMethod(m.ty)
 		l.ifaces = dt.fmtInterfaces(m.ty)
 		l.textIfaces = dt.textInterfaces(m.ty)
 		if l.errWhy = dt.errorPurity(m.ty); l.errWhy != "" {
@@ -226,10 +218,9 @@ func (t *translator) whyNames() map[string]string {
 }
 
 // depModelOf translates another package of the program, once in a run, and
-// gives what its model has. obj is a declaration of the package, whose file
-// gives the directory.
+// gives what its model has. obj is a declaration of the package.
 func (t *translator) depModelOf(obj types.Object) *depModel {
-	return t.depModelOfPkg(obj.Pkg(), obj.Pos())
+	return t.depModelOfPkg(obj.Pkg())
 }
 
 // forFmt sets what the fmt guard of the importers needs to know of the
@@ -252,9 +243,87 @@ func (m *depModel) forFmt(dt *translator) {
 // errOtherModule is depModel.err for a package of another module.
 var errOtherModule = errors.New("go2lean does not translate the code of another module")
 
-// depModelOfPkg is depModelOf for the package p; at is the place of a
-// declaration of p, to find its directory if go list did not give it.
-func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
+// depFacts is what the analysis of the body of a trusted function needs to know
+// of another package of the program. Unlike a depModel, it does not need the
+// translation of the package: depInOut analyses each package that the program
+// calls, also of other modules, and to translate what those import would take
+// minutes (issue #934).
+type depFacts struct {
+	// leaky tells if the package has a method that translator.leaky tells of.
+	leaky bool
+	// noMemError tells that the package declares no error type with memory in it
+	// (translator.ownMemError). It is false if this is not known.
+	noMemError bool
+	// noErrorsMade is the same for translator.makesErrors.
+	noErrorsMade bool
+	onlyCalls    map[string][]bool // the function parameters that a function only calls (translator.onlyCalls)
+}
+
+// factsKey is a key of Options.depFacts: an import path, and whether the
+// package is of another module than the one that asks (Options.source).
+type factsKey struct {
+	path   string
+	source bool
+}
+
+// findFacts gives the depFacts of the package. Of a package of another module
+// (Options.source) it does not give leaky and onlyCalls.
+func (t *translator) findFacts() (d *depFacts) {
+	defer func() {
+		if r := recover(); r != nil {
+			d = &depFacts{leaky: true} // not known
+		}
+	}()
+	d = &depFacts{noMemError: !t.ownMemError(), noErrorsMade: !t.makesErrors(), onlyCalls: map[string][]bool{}}
+	if t.opts.source {
+		return d
+	}
+	if t.paramUses == nil {
+		t.findParamUses()
+	}
+	d.leaky = slices.ContainsFunc(t.allMethods(), t.leaky)
+	t.eachFunc(func(_ *ast.FuncDecl, fn *types.Func) {
+		t.onlyCalls(fn, 0)
+		d.onlyCalls[funcKey(fn)] = t.callsOnly[fn]
+	})
+	return d
+}
+
+// depFactsOf gives the depFacts of p, a package of the program, computed once in
+// a run. It has nothing if go2lean cannot read or type-check the package.
+func (t *translator) depFactsOf(p *types.Package) *depFacts {
+	opts := t.depOptions(p)
+	key := factsKey{p.Path(), opts.source}
+	if d := t.opts.depFacts[key]; d != nil {
+		return d
+	}
+	d := &depFacts{}
+	// Set first, so that a cycle that go list would reject cannot loop.
+	t.opts.depFacts[key] = d
+	if srcs, err := t.opts.readPackage(p.Path()); err == nil {
+		if dt, err := check(srcs, opts); err == nil {
+			d = dt.findFacts()
+			t.opts.depFacts[key] = d
+		}
+	}
+	return d
+}
+
+// depOptions gives the options of the translation of another package of the
+// program.
+func (t *translator) depOptions(p *types.Package) Options {
+	opts := Options{PkgPath: p.Path(), sourcePkgPath: p.Path(), ModulePath: t.opts.modules[p.Path()], Dir: t.opts.goPackages[p.Path()].Dir, Version: t.opts.Version, Imported: true, shared: t.opts.shared,
+		exports: t.opts.exports, modules: t.opts.modules, goPackages: t.opts.goPackages, settings: t.opts.settings, depFuncs: t.opts.depFuncs, depDeep: t.opts.depDeep,
+		depRes: t.opts.depRes, depSum: t.opts.depSum, depPairs: t.opts.depPairs, depInputs: t.opts.depInputs, depModels: t.opts.depModels, depFacts: t.opts.depFacts}
+	if opts.rootModule = t.opts.rootModule; opts.rootModule == "" {
+		opts.rootModule = t.opts.ModulePath
+	}
+	opts.source = opts.rootModule != "" && opts.ModulePath != "" && opts.ModulePath != opts.rootModule
+	return opts
+}
+
+// depModelOfPkg is depModelOf for the package p.
+func (t *translator) depModelOfPkg(p *types.Package) *depModel {
 	if m, ok := t.opts.depModels[p.Path()]; ok {
 		return m
 	}
@@ -274,18 +343,11 @@ func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
 	if err != nil {
 		return fail(err)
 	}
-	opts := Options{PkgPath: p.Path(), sourcePkgPath: p.Path(), ModulePath: t.opts.modules[p.Path()], Dir: t.opts.goPackages[p.Path()].Dir, Version: t.opts.Version, Imported: true, shared: t.opts.shared,
-		exports: t.opts.exports, modules: t.opts.modules, goPackages: t.opts.goPackages, settings: t.opts.settings, depFuncs: t.opts.depFuncs, depDeep: t.opts.depDeep,
-		depRes: t.opts.depRes, depSum: t.opts.depSum, depPairs: t.opts.depPairs, depInputs: t.opts.depInputs, depModels: t.opts.depModels}
-	if opts.rootModule = t.opts.rootModule; opts.rootModule == "" {
-		opts.rootModule = t.opts.ModulePath
-	}
-	opts.source = opts.rootModule != "" && opts.ModulePath != "" && opts.ModulePath != opts.rootModule
+	opts := t.depOptions(p)
 	dt, err := check(srcs, opts)
 	if err != nil {
 		return fail(err)
 	}
-	m.noMemError, m.noErrorsMade = !dt.ownMemError(), !dt.makesErrors()
 	if opts.source {
 		// No model has code of another module (missing.go), but fmt can call
 		// its String and Error methods.
@@ -315,17 +377,14 @@ func (t *translator) depModelOfPkg(p *types.Package, at token.Pos) *depModel {
 	for fn := range dt.inputs {
 		m.inputs[funcKey(fn)] = true
 	}
-	m.onlyCalls = map[string][]bool{}
-	dt.eachFunc(func(_ *ast.FuncDecl, fn *types.Func) {
-		dt.onlyCalls(fn, 0)
-		m.onlyCalls[funcKey(fn)] = dt.callsOnly[fn]
-	})
 	for _, fn := range dt.allMethods() {
 		if n := recvNamed(fn.Type().(*types.Signature)); n != nil && dt.embeds(n) {
 			m.embeds[typeKey(n.Obj())] = true
 		}
 	}
-	m.leaky = slices.ContainsFunc(dt.allMethods(), dt.leaky)
+	if key := (factsKey{path: p.Path()}); t.opts.depFacts[key] == nil {
+		t.opts.depFacts[key] = dt.findFacts()
+	}
 	for obj := range dt.embeddedTypes() {
 		m.embeds[typeKey(obj)] = true
 	}

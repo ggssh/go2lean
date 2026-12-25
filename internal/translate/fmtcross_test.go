@@ -330,7 +330,7 @@ func TestDepModelNoSource(t *testing.T) {
 		"not readable": {p.Path(): {Dir: filepath.Join(t.TempDir(), "missing")}},
 	} {
 		tr := &translator{opts: Options{goPackages: pkgs, depModels: map[string]*depModel{}}}
-		m := tr.depModelOfPkg(p, token.NoPos)
+		m := tr.depModelOfPkg(p)
 		if m.err == nil || len(m.localTypes) != 1 || !m.localTypes[0].unknown || m.localTypes[0].hook.name == "" {
 			t.Errorf("%s: err = %v, localTypes = %v, want an error and one unknown type", name, m.err, m.localTypes)
 		}

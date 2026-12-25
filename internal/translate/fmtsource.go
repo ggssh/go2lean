@@ -219,7 +219,7 @@ func (t *translator) programWritesStdErrors() bool {
 	if t.stdErrWrites == nil {
 		w := t.stdErrorWrite()
 		for _, q := range t.importsOf(t.pkg) {
-			w = w || t.depModelOfPkg(q, token.NoPos).stdErrWrite
+			w = w || t.depModelOfPkg(q).stdErrWrite
 		}
 		t.stdErrWrites = &w
 	}

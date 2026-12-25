@@ -459,7 +459,7 @@ func (b *bodyFlow) printsAddress(c *ast.CallExpr) bool {
 			}
 			continue
 		}
-		if hasTextMethod(tv.Type) {
+		if t.hasTextMethod(tv.Type) {
 			continue // it prints itself
 		}
 		ty := tv.Type
@@ -475,7 +475,7 @@ func (b *bodyFlow) printsAddress(c *ast.CallExpr) bool {
 		typesIn(ty, func(ty types.Type) {
 			switch u := ty.Underlying().(type) {
 			case *types.Pointer:
-				found = found || !hasTextMethod(ty) && !neverWritten(ty)
+				found = found || !t.hasTextMethod(ty) && !neverWritten(ty)
 			case *types.Chan, *types.Signature:
 				found = true
 			case *types.Basic:

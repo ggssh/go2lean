@@ -193,7 +193,7 @@ func (fl *pairFlow) write(w writeAt, s shareState, later bool) {
 	if c, ok := call.(*ast.CallExpr); ok && fl.t.isBuiltinAppend(c) {
 		isCall = false // append reads its arguments before it writes
 	}
-	for _, r := range s.sorted() {
+	for _, r := range s.sortedOf(p.v) {
 		for _, r := range []sharePair{r, r.flip()} {
 			if r.a.v != p.v || !comparablePaths(r.a.path, p.path) {
 				continue
@@ -274,7 +274,7 @@ func (fl *pairFlow) checkGlobals(s shareState, dests map[int]pairDest, at ast.No
 		if !isGlobalVar(d.at.v) || c.seen[pos] || isIOReader(fl.typeAt(d.at)) {
 			continue // the model of an io.Reader has no memory (checkReaderState)
 		}
-		for _, r := range s.sorted() {
+		for _, r := range s.sortedOf(d.at.v) {
 			for _, r := range []sharePair{r, r.flip()} {
 				if r.a.v != d.at.v || !comparablePaths(r.a.path, d.at.path) {
 					continue
@@ -409,7 +409,12 @@ func (f *funcCtx) checkFuncPairs(fl *pairFlow, fn *types.Func, c *pairCheck) {
 	if fn == nil {
 		return
 	}
-	if _, _, ok := selfShares(t.shareSums[fn]); !ok {
+	if t.shareSums == nil {
+		return
+	}
+	if sum, _ := t.shareSums.of(fn); sum == nil {
+		return
+	} else if _, _, ok := selfShares(sum); !ok {
 		return
 	}
 	if f.fd.Recv != nil && t.interfaceMethod(fn.Name()) {

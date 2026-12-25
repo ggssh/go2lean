@@ -597,7 +597,7 @@ func (t *translator) onlyCalls(fn *types.Func, j int) bool {
 		return false
 	}
 	if t.isDep(fn.Pkg()) {
-		only := t.depModelOf(fn).onlyCalls[funcKey(fn)]
+		only := t.depFactsOf(fn.Pkg()).onlyCalls[funcKey(fn)]
 		return j < len(only) && only[j]
 	}
 	if t.callsOnly == nil {
