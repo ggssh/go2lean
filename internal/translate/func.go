@@ -104,6 +104,11 @@ type funcCtx struct {
 	// nestedDefers has the variables of the defer statements in a nested
 	// block (declareDefers).
 	nestedDefers map[*ast.DeferStmt]string
+	// loopDefers has, for a loop that is not in another one, the variable of
+	// the defer statements in it (declareDefers).
+	loopDefers map[ast.Stmt]string
+	// deferLoops has the loop of each defer statement of loopDefers.
+	deferLoops map[*ast.DeferStmt]ast.Stmt
 
 	// lastCallResult is the name of the result of the last callWithWriteBack.
 	lastCallResult string
@@ -414,17 +419,33 @@ func (f *funcCtx) declare(obj types.Object, goName string, index int) string {
 // call goes to a variable of its own, which does nothing until then
 // (declareDefers). The order of the code is the order of the defer
 // statements that ran, as no loop and no goto goes back.
+//
+// The defer statements in a loop can run any number of times. They have one
+// variable for the whole loop, the outermost one: each adds its call before
+// the calls that the variable has, so the last one runs first. The call of
+// the variable is in f.deferred from the start of the loop (startLoop), for a
+// return in the loop before the defer statement.
 func (f *funcCtx) deferStmt(s *ast.DeferStmt, ind int) {
 	t := f.t
 	if ind != 1 {
 		v, ok := f.nestedDefers[s]
 		if !ok {
-			t.unsupported(s, "defer in a loop, in a function with goto or in a function literal (the number of calls at the return is known only when the program runs: put the body of the loop in a function of its own)")
+			t.unsupported(s, "defer in a function with goto or in a function literal (put the code in a function of its own)")
 			f.insideCall(s.Call, ind)
+			return
+		}
+		loop := f.deferLoops[s]
+		if fn := t.callee(s.Call); loop != nil && fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == "sync" {
+			t.unsupported(s, "defer of "+t.callName(s.Call)+" in a loop (go2lean does not count the calls of a mutex or a wait group in a loop: call it at the end of the pass, or put the body of the loop in a function of its own)")
 			return
 		}
 		n := len(f.deferred)
 		f.deferStmtAt(s, ind)
+		if len(f.deferred) > n && loop != nil {
+			f.line(ind, fmt.Sprintf("%s := (do %s; pure ()) :: %s", v, f.deferred[n], v))
+			f.deferred = f.deferred[:n]
+			return
+		}
 		if len(f.deferred) > n {
 			f.line(ind, fmt.Sprintf("%s := (do %s; pure ())", v, f.deferred[n]))
 			f.deferred = append(f.deferred[:n], "let _ ← "+v)
@@ -434,34 +455,79 @@ func (f *funcCtx) deferStmt(s *ast.DeferStmt, ind int) {
 	f.deferStmtAt(s, ind)
 }
 
+// startLoop adds the calls that the loop s defers to f.deferred.
+func (f *funcCtx) startLoop(s ast.Stmt) {
+	if v, ok := f.loopDefers[s]; ok {
+		run := "runDefers"
+		if f.mayPanic {
+			run = "runDefersMayPanic"
+		}
+		f.deferred = append(f.deferred, "let _ ← "+run+" "+v)
+	}
+}
+
+// deferInvariant says, in the invariant of the loop s, that the calls that it
+// deferred do not panic: the loop changes the variable that has them. HeapM has
+// no such statement, as a call can depend on the heap at the return.
+func (f *funcCtx) deferInvariant(s ast.Stmt) []string {
+	defers := defersIn(s)
+	if len(defers) == 0 || f.mayPanic || f.heap || f.nestedDefers[defers[0]] == "" {
+		return nil
+	}
+	return []string{"DefersOk " + f.nestedDefers[defers[0]]}
+}
+
 // declareDefers declares a variable for each defer statement of the body in
-// a nested block: the call that it defers, or nothing.
+// a nested block, and one for each outermost loop with a defer statement: the
+// calls that they defer, or nothing.
 func (f *funcCtx) declareDefers(body *ast.BlockStmt) {
 	f.nestedDefers = map[*ast.DeferStmt]string{}
+	f.loopDefers = map[ast.Stmt]string{}
+	f.deferLoops = map[*ast.DeferStmt]ast.Stmt{}
 	top := map[ast.Stmt]bool{}
 	for _, s := range body.List {
 		top[s] = true
 	}
-	var nested []*ast.DeferStmt
+	if hasGoto(body) {
+		return
+	}
 	ast.Inspect(body, func(n ast.Node) bool {
 		switch n := n.(type) {
-		case *ast.FuncLit, *ast.ForStmt, *ast.RangeStmt:
+		case *ast.FuncLit:
+			return false
+		case *ast.ForStmt, *ast.RangeStmt:
+			loop := n.(ast.Stmt)
+			for _, s := range defersIn(loop) {
+				if f.loopDefers[loop] == "" {
+					v := f.tmp("df")
+					f.line(1, fmt.Sprintf("let mut %s : List (%s Unit) := []", v, f.monad()))
+					f.loopDefers[loop] = v
+				}
+				f.nestedDefers[s], f.deferLoops[s] = f.loopDefers[loop], loop
+			}
 			return false
 		case *ast.DeferStmt:
 			if !top[n] {
-				nested = append(nested, n)
+				v := f.tmp("df")
+				f.line(1, fmt.Sprintf("let mut %s : %s Unit := pure ()", v, f.monad()))
+				f.nestedDefers[n] = v
 			}
 		}
 		return true
 	})
-	if hasGoto(body) {
-		return
-	}
-	for _, s := range nested {
-		v := f.tmp("df")
-		f.line(1, fmt.Sprintf("let mut %s : %s Unit := pure ()", v, f.monad()))
-		f.nestedDefers[s] = v
-	}
+}
+
+// defersIn gives the defer statements in s, other than in a function literal.
+func defersIn(s ast.Stmt) []*ast.DeferStmt {
+	var out []*ast.DeferStmt
+	ast.Inspect(s, func(n ast.Node) bool {
+		if d, ok := n.(*ast.DeferStmt); ok {
+			out = append(out, d)
+		}
+		_, lit := n.(*ast.FuncLit)
+		return !lit
+	})
+	return out
 }
 
 // hasGoto tells if there is a goto in the body, a loop included.
@@ -514,7 +580,7 @@ func (f *funcCtx) deferStmtAt(s *ast.DeferStmt, ind int) {
 	}
 	fn := t.calledFunc(call)
 	if fn == nil {
-		t.unsupported(s, "defer of this call")
+		t.unsupported(s, t.deferReason(call))
 		f.insideCall(call, ind)
 		return
 	}
@@ -592,6 +658,21 @@ func (f *funcCtx) deferArgs(call *ast.CallExpr, fn *types.Func) []string {
 		out = append(out, fmt.Sprintf("(Slice.ofList [%s] : %s)", strings.Join(elems, ", "), t.leanType(st, call)))
 	}
 	return out
+}
+
+// deferReason says what a deferred call with no model calls.
+func (t *translator) deferReason(call *ast.CallExpr) string {
+	fun := ast.Unparen(call.Fun)
+	if _, ok := fun.(*ast.FuncLit); ok {
+		return "defer of a function literal (put the code before each return, or in a function of its own)"
+	}
+	if fn := t.callee(call); fn != nil && fn.Pkg() != nil && fn.Pkg() != t.pkg {
+		return "defer of " + t.callName(call) + ", which has no model as a deferred call"
+	}
+	if tv := t.info.Types[fun]; tv.IsBuiltin() {
+		return "defer of the built-in function " + types.ExprString(fun)
+	}
+	return "defer of a call of the function value " + types.ExprString(fun) + " (call it before each return)"
 }
 
 // runDeferred writes the deferred calls, the last one first.
@@ -960,6 +1041,7 @@ func (f *funcCtx) stmt(s ast.Stmt, ind int) {
 	case *ast.IfStmt:
 		f.ifStmt(s, ind)
 	case *ast.ForStmt:
+		f.startLoop(s)
 		f.forStmt(s, ind)
 	case *ast.SwitchStmt:
 		f.switchStmt(s, ind)
@@ -977,6 +1059,7 @@ func (f *funcCtx) stmt(s ast.Stmt, ind int) {
 			t.unsupported(s, s.Tok.String())
 		}
 	case *ast.RangeStmt:
+		f.startLoop(s)
 		f.rangeStmt(s, ind)
 	case *ast.GoStmt:
 		t.unsupported(s, "go statements")
@@ -2341,6 +2424,7 @@ func (f *funcCtx) forStmt(s *ast.ForStmt, ind int) {
 	}
 	invs = append(invs, f.retInvariants(s, s.Body, exitCond)...)
 	invs = append(f.heapLoopFrame(ind, s.Cond, s.Post, s.Body), invs...)
+	invs = append(invs, f.deferInvariant(s)...)
 	inv := "True"
 	if len(invs) > 0 {
 		inv = strings.Join(invs, " ∧\n"+strings.Repeat("  ", ind+3))
@@ -2792,6 +2876,7 @@ func (f *funcCtx) rangeStmt(s *ast.RangeStmt, ind int) {
 		dec = fmt.Sprintf("(%s.toInt - %s.toInt).toNat", n, counter)
 	}
 	invs = append(f.heapLoopFrame(ind, s.Body), invs...)
+	invs = append(invs, f.deferInvariant(s)...)
 	f.line(ind, fmt.Sprintf("while %s < %s", counter, n))
 	f.line(ind+1, f.invariantHead())
 	f.line(ind+2, strings.Join(invs, " ∧\n"+strings.Repeat("  ", ind+3)))

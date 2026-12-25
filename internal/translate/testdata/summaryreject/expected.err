@@ -22,7 +22,7 @@ input.go:106:7: unsupported: a copy of a pointer in a function that writes throu
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:115:9: unsupported: the address of a variable (two names for one value)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:120:2: unsupported: defer of this call
+input.go:120:2: unsupported: defer of a function literal (put the code before each return, or in a function of its own)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:121:9: unsupported: return of a pointer that is not new shares memory with the caller
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

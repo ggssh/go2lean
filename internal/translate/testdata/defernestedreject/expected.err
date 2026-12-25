@@ -1,17 +1,13 @@
-input.go:17:3: unsupported: defer in a loop, in a function with goto or in a function literal (the number of calls at the return is known only when the program runs: put the body of the loop in a function of its own)
+input.go:21:2: a return where the deferred Unlock of mu runs, but this function unlocked it, or never locked it (in Go a fatal error ends the program; the model of a mutex has no state)
+input.go:31:2: a return where the deferred Unlock of mu runs, but this function unlocked it, or never locked it (in Go a fatal error ends the program; the model of a mutex has no state)
+input.go:36:1: unsupported: labels
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:28:2: a return where the deferred Unlock of mu runs, but this function unlocked it, or never locked it (in Go a fatal error ends the program; the model of a mutex has no state)
-input.go:38:2: a return where the deferred Unlock of mu runs, but this function unlocked it, or never locked it (in Go a fatal error ends the program; the model of a mutex has no state)
-input.go:43:1: unsupported: labels
+input.go:48:4: unsupported: defer in a function with goto or in a function literal (put the code in a function of its own)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:55:4: unsupported: defer in a loop, in a function with goto or in a function literal (the number of calls at the return is known only when the program runs: put the body of the loop in a function of its own)
+input.go:59:3: unsupported: fallthrough
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:66:3: unsupported: fallthrough
+input.go:59:3: unsupported: fallthrough
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:66:3: unsupported: fallthrough
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:76:2: a second deferred Unlock of mu (in Go the two run at the return, and the second is a fatal error that ends the program: unlock of unlocked mutex; the model of a mutex has no state)
-input.go:84:4: unsupported: defer in a loop, in a function with goto or in a function literal (the number of calls at the return is known only when the program runs: put the body of the loop in a function of its own)
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:96:2: a second deferred Unlock of mu (in Go the two run at the return, and the second is a fatal error that ends the program: unlock of unlocked mutex; the model of a mutex has no state)
-input.go:110:2: a return where the deferred RUnlock of rw runs, but this function locked it, and did not read-lock it (in Go a fatal error ends the program; the model of a mutex has no state)
+input.go:69:2: a second deferred Unlock of mu (in Go the two run at the return, and the second is a fatal error that ends the program: unlock of unlocked mutex; the model of a mutex has no state)
+input.go:79:2: a second deferred Unlock of mu (in Go the two run at the return, and the second is a fatal error that ends the program: unlock of unlocked mutex; the model of a mutex has no state)
+input.go:93:2: a return where the deferred RUnlock of rw runs, but this function locked it, and did not read-lock it (in Go a fatal error ends the program; the model of a mutex has no state)

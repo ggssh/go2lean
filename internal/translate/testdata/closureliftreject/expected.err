@@ -12,7 +12,7 @@ input.go:37:16: unsupported: a function literal that changes the variable n of t
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:37:16: unsupported: the variable n is used by a function literal, and the code changes it after the literal is made (line 39): Go gives the new value to the literal, and the model gives the old value
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:38:2: unsupported: defer of this call
+input.go:38:2: unsupported: defer of a call of the function value f (call it before each return)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:46:16: unsupported: a function literal that changes the variable n of the code around it: Go shares the variable, and the model gives the literal a copy (return the new value, or write the loop in the function)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

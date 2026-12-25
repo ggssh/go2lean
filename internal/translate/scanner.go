@@ -303,6 +303,7 @@ func (f *funcCtx) scanLoop(s *ast.ForStmt, c *ast.CallExpr, ind int) {
 	invs = append(invs, sc+" ≠ none")
 	invs = append(invs, f.retInvariants(s, s.Body, "")...)
 	invs = append(f.heapLoopFrame(ind, s.Cond, s.Post, s.Body), invs...)
+	invs = append(invs, f.deferInvariant(s)...)
 	f.line(ind, "while true")
 	f.line(ind+1, f.invariantHead())
 	inv := "True"

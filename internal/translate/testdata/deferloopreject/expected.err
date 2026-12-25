@@ -1,0 +1,20 @@
+input.go:19:2: a for loop needs a //lean:decreases comment, so that the proof shows that it terminates
+input.go:23:3: unsupported: a deferred call of first with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 21): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:30:2: a for loop needs a //lean:decreases comment, so that the proof shows that it terminates
+input.go:35:4: unsupported: a deferred call of first with a slice, a map, a pointer or another value that can hold one, in a function that writes such memory after the defer (line 32): in Go the deferred call sees the write, and the model gives it the memory as it is at the defer (issue #971)
+    Make the call before each return in place of the defer, or defer a call with only numbers and strings.
+input.go:52:2: a for loop needs a //lean:decreases comment, so that the proof shows that it terminates
+input.go:54:3: unsupported: defer of sync.Unlock in a loop (go2lean does not count the calls of a mutex or a wait group in a loop: call it at the end of the pass, or put the body of the loop in a function of its own)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:60:2: unsupported: defer of a call of the function value stop (call it before each return)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:65:2: unsupported: defer of a function literal (put the code before each return, or in a function of its own)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:70:2: unsupported: defer of the built-in function delete
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:74:1: type net/http.Response has no model in go2lean dev
+    Until it has one, use the type only in functions with //lean:trusted, whose parameters and results have types that go2lean translates.
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=net%2Fhttp.Response, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+net%2Fhttp.Response
+input.go:75:2: unsupported: defer of io.Close, which has no model as a deferred call
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

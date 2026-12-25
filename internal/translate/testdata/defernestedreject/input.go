@@ -12,13 +12,6 @@ func must(x int) {
 	}
 }
 
-func Loop(xs []int) int {
-	for _, x := range xs {
-		defer must(x)
-	}
-	return len(xs)
-}
-
 func Unlocked(a int) int {
 	mu.Lock()
 	if a > 1 {
@@ -75,16 +68,6 @@ func Twice(a int) int {
 	defer mu.Unlock()
 	defer mu.Unlock()
 	return a
-}
-
-// InLoop has the defer in a block in a loop.
-func InLoop(xs []int) int {
-	for _, x := range xs {
-		if x > 0 {
-			defer must(x)
-		}
-	}
-	return len(xs)
 }
 
 // TwoPaths can unlock twice.

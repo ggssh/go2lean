@@ -53,7 +53,7 @@ Library code with no model: 13, at 23 places
        no issue: search https://github.com/kitproj/go2lean/issues?q=time.Timer or open https://github.com/kitproj/go2lean/issues/new?title=Model+for+time.Timer
        at: inside.go:20:2
 
-Unsupported constructs: 33, at 60 places
+Unsupported constructs: 34, at 60 places
 
    12  channels
        at: inside.go:19:1, inside.go:21:2, inside.go:29:14, inside.go:31:7, inside.go:58:1 and 7 more
@@ -72,9 +72,6 @@ Unsupported constructs: 33, at 60 places
 
     2  a call of time.AfterFunc in a concurrent program
        at: inside.go:97:2, inside.go:132:8
-
-    2  defer in a loop, in a function with goto or in a function literal (the number of calls at the return is known only when the program runs: put the body of the loop in a function of its own)
-       at: inside.go:46:3, inside.go:77:3
 
     2  labels
        at: inside.go:82:1, inside.go:85:3
@@ -123,11 +120,17 @@ Unsupported constructs: 33, at 60 places
     1  break in a switch
        at: inside.go:38:4
 
+    1  defer in a function with goto or in a function literal (put the code in a function of its own)
+       at: inside.go:46:3
+
+    1  defer of a function literal (put the code before each return, or in a function of its own)
+       at: inside.go:79:2
+
     1  defer of a function literal in a concurrent program
        at: inside.go:102:3
 
-    1  defer of this call
-       at: inside.go:79:2
+    1  defer of net.Dial, which has no model as a deferred call
+       at: inside.go:77:3
 
     1  len of this type
        at: inside.go:36:10

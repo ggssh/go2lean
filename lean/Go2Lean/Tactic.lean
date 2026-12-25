@@ -7,6 +7,7 @@ import Go2Lean.Ptr
 import Go2Lean.GoSpec
 import Go2Lean.Funcs
 import Go2Lean.Heap
+import Go2Lean.Defers
 
 open Lean Elab Tactic in
 /-- `go_nodeep tac` runs `tac`. If `tac` reaches the maximum recursion depth,
@@ -68,11 +69,37 @@ macro "go_auto" : tactic => `(tactic| (
     | go_nodeep grind
     | skip))
 
+open Lean Elab Tactic Meta in
+/-- `go_has_defers` fails if the goal does not have the deferred calls of a loop
+(`Go2Lean.DefersOk`): the other goals do not pay for `go_defers`. -/
+elab "go_has_defers" : tactic => do
+  let t ← instantiateMVars (← getMainTarget)
+  unless (t.find? (·.isConstOf ``Go2Lean.DefersOk)).isSome do
+    throwError "no deferred calls of a loop in the goal"
+
+/-- `go_defers` proves a condition of a loop that defers calls: each new call
+does not panic, by its spec, and `go_auto` proves the other parts. -/
+macro "go_defers" : tactic => `(tactic| (
+  go_has_defers
+  try simp only [Std.WP.Variant.evalsTo_ofMeasure, Std.WP.Assertion.NondetFun.evalsTo_pure,
+    Std.WP.Variant.evalsBelow_ofMeasure_nat, Lean.Order.meet_prop_eq_and, Lean.Order.meet_apply,
+    Lean.Order.CompleteLattice.ofProp_apply, Lean.Order.CompleteLattice.ofProp_prop_eq,
+    Go2Lean.defersOk_nil, Go2Lean.defersOk_cons] at *
+  (repeat' apply And.intro)
+  try any_goals first
+    | with_reducible apply Go2Lean.noPanic_goM
+    | with_reducible apply Go2Lean.noPanic_goIO
+  all_goals first
+    | assumption
+    | (vcgen <;> (go_auto; done))
+    | (go_auto; done)))
+
 /-- `go_vcs` tries the automatic steps of `go_verify` on each verification
 condition, and fails with a message on the first one that it cannot
 prove. -/
 macro "go_vcs" : tactic => `(tactic| (
   all_goals first
+    | go_nodeep go_defers
     | go_nodeep (go_norm <;> go_divmod <;> go_square <;> go_nowrap <;> go_divmod <;> go_square <;> omega)
     | go_nodeep (go_norm <;> go_heap <;> go_fieldbounds <;> go_divmod <;> go_square <;> go_nowrap <;>
         go_tmod <;> go_divmod <;> go_clean <;> omega)

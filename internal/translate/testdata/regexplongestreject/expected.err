@@ -14,7 +14,7 @@ input.go:35:20: unsupported: Longest on a regexp that is not a local variable (a
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:39:2: unsupported: Longest on a regexp that is copied, passed, returned, deferred or has its address taken (another name of the pointer would not see the change that the model gives only to this one)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:45:2: unsupported: defer of this call
+input.go:45:2: unsupported: defer of regexp.Longest, which has no model as a deferred call
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:51:7: unsupported: a method of another package as a value
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

@@ -42,7 +42,9 @@ func (f *funcCtx) writeAfterDefer(s *ast.DeferStmt, fn *types.Func) ast.Node {
 	addressed := f.addressedVars()
 	// The order is that of the tree: a place that rewriteAliases put there has
 	// the position of another. A goto can go back to each write.
+	// So can the next pass of a loop to each write in the loop.
 	after := hasGoto(f.fd.Body)
+	loop := f.deferLoops[s]
 	var found ast.Node
 	ast.Inspect(f.fd.Body, func(n ast.Node) bool {
 		if n == nil || found != nil {
@@ -51,6 +53,9 @@ func (f *funcCtx) writeAfterDefer(s *ast.DeferStmt, fn *types.Func) ast.Node {
 		if n == ast.Node(s) {
 			after = true
 			return false // its arguments are evaluated at the defer
+		}
+		if loop != nil && n == ast.Node(loop) {
+			after = true
 		}
 		if !after {
 			return true
