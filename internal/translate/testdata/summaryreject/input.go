@@ -125,3 +125,17 @@ func Deferring(l *List) *Node {
 func FromGlobal() *Box {
 	return &global
 }
+
+// Copied: the result has a use other than its length.
+func Copied(xs []int) int {
+	x := Box{items: []int{1}}
+	copy(x.Items(), xs)
+	return x.items[0]
+}
+
+// Length of a part of the result, which is not the result.
+func Alias() int {
+	x := Box{items: []int{1}}
+	s := append(x.Items()[:0], 5)
+	return s[0] + x.items[0]
+}

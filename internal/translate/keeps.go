@@ -606,6 +606,25 @@ func (t *translator) keptByCall(c *ast.CallExpr, fl *shareFlow, addr bool, sink 
 	}
 }
 
+// resultDropped tells whether the program reads only the length of the result of
+// the call, or whether it is nil: the result has no name, so it is no second name
+// for the memory of an argument.
+func (f *funcCtx) resultDropped(call *ast.CallExpr) bool {
+	t := f.t
+	switch p := f.parentOf(call).(type) {
+	case *ast.CallExpr:
+		id, ok := ast.Unparen(p.Fun).(*ast.Ident)
+		if !ok {
+			return false
+		}
+		b, ok := t.info.Uses[id].(*types.Builtin)
+		return ok && b.Name() == "len"
+	case *ast.BinaryExpr:
+		return (p.Op == token.EQL || p.Op == token.NEQ) && (t.info.Types[p.X].IsNil() || t.info.Types[p.Y].IsNil())
+	}
+	return false
+}
+
 // lentArg tells whether e, an argument &x of a call or the value receiver
 // x of a method with a pointer receiver, is lent to a call that only reads
 // it: the callee does not write it (else it is a borrow, borrow.go), does
@@ -662,7 +681,7 @@ func (f *funcCtx) lentArg(e ast.Expr) (bool, string) {
 	if t.keepsAddr(fn, j) {
 		return false, RuleHeap // the pointer lives on
 	}
-	if t.resultHolds(call, fn, j) {
+	if !f.resultDropped(call) && t.resultHolds(call, fn, j) {
 		return false, RuleHeap // the result is a second name
 	}
 	// The place: a local or a parameter, through fields, elements and

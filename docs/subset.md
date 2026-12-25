@@ -233,7 +233,7 @@ The check is Go code on the text, in `internal/translate/alias.go`, before the o
 
 The caller of a function whose result is a place of a parameter takes the result as a copy of the argument: a read through it is the same in Go and in the model, and a write through it, or through the argument while the result is used, is an error (level 2). These are errors too:
 
-- `&x` or a method with a pointer receiver on a value, if the function keeps the pointer, or if its result can hold it;
+- `&x` or a method with a pointer receiver on a value, if the function keeps the pointer, or if its result can hold it or share its memory. The result can share it if the program reads only its length or compares it with nil (`len(t.Command()) > 0`), because nothing keeps the result;
 - a call whose result is a function value that holds the memory of an argument, unless the call is called at once (`h(p)()`) or its result is not used: in Go the function reads the memory as it is when it runs, and the model has the value at the call;
 - `return &x` of a parameter that is not a pointer, of a variable of the package, or in a function with `defer`; and a return of a place of a parameter as an interface value (`error`, `any`).
 
