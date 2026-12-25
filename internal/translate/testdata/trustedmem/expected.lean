@@ -396,13 +396,13 @@ axiom Into.trusted : Into.spec
 go_spec Into.trusted
 
 /-- `func Shared(s []int) []int` (input.go:133), trusted: go2lean did not translate its body. -/
-opaque Shared (s : (Slice Int64)) : GoM ((Slice Int64) × (Slice Int64)) :=
+opaque Shared (s : (Slice Int64)) : GoIO ((Slice Int64) × (Slice Int64)) :=
   placeholder "Shared" fun _ => default
 
 /-- The contract of `Shared`. -/
 abbrev Shared.spec : Prop :=
   ∀ (s : (Slice Int64)),
-    ⦃ True ⦄ Shared s ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Shared s ⦃ fun _ _ => True ⦄
 
 /-- The contract of `Shared` is trusted (//lean:trusted). -/
 axiom Shared.trusted : Shared.spec

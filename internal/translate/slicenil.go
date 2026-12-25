@@ -86,8 +86,16 @@ func (t *translator) sliceNilFacts() *nilFacts {
 	var values []nilValue
 	for _, file := range t.files {
 		for _, d := range file.Decls {
-			if fd, ok := d.(*ast.FuncDecl); ok && fd.Body != nil && !docHas(fd.Doc, "//lean:trusted") {
+			if fd, ok := d.(*ast.FuncDecl); ok && fd.Body != nil {
 				values = append(values, t.nilValuesIn(fd, nf)...)
+				if docHas(fd.Doc, "//lean:trusted") {
+					// The model does not have its body. showsHidden asks about its
+					// variables.
+					sig := t.funcObj(fd).Type().(*types.Signature)
+					for i := range sig.Results().Len() {
+						nf.known[nilResult{t.funcObj(fd), i}] = false
+					}
+				}
 			}
 		}
 	}

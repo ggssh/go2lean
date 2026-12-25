@@ -193,8 +193,7 @@ opaque Hidden : (HeapM Mem) Unit :=
 abbrev Hidden.spec : Prop :=
   ∀ (h0 : Mem),
     ⦃ fun h => h = h0 ∧ True ⦄ Hidden
-    ⦃ fun _ h => True ∧
-        (h.world = h0.world) ⦄
+    ⦃ fun _ h => True ∧ True ⦄
 
 /-- The contract of `Hidden` is trusted (//lean:trusted). -/
 axiom Hidden.trusted : Hidden.spec
@@ -222,8 +221,7 @@ opaque New : (HeapM Mem) Unit :=
 abbrev New.spec : Prop :=
   ∀ (h0 : Mem),
     ⦃ fun h => h = h0 ∧ True ⦄ New
-    ⦃ fun _ h => True ∧
-        (h.world = h0.world) ⦄
+    ⦃ fun _ h => True ∧ True ⦄
 
 /-- The contract of `New` is trusted (//lean:trusted). -/
 axiom New.trusted : New.spec

@@ -139,13 +139,13 @@ axiom Swap.trusted : Swap.spec
 go_spec Swap.trusted
 
 /-- `func Round(p *T, s []int)` (input.go:53), trusted: go2lean did not translate its body. -/
-opaque Round (p : (Option T)) (s : (Slice Int64)) : GoM (Option T) :=
+opaque Round (p : (Option T)) (s : (Slice Int64)) : GoIO (Option T) :=
   placeholder "Round" fun _ => default
 
 /-- The contract of `Round`. -/
 abbrev Round.spec : Prop :=
   ∀ (p : (Option T)) (s : (Slice Int64)),
-    ⦃ True ⦄ Round p s ⦃ fun _ => True ⦄
+    ⦃ fun _ => True ⦄ Round p s ⦃ fun _ _ => True ⦄
 
 /-- The contract of `Round` is trusted (//lean:trusted). -/
 axiom Round.trusted : Round.spec

@@ -160,3 +160,11 @@ func Conversion(b bool) bool {
 	}
 	return x == nil
 }
+
+// The model does not have the body of a trusted function.
+//
+//lean:trusted
+func trusted() []int { return []int{} }
+
+//lean:ensures true
+func Trusted() bool { return trusted() == nil }
