@@ -857,7 +857,7 @@ func (t *translator) checkFmtHooks(n ast.Node) {
 				fix = "Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself"
 			}
 			t.unsupportedFix(a, "fmt."+fn.Name()+" with an argument that has a user-defined "+h+" method",
-				"an argument of "+fn.Pkg().Name()+"."+fn.Name()+" of type "+types.TypeString(at, t.qualifier)+" can be printed by the "+h+" method of "+types.TypeString(holder, t.qualifier)+": "+what+", and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)",
+				"an argument of "+fn.Pkg().Name()+"."+fn.Name()+" of type "+types.TypeString(at, t.qualifier)+" can be printed by the "+h+" method of "+types.TypeString(holder, t.qualifier)+": "+what+", and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)"+t.originText(),
 				fix)
 		}
 		return true
@@ -901,6 +901,7 @@ func (t *translator) fmtCallHook(c *ast.CallExpr, fn *types.Func, hookOf func(as
 			}
 		}
 		at = types.Default(at)
+		t.fmtOrigin = nil
 		var h string
 		var holder types.Type
 		if decimal != nil {
@@ -918,7 +919,9 @@ func (t *translator) fmtCallHook(c *ast.CallExpr, fn *types.Func, hookOf func(as
 				h, holder, known = t.knownHook(a)
 			}
 			if !known {
+				origin := t.fmtOrigin
 				h, holder = t.fmtHookOf(at, map[types.Type]bool{})
+				t.fmtOrigin = origin
 			}
 		}
 		if h != "" {

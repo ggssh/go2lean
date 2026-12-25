@@ -122,7 +122,7 @@ lastbad.go:320:14: path/filepath.Walk has no model in go2lean dev
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/45
 lastbad.go:321:3: unsupported: a call of a function that uses the heap in a function literal
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/90
-lastbad.go:328:14: unsupported: an argument of fmt.Println of type error can be printed by the Error method of Bad: Error method that is not pure: it writes the variable N, which is not local (lastbad.go:20), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643)
+lastbad.go:328:14: unsupported: an argument of fmt.Println of type error can be printed by the Error method of Bad: Error method that is not pure: it writes the variable N, which is not local (lastbad.go:20), and the model of the call does not run it, so an effect of the method (a write of a variable, a panic) is lost (issues #642, #643) (go2lean does not know which values err gives, at lastbad.go:332:10, so each type of the program counts)
     Make the method pure (reads of its receiver and arguments, locals, and calls of strings, strconv, fmt.Sprintf and the like; no variable of the package, no write through a pointer), or format the value yourself
 lastbad.go:328:14: path/filepath.Walk has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
