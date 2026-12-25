@@ -158,6 +158,7 @@ func (t *translator) findParamUses() {
 				}
 			}
 			b.pass = pass
+			t.bodyRuns++
 			t.asked = b.asked
 			for i, p := range allParams(fn.Type().(*types.Signature)) {
 				// param can give less for more uses of the calls (a value that is

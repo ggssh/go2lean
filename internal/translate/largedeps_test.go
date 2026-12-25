@@ -2,8 +2,10 @@ package translate
 
 import (
 	"fmt"
+	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -24,7 +26,7 @@ func TestDepWork(t *testing.T) {
 		"go.mod": "module m\n\ngo 1.24\n",
 		"p.go":   "package p\n\nimport \"m/q\"\n\nfunc F(s []int) int {\n\ta := q.Used(s)\n\treturn len(a)\n}\n",
 		"q/q.go": q.String(),
-		"r/r.go": "package r\n\nfunc Same(s []int) []int { return s }\n\ntype T struct{ X []int }\n\nfunc (t T) Get() []int { return t.X }\n",
+		"r/r.go": "package r\n\nfunc Same(s []int) []int { return s }\n\ntype T struct{ X []int }\n\nfunc (t T) Get() func() []int { return func() []int { return t.X } }\n",
 	})
 	s := NewSession()
 	opts := Options{Dir: dir, PkgPath: "m", ModulePath: "m", Session: s}
@@ -56,6 +58,12 @@ func TestDepWork(t *testing.T) {
 	}
 	if n := len(sums.t.opts.depModels); n != 0 {
 		t.Errorf("the analysis of package q translated %d packages, want 0", n)
+	}
+	if !sums.t.importsLeaky() {
+		t.Error("the method Get of package r gives memory of its receiver in a function")
+	}
+	if n := len(sums.t.opts.depModels); n != 0 {
+		t.Errorf("importsLeaky translated %d packages, want 0", n)
 	}
 }
 
@@ -116,6 +124,126 @@ func d(n *N) *N { return a(c(n), 1) }
 		if got := text(order...); got != want {
 			t.Errorf("order %v gives\n%swant\n%s", order, got, want)
 		}
+	}
+}
+
+// TestShareSumsReplay checks that a function that runs in a group of its own
+// sees the summary that each function it calls had in the same round of a run
+// over the whole package. The summary of pick is exact until pick sees that of
+// other, so a caller that comes before the two in the file keeps the exact pair,
+// and one that comes after them never has it.
+func TestShareSumsReplay(t *testing.T) {
+	const (
+		head = "package p\n\ntype N struct {\n\tvals []int\n\tnext *N\n}\n\n"
+		vals = "func vals(p *N, g func(*N) *N) []int { return pick(p, g).vals }\n\n"
+		pick = "func pick(p *N, g func(*N) *N) *N {\n\tif p.next == nil {\n\t\treturn p\n\t}\n\treturn other(p, g)\n}\n\n"
+		// other is not exact: go2lean does not know g.
+		other = "func other(p *N, g func(*N) *N) *N { return g(p) }\n\n"
+	)
+	for _, c := range []struct {
+		name, src string
+		exact     bool
+	}{
+		{"the caller first", vals + pick + other, true},
+		{"the caller last", other + pick + vals, false},
+	} {
+		for _, whole := range []bool{true, false} {
+			tr, err := check(map[string][]byte{"p.go": []byte(head + c.src)}, Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			tr.findInOut(tr.funcDecls())
+			tr.shareSums = tr.newShareSums()
+			if whole {
+				tr.shareSums.run(slices.Clone(tr.shareSums.funcs))
+			}
+			sum, _ := tr.shareSums.ofKey("vals")
+			exact := false
+			for _, r := range sum.sorted() {
+				exact = exact || r.exact
+			}
+			if sum.size() == 0 || exact != c.exact {
+				t.Errorf("%s, whole package %v: the pairs of vals are %+v, want an exact one: %v", c.name, whole, sum.sorted(), c.exact)
+			}
+		}
+	}
+}
+
+// TestParamUsesWork checks that findParamUses runs a body again only if the
+// uses that it asked for changed: a chain of functions, each before the one that
+// it calls, needs a pass for each, and only one body of a pass gives more.
+func TestParamUsesWork(t *testing.T) {
+	const n = 30
+	var src strings.Builder
+	src.WriteString("package p\n\n")
+	for i := range n {
+		fmt.Fprintf(&src, "func f%d(s []int) { f%d(s) }\n\n", i, i+1)
+	}
+	fmt.Fprintf(&src, "func f%d(s []int) { s[0] = 1 }\n", n)
+	tr, err := check(map[string][]byte{"p.go": []byte(src.String())}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bodies := 0
+	tr.eachFunc(func(fd *ast.FuncDecl, _ *types.Func) {
+		if fd.Body != nil {
+			bodies++
+		}
+	})
+	tr.bodyRuns = 0
+	tr.findParamUses()
+	f0 := tr.pkg.Scope().Lookup("f0").(*types.Func)
+	if tr.paramUse(f0, 0)&usedWrite == 0 {
+		t.Error("f0 does not write its parameter")
+	}
+	// One run for each body, one more for each function of the chain, and one
+	// more for the last one, which changed its own uses.
+	if want := bodies + n + 1; tr.bodyRuns > want {
+		t.Errorf("findParamUses ran %d bodies, want at most %d", tr.bodyRuns, want)
+	}
+}
+
+// TestAnalysisCaches checks that the parts of the analysis that each call in a
+// body asks for are computed one time.
+func TestAnalysisCaches(t *testing.T) {
+	tr, err := check(map[string][]byte{"p.go": []byte("package p\n\ntype T struct{ s []int }\n\nfunc (t T) String() string { return \"\" }\n")}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ty := tr.pkg.Scope().Lookup("T").Type()
+	if tr.heldOf(ty) != tr.heldOf(ty) {
+		t.Error("heldOf computes the methods of a type again")
+	}
+	tr.findParamUses()
+	empty := types.NewInterfaceType(nil, nil)
+	const mark = usedWrite | usedLater
+	if tr.methodUses(empty, true) == mark {
+		t.Fatal("the uses of the methods are the mark of the test")
+	}
+	tr.allUses[true] = mark
+	if tr.methodUses(empty, true) != mark {
+		t.Error("methodUses asks for all the methods again")
+	}
+	ls := []localType{{ty: types.Typ[types.Int], methods: map[string]bool{}}}
+	tr.localTypes = &ls
+	if &tr.depImplementers(empty)[0] != &tr.depImplementers(empty)[0] {
+		t.Error("depImplementers computes the types that implement an interface again")
+	}
+}
+
+// TestSharesOnce checks that two parts of a value that share memory in many
+// ways give one pair.
+func TestSharesOnce(t *testing.T) {
+	x, y := shareVar("x"), shareVar("y")
+	ids, s := newShareIDs(), newShareState()
+	for i := range 100 {
+		f := []string{fmt.Sprintf(".f%d", i)}
+		s.add(ids, sharePair{a: sharePlace{v: x, path: f}, b: sharePlace{v: y, path: f}})
+	}
+	n := 0
+	s.lookup().shares(shareVal{leaves: []shareLeaf{{dst: []string{".a"}, src: sharePlace{v: x}}, {dst: []string{".b"}, src: sharePlace{v: y}}}}, func(sharePair) { n++ })
+	if n != 1 {
+		t.Errorf("%d pairs, want 1", n)
 	}
 }
 
@@ -201,8 +329,17 @@ func TestWideTypes(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	// The walks still see what is behind a type that they went through.
+	// Types that hold each other as values.
 	pkg := types.NewPackage("p", "p")
+	var ty types.Type = types.Typ[types.Int]
+	for i := range 60 {
+		st := types.NewStruct([]*types.Var{types.NewField(token.NoPos, pkg, "l", ty, false), types.NewField(token.NoPos, pkg, "r", ty, false)}, nil)
+		ty = types.NewNamed(types.NewTypeName(token.NoPos, pkg, fmt.Sprintf("V%d", i), nil), st, nil)
+	}
+	if containsTime(ty, map[types.Type]bool{}) || !sysVal(ty) {
+		t.Error("want a value of the model with no time.Time")
+	}
+	// The walks still see what is behind a type that they went through.
 	named := func(name string) *types.Named {
 		return types.NewNamed(types.NewTypeName(token.NoPos, pkg, name, nil), nil, nil)
 	}

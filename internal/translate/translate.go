@@ -700,8 +700,9 @@ type translator struct {
 	// asked gets the functions whose uses the body that findParamUses runs
 	// asks for, and nil if it asks for those of each method. allUses has the
 	// uses of all the methods (methodUses).
-	asked   map[*types.Func]bool
-	allUses map[bool]memUse
+	asked    map[*types.Func]bool
+	allUses  map[bool]memUse
+	bodyRuns int // the bodies that findParamUses ran, for the tests
 	// importsLeak is the result of importsLeaky, once computed.
 	importsLeak *bool
 	// stateUses is what each function can do to the state (trustedstate.go),
