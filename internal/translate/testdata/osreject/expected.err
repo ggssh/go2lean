@@ -13,7 +13,7 @@ input.go:31:2: unsupported: this call of flag.StringVar (the first argument must
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:35:2: unsupported: sync.Once.Do through a pointer (the model has Do on a sync.Once variable or field)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:38:39: unsupported: comparison of an *os.File (the model has no nil *os.File)
+input.go:38:39: unsupported: comparison of *log.Logger with nil (the model has no nil *log.Logger)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:45:41: os.Rename has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.

@@ -2,9 +2,9 @@ input.go:15:6: unsupported: embedded field Mutex of type sync.Mutex in struct Lo
     give the field a name, for example `mutex sync.Mutex`, and go through it where the code uses its promoted methods or fields (`l.mutex.Lock()` for `l.Lock()`)
 input.go:30:15: unsupported: a value of the type *Sink as an io.Writer (only os.Stdout, os.Stderr, os.Stdin and an io.Writer parameter)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:33:37: unsupported: comparison of io.Writer
+input.go:33:37: unsupported: comparison of io.Writer with nil (the model does not know if a value of the type is nil)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:35:30: unsupported: comparison of an *os.File (the model has no nil *os.File)
+input.go:35:30: unsupported: comparison of *os.File with nil (the model has no nil *os.File)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:38:6: unsupported: zero value of io.Writer
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

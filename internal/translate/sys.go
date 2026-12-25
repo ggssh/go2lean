@@ -40,6 +40,34 @@ func sysNamed(ty types.Type) (path, name string, ptr bool) {
 	return n.Obj().Pkg().Path(), n.Obj().Name(), ptr
 }
 
+// sysCompare says why == and != on an io.Writer, an io.Reader or a pointer such as
+// *os.File have no model, or gives "" for other types. The model has a name or an
+// opaque value for each of them, not an address, and no nil.
+func (t *translator) sysCompare(e *ast.BinaryExpr) string {
+	withNil := isNil(t.info, e.X) || isNil(t.info, e.Y)
+	ptr := ""
+	for _, x := range []ast.Expr{e.X, e.Y} {
+		ty := t.info.Types[x].Type
+		name := types.TypeString(ty, t.qualifier)
+		switch path, n, _ := sysNamed(ty); {
+		case path == "io" && (n == "Writer" || n == "Reader") && types.IsInterface(ty):
+			if withNil {
+				return "comparison of " + name + " with nil (the model does not know if a value of the type is nil)"
+			}
+			return "comparison of " + name + " with another value (Go compares the types and the addresses, and panics on some types: the model has neither)"
+		case isSysPtr(ty) && ptr == "":
+			ptr = name
+		}
+	}
+	switch {
+	case ptr == "":
+		return ""
+	case withNil:
+		return "comparison of " + ptr + " with nil (the model has no nil " + ptr + ")"
+	}
+	return "comparison of two values of type " + ptr + " (the model has no address of them)"
+}
+
 // sysType gives the Lean type of a type of sync, io, os or time that the
 // models have, or ok false.
 func sysType(ty types.Type) (string, bool) {

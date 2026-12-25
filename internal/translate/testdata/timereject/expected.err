@@ -6,7 +6,7 @@ input.go:10:13: time.Time.Zone has no model in go2lean dev
 input.go:16:14: time.LoadLocation has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=time.LoadLocation, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+time.LoadLocation
-input.go:17:23: unsupported: comparison of an *os.File (the model has no nil *os.File)
+input.go:17:23: unsupported: comparison of *time.Location with nil (the model has no nil *time.Location)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:21:40: unsupported: time.Time.String requires t.UTC().String()
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
