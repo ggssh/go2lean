@@ -670,6 +670,8 @@ type translator struct {
 	impls      map[*types.TypeName][]*types.TypeName
 	dispatched map[string]bool
 
+	// selfTypes has the results of containsItself.
+	selfTypes map[types.Type]bool
 	// usesAny is set when the translation needs the type GoAny (see dyn.go);
 	// noAny makes `any` an error: in a struct or a named type, where GoAny
 	// (which has a case for each struct) cannot be used.

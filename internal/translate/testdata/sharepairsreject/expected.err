@@ -70,9 +70,9 @@ input.go:340:13: unsupported: the address of a variable (two names for one value
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:348:6: unsupported: a function used as a value, whose results share memory with each other: the caller cannot know it, and the model gives it two copies (return a copy of the memory)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:365:2: unsupported: a write to memory that has a second name, b: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+input.go:365:2: unsupported: a write through a copy of a slice or a map: in Go the place that it was copied from sees the write, and the model writes only the copy (use one name)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:372:2: unsupported: a write to memory that has a second name, b: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+input.go:372:2: unsupported: a write through a copy of a slice or a map: in Go the place that it was copied from sees the write, and the model writes only the copy (use one name)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:378:2: unsupported: a write to memory that has a second name, b: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

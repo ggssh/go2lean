@@ -1,48 +1,54 @@
-input.go:13:2: unsupported: a change of the parameter xs, which is a slice or a map or has one in it (copy it with slices.Clone or maps.Clone first) in a concurrent program
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:14:9: unsupported: a return of a slice or a map that is not a variable of the function (use slices.Clone or maps.Clone) in a concurrent program
+input.go:17:2: unsupported: a change of the parameter xs, which is a slice or a map or has one in it (copy it with slices.Clone or maps.Clone first) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:18:9: unsupported: a return of a slice or a map that is not a variable of the function (use slices.Clone or maps.Clone) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:22:2: unsupported: a change of the parameter m, which is a slice or a map or has one in it (copy it with slices.Clone or maps.Clone first) in a concurrent program
+input.go:22:9: unsupported: a return of a slice or a map that is not a variable of the function (use slices.Clone or maps.Clone) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:26:2: unsupported: the slice or map parameter xs in a function literal (copy it with slices.Clone or maps.Clone first) in a concurrent program
+input.go:26:2: unsupported: a change of the parameter m, which is a slice or a map or has one in it (copy it with slices.Clone or maps.Clone first) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:35:2: unsupported: the slice or map parameter xs in a function literal (copy it with slices.Clone or maps.Clone first) in a concurrent program
+input.go:30:2: unsupported: the slice or map parameter xs in a function literal (copy it with slices.Clone or maps.Clone first) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:37:3: unsupported: a change of the parameter xs, which is a slice or a map or has one in it (copy it with slices.Clone or maps.Clone first) in a concurrent program
+input.go:39:2: unsupported: the slice or map parameter xs in a function literal (copy it with slices.Clone or maps.Clone first) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:45:7: unsupported: a copy of a slice or a map, or of a value with one in it (use slices.Clone or maps.Clone: the model has no two names for the same elements) in a concurrent program
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:46:7: unsupported: a copy of a slice or a map, or of a value with one in it (use slices.Clone or maps.Clone: the model has no two names for the same elements) in a concurrent program
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:47:7: unsupported: a copy of a slice or a map, or of a value with one in it (use slices.Clone or maps.Clone: the model has no two names for the same elements) in a concurrent program
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:48:7: unsupported: a copy of a slice or a map, or of a value with one in it (use slices.Clone or maps.Clone: the model has no two names for the same elements) in a concurrent program
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:48:18: unsupported: a copy of a slice or a map, or of a value with one in it (use slices.Clone or maps.Clone: the model has no two names for the same elements) in a concurrent program
+input.go:41:3: unsupported: a change of the parameter xs, which is a slice or a map or has one in it (copy it with slices.Clone or maps.Clone first) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:49:7: unsupported: a copy of a slice or a map, or of a value with one in it (use slices.Clone or maps.Clone: the model has no two names for the same elements) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:51:8: unsupported: a copy of a slice or a map, or of a value with one in it (use slices.Clone or maps.Clone: the model has no two names for the same elements) in a concurrent program
+input.go:50:7: unsupported: a copy of a slice or a map, or of a value with one in it (use slices.Clone or maps.Clone: the model has no two names for the same elements) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:53:12: unsupported: a slice or a map for a new goroutine that this one can still change (use slices.Clone or maps.Clone) in a concurrent program
+input.go:51:7: unsupported: a copy of a slice or a map, or of a value with one in it (use slices.Clone or maps.Clone: the model has no two names for the same elements) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:55:7: unsupported: a copy of a slice or a map, or of a value with one in it (use slices.Clone or maps.Clone: the model has no two names for the same elements) in a concurrent program
+input.go:52:7: unsupported: a copy of a slice or a map, or of a value with one in it (use slices.Clone or maps.Clone: the model has no two names for the same elements) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:56:2: unsupported: range over a map (the order is not fixed) in a concurrent program
+input.go:52:18: unsupported: a copy of a slice or a map, or of a value with one in it (use slices.Clone or maps.Clone: the model has no two names for the same elements) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:59:2: unsupported: range over a, which the loop changes (use a loop with an index) in a concurrent program
+input.go:53:7: unsupported: a copy of a slice or a map, or of a value with one in it (use slices.Clone or maps.Clone: the model has no two names for the same elements) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:63:7: unsupported: the operator + for a value that is not an integer in a concurrent program
+input.go:55:8: unsupported: a copy of a slice or a map, or of a value with one in it (use slices.Clone or maps.Clone: the model has no two names for the same elements) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:64:7: unsupported: the operator < for a value that is not an integer in a concurrent program
+input.go:57:12: unsupported: a slice or a map for a new goroutine that this one can still change (use slices.Clone or maps.Clone) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:65:7: unsupported: this expression in a concurrent program
+input.go:59:7: unsupported: a copy of a slice or a map, or of a value with one in it (use slices.Clone or maps.Clone: the model has no two names for the same elements) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:66:7: unsupported: a comparison of a slice with nil (use len) in a concurrent program
+input.go:60:2: unsupported: range over a map (the order is not fixed) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:73:2: unsupported: range over a shared slice or array (copy it to a variable with slices.Clone first) in a concurrent program
+input.go:63:2: unsupported: range over a, which the loop changes (use a loop with an index) in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:75:9: unsupported: a shared slice or map as an argument (copy it to a variable with slices.Clone or maps.Clone first) in a concurrent program
+input.go:67:7: unsupported: the operator + for a value that is not an integer in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:68:7: unsupported: the operator < for a value that is not an integer in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:69:7: unsupported: this expression in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:70:7: unsupported: a comparison of a slice with nil (use len) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:77:2: unsupported: range over a shared slice or array (copy it to a variable with slices.Clone first) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:79:9: unsupported: a shared slice or map as an argument (copy it to a variable with slices.Clone or maps.Clone first) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:100:7: unsupported: slices.Clone or maps.Clone of elements with a slice or a map in them (Go copies each element as it is, so both places have the memory of the element, and the model has two values) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:102:7: unsupported: slices.Clone or maps.Clone of elements with a slice or a map in them (Go copies each element as it is, so both places have the memory of the element, and the model has two values) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:104:2: unsupported: delete from a map in an entry of a map in a concurrent program
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

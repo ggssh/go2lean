@@ -37,7 +37,7 @@ func TestBufferGrowAcrossPackages(t *testing.T) {
 // TestPackageStateAcrossPackages covers direct and indirect package views,
 // as well as callers whose side effects cannot be put in a sequential view.
 func TestPackageStateAcrossPackages(t *testing.T) {
-	for _, name := range []string{"app", "reject", "startup"} {
+	for _, name := range []string{"app", "once", "reject", "startup"} {
 		t.Run(name, func(t *testing.T) {
 			dir := filepath.Join("testdata", "pkgstatedep", name)
 			var gen string

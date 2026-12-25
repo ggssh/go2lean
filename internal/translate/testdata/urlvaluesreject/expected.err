@@ -6,8 +6,6 @@ input.go:18:9: unsupported: made with a literal that has elements (the slices wo
     The model of url.Values has Get, Has, Encode, Set, Add and Del, and the values come from url.ParseQuery, URL.Query, make or an empty literal: the map shares the slices that it holds, and the model has copies (issue #475)
 input.go:22:2: unsupported: delete of it (use Del)
     The model of url.Values has Get, Has, Encode, Set, Add and Del, and the values come from url.ParseQuery, URL.Query, make or an empty literal: the map shares the slices that it holds, and the model has copies (issue #475)
-input.go:25:1: unsupported: a map of slices, maps or pointers (shared memory)
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:26:9: unsupported: converted from or to another map type (the two share the map)
     The model of url.Values has Get, Has, Encode, Set, Add and Del, and the values come from url.ParseQuery, URL.Query, make or an empty literal: the map shares the slices that it holds, and the model has copies (issue #475)
 input.go:29:12: unsupported: behind a pointer (*url.Values)

@@ -1,2 +1,2 @@
-input.go:6:2: unsupported: a multiple assignment that assigns a variable and, through it, a slice, map or pointer target (write one assignment for each)
+input.go:6:2: unsupported: a multiple assignment that assigns a place and, through it, a slice, map or pointer target (Go writes the old value of the place: write one assignment for each)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

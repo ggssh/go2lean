@@ -46,3 +46,13 @@ func Loop() int {
 	}
 	return n
 }
+
+type pair struct{ sides [2]map[string]int }
+
+// Side deletes from an element of an array in an entry.
+func Side() int {
+	m := map[string]pair{"a": {sides: [2]map[string]int{{"x": 1}, {"x": 2}}}}
+	delete(m["b"].sides[1], "x")
+	delete(m["a"].sides[1], "x")
+	return len(m)*100 + len(m["a"].sides[0])*10 + len(m["a"].sides[1])
+}

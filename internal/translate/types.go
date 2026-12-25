@@ -17,6 +17,12 @@ func (t *translator) leanType(ty types.Type, at ast.Node) string {
 		t.usesAny = true
 		return "GoAny"
 	}
+	switch ty.(type) {
+	case *types.Slice, *types.Array, *types.Map, *types.Signature:
+		if t.containsItself(ty) {
+			return t.unsupported(at, "a type that contains itself through a slice, an array, a map or a function (type T struct{ kids []T }): Lean cannot define it (use a field *T, as first child and next sibling, or keep the nodes in a slice or a map outside the node, with //lean:heap on T)")
+		}
+	}
 	switch ty := ty.(type) {
 	case *types.Basic:
 		switch ty.Kind() {
@@ -150,12 +156,12 @@ func (t *translator) leanType(ty types.Type, at ast.Node) string {
 			return t.unsupported(at, "a map with an interface key (any, error or another interface), or a key that holds one (issue #340): Go compares the dynamic types and values, and panics for a key that cannot be hashed, and the model of a map needs an equality of the keys that the sum types of go2lean do not have")
 		}
 		switch ty.Elem().Underlying().(type) {
-		case *types.Slice, *types.Map, *types.Pointer:
+		case *types.Pointer:
 			if isHeapPtr(ty.Elem()) {
 				break // an address of the heap is a value (issue #90)
 			}
 			// m[k] would be a second name for the same memory.
-			return t.unsupportedShared(at, "a map of slices, maps or pointers (shared memory)", RuleUnclassified)
+			return t.unsupportedShared(at, "a map of pointers (shared memory)", RuleUnclassified)
 		}
 		return "(GoMap " + atom(t.leanType(ty.Key(), at)) + " " + atom(t.leanType(ty.Elem(), at)) + ")"
 	case *types.Pointer:
@@ -593,4 +599,57 @@ func keyHasInterface(ty types.Type, seen map[types.Type]bool) bool {
 		}
 	}
 	return false
+}
+
+// containsItself tells whether a value of the type ty, a slice, an array, a
+// map or a function, can hold another value of the type: type T struct{ kids
+// []T }. Lean cannot define such a type.
+func (t *translator) containsItself(ty types.Type) bool {
+	if self, ok := t.selfTypes[ty]; ok {
+		return self
+	}
+	seen := map[types.Type]bool{}
+	var reaches func(p types.Type) bool
+	inside := func(p types.Type) bool {
+		switch u := p.Underlying().(type) {
+		case *types.Slice:
+			return reaches(u.Elem())
+		case *types.Array:
+			return reaches(u.Elem())
+		case *types.Pointer:
+			return reaches(u.Elem())
+		case *types.Map:
+			return reaches(u.Key()) || reaches(u.Elem())
+		case *types.Signature:
+			return reaches(u.Params()) || reaches(u.Results())
+		case *types.Struct:
+			for i := range u.NumFields() {
+				if reaches(u.Field(i).Type()) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	reaches = func(p types.Type) bool {
+		if tup, ok := p.(*types.Tuple); ok {
+			for i := range tup.Len() {
+				if reaches(tup.At(i).Type()) {
+					return true
+				}
+			}
+			return false
+		}
+		if seen[p] || isHeapPtr(p) {
+			return false // an address of the heap does not hold its node
+		}
+		seen[p] = true
+		return types.Identical(p.Underlying(), ty) || inside(p)
+	}
+	self := inside(ty)
+	if t.selfTypes == nil {
+		t.selfTypes = map[types.Type]bool{}
+	}
+	t.selfTypes[ty] = self
+	return self
 }

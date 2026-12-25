@@ -381,7 +381,7 @@ func (sc *sharedCopies) checkStores(writes []writeAt, seen map[token.Position]bo
 			if lits > 0 || n.Tok != token.ASSIGN && n.Tok != token.DEFINE {
 				break
 			}
-			if permutes(n) {
+			if t.permutes(n) {
 				break // a[i], a[j] = a[j], a[i]
 			}
 			for i, l := range n.Lhs {
@@ -485,12 +485,20 @@ func (sc *sharedCopies) selfStore(e ast.Expr, at ast.Node, own *types.Var) bool 
 // permutes tells whether the assignment a permutes places, as a swap
 // a[i], a[j] = a[j], a[i] does: the places on the right are the places on
 // the left. No memory gets a second name.
-func permutes(a *ast.AssignStmt) bool {
+//
+// It is false for the entries of a map that hold slices, maps or pointers:
+// the pairs of names (checkPairs) stay at the old places (issue #963), so a
+// store of an entry in another entry stays an error. It is also false for
+// s[k()], s[k()] = s[k()], s[k()] if k changes the program: four elements.
+func (t *translator) permutes(a *ast.AssignStmt) bool {
 	if a.Tok != token.ASSIGN || len(a.Lhs) < 2 || len(a.Lhs) != len(a.Rhs) {
 		return false
 	}
 	count := map[string]int{}
 	for _, l := range a.Lhs {
+		if t.inMapEntry(l) || t.twoValues(l) {
+			return false
+		}
 		count[types.ExprString(l)]++
 	}
 	for _, r := range a.Rhs {
@@ -587,8 +595,8 @@ func (sc *sharedCopies) storeRule(e ast.Expr, res int, at ast.Node, dst, outer a
 		// A move such as l.head = l.head.next, or l.head = &Node{Next:
 		// l.head}: the old value of the place has no other name after the
 		// store.
-		if dst != nil && strings.HasPrefix(types.ExprString(x), types.ExprString(dst)+".") ||
-			outer != nil && types.ExprString(x) == types.ExprString(outer) {
+		if dst != nil && strings.HasPrefix(types.ExprString(x), types.ExprString(dst)+".") && !t.twoValues(dst) ||
+			outer != nil && t.sameValue(x, outer) {
 			return ""
 		}
 		r := f.rootVar(x)
@@ -623,7 +631,7 @@ func (sc *sharedCopies) storeRule(e ast.Expr, res int, at ast.Node, dst, outer a
 		if t.isBuiltinAppend(x) && len(x.Args) > 0 {
 			// The result can share the memory of the first argument.
 			// a = append(a[:i], …) moves the old value of a.
-			if dst != nil && types.ExprString(unslice(x.Args[0])) == types.ExprString(dst) {
+			if dst != nil && t.sameValue(unslice(x.Args[0]), dst) {
 				return ""
 			}
 			return sc.storeRule(x.Args[0], 0, at, nil, nil)
@@ -651,7 +659,7 @@ func (sc *sharedCopies) storeRule(e ast.Expr, res int, at ast.Node, dst, outer a
 			}
 			// s = f(s), s = f(s[1:]), n = n.next(): the old value of the
 			// place has no other name after the store.
-			if dst != nil && types.ExprString(unslice(a)) == types.ExprString(dst) {
+			if dst != nil && t.sameValue(unslice(a), dst) {
 				continue
 			}
 			if sc.storeRule(a, 0, at, dst, nil) != "" {
@@ -1155,7 +1163,11 @@ func (sc *sharedCopies) origins(e ast.Expr, res int) []copyFrom {
 			if u, ok := a.(*ast.UnaryExpr); ok && u.Op == token.AND {
 				a, addr = u.X, true
 			}
-			for _, c := range sc.place(a) {
+			cs := sc.place(a)
+			if len(cs) == 0 {
+				cs = sc.origins(a, 0) // f([][]int{x, y}), f(g(x))
+			}
+			for _, c := range cs {
 				if addr {
 					c.level-- // &x: the result can point to x itself
 				}
@@ -1484,6 +1496,10 @@ func (t *translator) sharedArgs(c *ast.CallExpr, res int) ([]ast.Expr, map[int]b
 		return args, all()
 	}
 	fn = fn.Origin()
+	if isPkgFunc(t.info, c, "slices", "MaxFunc") || isPkgFunc(t.info, c, "slices", "MinFunc") {
+		// The result is an element of the slice (issue #1024).
+		return args, map[int]bool{0: true}
+	}
 	if fn.Pkg() == nil || fn.Pkg() != t.pkg && !t.isDep(fn.Pkg()) {
 		return args, nil
 	}

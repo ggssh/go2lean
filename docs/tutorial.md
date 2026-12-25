@@ -101,7 +101,7 @@ Some constructs are unsupported because two names can share memory (see "Shared 
 | `list-walk` | A pointer that walks a list (`p = p.Next`) in a function that writes. | 3.6 |
 | `level-2` | Two names that live on, or that the program chooses at run time: a pointer comparison, a pointer that goes into a field while the first name is still used, a place that is not the same on all paths. | 4 |
 | `not-shared` | No memory is shared, but the translation is missing: `append([]T(nil), a...)`, a new value of a parameter that the function writes. | |
-| `unclassified` | The check cannot tell, or no rule of the design accepts the use (two slices of one array, both written; a map of slices). | |
+| `unclassified` | The check cannot tell, or no rule of the design accepts the use (two slices of one array, both written; a map of pointers). | |
 
 The rule is a guess of a simple check at the place of the error. It reads the function and nothing else: the order of the text, the variables that each statement writes, and the loops around the statement. It does not change what `check` accepts. One place can have two reasons. `-json` gives the counts in `rules` of each construct and in `sharedMemory`.
 

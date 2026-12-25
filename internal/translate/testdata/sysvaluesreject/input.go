@@ -3,7 +3,11 @@
 // elements, or needs something that the model does not have.
 package sysvaluesreject
 
-import "sync"
+import (
+	"maps"
+	"slices"
+	"sync"
+)
 
 type box struct {
 	items []int
@@ -82,4 +86,23 @@ func Run() {
 	change(nil, &wg)
 	wg.Wait()
 	_, _, _, _, _, _, _, _, _, _, _, _ = b, c, d, f, n, t, u, v, w, g, h, e
+}
+
+// Clones: a clone has the memory of the rows, and a delete from an entry
+// that is missing does nothing.
+//
+//lean:system
+func Clones() {
+	c := make(chan int, 1)
+	go func() { c <- 1 }()
+	<-c
+	rows := [][]int{{1}}
+	b := slices.Clone(rows)
+	m := map[string][]int{"a": {1}}
+	n := maps.Clone(m)
+	d := map[string]map[string]int{"a": {"x": 1}}
+	delete(d["z"], "x")
+	if b[0][0] != 1 || n["a"][0] != 1 {
+		panic("x")
+	}
 }

@@ -113,6 +113,9 @@ func (f *funcCtx) expr(e ast.Expr) val {
 	if tv.Value != nil {
 		return val{s: f.constant(tv, e)}
 	}
+	if tn := f.pre[e]; tn != "" {
+		return val{s: tn} // evaluated before (bindIndexes, hoistTargets)
+	}
 	switch e := e.(type) {
 	case *ast.ParenExpr:
 		v := f.expr(e.X)

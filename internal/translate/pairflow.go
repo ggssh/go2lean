@@ -210,6 +210,38 @@ func (fl *pairFlow) writePlace(e ast.Expr) (sharePlace, bool) {
 				e = x.Args[0]
 				continue
 			}
+		case *ast.IndexExpr:
+			// a[1:][0] is an element of a, and so is u[0] for a name u of
+			// the part (issue #967): which one is not known.
+			if p, ok := fl.place(e); ok {
+				return p, true
+			}
+			p, ok := fl.writePlace(x.X)
+			if !ok {
+				return p, false
+			}
+			if _, part := ast.Unparen(x.X).(*ast.SliceExpr); !part {
+				steps, ok := fl.indexSteps(x)
+				return p.at(steps...), ok
+			}
+			// A write of a part of an array is an error of its own.
+			_, ok = fl.t.typeOf(ast.Unparen(x.X).(*ast.SliceExpr).X).Underlying().(*types.Slice)
+			return p.at("s[]"), ok
+		case *ast.SelectorExpr:
+			if p, ok := fl.place(e); ok {
+				return p, true
+			}
+			if _, ok := fl.t.info.Selections[x]; ok {
+				p, ok := fl.writePlace(x.X)
+				steps, known := fl.fieldSteps(x)
+				return p.at(steps...), ok && known
+			}
+		case *ast.StarExpr:
+			if p, ok := fl.place(e); ok {
+				return p, true
+			}
+			p, ok := fl.writePlace(x.X)
+			return p.at("*"), ok
 		}
 		return fl.place(e)
 	}
@@ -877,8 +909,8 @@ func (fl *pairFlow) library(c *ast.CallExpr, fn *types.Func, args []shareVal, he
 	switch fn.Pkg().Path() + "." + funcKey(fn) {
 	case "encoding/csv.NewReader", "encoding/csv.NewWriter":
 		return shareVal{} // csv.go accepts only the uses that the model has
-	case "cmp.Or":
-		return all(false) // one of the arguments
+	case "cmp.Or", "slices.MaxFunc", "slices.MinFunc":
+		return all(false) // one of the arguments, or an element of one
 	case "fmt.Errorf", "errors.Join", "errors.Unwrap":
 		// The error holds the errors that it wraps.
 		for _, a := range args {
@@ -894,6 +926,9 @@ func (fl *pairFlow) library(c *ast.CallExpr, fn *types.Func, args []shareVal, he
 		for _, i := range held {
 			if u, ok := tys[i].Underlying().(*types.Slice); ok && !fl.holds(u.Elem()) {
 				continue // slices.Clone of values
+			}
+			if m, ok := tys[i].Underlying().(*types.Map); ok && isPkgFunc(t.info, c, "maps", "Clone") && !fl.holds(m.Key()) && !fl.holds(m.Elem()) {
+				continue // maps.Clone of values
 			}
 			some = append(some, i)
 		}
@@ -1390,7 +1425,7 @@ func (fl *pairFlow) stmt(st ast.Stmt, s shareState, label string) shareState {
 	case *ast.AssignStmt:
 		fl.writes(st, s)
 		s = fl.calls(st, s)
-		if permutes(st) || st.Tok != token.ASSIGN && st.Tok != token.DEFINE {
+		if fl.t.permutes(st) || st.Tok != token.ASSIGN && st.Tok != token.DEFINE {
 			return s
 		}
 		return fl.set(s, st.Lhs, st.Rhs, st)

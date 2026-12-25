@@ -711,6 +711,16 @@ func (sf *sysFunc) valueExpr(e ast.Expr) (string, bool) {
 		}
 	case *ast.CallExpr:
 		if sf.cloneCall(e) {
+			elem := false
+			switch u := t.info.Types[e.Args[0]].Type.Underlying().(type) {
+			case *types.Slice:
+				elem = sysHasRef(u.Elem())
+			case *types.Map:
+				elem = sysHasRef(u.Elem())
+			}
+			if elem {
+				sf.errorf(e, "slices.Clone or maps.Clone of elements with a slice or a map in them (Go copies each element as it is, so both places have the memory of the element, and the model has two values)")
+			}
 			return sf.expr(e.Args[0]), true
 		}
 		id, ok := ast.Unparen(e.Fun).(*ast.Ident)

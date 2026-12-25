@@ -1523,6 +1523,12 @@ func (sf *sysFunc) callStmt(e ast.Expr, at ast.Node) {
 		}
 		if b, ok := t.info.Uses[fn].(*types.Builtin); ok && b.Name() == "delete" {
 			if p, ok := sf.placeOf(c.Args[0]); ok {
+				if t.inMapEntry(c.Args[0]) {
+					// Go does nothing if the entry is missing, and the
+					// write back would add it.
+					sf.errorf(at, "delete from a map in an entry of a map")
+					return
+				}
 				k := sf.expr(c.Args[1])
 				sf.writePlace(p, sf.rootValue(p, at), func(old string) string { return "(.mapDel " + old + " " + k + ")" }, at)
 				return

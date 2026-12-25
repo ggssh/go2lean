@@ -4,10 +4,6 @@ input.go:37:15: unsupported: two arguments of a call can share memory, and the f
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:43:13: unsupported: two arguments of a call can share memory, and the function writes one of them
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:47:1: unsupported: a map of slices, maps or pointers (shared memory)
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:47:1: unsupported: a map of slices, maps or pointers (shared memory)
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:48:7: unsupported: a slice or pointer argument that the function writes must be a variable, a field, an element or a part of a slice (it is an entry of a map or an element of an array)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:53:7: unsupported: a call that writes a package-level variable that a function changes through an argument

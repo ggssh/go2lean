@@ -17,6 +17,14 @@ structure inner where
   rows : (Slice (GoMap GoString set')) := default
   deriving Repr, Inhabited
 
+/-- `type pair struct` -/
+structure pair where
+  sides : (Slice (GoMap GoString Int64)) := Slice.ofList (List.replicate 2 default)
+  deriving Repr
+
+/-- The zero value of `pair`: its fields have the zero values of Go, which `default` of a fixed array does not give (issue #388). -/
+instance : Inhabited pair := ⟨{}⟩
+
 /-- `func Missing() int` (input.go:8) -/
 def Missing : GoM Int64 := do
   let mut m : (GoMap GoString set') := (GoMap.ofList [(GoString.ofList [97], ({ m := (GoMap.ofList [(GoString.ofList [120], 1)] : (GoMap GoString Int64)) } : set'))] : (GoMap GoString set'))
@@ -112,5 +120,22 @@ def Loop : GoM Int64 := do
 /-- The contract of `Loop`. -/
 abbrev Loop.spec : Prop :=
   ⦃ True ⦄ Loop ⦃ fun _ => True ⦄
+
+/-- `func Side() int` (input.go:53) -/
+def Side : GoM Int64 := do
+  let mut m : (GoMap GoString pair) := (GoMap.ofList [(GoString.ofList [97], ({ sides := (Slice.ofList [(GoMap.ofList [(GoString.ofList [120], 1)] : (GoMap GoString Int64)), (GoMap.ofList [(GoString.ofList [120], 2)] : (GoMap GoString Int64))] : (Slice (GoMap GoString Int64))) } : pair))] : (GoMap GoString pair))
+  let m_1 := (← ((m.find (GoString.ofList [98])).sides).get 1)
+  let k := GoString.ofList [120]
+  if m_1.has k then
+    m ← (do m.insert (GoString.ofList [98]) (← (do return { (m.find (GoString.ofList [98])) with sides := (← ((m.find (GoString.ofList [98])).sides).set 1 (m_1.erase k)) })))
+  let m_2 := (← ((m.find (GoString.ofList [97])).sides).get 1)
+  let k_1 := GoString.ofList [120]
+  if m_2.has k_1 then
+    m ← (do m.insert (GoString.ofList [97]) (← (do return { (m.find (GoString.ofList [97])) with sides := (← ((m.find (GoString.ofList [97])).sides).set 1 (m_2.erase k_1)) })))
+  return ((m.len * (100 : Int64)) + (((← ((m.find (GoString.ofList [97])).sides).get 0).len) * (10 : Int64))) + ((← ((m.find (GoString.ofList [97])).sides).get 1).len)
+
+/-- The contract of `Side`. -/
+abbrev Side.spec : Prop :=
+  ⦃ True ⦄ Side ⦃ fun _ => True ⦄
 
 end deleteentry
