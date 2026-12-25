@@ -1,0 +1,60 @@
+input.go:29:2: unsupported: a write to memory that has a second name, b: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:37:2: unsupported: a write to memory that a copy made before shares: in Go the copy sees the write, and the model writes only the place (use one name, or a pointer)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:44:2: unsupported: a write to memory that a copy made before shares: in Go the copy sees the write, and the model writes only the place (use one name, or a pointer)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:54:7: unsupported: a write to memory that has a second name, b: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:66:2: unsupported: a write to memory that has a second name, b: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:75:2: unsupported: a write to memory that has a second name, t: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:87:2: unsupported: a write to memory that has a second name, x: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:101:17: unsupported: a write to memory that has a second name, b: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:112:4: unsupported: a write in the body of a range loop to the memory of its elements: in Go the loop reads the elements from that memory at each pass, and the model reads them from a copy before the loop (write after the loop, or range over the indexes)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:113:4: unsupported: a write in the body of a range loop to the memory of its elements: in Go the loop reads the elements from that memory at each pass, and the model reads them from a copy before the loop (write after the loop, or range over the indexes)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:132:14: unsupported: a write to memory that has a second name, x: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:144:7: unsupported: a write to memory that has a second name, x: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:160:17: unsupported: a write to memory that has a second name, x: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:172:12: unsupported: a write to memory that has a second name, x: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:188:20: unsupported: a write to memory that has a second name, x: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:196:7: unsupported: a write to memory that has a second name, x: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:202:14: unsupported: a write to memory that has a second name, x: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:211:27: unsupported: a write to memory that has a second name, x: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:226:28: unsupported: a write to memory that has a second name in the same argument: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:230:14: unsupported: a part of a slice given to a function that appends to it: in Go the append writes the elements of x after the part, and the model writes only a copy (copy the part)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:234:40: unsupported: a part of a slice given to a function that appends to it: in Go the append writes the elements of p.a after the part, and the model writes only a copy (copy the part)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:242:8: unsupported: a write in the body of a range loop to the memory of its elements: in Go the loop reads the elements from that memory at each pass, and the model reads them from a copy before the loop (write after the loop, or range over the indexes)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:253:8: unsupported: a write to memory that has a second name, the p.a of the caller: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:259:9: unsupported: a write to memory that has a second name, the s[…] of the caller: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:265:9: unsupported: a write to memory that has a second name, the p.a of the caller: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:272:8: unsupported: the result of strconv.AppendInt can share memory with its slice argument: assign it to the same variable (v = strconv.AppendInt(v, …))
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:281:33: unsupported: the result of strconv.AppendInt can share memory with its slice argument: assign it to the same variable (v = strconv.AppendInt(v, …))
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:286:2: unsupported: a write to memory that has a second name, x: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:292:9: unsupported: a write to memory that has a second name, x: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:310:7: unsupported: a write to memory that has a second name, x: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

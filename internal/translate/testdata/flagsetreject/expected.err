@@ -31,6 +31,8 @@ input.go:22:55: unsupported: flag.FlagSet.Lookup outside a nil check or read-onl
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:24:45: unsupported: flag.FlagSet.Lookup outside a nil check or read-only metadata access
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:24:68: unsupported: a write to memory that has a second name, fs: in Go the write is seen through both names, and the model writes only one of two copies (use one name, or copy the memory)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:24:68: flag.Value.String has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.Value.String, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.Value.String

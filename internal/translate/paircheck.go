@@ -147,7 +147,7 @@ func (fl *pairFlow) writes(at ast.Node, s shareState) {
 			if !in(lit.Body, w.at) {
 				continue
 			}
-			if r := c.f.rootVar(w.e); r != nil && !in(lit, posNode(r.Pos())) {
+			if r := c.f.rootVar(w.e); r == nil && w.call || r != nil && !in(lit, posNode(r.Pos())) {
 				fl.write(w, s, true)
 			}
 		}
@@ -178,18 +178,53 @@ func inspectHead(n ast.Node, visit func(ast.Node)) {
 // after s.
 func (fl *pairFlow) write(w writeAt, s shareState, later bool) {
 	c := fl.check
-	f := c.f
 	t := fl.t
 	p, ok := fl.writePlace(w.e)
+	var v shareVal
+	if w.call {
+		v = fl.value(w.e)
+		pos := t.fset.Position(w.n.Pos())
+		_, part := ast.Unparen(w.e).(*ast.SliceExpr)
+		for _, l := range v.leaves {
+			if l.srcLong && (!part || truncated(t, w.e)) && !c.seen[pos] {
+				// f(x[:1]): the append writes x[1] (issue #980).
+				c.seen[pos] = true
+				t.unsupportedShared(w.n, "a part of a slice given to a function that appends to it: in Go the append writes the elements of "+fl.name(l.src)+" after the part, and the model writes only a copy (copy the part)", RuleSummary)
+			}
+		}
+	}
 	if !ok {
+		if !w.call {
+			return
+		}
+		// An argument that is a literal or the result of a call: the
+		// memory is that of its parts (issue #980).
+		for _, l := range v.leaves {
+			w.level = deepLevels
+			fl.writeTo(l.src, w, s, later)
+		}
+		s.lookup().shares(v, func(r sharePair) {
+			if pos := t.fset.Position(w.n.Pos()); (!w.appends || r.aLong || r.bLong) && !c.seen[pos] {
+				c.seen[pos] = true
+				t.unsupportedShared(w.n, pairWrite+" in the same argument: "+pairWhy, RuleHeap)
+			}
+		})
 		return
 	}
+	fl.writeTo(p, w, s, later)
+}
+
+// writeTo checks the write w to the memory of the place p.
+func (fl *pairFlow) writeTo(p sharePlace, w writeAt, s shareState, later bool) {
+	c := fl.check
+	f := c.f
+	t := fl.t
 	pos := t.fset.Position(w.n.Pos())
 	if c.seen[pos] {
 		return
 	}
 	call, isCall := w.n.(ast.Expr)
-	isCall = isCall && w.elem && !w.appends && !isPlaceWrite(w)
+	isCall = isCall && w.elem && (!w.appends || w.call) && !isPlaceWrite(w)
 	if c, ok := call.(*ast.CallExpr); ok && fl.t.isBuiltinAppend(c) {
 		isCall = false // append reads its arguments before it writes
 	}
@@ -207,8 +242,14 @@ func (fl *pairFlow) write(w writeAt, s shareState, later bool) {
 			}
 			u := r.b.v
 			switch g, ghost := fl.ghostOf[u]; {
-			case ghost && (fl.params[g] == p.v || fl.inout[fl.params[g]]):
+			case ghost && fl.inout[fl.params[g]]:
 				// The memory of the parameter that the caller gets back.
+				continue
+			case ghost && fl.params[g] == p.v && !w.appends && !w.call:
+				// The other checks have the writes of a parameter that the
+				// caller does not get back. They do not have p.a =
+				// append(p.a, v) after a cut of p.a, which writes an element
+				// that the caller has (issue #980).
 				continue
 			case ghost, later, isGlobalVar(u):
 			case fl.inout[u]:
@@ -221,7 +262,11 @@ func (fl *pairFlow) write(w writeAt, s shareState, later bool) {
 				continue
 			}
 			c.seen[pos] = true
-			t.unsupportedShared(w.n, pairWrite+", "+fl.name(r.b)+": "+pairWhy, RuleHeap)
+			name := fl.name(r.b)
+			if g, ghost := fl.ghostOf[u]; ghost && fl.params[g] == p.v {
+				name = "the " + name + " of the caller"
+			}
+			t.unsupportedShared(w.n, pairWrite+", "+name+": "+pairWhy, RuleHeap)
 			return
 		}
 	}

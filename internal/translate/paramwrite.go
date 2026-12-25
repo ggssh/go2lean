@@ -170,6 +170,7 @@ func (f *funcCtx) checkParamWrites(body *ast.BlockStmt, params []*types.Var) {
 	})
 	// Copies that share memory with the place they were copied from
 	// (issue #100).
+	f.t.checkMethodValues(lc.body)
 	f.checkSharedCopies(lc)
 	// Function values that live on (issue #91), in the body of the
 	// function (a literal stores nothing that lives on).

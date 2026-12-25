@@ -579,7 +579,9 @@ func (lc *localCopies) callWrite(call *ast.CallExpr, a ast.Expr) {
 // deepWrites tells whether the function fn can write the memory that the
 // slices, maps and pointers of its parameter i (the receiver is 0) point
 // to, past the parameter's own memory: for a pointer parameter p, a write
-// such as p.list.size = 0 or p.items[0] = 1, and not p.index++. A call of a
+// such as p.list.size = 0 or p.items[0] = 1, and not p.index++. An append
+// writes only past the length of its slice, so it counts only if the function
+// can also cut a slice of the parameter (growth). A call of a
 // pointer method on a local copy (it.Next()) is safe if the method writes
 // only the fields of the copy. For another package of the program, the
 // check analyses that package (depInOut). For a function of the standard
@@ -635,6 +637,17 @@ func (t *translator) findDeepOut() {
 						}
 					}
 				}
+			}
+		}
+	}
+	if t.growth == nil {
+		t.findGrowth()
+	}
+	for fn, out := range t.deepOut {
+		g := t.growth[fn]
+		for k := range allParams(fn.Type().(*types.Signature)) {
+			if growthHas(g.appends, k) && growthHas(g.shrinks, k) {
+				out[k] = true
 			}
 		}
 	}

@@ -30,6 +30,7 @@ type Session struct {
 type sharedDeps struct {
 	depFuncs  map[string]map[string][]int
 	depDeep   map[string]map[string]map[int]bool
+	depGrow   map[string]map[string]*growth
 	depRes    map[string]map[string][]map[int]bool
 	depSum    map[string]map[string]*funcSummary
 	depPairs  map[string]*shareSums
@@ -70,6 +71,7 @@ func (s *Session) attach(opts *Options) {
 		sh = &sharedDeps{
 			depFuncs:  map[string]map[string][]int{},
 			depDeep:   map[string]map[string]map[int]bool{},
+			depGrow:   map[string]map[string]*growth{},
 			depRes:    map[string]map[string][]map[int]bool{},
 			depSum:    map[string]map[string]*funcSummary{},
 			depPairs:  map[string]*shareSums{},
@@ -92,7 +94,7 @@ func (s *Session) attach(opts *Options) {
 	opts.shared = sh
 	opts.depFuncs, opts.depDeep, opts.depRes = sh.depFuncs, sh.depDeep, sh.depRes
 	opts.depSum, opts.depInputs, opts.depModels = sh.depSum, sh.depInputs, sh.depModels
-	opts.depPairs, opts.depFacts = sh.depPairs, sh.depFacts
+	opts.depPairs, opts.depGrow, opts.depFacts = sh.depPairs, sh.depGrow, sh.depFacts
 }
 
 // moduleRoot gives the directory of the go.mod file at or above dir, or "".
