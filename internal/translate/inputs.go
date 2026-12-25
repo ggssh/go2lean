@@ -29,6 +29,9 @@ import (
 // (issue #147): the struct is new after it (lockHavoc). An acquire on an
 // atomic in such a struct makes the struct new too (atomicHavoc, issue #152).
 //
+// The comparison of a slice with nil is an input where an empty slice can be
+// nil or not (issue #948, slicenil.go): the model does not have the difference.
+//
 // The environment, the flags and os.Args are not inputs: they have one value
 // for the run (docs/trust.md).
 
@@ -119,6 +122,8 @@ func (t *translator) findInputs(funcs []*ast.FuncDecl, seen map[*types.Func]bool
 				switch n := n.(type) {
 				case *ast.FuncLit:
 					return false
+				case *ast.BinaryExpr:
+					found = t.nilInput(n)
 				case *ast.CallExpr:
 					if t.inputCall(n) {
 						found = true
@@ -152,20 +157,27 @@ func (t *translator) isInputFunc(fn *types.Func) bool {
 	return false
 }
 
+// noIO tells where the code is if it cannot read an input, or gives "".
+func (f *funcCtx) noIO() string {
+	switch {
+	case f.io:
+		return ""
+	case f.lit != nil:
+		return "in a function literal"
+	case f.fd == nil:
+		return "in the value of a package-level variable"
+	case f.fd.Recv == nil && f.fd.Name.Name == "init":
+		return "in an init function"
+	}
+	return "here"
+}
+
 // needIO checks that the call c of an input, or of a function that reads
 // one, is in the body of a function that runs in GoIO.
 func (f *funcCtx) needIO(c *ast.CallExpr) {
-	if f.io {
+	where := f.noIO()
+	if where == "" {
 		return
-	}
-	where := "here"
-	switch {
-	case f.lit != nil:
-		where = "in a function literal"
-	case f.fd == nil:
-		where = "in the value of a package-level variable"
-	case f.fd.Recv == nil && f.fd.Name.Name == "init":
-		where = "in an init function"
 	}
 	what := "a call that reads an input (the clock, a file or a reader: " + f.t.callName(c) + ")"
 	if place, _ := f.t.lockHavoc(c); place != nil {

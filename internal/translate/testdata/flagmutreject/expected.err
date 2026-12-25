@@ -102,8 +102,6 @@ input.go:130:2: unsupported: of Parse that is not a statement of the block of a 
 input.go:130:2: flag.FlagSet.Parse has no model in go2lean dev
     Until it has one, wrap the call in a function with //lean:trusted and a contract that states what it returns.
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still missing, search for its issue: https://github.com/kitproj/go2lean/issues?q=flag.FlagSet.Parse, or open one: https://github.com/kitproj/go2lean/issues/new?title=Model+for+flag.FlagSet.Parse
-input.go:137:9: unsupported: comparison of a slice with nil where an empty slice can be nil or not nil: the model has one empty slice (it has the comparison for a local variable and the result of a function of the package whose values are all nil, make, a literal or an append to one of these; use len(s) == 0 if the two are the same to the program)
-    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/61
 input.go:137:27: unsupported: builtin cap
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:144:9: unsupported: append other than a = append(a, …)

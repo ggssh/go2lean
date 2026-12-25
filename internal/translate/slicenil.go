@@ -30,7 +30,11 @@ import (
 // All other slices have no fact: a parameter, a field, an element, a
 // variable of the package, a variable whose address the program takes, the
 // result of a function value, an interface method, a //lean:trusted function
-// or a function of another package. There s == nil is an error.
+// or a function of another package. There an empty s can be nil or not, and
+// s == nil is an input (inputs.go, issue #948): false if s has an element,
+// and else a value that a proof does not know, new at each comparison
+// (Std.sliceIsNil). So the proof holds for both empty slices. A contract, and
+// a place that cannot read an input, have an error.
 
 type nilFact int
 
@@ -328,13 +332,39 @@ func (t *translator) nilExprHas(e ast.Expr, fact nilFact) bool {
 	return false
 }
 
-// sliceNilReason is the error of a comparison with nil that has no model.
+// sliceNilReason is the error of a comparison with nil in a contract that has
+// no model.
 const sliceNilReason = "comparison of a slice with nil where an empty slice can be nil or not nil: the model has one empty slice (it has the comparison for a local variable and the result of a function of the package whose values are all nil, make, a literal or an append to one of these; use len(s) == 0 if the two are the same to the program)"
 
-// sliceNil translates s == nil (or s != nil, if not) for the slice e, with
-// the Lean term s.
-func (t *translator) sliceNil(e ast.Expr, s string, not bool) (string, bool) {
-	return sliceNilTerm(s, not, t.nilExprHas(e, nilIfEmpty), t.nilExprHas(e, notNil))
+// sliceNil translates s == nil (or s != nil, if not) for the slice s, one of
+// the sides of e.
+func (f *funcCtx) sliceNil(e *ast.BinaryExpr, s ast.Expr, not bool) string {
+	t := f.t
+	term := atom(f.value(s))
+	if c, ok := sliceNilTerm(term, not, t.nilExprHas(s, nilIfEmpty), t.nilExprHas(s, notNil)); ok {
+		return c
+	}
+	if where := f.noIO(); where != "" {
+		t.unsupportedIn(e, "comparison of a slice with nil "+where+", where an empty slice can be nil or not nil: the model has one empty slice, and reads which one it is as an input, only in a function or a method that is called directly (use len(s) == 0 if the two are the same to the program)", issueLanguage)
+	}
+	c := "(← Std.sliceIsNil " + term + ")"
+	if not {
+		c = "(!" + c + ")"
+	}
+	return c
+}
+
+// nilInput tells if e compares a slice with nil where an empty slice can be
+// nil or not: the comparison is an input.
+func (t *translator) nilInput(e *ast.BinaryExpr) bool {
+	s := e.X
+	if isNil(t.info, s) {
+		s = e.Y
+	} else if !isNil(t.info, e.Y) {
+		return false
+	}
+	ty := t.info.TypeOf(s)
+	return isSliceType(ty) && !isNetBytes(ty) && !t.nilExprHas(s, nilIfEmpty) && !t.nilExprHas(s, notNil)
 }
 
 func sliceNilTerm(s string, not, ifEmpty, never bool) (string, bool) {

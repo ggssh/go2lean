@@ -221,4 +221,21 @@ theorem pushAll_eq (a b : Slice α) (h : a.size + b.size < 2 ^ 63) :
 
 end Slice
 
+/-- Whether an empty slice is nil, at a tick of the world: Go has two empty slices, nil
+and one that is not nil (`[]int{}`, `make([]int, 0)`), and the model has one. -/
+opaque emptyIsNil : Nat → Bool := fun k => placeholderAt "emptyIsNil" k fun _ => true
+
+/-- Go `s == nil`, where the code does not show which one an empty `s` is (a parameter,
+a field, an element: issue #948). A slice with an element is not nil. An empty one is nil
+or not, by an input: each comparison has a new value, which a proof does not know, so
+what it shows holds for both. -/
+def Std.sliceIsNil {α : Type} (s : Slice α) : GoIO Bool := do
+  let k ← World.fresh
+  return s.size == 0 && emptyIsNil k
+
+@[spec] theorem Std.sliceIsNil_spec {α : Type} (s : Slice α) :
+    ⦃ fun _ => True ⦄ Std.sliceIsNil s ⦃ fun r _ => r = true → s.size = 0 ⦄ := by
+  vcgen [Std.sliceIsNil, World.fresh]
+  simp_all
+
 end Go2Lean

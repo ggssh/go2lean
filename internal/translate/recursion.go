@@ -325,7 +325,7 @@ func (f *funcCtx) checkRecursive() {
 	case f.heap:
 		t.unsupported(f.fd, "recursive functions that use //lean:heap nodes or package-level variables that change")
 	case f.io:
-		t.unsupported(f.fd, "recursive functions that read an input (the clock, a file or a reader)")
+		t.unsupported(f.fd, "recursive functions that read an input (the clock, a file, a reader, or s == nil for a slice s that can be empty)")
 	case f.recMeasure == "":
 		t.errorf(f.fd.Pos(), noMeasure)
 	}

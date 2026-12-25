@@ -443,7 +443,7 @@ func (f *funcCtx) methodValue(e *ast.SelectorExpr, sel *types.Selection) string 
 		return t.unsupported(e, "the method "+fn.Name()+" as a value: it writes its slice or pointer parameter, and a function value cannot write its arguments in the model")
 	}
 	if t.inputs[fn] {
-		return t.unsupported(e, "the method "+fn.Name()+" as a value: it reads an input (the clock, a file or a reader), and a function value cannot read one in the model (issue #138)")
+		return t.unsupported(e, "the method "+fn.Name()+" as a value: it reads an input (the clock, a file, a reader, or s == nil for a slice s that can be empty), and a function value cannot read one in the model (issue #138)")
 	}
 	if _, ok := t.appendRet[fn]; ok {
 		return t.unsupported(e, "the method "+fn.Name()+" as a value: its result can share memory with its slice argument")
@@ -620,7 +620,7 @@ func (f *funcCtx) funcRef(id *ast.Ident, fn *types.Func) string {
 	case len(t.inout[fn]) > 0:
 		return t.unsupported(id, "the function "+fn.Name()+" as a value: it writes its slice or pointer parameter, and a function value cannot write its arguments in the model")
 	case t.inputs[fn]:
-		return t.unsupported(id, "the function "+fn.Name()+" as a value: it reads an input (the clock, a file or a reader), and a function value cannot read one in the model (issue #138)")
+		return t.unsupported(id, "the function "+fn.Name()+" as a value: it reads an input (the clock, a file, a reader, or s == nil for a slice s that can be empty), and a function value cannot read one in the model (issue #138)")
 	}
 	if _, ok := t.appendRet[fn]; ok {
 		return t.unsupported(id, "the function "+fn.Name()+" as a value: its result can share memory with its slice argument")

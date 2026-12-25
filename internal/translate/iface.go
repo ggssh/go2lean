@@ -131,7 +131,7 @@ func (t *translator) dispatchers(fd *ast.FuncDecl) string {
 					return true
 				}
 				if fn, ok := fn.(*types.Func); ok && t.inputs[fn.Origin()] {
-					t.unsupported(c, "a call of "+it.Name()+"."+m.Name()+" through the interface: the method of "+im.Name()+" reads an input (the clock, a file or a reader), and the dispatch of a method does not (issue #138)")
+					t.unsupported(c, "a call of "+it.Name()+"."+m.Name()+" through the interface: the method of "+im.Name()+" reads an input (the clock, a file, a reader, or s == nil for a slice s that can be empty), and the dispatch of a method does not (issue #138)")
 					return true
 				}
 				if fn, ok := fn.(*types.Func); ok && len(t.inout[fn.Origin()]) > 0 {

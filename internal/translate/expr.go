@@ -478,12 +478,7 @@ func (f *funcCtx) binary(e *ast.BinaryExpr) val {
 				if isNil(t.info, e.X) {
 					x = e.Y
 				}
-				if e.Op == token.EQL || e.Op == token.NEQ {
-					if s, ok := t.sliceNil(x, atom(f.value(x)), e.Op == token.NEQ); ok {
-						return val{s: s}
-					}
-				}
-				return val{s: t.unsupportedIn(e, sliceNilReason, issueLanguage)}
+				return val{s: f.sliceNil(e, x, e.Op == token.NEQ)}
 			}
 		}
 		if why := t.sysCompare(e); why != "" {

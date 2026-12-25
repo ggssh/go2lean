@@ -4,11 +4,11 @@ input.go:18:24: unsupported: a call that reads an input (the clock, a file or a 
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:27:29: unsupported: a call that reads an input (the clock, a file or a reader: time.Now) in a function literal: the model reads an input only in a function or a method that it calls directly (issue #138)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:35:7: unsupported: the function now as a value: it reads an input (the clock, a file or a reader), and a function value cannot read one in the model (issue #138)
+input.go:35:7: unsupported: the function now as a value: it reads an input (the clock, a file, a reader, or s == nil for a slice s that can be empty), and a function value cannot read one in the model (issue #138)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:49:9: unsupported: a call of Source.Now through the interface: the method of Clock reads an input (the clock, a file or a reader), and the dispatch of a method does not (issue #138)
+input.go:49:9: unsupported: a call of Source.Now through the interface: the method of Clock reads an input (the clock, a file, a reader, or s == nil for a slice s that can be empty), and the dispatch of a method does not (issue #138)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:56:7: unsupported: the method Now as a value: it reads an input (the clock, a file or a reader), and a function value cannot read one in the model (issue #138)
+input.go:56:7: unsupported: the method Now as a value: it reads an input (the clock, a file, a reader, or s == nil for a slice s that can be empty), and a function value cannot read one in the model (issue #138)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:73:9: unsupported: an error type whose Error method reads an input (the clock, a file or a reader: issue #138)
+input.go:73:9: unsupported: an error type whose Error method reads an input (the clock, a file, a reader, or s == nil for a slice s that can be empty: issue #138)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, add a 👍 to its issue: https://github.com/kitproj/go2lean/issues/40

@@ -86,3 +86,9 @@ func SameWriteTo(w io.Writer) bool {
 	n2, _ := c.WriteTo(w)
 	return n1 == n2
 }
+
+// SameNil compares a slice with nil two times (issue #948). The model does
+// not know that an empty slice stays nil or not nil.
+//
+//lean:ensures result
+func SameNil(a []int) bool { return (a == nil) == (a == nil) }

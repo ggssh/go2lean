@@ -27,7 +27,7 @@ input.go:86:1: unsupported: recursive functions that use //lean:heap nodes or pa
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:91:1: unsupported: recursive functions that use //lean:heap nodes or package-level variables that change
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
-input.go:94:1: unsupported: recursive functions that read an input (the clock, a file or a reader)
+input.go:94:1: unsupported: recursive functions that read an input (the clock, a file, a reader, or s == nil for a slice s that can be empty)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
 input.go:99:1: unsupported: recursive functions with an Error method of an error type (the model of the error needs the method before the functions that use it)
     Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

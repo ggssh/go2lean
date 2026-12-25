@@ -2399,12 +2399,16 @@ func (f *funcCtx) forStmt(s *ast.ForStmt, ind int) {
 	cond, exitCond := "true", "true"
 	if s.Cond != nil {
 		cond = f.cond(s.Cond)
-		// A condition with a call or a slice expression is evaluated in the
-		// body (checkInBody), and the invariant cannot repeat it.
+		// A condition with a call, a slice expression or a comparison that is
+		// an input is evaluated in the body (checkInBody), and the invariant
+		// cannot repeat it.
 		impure := hasCall(f.t.info, s.Cond)
 		ast.Inspect(s.Cond, func(n ast.Node) bool {
-			if _, ok := n.(*ast.SliceExpr); ok {
+			switch n := n.(type) {
+			case *ast.SliceExpr:
 				impure = true
+			case *ast.BinaryExpr:
+				impure = impure || f.t.nilInput(n)
 			}
 			return !impure
 		})
