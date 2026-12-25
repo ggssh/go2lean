@@ -257,13 +257,15 @@ func (t *translator) isUnsafeCall(c *ast.CallExpr, name string) bool {
 // slice with nil, unsafe.SliceData or unsafe.StringData, and showsHidden asks about
 // each. With another length, the call panics for nil and not for an empty slice that
 // has a capacity.
+// The value is a variable or a field of one: only then is an equal text an equal value
+// (the text of each composite literal is {…}).
 func (b *bodyFlow) keepsPointer(c *ast.CallExpr) bool {
 	p, ok := b.parent[c].(*ast.CallExpr)
 	if !ok || !b.t.isUnsafeCall(p, "String") && !b.t.isUnsafeCall(p, "Slice") {
 		return false
 	}
 	n, ok := ast.Unparen(p.Args[1]).(*ast.CallExpr)
-	return ok && isBuiltinCall(b.t.info, n, "len") && !hasCall(b.t.info, c.Args[0]) &&
+	return ok && isBuiltinCall(b.t.info, n, "len") && isFieldPath(ast.Unparen(c.Args[0])) &&
 		types.ExprString(ast.Unparen(n.Args[0])) == types.ExprString(ast.Unparen(c.Args[0]))
 }
 

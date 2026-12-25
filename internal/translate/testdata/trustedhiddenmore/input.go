@@ -206,6 +206,37 @@ func part(s []byte) []byte { return s }
 //lean:ensures true
 func CallLength(s []byte) int { return len(unsafe.String(unsafe.SliceData(part(s)), len(part(s)))) }
 
+// Literals has the length of another slice.
+//
+//lean:trusted
+//lean:ensures true
+func Literals(s, t []byte) (r int) {
+	defer func() {
+		if recover() != nil {
+			r = 9
+		}
+	}()
+	return len(unsafe.String(unsafe.SliceData([][]byte{s}[0]), len([][]byte{t}[0])))
+}
+
+type bytesOf struct{ b []byte }
+
+//lean:trusted
+//lean:ensures true
+func FieldLiterals(s, t []byte) int {
+	return len(unsafe.String(unsafe.SliceData(bytesOf{s}.b), len(bytesOf{t}.b)))
+}
+
+// Field has the length of the same field.
+//
+//lean:trusted
+//lean:ensures true
+func Field(s []byte) string {
+	var q bytesOf
+	q.b = append(q.b, s...)
+	return unsafe.String(unsafe.SliceData(q.b), len(q.b))
+}
+
 // Zero has a pointer that only makes the string.
 //
 //lean:trusted

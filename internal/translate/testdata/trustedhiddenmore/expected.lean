@@ -12,6 +12,11 @@ structure T where
   Xs : (Slice Int64) := default
   deriving Repr, DecidableEq, Inhabited
 
+/-- `type bytesOf struct` -/
+structure bytesOf where
+  b : (Slice UInt8) := default
+  deriving Repr, DecidableEq, Inhabited
+
 /-- `type intEncoder struct` -/
 structure intEncoder where
   n : Int64 := 0
@@ -407,7 +412,46 @@ abbrev CallLength.spec : Prop :=
 axiom CallLength.trusted : CallLength.spec
 go_spec CallLength.trusted
 
-/-- `func Zero(b []byte) string` (input.go:213), trusted: go2lean did not translate its body. -/
+/-- `func Literals(s []byte, t []byte) (r int)` (input.go:213), trusted: go2lean did not translate its body. -/
+opaque Literals (s : (Slice UInt8)) (t : (Slice UInt8)) : GoIO (Int64 × (Slice UInt8)) :=
+  placeholder "Literals" fun _ => default
+
+/-- The contract of `Literals`. -/
+abbrev Literals.spec : Prop :=
+  ∀ (s : (Slice UInt8)) (t : (Slice UInt8)),
+    ⦃ fun _ => True ⦄ Literals s t ⦃ fun _ _ => True ⦄
+
+/-- The contract of `Literals` is trusted (//lean:trusted). -/
+axiom Literals.trusted : Literals.spec
+go_spec Literals.trusted
+
+/-- `func FieldLiterals(s []byte, t []byte) int` (input.go:226), trusted: go2lean did not translate its body. -/
+opaque FieldLiterals (s : (Slice UInt8)) (t : (Slice UInt8)) : GoIO (Int64 × (Slice UInt8)) :=
+  placeholder "FieldLiterals" fun _ => default
+
+/-- The contract of `FieldLiterals`. -/
+abbrev FieldLiterals.spec : Prop :=
+  ∀ (s : (Slice UInt8)) (t : (Slice UInt8)),
+    ⦃ fun _ => True ⦄ FieldLiterals s t ⦃ fun _ _ => True ⦄
+
+/-- The contract of `FieldLiterals` is trusted (//lean:trusted). -/
+axiom FieldLiterals.trusted : FieldLiterals.spec
+go_spec FieldLiterals.trusted
+
+/-- `func Field(s []byte) string` (input.go:234), trusted: go2lean did not translate its body. -/
+opaque Field (s : (Slice UInt8)) : GoM GoString :=
+  placeholder "Field" fun _ => default
+
+/-- The contract of `Field`. -/
+abbrev Field.spec : Prop :=
+  ∀ (s : (Slice UInt8)),
+    ⦃ True ⦄ Field s ⦃ fun _ => True ⦄
+
+/-- The contract of `Field` is trusted (//lean:trusted). -/
+axiom Field.trusted : Field.spec
+go_spec Field.trusted
+
+/-- `func Zero(b []byte) string` (input.go:244), trusted: go2lean did not translate its body. -/
 opaque Zero (b : (Slice UInt8)) : GoM (GoString × (Slice UInt8)) :=
   placeholder "Zero" fun _ => default
 
@@ -420,7 +464,7 @@ abbrev Zero.spec : Prop :=
 axiom Zero.trusted : Zero.spec
 go_spec Zero.trusted
 
-/-- `func Known(n int) int` (input.go:219), trusted: go2lean did not translate its body. -/
+/-- `func Known(n int) int` (input.go:250), trusted: go2lean did not translate its body. -/
 opaque Known (n : Int64) : GoM Int64 :=
   placeholder "Known" fun _ => default
 
@@ -433,7 +477,7 @@ abbrev Known.spec : Prop :=
 axiom Known.trusted : Known.spec
 go_spec Known.trusted
 
-/-- `func ToOne(s []int) bool` (input.go:235), trusted: go2lean did not translate its body. -/
+/-- `func ToOne(s []int) bool` (input.go:266), trusted: go2lean did not translate its body. -/
 opaque ToOne (s : (Slice Int64)) : GoM Bool :=
   placeholder "ToOne" fun _ => default
 
@@ -446,7 +490,7 @@ abbrev ToOne.spec : Prop :=
 axiom ToOne.trusted : ToOne.spec
 go_spec ToOne.trusted
 
-/-- `func Tag(s []int) int` (input.go:241), trusted: go2lean did not translate its body. -/
+/-- `func Tag(s []int) int` (input.go:272), trusted: go2lean did not translate its body. -/
 opaque Tag (s : (Slice Int64)) : GoM Int64 :=
   placeholder "Tag" fun _ => default
 
@@ -459,7 +503,7 @@ abbrev Tag.spec : Prop :=
 axiom Tag.trusted : Tag.spec
 go_spec Tag.trusted
 
-/-- `func EncodeInt(n int) string` (input.go:253), trusted: go2lean did not translate its body. -/
+/-- `func EncodeInt(n int) string` (input.go:284), trusted: go2lean did not translate its body. -/
 opaque EncodeInt (n : Int64) : GoM GoString :=
   placeholder "EncodeInt" fun _ => default
 
@@ -472,7 +516,7 @@ abbrev EncodeInt.spec : Prop :=
 axiom EncodeInt.trusted : EncodeInt.spec
 go_spec EncodeInt.trusted
 
-/-- `func (e intEncoder) Encode(n int) error` (input.go:262) -/
+/-- `func (e intEncoder) Encode(n int) error` (input.go:293) -/
 def intEncoder.Encode (e : intEncoder) (n : Int64) : GoM (Option Go2Lean.Err) := do
   return (none : Option Go2Lean.Err)
 
@@ -481,7 +525,7 @@ abbrev intEncoder.Encode.spec : Prop :=
   ∀ (e : intEncoder) (n : Int64),
     ⦃ True ⦄ intEncoder.Encode e n ⦃ fun _ => True ⦄
 
-/-- `func ExprInt(n int) string` (input.go:268), trusted: go2lean did not translate its body. -/
+/-- `func ExprInt(n int) string` (input.go:299), trusted: go2lean did not translate its body. -/
 opaque ExprInt (n : Int64) : GoM GoString :=
   placeholder "ExprInt" fun _ => default
 
@@ -494,7 +538,7 @@ abbrev ExprInt.spec : Prop :=
 axiom ExprInt.trusted : ExprInt.spec
 go_spec ExprInt.trusted
 
-/-- `func Bytes(s string) int` (input.go:278), trusted: go2lean did not translate its body. -/
+/-- `func Bytes(s string) int` (input.go:309), trusted: go2lean did not translate its body. -/
 opaque Bytes (s : GoString) : GoM Int64 :=
   placeholder "Bytes" fun _ => default
 
