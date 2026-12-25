@@ -44,3 +44,21 @@ func BlockedOK() {
 	go func() { <-ch; <-ch }()
 	ch <- 1
 }
+
+// A goroutine that runs forever does not stop the program.
+//
+//lean:system
+func SpinOK() {
+	ch, stop := make(chan int, 1), make(chan int)
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			case ch <- 1:
+			default:
+			}
+		}
+	}()
+	<-ch
+}

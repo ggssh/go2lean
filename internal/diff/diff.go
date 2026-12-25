@@ -35,6 +35,7 @@ import (
 type Options struct {
 	LeanDir string // the Lean project, with the Go2Lean library built
 	Cases   int    // inputs for each function
+	Runs    int    // runs of each concurrent program (systems.go): 0 for 200, less for none
 	Seed    int64
 	Defect  string // passed to the translator; only for tests
 	// RequireTargetGo makes Run fail, before it runs anything, if the models
@@ -52,7 +53,9 @@ type Mismatch struct {
 
 // Report is the result of a test of one package.
 type Report struct {
-	Calls   int
+	Calls int
+	// Systems are the concurrent programs (//lean:system); see systems.go.
+	Systems []SystemReport
 	Skipped []string // functions with types that the test cannot make inputs for
 	// SkipReasons say why, for the functions whose pointers to //lean:heap
 	// types the test cannot make (issue #327), by function.
@@ -90,6 +93,9 @@ func Run(dir string, opts Options) (*Report, error) {
 			return nil, fmt.Errorf("the models %s depend on the Unicode tables, which are Unicode %s (Go %s), and the go command is %s: run it with Go %s, or without -require-target-go to compare with this Go and read the warning",
 				strings.Join(res.Unicode, ", "), translate.TargetUnicode, translate.TargetGo, rep.Toolchain.Describe(), translate.TargetGo)
 		}
+	}
+	if rep.Systems, err = runSystems(dir, res, opts); err != nil {
+		return nil, err
 	}
 	// The Go and the Lean sources name the types relative to testPkg:
 	// make them under testPkgMu, then run them both at once without it.
@@ -1580,6 +1586,9 @@ func (r *Report) Print(w io.Writer, dir string) {
 		fmt.Fprintf(w, "  %s\n    Go:   %s\n    false in Go: %s\n", m.Call, m.Go, strings.TrimPrefix(m.Lean, "//diff:holds "))
 	}
 	r.printUnknown(w)
+	for _, sr := range r.Systems {
+		sr.print(w, dir)
+	}
 }
 
 // basicContainer gives the Go text of the underlying type of a named array or

@@ -1,0 +1,104 @@
+input.go:32:2: unsupported: an assignment to the whole struct s, which is shared or has a lock in it (assign its fields) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:35:2: unsupported: an assignment to the whole struct p, which is shared or has a lock in it (assign its fields) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:41:2: unsupported: range over a string in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:49:2: unsupported: range with = and a target that is not a variable in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:56:6: unsupported: a copy of a Mutex (use a pointer) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:62:2: unsupported: a method of the embedded field inner (only an embedded struct that is not a pointer) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:78:2: unsupported: an assignment that replaces a slice or a map and also writes a part of it (Go writes the part of the old one: write the part first, in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:80:2: unsupported: an assignment that replaces a slice or a map and also writes a part of it (Go writes the part of the old one: write the part first, in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:82:2: unsupported: an assignment that replaces a slice or a map and also writes a part of it (Go writes the part of the old one: write the part first, in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:84:2: unsupported: an assignment that replaces a slice or a map and also writes a part of it (Go writes the part of the old one: write the part first, in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:85:2: unsupported: an assignment that replaces a slice or a map and also writes a part of it (Go writes the part of the old one: write the part first, in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:95:7: unsupported: a case of a select with a second target that is not a variable in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:100:7: unsupported: a case of a select with a target whose index or pointer is in shared memory (give the value to a variable first) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:110:2: unsupported: range over xs, which the loop changes (use a loop with an index) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:116:2: unsupported: range over ys, which the loop changes (use a loop with an index) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:120:2: unsupported: range over m, which the loop changes (use a loop with an index) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:132:2: unsupported: a loop variable p that is a struct with a lock in it or a shared one (with & or a method of a pointer): copy it to a variable first in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:134:2: unsupported: a loop variable q that is a struct with a lock in it or a shared one (with & or a method of a pointer): copy it to a variable first in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:137:2: unsupported: a loop variable r that is a struct with a lock in it or a shared one (with & or a method of a pointer): copy it to a variable first in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:140:2: unsupported: a loop variable s that is a struct with a lock in it or a shared one (with & or a method of a pointer): copy it to a variable first in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:150:2: unsupported: the operator += for a value that is not an integer in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:154:3: unsupported: the operator += for a value that is not an integer in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:161:1: unsupported: //lean:system on a method (nothing gives it a receiver: use a function that makes the value)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:188:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:189:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:190:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:191:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:192:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:194:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:195:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:196:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:196:33: unsupported: a call in an expression (give its result to a variable first: v := f(x)) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:197:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:198:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:199:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:201:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:202:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:203:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:204:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:206:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:208:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:209:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:210:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:211:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:212:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:213:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:220:2: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:224:40: unsupported: a read of shared memory in a statement that also has a call, a receive or an atomic operation (Go does not say which one is first: give one of them to a variable in a statement of its own) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:234:61: unsupported: a return of two values with the elements of xs (use slices.Clone or maps.Clone) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:238:12: unsupported: a return of two values with the elements of m (use slices.Clone or maps.Clone) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:246:9: unsupported: a return of xs, a slice or a map that another goroutine has (use slices.Clone or maps.Clone) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:252:9: unsupported: a return of xs, a slice or a map that another goroutine has (use slices.Clone or maps.Clone) in a concurrent program
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues

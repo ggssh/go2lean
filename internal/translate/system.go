@@ -38,7 +38,8 @@ type sysFunc struct {
 	params  map[types.Object]bool // the parameters
 	invEnv  []types.Object        // the variables of the quantifiers around a condition
 	nlocals int
-	depth   int // the number of statement lists around a statement: 1 at the top level of the body
+	freeze  bool // placeOf copies each index to a new local
+	depth   int  // the number of statement lists around a statement: 1 at the top level of the body
 	loops   []loopLabels
 	defers  []sysDefer
 	t       *translator
@@ -197,18 +198,25 @@ func (t *translator) systemDecl(entry *ast.FuncDecl, funcs []*ast.FuncDecl) stri
 	t.sysByObj = byObj
 	t.sysRecursion(order, byObj)
 	t.sysAnalyze(order)
+	if entry.Recv != nil {
+		t.unsupported(entry, "//lean:system on a method (nothing gives it a receiver: use a function that makes the value)")
+	}
 	if sig := t.info.Defs[entry.Name].Type().(*types.Signature); sig.Params().Len() > 0 || sig.Results().Len() > 0 {
 		t.unsupported(entry, "a //lean:system function with parameters or results")
 	}
 
 	var parts []string
 	var invs []sysInvariant
+	var main *sysFunc
 	for _, fd := range order {
 		sf := &sysFunc{fd: fd, lit: t.sysLitOf[fd], fid: index[fd], index: index, locals: map[types.Object]int{}, params: map[types.Object]bool{}, t: t, labelAt: map[int]int{}}
 		if fd == entry {
 			invs = sf.invariants()
 		}
 		sf.compile(index)
+		if fd == entry {
+			main = sf
+		}
 		parts = append(parts, sf.lean())
 	}
 	name := leanName(entry.Name.Name)
@@ -230,6 +238,9 @@ func (t *translator) systemDecl(entry *ast.FuncDecl, funcs []*ast.FuncDecl) stri
 			docText(inv.text), inv.pos, name)
 		fmt.Fprintf(&b, "def %s.invariant_%d : Conc.SExpr :=\n  %s\n", name, i+1, inv.lean)
 		t.always = append(t.always, Always{System: name, N: i + 1, Text: inv.text})
+	}
+	if len(t.errs) == 0 {
+		t.sysRuns = append(t.sysRuns, t.systemRun(entry, main, order))
 	}
 	return b.String()
 }
@@ -647,6 +658,7 @@ func (sf *sysFunc) block(list []ast.Stmt, index map[*ast.FuncDecl]int) {
 
 func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 	t := sf.t
+	sf.orderCheck(s)
 	switch s := s.(type) {
 	case *ast.EmptyStmt:
 	case *ast.BlockStmt:
@@ -660,6 +672,15 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 			vs, ok := sp.(*ast.ValueSpec)
 			if !ok {
 				sf.errorf(s, "this declaration")
+				continue
+			}
+			if len(vs.Values) == 1 && len(vs.Names) > 1 {
+				// var v, ok = <-ch and var a, b = f() (issue #1022).
+				var lhs []ast.Expr
+				for _, id := range vs.Names {
+					lhs = append(lhs, id)
+				}
+				sf.assignStmt(&ast.AssignStmt{Lhs: lhs, TokPos: vs.Pos(), Tok: token.DEFINE, Rhs: vs.Values})
 				continue
 			}
 			for i, id := range vs.Names {
@@ -718,13 +739,16 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 		if s.Tok == token.DEC {
 			op = ".sub"
 		}
+		next := func(old string) string {
+			return sysWrap(t.info.TypeOf(s.X), "("+op+" "+old+" (.lit 1))")
+		}
 		if a, ok := sf.addr(s.X); ok {
 			// A read and then a write: two steps, as in Go.
-			sf.emit(s, fmt.Sprintf(".store %s (%s %s (.lit 1)) false", a, op, sf.load(s, a)))
+			sf.emit(s, fmt.Sprintf(".store %s %s false", a, next(sf.load(s, a))))
 			return
 		}
 		if p, ok := sf.placeOf(s.X); ok && len(p.steps) > 0 {
-			sf.writePlace(p, sf.rootValue(p, s), func(old string) string { return "(" + op + " " + old + " (.lit 1))" }, s)
+			sf.writePlace(p, sf.rootValue(p, s), next, s)
 			return
 		}
 		obj := sf.varOf(s.X)
@@ -732,7 +756,7 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 			return
 		}
 		v := sf.local(obj)
-		sf.emit(s, fmt.Sprintf(".assign %d (%s (.var %d) (.lit 1))", v, op, v))
+		sf.emit(s, fmt.Sprintf(".assign %d %s", v, next(fmt.Sprintf("(.var %d)", v))))
 	case *ast.SendStmt:
 		sf.emit(s, fmt.Sprintf(".send %s %s", sf.expr(s.Chan), sf.sendValue(s)))
 	case *ast.ExprStmt:
@@ -852,11 +876,18 @@ func (sf *sysFunc) stmt(s ast.Stmt, index map[*ast.FuncDecl]int) {
 		if len(s.Results) == 0 {
 			vals = sf.results()
 		}
+		given := map[types.Object]bool{}
 		for i, r := range s.Results {
 			if sysHasRef(t.info.Types[r].Type) && !sf.owned(r) {
 				// The caller gets the elements: no other variable can keep them.
 				if obj, ok := sf.localRoot(r); !ok || sf.t.sysParamObj[obj] {
 					sf.errorf(r, "a return of a slice or a map that is not a variable of the function (use slices.Clone or maps.Clone)")
+				} else if given[obj] {
+					sf.errorf(r, "a return of two values with the elements of "+obj.Name()+" (use slices.Clone or maps.Clone)")
+				} else if sf.t.sysGiven[obj] {
+					sf.errorf(r, "a return of "+obj.Name()+", a slice or a map that another goroutine has (use slices.Clone or maps.Clone)")
+				} else {
+					given[obj] = true
 				}
 			}
 			if sig := sf.sig(); i < sig.Results().Len() {
@@ -986,11 +1017,30 @@ func (sf *sysFunc) selectStmt(s *ast.SelectStmt, index map[*ast.FuncDecl]int) {
 				ok = false
 				break
 			}
+			if len(comm.Lhs) == 2 {
+				if _, ident := ast.Unparen(comm.Lhs[1]).(*ast.Ident); !ident {
+					// Go computes its index after the receive, and the first
+					// target can change it (issue #992).
+					sf.errorf(comm, "a case of a select with a second target that is not a variable")
+				}
+			}
+			before := len(sf.code)
 			dst, f := sf.dst(comm.Lhs[0], comm)
+			if len(sf.code) != before {
+				// The model would read it before the select.
+				sf.errorf(comm, "a case of a select with a target whose index or pointer is in shared memory (give the value to a variable first)")
+			}
 			flush = append(flush, f)
 			okv := sf.tmp()
 			if len(comm.Lhs) == 2 {
-				okv, f = sf.dst(comm.Lhs[1], comm)
+				// Go writes it after the first target, whose index can use it
+				// (issue #992).
+				to, f := sf.dst(comm.Lhs[1], comm)
+				if _, ident := ast.Unparen(comm.Lhs[0]).(*ast.Ident); ident {
+					okv = to // no index
+				} else {
+					flush = append(flush, func() { sf.emit(comm, fmt.Sprintf(".assign %d (.var %d)", to, okv)) })
+				}
 				flush = append(flush, f)
 			}
 			lean, ok = recv(comm.Rhs[0], dst, okv)
@@ -1084,6 +1134,14 @@ func (sf *sysFunc) rangeStmt(s *ast.RangeStmt, index map[*ast.FuncDecl]int) {
 		sf.errorf(s, "a range over slices.Backward in a system function")
 		return
 	}
+	if s.Tok == token.ASSIGN {
+		for _, l := range []ast.Expr{s.Key, s.Value} {
+			if _, ident := l.(*ast.Ident); l != nil && !ident {
+				sf.errorf(s, "range with = and a target that is not a variable")
+				return
+			}
+		}
+	}
 	xt := t.info.Types[s.X].Type.Underlying()
 	top, end := sf.newLabel(), sf.newLabel()
 	switch xt.(type) {
@@ -1093,21 +1151,42 @@ func (sf *sysFunc) rangeStmt(s *ast.RangeStmt, index map[*ast.FuncDecl]int) {
 		if id, ok := s.Key.(*ast.Ident); ok && id.Name != "_" {
 			dst = sf.plain(sf.obj(id), s, "a loop variable")
 		}
+		v := dst
+		if s.Tok == token.ASSIGN {
+			// After the loop the variable keeps the last value.
+			dst = sf.tmp()
+		}
 		ok := sf.tmp()
+		ch := sf.expr(s.X)
+		if id, ok := ast.Unparen(s.X).(*ast.Ident); !ok || sf.t.sysAssigned[sf.obj(id)] {
+			// Go computes the channel once, and the loop can change the
+			// variable or an index (issue #990).
+			tmp := sf.tmp()
+			sf.emit(s, fmt.Sprintf(".assign %d %s", tmp, ch))
+			ch = fmt.Sprintf("(.var %d)", tmp)
+		}
 		sf.setLabel(top)
-		sf.emit(s, fmt.Sprintf(".recv %s %d %d", sf.expr(s.X), dst, ok))
+		sf.emit(s, fmt.Sprintf(".recv %s %d %d", ch, dst, ok))
 		sf.jz(s, fmt.Sprintf("(.var %d)", ok), end)
+		if v != dst {
+			sf.emit(s, fmt.Sprintf(".assign %d (.var %d)", v, dst))
+		}
 	case *types.Basic:
+		if xt.(*types.Basic).Info()&types.IsInteger == 0 {
+			// The model has a number for a string, and not its bytes.
+			sf.errorf(s, "range over a string")
+			return
+		}
 		// for i := range n
 		n := sf.tmp()
 		sf.emit(s, fmt.Sprintf(".assign %d %s", n, sf.expr(s.X)))
-		i := sf.tmp()
-		if id, ok := s.Key.(*ast.Ident); ok && id.Name != "_" {
-			i = sf.plain(sf.obj(id), s, "a loop variable")
-		}
+		i, v := sf.counter(s)
 		sf.emit(s, fmt.Sprintf(".assign %d (.lit 0)", i))
 		sf.setLabel(top)
 		sf.jz(s, fmt.Sprintf("(.lt (.var %d) (.var %d))", i, n), end)
+		if v != i {
+			sf.emit(s, fmt.Sprintf(".assign %d (.var %d)", v, i))
+		}
 		cont := sf.newLabel()
 		sf.loops = append(sf.loops, loopLabels{brk: end, cont: cont})
 		sf.block(s.Body.List, index)
@@ -1135,6 +1214,24 @@ func (sf *sysFunc) rangeStmt(s *ast.RangeStmt, index map[*ast.FuncDecl]int) {
 	sf.loops = sf.loops[:len(sf.loops)-1]
 	sf.jmp(s, top)
 	sf.setLabel(end)
+}
+
+// counter gives the local that counts the iterations of a range over an
+// integer, a slice or an array, and the local of the loop variable. They are
+// the same one if only the loop writes it. In Go the body cannot change the
+// count (issue #990).
+func (sf *sysFunc) counter(s *ast.RangeStmt) (count, v int) {
+	count = sf.tmp()
+	id, ok := s.Key.(*ast.Ident)
+	if !ok || id.Name == "_" {
+		return count, count
+	}
+	obj := sf.obj(id)
+	v = sf.plain(obj, s, "a loop variable")
+	if sf.t.sysAssigned[obj] { // also by the = of the range
+		return count, v
+	}
+	return v, v
 }
 
 // kind gives the synchronization primitive represented by a handle.
@@ -1249,12 +1346,10 @@ func (sf *sysFunc) assignStmt(s *ast.AssignStmt) {
 	// v, ok := <-ch
 	if len(s.Lhs) == 2 && len(s.Rhs) == 1 {
 		if u, ok := ast.Unparen(s.Rhs[0]).(*ast.UnaryExpr); ok && u.Op == token.ARROW {
-			dst, f1 := sf.dst(s.Lhs[0], s)
-			okv, f2 := sf.dst(s.Lhs[1], s)
-			sf.emit(s, fmt.Sprintf(".recv %s %d %d", sf.expr(u.X), dst, okv))
-			sf.recvZero(u.X, dst, okv, s)
-			f1()
-			f2()
+			d, flush := sf.dsts(s.Lhs, s)
+			sf.emit(s, fmt.Sprintf(".recv %s %d %d", sf.expr(u.X), d[0], d[1]))
+			sf.recvZero(u.X, d[0], d[1], s)
+			flush()
 			return
 		}
 		// v, ok := m[k]
@@ -1264,29 +1359,25 @@ func (sf *sysFunc) assignStmt(s *ast.AssignStmt) {
 				mv, k := sf.tmp(), sf.tmp()
 				sf.emit(s, fmt.Sprintf(".assign %d %s", mv, sf.expr(ix.X)))
 				sf.emit(s, fmt.Sprintf(".assign %d %s", k, sf.expr(ix.Index)))
-				dst, f1 := sf.dst(s.Lhs[0], s)
-				okv, f2 := sf.dst(s.Lhs[1], s)
-				sf.emit(s, fmt.Sprintf(".assign %d (.mapGet (.var %d) (.var %d) %s)", dst, mv, k, sf.zero(m.Elem())))
-				sf.emit(s, fmt.Sprintf(".assign %d (.mapHas (.var %d) (.var %d))", okv, mv, k))
-				f1()
-				f2()
+				d, flush := sf.dsts(s.Lhs, s)
+				sf.emit(s, fmt.Sprintf(".assign %d (.mapGet (.var %d) (.var %d) %s)", d[0], mv, k, sf.zero(m.Elem())))
+				sf.emit(s, fmt.Sprintf(".assign %d (.mapHas (.var %d) (.var %d))", d[1], mv, k))
+				flush()
 				return
 			}
 		}
 	}
 	// a, b := f(x) and a = f(x), for a function f of the system.
 	if len(s.Rhs) == 1 && sf.callee(s.Rhs[0]) != nil && (s.Tok == token.DEFINE || s.Tok == token.ASSIGN) {
-		var dsts []int
-		var flush []func()
-		for _, l := range s.Lhs {
-			d, f := sf.dst(l, s)
-			dsts = append(dsts, d)
-			flush = append(flush, f)
+		if len(s.Lhs) == 1 {
+			d, flush := sf.dst(s.Lhs[0], s)
+			sf.call(s.Rhs[0], []int{d}, s)
+			flush()
+			return
 		}
-		sf.call(s.Rhs[0], dsts, s)
-		for _, f := range flush {
-			f()
-		}
+		d, flush := sf.dsts(s.Lhs, s)
+		sf.call(s.Rhs[0], d, s)
+		flush()
 		return
 	}
 	if len(s.Lhs) != len(s.Rhs) {
@@ -1304,15 +1395,7 @@ func (sf *sysFunc) assignStmt(s *ast.AssignStmt) {
 			// x, y = y, x the second value is the x of before (issue #259).
 			var tmps []int
 			// The indexes of the left side are first of all.
-			places := make([]*place, len(s.Lhs))
-			for i, l := range s.Lhs {
-				if _, isIdent := ast.Unparen(l).(*ast.Ident); isIdent {
-					continue
-				}
-				if p, ok := sf.placeOf(l); ok && len(p.steps) > 0 {
-					places[i] = &p
-				}
-			}
+			places := sf.targets(s.Lhs, s)
 			for i, r := range s.Rhs {
 				if name := sf.lockValue(sf.t.info.Types[r].Type); name != "" {
 					sf.errorf(r, "a copy of "+name+" (use a pointer)")
@@ -1340,8 +1423,7 @@ func (sf *sysFunc) assignStmt(s *ast.AssignStmt) {
 					continue
 				}
 				if p := places[i]; p != nil {
-					v := fmt.Sprintf("(.var %d)", tmps[i])
-					sf.writePlace(*p, sf.rootValue(*p, s), func(string) string { return v }, s)
+					sf.write(p, fmt.Sprintf("(.var %d)", tmps[i]), s)
 					continue
 				}
 				slot, flush := sf.dst(l, s)
@@ -1351,6 +1433,7 @@ func (sf *sysFunc) assignStmt(s *ast.AssignStmt) {
 			return
 		}
 		if id, ok := ast.Unparen(s.Lhs[0]).(*ast.Ident); ok && id.Name == "_" {
+			sf.discard(s.Rhs[0], s)
 			return
 		}
 		sf.assign(s.Lhs[0], s.Rhs[0], s)
@@ -1360,19 +1443,23 @@ func (sf *sysFunc) assignStmt(s *ast.AssignStmt) {
 			sf.errorf(s, "the operator "+s.Tok.String())
 			return
 		}
+		next := func(old, rhs string) string {
+			return sysWrap(sf.t.info.TypeOf(s.Lhs[0]), "("+op+" "+old+" "+rhs+")")
+		}
+		if !sysIntBool(sf.t.info.Types[s.Lhs[0]].Type) {
+			// The model has a number for a string (issue #1023).
+			sf.errorf(s, "the operator "+s.Tok.String()+" for a value that is not an integer")
+			return
+		}
 		if a, ok := sf.addr(s.Lhs[0]); ok {
 			// A read and then a write: two steps, as in Go.
 			old := sf.load(s, a)
-			sf.emit(s, fmt.Sprintf(".store %s (%s %s %s) false", a, op, old, sf.expr(s.Rhs[0])))
-			return
-		}
-		if !sysIntBool(sf.t.info.Types[s.Lhs[0]].Type) {
-			sf.errorf(s, "the operator "+s.Tok.String()+" for a value that is not an integer")
+			sf.emit(s, fmt.Sprintf(".store %s %s false", a, next(old, sf.expr(s.Rhs[0]))))
 			return
 		}
 		if p, ok := sf.placeOf(s.Lhs[0]); ok && len(p.steps) > 0 {
 			rhs := sf.expr(s.Rhs[0])
-			sf.writePlace(p, sf.rootValue(p, s), func(old string) string { return "(" + op + " " + old + " " + rhs + ")" }, s)
+			sf.writePlace(p, sf.rootValue(p, s), func(old string) string { return next(old, rhs) }, s)
 			return
 		}
 		obj := sf.varOf(s.Lhs[0])
@@ -1380,8 +1467,24 @@ func (sf *sysFunc) assignStmt(s *ast.AssignStmt) {
 			return
 		}
 		v := sf.local(obj)
-		sf.emit(s, fmt.Sprintf(".assign %d (%s (.var %d) %s)", v, op, v, sf.expr(s.Rhs[0])))
+		sf.emit(s, fmt.Sprintf(".assign %d %s", v, next(fmt.Sprintf("(.var %d)", v), sf.expr(s.Rhs[0]))))
 	}
+}
+
+// discard translates _ = e: Go computes e, so it can wait, panic, and read
+// and write shared memory (issue #950).
+func (sf *sysFunc) discard(e ast.Expr, at ast.Node) {
+	ty := sf.t.info.Types[e].Type
+	if name := sf.lockValue(ty); name != "" {
+		sf.errorf(e, "a copy of "+name+" (use a pointer)")
+		return
+	}
+	if flatType(ty) {
+		if _, _, ok := sf.tupleOf(e); ok {
+			return // a pointer variable of the goroutine, or an address
+		}
+	}
+	sf.assignTo(sf.tmp(), e, at)
 }
 
 // assignTo gives the value of e to the local dst, where e can make a
@@ -1641,7 +1744,7 @@ func (sf *sysFunc) expr(e ast.Expr) string {
 		case token.NOT:
 			return "(.not " + sf.expr(e.X) + ")"
 		case token.SUB:
-			return "(.sub (.lit 0) " + sf.expr(e.X) + ")"
+			return sysWrap(tv.Type, "(.sub (.lit 0) "+sf.expr(e.X)+")")
 		}
 	case *ast.BinaryExpr:
 		var x string
@@ -1689,11 +1792,11 @@ func (sf *sysFunc) expr(e ast.Expr) string {
 		}
 		switch e.Op {
 		case token.ADD:
-			return "(.add " + x + " " + y + ")"
+			return sysWrap(tv.Type, "(.add "+x+" "+y+")")
 		case token.SUB:
-			return "(.sub " + x + " " + y + ")"
+			return sysWrap(tv.Type, "(.sub "+x+" "+y+")")
 		case token.MUL:
-			return "(.mul " + x + " " + y + ")"
+			return sysWrap(tv.Type, "(.mul "+x+" "+y+")")
 		case token.LSS:
 			return "(.lt " + x + " " + y + ")"
 		case token.LEQ:

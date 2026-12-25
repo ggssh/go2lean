@@ -198,6 +198,9 @@ type Result struct {
 	Structs []*types.TypeName // the struct types, in the order of the model
 	Deps    []Dep             // the other packages of the program that it calls
 	Systems []string          // the //lean:system functions: S.system is the state machine
+	// SystemRuns has, for each of Systems, what the differential test needs
+	// to run it in Go.
+	SystemRuns []SystemRun
 	// Terminating are the systems with //lean:terminates: every execution
 	// ends with each goroutine at its end.
 	Terminating []string
@@ -601,7 +604,8 @@ type translator struct {
 	info           *types.Info
 	opts           Options
 	// always are the //lean:always conditions of the systems (system.go).
-	always []Always
+	always  []Always
+	sysRuns []SystemRun // the systems, for the differential test
 	// The function literals of the systems, the functions of the package,
 	// and the variables that are shared memory (sysshared.go).
 	sysLits     map[*ast.FuncLit]*ast.FuncDecl
@@ -610,6 +614,7 @@ type translator struct {
 	sysCells    map[types.Object]bool
 	sysAssigned map[types.Object]bool
 	sysFlat     map[types.Object]bool // struct variables with one local for each field
+	sysGiven    map[types.Object]bool // the variables that a goroutine gets: a capture, or a slice or a map in a go statement
 	sysParamObj map[types.Object]bool // the parameters of the functions of a system
 	sysStrings  map[string]int        // the number of each string constant
 	errs        []*Error
@@ -2156,7 +2161,10 @@ func (t *translator) run() (*Result, error) {
 			}
 		}
 	}
-	res.Always = t.always
+	res.Always, res.SystemRuns = t.always, t.sysRuns
+	for i := range res.SystemRuns {
+		res.SystemRuns[i].Strings = t.sysStrings
+	}
 	fmt.Fprintf(&b, "\nend %s\n", ns)
 
 	t.checkUnusedDirectives()

@@ -55,7 +55,7 @@ def Run.system : Conc.Sys := { main := 0, funcs := [
   { name := "add", nlocals := 2,
     pos := ["input.go:50", "input.go:50"],
     code := [
-      .ret [(.add (.var 0) (.var 1))],
+      .ret [(.wrap 64 true (.add (.var 0) (.var 1)))],
       .halt] },
   { name := "clamp", nlocals := 2,
     pos := ["input.go:54", "input.go:55", "input.go:56", "input.go:57", "input.go:55", "input.go:59", "input.go:60"],

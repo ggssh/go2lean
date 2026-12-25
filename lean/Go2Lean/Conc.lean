@@ -22,8 +22,9 @@ writes it, and they are not both atomic operations (`cellRaced`). An `Add` of a
 `WaitGroup` whose counter is 0 is in a race with a `Wait` in the same way
 (`wgRaced`): Go can panic there.
 
-Values are mathematical integers, and lists of values, in this model: a
-concurrent program with integer overflow is out of scope. A struct and an
+Values are integers, and lists of values, in this model. The arithmetic of a
+program wraps at the size of its type, as in Go (`Expr.wrap`); the arithmetic
+of a `//lean:always` condition does not (`SExpr`). A struct and an
 array are the list of their fields or elements, a slice is the list of its
 elements, and a map is the list of its entries `[key, value]` in the order
 of the keys. A string is an integer: the translator gives a number to each
@@ -86,6 +87,8 @@ inductive Expr where
   | le (a b : Expr)
   | eq (a b : Expr)
   | not (a : Expr)
+  /-- The integer `a` in a type with this number of bits, as Go wraps it. -/
+  | wrap (bits : Nat) (signed : Bool) (a : Expr)
   /-- The empty list. -/
   | nil
   /-- The list `a` with `v` at its end: `append(a, v)`. -/
@@ -109,6 +112,12 @@ inductive Expr where
   | mapDel (m k : Expr)
   deriving Repr, DecidableEq, Inhabited, Lean.ToExpr
 
+/-- The integer of a type with this number of bits that is equal to `x`
+modulo `2 ^ bits`. -/
+def wrapInt (bits : Nat) (signed : Bool) (x : Int) : Int :=
+  let r := x % (2 ^ bits : Nat)
+  if signed && ((2 ^ (bits - 1) : Nat) : Int) ≤ r then r - (2 ^ bits : Nat) else r
+
 def Expr.eval (locals : List Val) : Expr → Val
   | .lit n => .int n
   | .var i => locals.getD i (.int 0)
@@ -119,6 +128,7 @@ def Expr.eval (locals : List Val) : Expr → Val
   | .le a b => .int (if (a.eval locals).toInt ≤ (b.eval locals).toInt then 1 else 0)
   | .eq a b => .int (if a.eval locals = b.eval locals then 1 else 0)
   | .not a => .int (if (a.eval locals).toInt = 0 then 1 else 0)
+  | .wrap bits signed a => .int (wrapInt bits signed (a.eval locals).toInt)
   | .nil => .nil
   | .snoc a v => .list ((a.eval locals).items ++ [v.eval locals])
   | .len a => .int (a.eval locals).items.length
@@ -185,8 +195,9 @@ inductive Instr where
   | load (dst : Nat) (addr : Expr) (atomic : Bool)
   /-- Write `v` to the cell at `addr`. A write to the nil pointer panics. -/
   | store (addr : Expr) (v : Expr) (atomic : Bool)
-  /-- `atomic.AddInt64(addr, d)`: add `d` to the cell; `dst` gets the new value. -/
-  | atomicAdd (dst : Nat) (addr : Expr) (d : Expr)
+  /-- `atomic.AddInt64(addr, d)`: add `d` to the cell, an integer of this
+  number of bits; `dst` gets the new value. -/
+  | atomicAdd (dst : Nat) (addr : Expr) (d : Expr) (bits : Nat)
   /-- `atomic.CompareAndSwapInt64(addr, old, new)`: `dst` gets 1 if the cell
   was `old` and is now `new`, and 0 if not. -/
   | cas (dst : Nat) (addr : Expr) (old new : Expr)
@@ -466,10 +477,10 @@ def stepProc (sys : Sys) (s : St) (i : Nat) (p : Proc) : List St :=
   | .store addr v _ =>
     if ev addr ≤ 0 then [{ s with panicked := true }]
     else [setProc (setCell s (ev addr) (val v)) i (advanceIn sys p)]
-  | .atomicAdd dst addr d =>
+  | .atomicAdd dst addr d bits =>
     if ev addr ≤ 0 then [{ s with panicked := true }]
     else
-      let v := Val.int ((cellAt s (ev addr)).toInt + ev d)
+      let v := Val.int (wrapInt bits true ((cellAt s (ev addr)).toInt + ev d))
       [setProc (setCell s (ev addr) v) i (advanceIn sys (setLocal p dst v))]
   | .cas dst addr old new =>
     if ev addr ≤ 0 then [{ s with panicked := true }]
@@ -551,7 +562,7 @@ def accessOf (sys : Sys) (p : Proc) : Option Access :=
   match instrOf sys p with
   | .load _ addr atomic => some (addr.int p.locals, false, atomic)
   | .store addr _ atomic => some (addr.int p.locals, true, atomic)
-  | .atomicAdd _ addr _ => some (addr.int p.locals, true, true)
+  | .atomicAdd _ addr _ _ => some (addr.int p.locals, true, true)
   | .cas _ addr _ _ => some (addr.int p.locals, true, true)
   | .swap _ addr _ => some (addr.int p.locals, true, true)
   | _ => none
@@ -1089,5 +1100,81 @@ def explore (sys : Sys) (invs : List (String × SExpr) := []) (fuel : Nat := 100
       else if instrOf sys p != .halt then
         IO.println s!"  goroutine {i} ({f.name}) at {f.pos.getD p.pc "?"}"
     return 1
+
+/-! ## The outcomes, for the differential test
+
+`outcomes` prints each way in which a run of the system can end. The
+differential test (`go2lean run-diff`) runs the program in Go, and each
+outcome of Go must be one of these. It is compiled code, and no proof uses it.
+-/
+
+deriving instance Hashable for Val, Frame, Proc, Chan, RWWriter, RWMutex, St
+
+/-- The text of a value: the differential test writes a Go value in the same
+way. -/
+partial def Val.text : Val → String
+  | .int n => toString n
+  | v => "[" ++ ",".intercalate (v.items.map Val.text) ++ "]"
+
+/-- The reachable states and the numbers of the successors of each one, or
+`none` for the successors if there are more than `limit` states. -/
+partial def graph (sys : Sys) (limit : Nat) : Array St × Option (Array (Array Nat)) := Id.run do
+  let mut states := #[initial sys]
+  let mut index : Std.HashMap St Nat := Std.HashMap.ofList [(initial sys, 0)]
+  let mut succs : Array (Array Nat) := #[]
+  while succs.size < states.size do
+    if limit < states.size then return (states, none)
+    let mut out := #[]
+    for t in successors sys states[succs.size]! do
+      match index[t]? with
+      | some k => out := out.push k
+      | none =>
+        out := out.push states.size
+        index := index.insert t states.size
+        states := states.push t
+    succs := succs.push out
+  return (states, some succs)
+
+/-- The program can run forever: the states have a cycle. A state goes away
+when each of its successors has gone; the states that stay reach a cycle. -/
+def cyclic (succs : Array (Array Nat)) : Bool := Id.run do
+  let mut left := succs.map (·.size)
+  let mut preds : Array (Array Nat) := succs.map (fun _ => #[])
+  for h : i in [0:succs.size] do
+    for t in succs[i] do preds := preds.modify t (·.push i)
+  let mut work := (List.range succs.size).filter (fun i => left[i]! = 0)
+  let mut gone := 0
+  while !work.isEmpty do
+    let i := work.head!
+    work := work.tail!
+    gone := gone + 1
+    for p in preds[i]! do
+      left := left.modify p (· - 1)
+      if left[p]! = 0 then work := p :: work
+  return gone < succs.size
+
+/-- Print the outcomes of the system, one on a line: `panic`, `race`,
+`waitgroup` (an `Add` in a race with a `Wait`), `deadlock`, `forever` and, for
+each state where main is at its end, `end` with the variables of main and the
+cells. `more` says that there are more than `limit` states. -/
+def outcomes (name : String) (sys : Sys) (limit : Nat) : IO Unit := do
+  let say := fun (what : String) => IO.println s!"OUTCOME {name} {what}"
+  let (states, succs) := graph sys limit
+  say s!"states {states.size}"
+  if states.any (·.panicked) then say "panic"
+  if states.any (cellRaced sys) then say "race"
+  if states.any (wgRaced sys) then say "waitgroup"
+  match succs with
+  | none => say "more"
+  | some succs =>
+    if states.any (deadlocked sys) then say "deadlock"
+    if cyclic succs then say "forever"
+  let mut seen : Std.HashSet String := {}
+  for s in states do
+    if mainDone sys s && !s.panicked then
+      let text := s!"{(Val.list (mainLocals s)).text} {(Val.list s.cells).text}"
+      if !seen.contains text then
+        seen := seen.insert text
+        say s!"end {text}"
 
 end Go2Lean.Conc

@@ -56,7 +56,7 @@ def Run.system : Conc.Sys := { main := 0, funcs := [
       .load 19 (.var 2) false,
       .store (.var 2) (.update (.var 19) (.lit 0) (.var 18)) false,
       .unlock (.var 0),
-      .assign 7 (.add (.var 7) (.lit 1)),
+      .assign 7 (.wrap 64 true (.add (.var 7) (.lit 1))),
       .jmp 1,
       .close (.var 3),
       .close (.var 4),

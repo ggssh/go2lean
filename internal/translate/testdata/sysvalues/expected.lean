@@ -44,7 +44,7 @@ def Run.system : Conc.Sys := { main := 0, funcs := [
       .jmp 20,
       .assign 17 (.len (.var 4)),
       .assign 7 (.update (.var 7) (.lit 1) (.update (.index (.var 7) (.lit 1)) (.lit 0) (.var 17))),
-      .assign 7 (.update (.var 7) (.lit 1) (.update (.index (.var 7) (.lit 1)) (.lit 0) (.add (.index (.index (.var 7) (.lit 1)) (.lit 0)) (.lit 1)))),
+      .assign 7 (.update (.var 7) (.lit 1) (.update (.index (.var 7) (.lit 1)) (.lit 0) (.wrap 64 true (.add (.index (.index (.var 7) (.lit 1)) (.lit 0)) (.lit 1))))),
       .assign 18 (.var 4),
       .assign 19 (.lit 2),
       .jz (.not (.lt (.lit 0) (.len (.var 18)))) 36,
@@ -102,9 +102,9 @@ def Run.system : Conc.Sys := { main := 0, funcs := [
   { name := "last", nlocals := 1,
     pos := ["input.go:31", "input.go:31", "input.go:31", "input.go:32"],
     code := [
-      .jz (.not (.mul (.le (.lit 0) (.sub (.len (.var 0)) (.lit 1))) (.lt (.sub (.len (.var 0)) (.lit 1)) (.len (.var 0))))) 2,
+      .jz (.not (.mul (.le (.lit 0) (.wrap 64 true (.sub (.len (.var 0)) (.lit 1)))) (.lt (.wrap 64 true (.sub (.len (.var 0)) (.lit 1))) (.len (.var 0))))) 2,
       .panic,
-      .ret [(.index (.var 0) (.sub (.len (.var 0)) (.lit 1)))],
+      .ret [(.index (.var 0) (.wrap 64 true (.sub (.len (.var 0)) (.lit 1))))],
       .halt] }] }
 
 /-- `//lean:always len(s.order) <= 1 && state != "failed"` (input.go:35): a condition over the states of `Run.system`. -/

@@ -98,6 +98,7 @@ func (t *translator) sysAnalyze(order []*ast.FuncDecl) {
 	t.sysAssigned = map[types.Object]bool{}
 	t.sysFlat = map[types.Object]bool{}
 	t.sysParamObj = map[types.Object]bool{}
+	t.sysGiven = map[types.Object]bool{}
 	addr := map[types.Object]bool{}
 	captured := map[types.Object]bool{}
 	part := map[types.Object]bool{} // a part of the variable is assigned
@@ -217,8 +218,15 @@ func (t *translator) sysAnalyze(order []*ast.FuncDecl) {
 						}
 					}
 				}
+			case *ast.GoStmt:
+				for _, a := range n.Call.Args {
+					if obj := root(a); obj != nil && sysHasRef(t.info.TypeOf(a)) {
+						t.sysGiven[obj] = true
+					}
+				}
 			case *ast.FuncLit:
 				for _, obj := range t.sysCaptures(n) {
+					t.sysGiven[obj] = true
 					captured[obj] = true
 					t.sysFlat[obj] = true
 				}
@@ -499,11 +507,7 @@ func (sf *sysFunc) dst(l ast.Expr, at ast.Node) (int, func()) {
 	if p, ok := sf.placeOf(l); ok {
 		tmp := sf.tmp()
 		return tmp, func() {
-			if len(p.steps) == 0 {
-				sf.emit(at, fmt.Sprintf(".store %s (.var %d) false", p.addr, tmp))
-				return
-			}
-			sf.writePlace(p, sf.rootValue(p, at), func(string) string { return fmt.Sprintf("(.var %d)", tmp) }, at)
+			sf.write(&p, fmt.Sprintf("(.var %d)", tmp), at)
 		}
 	}
 	sf.errorf(l, "this assignment target")
@@ -515,6 +519,10 @@ func (sf *sysFunc) dst(l ast.Expr, at ast.Node) (int, func()) {
 func (sf *sysFunc) plain(obj types.Object, at ast.Node, what string) int {
 	if sf.isCell(obj) {
 		sf.errorf(at, what+" "+obj.Name()+" that is shared (with & or in a function literal that changes it): copy it to a variable first")
+	}
+	if _, ptr := obj.Type().(*types.Pointer); !ptr && sf.flat(obj) {
+		// The struct has one local for each field, and the loop gives one value.
+		sf.errorf(at, what+" "+obj.Name()+" that is a struct with a lock in it or a shared one (with & or a method of a pointer): copy it to a variable first")
 	}
 	return sf.local(obj)
 }
@@ -530,6 +538,12 @@ func (sf *sysFunc) assign(l, r ast.Expr, at ast.Node) {
 	}
 	if id, ok := ast.Unparen(l).(*ast.Ident); ok && id.Name != "_" {
 		if obj := sf.obj(id); obj != nil && sf.flat(obj) {
+			if _, ptr := obj.Type().(*types.Pointer); !ptr && sf.t.info.Defs[id] == nil {
+				// Go writes the fields that exist, and other goroutines and
+				// pointers can have them (issue #949).
+				sf.errorf(at, "an assignment to the whole struct "+obj.Name()+", which is shared or has a lock in it (assign its fields)")
+				return
+			}
 			sf.assignStruct(obj, r, at)
 			return
 		}
@@ -667,11 +681,23 @@ func (sf *sysFunc) allocStruct(base int, st *types.Struct, lit *ast.CompositeLit
 // the locals of its fields.
 func (sf *sysFunc) args(c *ast.CallExpr, fd *ast.FuncDecl) []string {
 	var out []string
-	tuple := func(e ast.Expr) {
+	tuple := func(e ast.Expr, path []int) {
 		from, st, ok := sf.tupleOf(e)
 		if !ok {
 			sf.errorf(e, "this value of a pointer to a struct (only &c and a pointer variable)")
 			return
+		}
+		for _, k := range path {
+			// A method of an embedded struct: its receiver is that field
+			// (issue #951).
+			for i := 0; i < k; i++ {
+				from += sf.width(st.Field(i).Type())
+			}
+			f := st.Field(k)
+			if st = sysStruct(f.Type()); sf.fieldKind(f.Type()) != "struct" {
+				sf.errorf(e, "a method of the embedded field "+f.Name()+" (only an embedded struct that is not a pointer)")
+				return
+			}
 		}
 		n := 0
 		for i := 0; i < st.NumFields(); i++ {
@@ -683,7 +709,11 @@ func (sf *sysFunc) args(c *ast.CallExpr, fd *ast.FuncDecl) []string {
 	}
 	if fd.Recv != nil {
 		if sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr); ok {
-			tuple(sel.X)
+			var path []int
+			if s := sf.t.info.Selections[sel]; s != nil {
+				path = s.Index()[:len(s.Index())-1]
+			}
+			tuple(sel.X, path)
 		}
 	}
 	for i, a := range c.Args {
@@ -693,7 +723,7 @@ func (sf *sysFunc) args(c *ast.CallExpr, fd *ast.FuncDecl) []string {
 				sf.errorf(a, "a copy of a struct (use a pointer to it)")
 				continue
 			}
-			tuple(a)
+			tuple(a, nil)
 			continue
 		}
 		if sig, ok := sf.t.info.Types[c.Fun].Type.(*types.Signature); ok && i < sig.Params().Len() {
@@ -742,6 +772,7 @@ func (sf *sysFunc) atomicCall(c *ast.CallExpr) (string, bool) {
 		return "", false
 	}
 	var op, addr string
+	bits := 64
 	args := c.Args
 	if id, ok := ast.Unparen(sel.X).(*ast.Ident); ok {
 		if pn, ok := t.info.Uses[id].(*types.PkgName); ok {
@@ -751,6 +782,9 @@ func (sf *sysFunc) atomicCall(c *ast.CallExpr) (string, bool) {
 			for _, suffix := range []string{"Int32", "Int64"} {
 				if name := sel.Sel.Name; strings.HasSuffix(name, suffix) {
 					op = strings.TrimSuffix(name, suffix)
+					if suffix == "Int32" {
+						bits = 32
+					}
 				}
 			}
 			switch op {
@@ -767,6 +801,9 @@ func (sf *sysFunc) atomicCall(c *ast.CallExpr) (string, bool) {
 			return "", false
 		}
 		op = sel.Sel.Name
+		if strings.HasSuffix(xt.Type.String(), "Int32") {
+			bits = 32
+		}
 		if _, ptr := xt.Type.(*types.Pointer); ptr {
 			addr = sf.expr(sel.X)
 		} else if a, ok := sf.addr(sel.X); ok {
@@ -787,7 +824,7 @@ func (sf *sysFunc) atomicCall(c *ast.CallExpr) (string, bool) {
 	dst := sf.tmp()
 	switch op {
 	case "Add":
-		sf.emit(c, fmt.Sprintf(".atomicAdd %d %s %s", dst, addr, vals[0]))
+		sf.emit(c, fmt.Sprintf(".atomicAdd %d %s %s %d", dst, addr, vals[0], bits))
 	case "Load":
 		sf.emit(c, fmt.Sprintf(".load %d %s true", dst, addr))
 	case "Store":

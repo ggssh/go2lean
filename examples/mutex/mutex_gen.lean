@@ -19,7 +19,7 @@ def Run.system : Conc.Sys := { main := 0, funcs := [
       .jz (.lt (.var 3) (.lit 3)) 9,
       .wgAdd (.var 1) (.lit 1),
       .spawn 1 [(.var 3), (.var 0), (.var 1), (.var 2)],
-      .assign 3 (.add (.var 3) (.lit 1)),
+      .assign 3 (.wrap 64 true (.add (.var 3) (.lit 1))),
       .jmp 4,
       .wgWait (.var 1),
       .close (.var 2),

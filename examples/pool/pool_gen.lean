@@ -19,12 +19,12 @@ def Pool.system : Conc.Sys := { main := 0, funcs := [
       .jz (.lt (.var 3) (.lit 2)) 9,
       .wgAdd (.var 2) (.lit 1),
       .spawn 1 [(.var 0), (.var 1), (.var 2)],
-      .assign 3 (.add (.var 3) (.lit 1)),
+      .assign 3 (.wrap 64 true (.add (.var 3) (.lit 1))),
       .jmp 4,
       .assign 4 (.lit 0),
       .jz (.lt (.var 4) (.lit 3)) 14,
       .send (.var 0) (.var 4),
-      .assign 4 (.add (.var 4) (.lit 1)),
+      .assign 4 (.wrap 64 true (.add (.var 4) (.lit 1))),
       .jmp 10,
       .close (.var 0),
       .wgWait (.var 2),
@@ -38,7 +38,7 @@ def Pool.system : Conc.Sys := { main := 0, funcs := [
     code := [
       .recv (.var 0) 4 5,
       .jz (.var 5) 4,
-      .send (.var 1) (.mul (.lit 2) (.var 4)),
+      .send (.var 1) (.wrap 64 true (.mul (.lit 2) (.var 4))),
       .jmp 0,
       .wgAdd (.var 2) (.lit (-1)),
       .ret []] }] }

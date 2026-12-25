@@ -20,7 +20,7 @@ def Run.system : Conc.Sys := { main := 0, funcs := [
       .jz (.lt (.var 4) (.lit 3)) 10,
       .wgAdd (.var 3) (.lit 1),
       .spawn 1 [(.var 3), (.var 0), (.var 1)],
-      .assign 4 (.add (.var 4) (.lit 1)),
+      .assign 4 (.wrap 64 true (.add (.var 4) (.lit 1))),
       .jmp 5,
       .wgWait (.var 3),
       .load 5 (.var 1) false,
@@ -39,7 +39,7 @@ def Run.system : Conc.Sys := { main := 0, funcs := [
     code := [
       .lock (.var 0),
       .load 2 (.var 1) false,
-      .store (.var 1) (.add (.var 2) (.lit 1)) false,
+      .store (.var 1) (.wrap 64 true (.add (.var 2) (.lit 1))) false,
       .unlock (.var 0),
       .ret []] }] }
 
