@@ -1,0 +1,59 @@
+input.go:41:12: unsupported: a call of inoutexprreject.Pop, which writes an argument or locks a mutex of it, in an expression: the call is in the right side of && or ||, so Go does not always make the call
+    Give the result to a variable in a statement of its own.
+input.go:47:10: unsupported: a call of inoutexprreject.Pop, which writes an argument or locks a mutex of it, in an expression: the call is in the right side of && or ||, so Go does not always make the call
+    Give the result to a variable in a statement of its own.
+input.go:56:6: unsupported: a call of inoutexprreject.Pop, which writes an argument or locks a mutex of it, in an expression: the call is in a place where the model cannot make the call before the statement, as the condition of a loop or a case
+    Give the result to a variable in a statement of its own.
+input.go:65:7: unsupported: a call of inoutexprreject.Pop, which writes an argument or locks a mutex of it, in an expression: the call is in a place where the model cannot make the call before the statement, as the condition of a loop or a case
+    Give the result to a variable in a statement of its own.
+input.go:73:13: unsupported: a call of inoutexprreject.bump, which writes an argument or locks a mutex of it, in an expression: the statement also uses x, which can have the memory that the call writes: Go does not say which is first
+    Give the result to a variable in a statement of its own.
+input.go:78:7: unsupported: a call of inoutexprreject.bump, which writes an argument or locks a mutex of it, in an expression: the statement also uses x, which can have the memory that the call writes: Go does not say which is first
+    Give the result to a variable in a statement of its own.
+input.go:84:9: unsupported: a call of inoutexprreject.Pop, which writes an argument or locks a mutex of it, in an expression: the statement also uses s, which can have the memory that the call writes: Go does not say which is first
+    Give the result to a variable in a statement of its own.
+input.go:84:19: unsupported: a call of inoutexprreject.Pop, which writes an argument or locks a mutex of it, in an expression: the statement also uses s, which can have the memory that the call writes: Go does not say which is first
+    Give the result to a variable in a statement of its own.
+input.go:88:8: unsupported: a copy of a slice or map shares its memory
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:89:17: unsupported: a call of inoutexprreject.set, which writes an argument or locks a mutex of it, in an expression: the statement also uses ys, which can have the memory that the call writes: Go does not say which is first
+    Give the result to a variable in a statement of its own.
+input.go:95:15: unsupported: a call of inoutexprreject.bump, which writes an argument or locks a mutex of it, in an expression: the statement also uses xs, which can have the memory that the call writes: Go does not say which is first
+    Give the result to a variable in a statement of its own.
+input.go:102:21: unsupported: a call of inoutexprreject.bump, which writes an argument or locks a mutex of it, in an expression: the call is after another call in the statement
+    Give the result to a variable in a statement of its own.
+input.go:108:14: unsupported: a call of inoutexprreject.bump, which writes an argument or locks a mutex of it, in an expression: the call is in a function literal
+    Give the result to a variable in a statement of its own.
+input.go:127:15: unsupported: a call of inoutexprreject.Get, which writes an argument or locks a mutex of it, in an expression: the statement also uses n, which can have the memory that the call writes: Go does not say which is first
+    Give the result to a variable in a statement of its own.
+input.go:136:15: unsupported: a call of inoutexprreject.bump, which writes an argument or locks a mutex of it, in an expression: the statement also uses x, which can have the memory that the call writes: Go does not say which is first
+    Give the result to a variable in a statement of its own.
+input.go:146:13: unsupported: a call of inoutexprreject.Closure_inc, which writes an argument or locks a mutex of it, in an expression: the statement also uses x, which can have the memory that the call writes: Go does not say which is first
+    Give the result to a variable in a statement of its own.
+input.go:152:16: unsupported: a call of inoutexprreject.set, which writes an argument or locks a mutex of it, in an expression: the statement also uses x, which can have the memory that the call writes: Go does not say which is first
+    Give the result to a variable in a statement of its own.
+input.go:155:1: a recursive function needs a //lean:decreases comment in its doc comment, so that the proof shows that it terminates
+input.go:160:13: unsupported: a call of inoutexprreject.Rec, which writes an argument or locks a mutex of it, in an expression: it is a call of a recursive function
+    Give the result to a variable in a statement of its own.
+input.go:182:13: unsupported: append other than a = append(a, …)
+    Upgrade go2lean: go get -tool github.com/kitproj/go2lean/cmd/go2lean@latest. If it is still unsupported, search for an issue or open one: https://github.com/kitproj/go2lean/issues
+input.go:197:51: unsupported: a call of inoutexprreject.Delete, which writes an argument or locks a mutex of it, in an expression: the statement also uses s, which can have the memory that the call writes: Go does not say which is first
+    Give the result to a variable in a statement of its own.
+input.go:198:52: unsupported: a call of inoutexprreject.Append, which writes an argument or locks a mutex of it, in an expression: the statement also uses s, which can have the memory that the call writes: Go does not say which is first
+    Give the result to a variable in a statement of its own.
+input.go:199:52: unsupported: a call of inoutexprreject.Call, which writes an argument or locks a mutex of it, in an expression: the statement also uses s, which can have the memory that the call writes: Go does not say which is first
+    Give the result to a variable in a statement of its own.
+input.go:200:46: unsupported: a call of inoutexprreject.Move, which writes an argument or locks a mutex of it, in an expression: the statement also uses s, which can have the memory that the call writes: Go does not say which is first
+    Give the result to a variable in a statement of its own.
+input.go:213:17: unsupported: a call of inoutexprreject.bump, which writes an argument or locks a mutex of it, in an expression: the call is after another call in the statement
+    Give the result to a variable in a statement of its own.
+input.go:220:17: unsupported: a call of inoutexprreject.bump, which writes an argument or locks a mutex of it, in an expression: the call is after another call in the statement
+    Give the result to a variable in a statement of its own.
+input.go:227:18: unsupported: a call of inoutexprreject.bump, which writes an argument or locks a mutex of it, in an expression: the call is after another call in the statement
+    Give the result to a variable in a statement of its own.
+input.go:227:18: unsupported: a call of inoutexprreject.bump, which writes an argument or locks a mutex of it, in an expression: the call is after another call in the statement
+    Give the result to a variable in a statement of its own.
+input.go:236:29: unsupported: a call of inoutexprreject.bump, which writes an argument or locks a mutex of it, in an expression: the statement also uses s, which can have the memory that the call writes: Go does not say which is first
+    Give the result to a variable in a statement of its own.
+input.go:250:15: unsupported: a call of inoutexprreject.inc, which writes an argument or locks a mutex of it, in an expression: the statement also uses c, which can have the memory that the call writes: Go does not say which is first
+    Give the result to a variable in a statement of its own.

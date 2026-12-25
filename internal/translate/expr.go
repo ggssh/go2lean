@@ -836,7 +836,17 @@ func (f *funcCtx) call(c *ast.CallExpr) val {
 		return val{s: "(← Err.error " + atom(f.value(sel.X)) + ")"}
 	}
 	if len(t.inoutArgs(c)) > 0 {
-		return val{s: t.unsupported(c, "a call of a function that writes a slice argument, in an expression")}
+		if r, ok := f.hoisted[c]; ok {
+			return val{s: r}
+		}
+		why := f.inoutWhy[c]
+		if why == "" {
+			why = "the call is in a place where the model cannot make the call before the statement, as the condition of a loop or a case"
+		}
+		what := "a call of a function that writes an argument, in an expression"
+		return val{s: t.unsupportedFix(c, what,
+			"a call of "+t.callName(c)+", which writes an argument or locks a mutex of it, in an expression: "+why,
+			"Give the result to a variable in a statement of its own.")}
 	}
 	return val{s: "(← " + f.callTerm(c) + ")"}
 }
