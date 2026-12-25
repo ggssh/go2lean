@@ -148,6 +148,27 @@ func (f *funcCtx) checkTrustedResult() {
 	if h != nil {
 		t.closedReject(f.fd, h, "the //lean:trusted function "+f.fd.Name.Name)
 	}
+	// A function value of the model is in GoM: it gives one result for the same
+	// arguments. The body can put a literal in it that reads an input (issue #988).
+	u := t.trustedState(f.fd)
+	if u == nil || !u.input {
+		return
+	}
+	gives := false
+	t.trustedValues(t.funcObj(f.fd), func(ty types.Type, out bool) {
+		if res, ok := ty.(*types.Tuple); ok {
+			for v := range res.Variables() {
+				gives = gives || holdsFunc(v.Type())
+			}
+			return
+		}
+		gives = gives || out && holdsFunc(ty)
+	})
+	if gives {
+		t.unsupportedFix(f.fd, "a //lean:trusted function that reads an input and gives a function value",
+			"the //lean:trusted function "+f.fd.Name.Name+" reads an input (or which empty slice it has), and it can give a function value that does: a function value of the model gives the same result for the same arguments",
+			"Give the values, not a function, or make the function value in code that go2lean translates.")
+	}
 }
 
 func (t *translator) closedReject(at ast.Node, h types.Type, who string) {

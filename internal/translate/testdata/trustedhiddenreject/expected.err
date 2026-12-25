@@ -1,0 +1,12 @@
+input.go:9:1: unsupported: the //lean:trusted function Mk reads an input (or which empty slice it has), and it can give a function value that does: a function value of the model gives the same result for the same arguments
+    Give the values, not a function, or make the function value in code that go2lean translates.
+input.go:12:1: unsupported: the //lean:trusted function Rand reads an input (or which empty slice it has), and it can give a function value that does: a function value of the model gives the same result for the same arguments
+    Give the values, not a function, or make the function value in code that go2lean translates.
+input.go:17:1: unsupported: the //lean:trusted function Box reads an input (or which empty slice it has), and it can give a function value that does: a function value of the model gives the same result for the same arguments
+    Give the values, not a function, or make the function value in code that go2lean translates.
+input.go:33:7: unsupported: case nil in a switch
+    Write if x == nil { … } in place of the case.
+input.go:43:1: unsupported: the //lean:trusted function Fill reads an input (or which empty slice it has), and it can give a function value that does: a function value of the model gives the same result for the same arguments
+    Give the values, not a function, or make the function value in code that go2lean translates.
+input.go:43:1: unsupported: the //lean:trusted function Fill can write the memory of its parameter b after it returns, in a goroutine or through a value that the standard library keeps: the model of a call has no effect after its return (issue #906)
+    Wait for the goroutine: go2lean sees it for a local sync.WaitGroup w, with w.Add(1) before the go statement, defer w.Done() first in the goroutine, and w.Wait() as a statement of the function body.

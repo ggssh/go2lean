@@ -2527,6 +2527,10 @@ func (f *funcCtx) switchStmt(s *ast.SwitchStmt, ind int) {
 func (f *funcCtx) caseCond(cc *ast.CaseClause, tag string) string {
 	var conds []val
 	for _, e := range cc.List {
+		if isNil(f.t.info, e) {
+			conds = append(conds, val{s: f.t.unsupportedFix(e, "case nil in a switch", "case nil in a switch", "Write if x == nil { … } in place of the case.")})
+			continue
+		}
 		if tag != "" {
 			conds = append(conds, val{s: fmt.Sprintf("%s = %s", tag, atom(f.value(e))), prop: true})
 		} else {
